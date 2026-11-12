@@ -1,6 +1,28 @@
 import { useEffect, useState } from 'react';
 import { initPowerSync, powerSyncDb } from './powersync/PowerSyncClient';
 import { CompanyForm } from './features/organization/CompanyForm';
+import { SearchPalette } from './components/common/SearchPalette';
+import { DataTable } from './components/data-table/DataTable';
+import { type ColumnDef } from '@tanstack/react-table';
+
+interface DemoCompany {
+  code: string;
+  name: string;
+  currency: string;
+  status: string;
+}
+
+const sampleColumns: ColumnDef<DemoCompany>[] = [
+  { accessorKey: 'code', header: 'Code' },
+  { accessorKey: 'name', header: 'Company Name' },
+  { accessorKey: 'currency', header: 'Currency' },
+  { accessorKey: 'status', header: 'Status' }
+];
+
+const sampleData: DemoCompany[] = [
+  { code: 'HQ-01', name: 'Dhaka Headquarter Ltd', currency: 'BDT', status: 'Active' },
+  { code: 'CTG-02', name: 'Chittagong Distribution Hub', currency: 'BDT', status: 'Active' }
+];
 
 export function App() {
   const [isDbReady, setIsDbReady] = useState(false);
@@ -21,31 +43,45 @@ export function App() {
   }, []);
 
   return (
-    <div style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: '800px', margin: '0 auto' }}>
-      <header style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '2rem' }}>
-        <h1 style={{ color: '#0f172a', margin: 0 }}>Enterprise ERP</h1>
-        <p style={{ color: '#64748b', marginTop: '0.5rem' }}>
-          ASP.NET Core Clean Architecture + PostgreSQL + Redis + PowerSync Local SQLite + RTK Query
-        </p>
-      </header>
+    <div className="min-h-screen bg-slate-50 text-slate-800 p-8 font-sans">
+      <SearchPalette />
+      
+      <div className="max-w-5xl mx-auto space-y-6">
+        <header className="border-b border-slate-200 pb-4 flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Enterprise ERP</h1>
+            <p className="text-sm text-slate-500">
+              Clean Architecture + Dapper + PostgreSQL + Redis + PowerSync Local SQLite + RTK Query
+            </p>
+          </div>
+          <div className="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full border border-slate-200">
+            Press <kbd className="font-semibold text-slate-800">Ctrl + K</kbd> to search
+          </div>
+        </header>
 
-      <main>
-        <div style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-          <h2 style={{ fontSize: '1.25rem', color: '#1e293b', marginTop: 0 }}>⚡ Engine Status</h2>
-          <p>
-            <strong>SQLite Database Status: </strong>
-            <span style={{ color: isDbReady ? '#16a34a' : '#ea580c', fontWeight: 'bold' }}>
-              {isDbReady ? 'Connected & Operational (Web WASM / OPFS)' : 'Initializing...'}
-            </span>
-          </p>
-          <p>
-            <strong>Local Products Cached: </strong>
-            <span>{productCount} items</span>
-          </p>
-        </div>
+        <section className="bg-white p-6 rounded-lg shadow-xs border border-slate-200">
+          <h2 className="text-lg font-semibold text-slate-800 mb-2">⚡ Core Engine & Local-First Status</h2>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="p-3 bg-slate-50 rounded border border-slate-100">
+              <span className="text-slate-500 block">SQLite Database:</span>
+              <span className={`font-semibold ${isDbReady ? 'text-green-600' : 'text-orange-500'}`}>
+                {isDbReady ? 'Connected & Operational (Web WASM / OPFS)' : 'Initializing...'}
+              </span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded border border-slate-100">
+              <span className="text-slate-500 block">Cached Offline Products:</span>
+              <span className="font-semibold text-slate-800">{productCount} items</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-800">Registered Companies (Common Data Table)</h2>
+          <DataTable columns={sampleColumns} data={sampleData} />
+        </section>
 
         <CompanyForm />
-      </main>
+      </div>
     </div>
   );
 }

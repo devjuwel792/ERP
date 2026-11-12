@@ -4,6 +4,7 @@ using ERP.Infrastructure.Cache;
 using ERP.Infrastructure.Identity;
 using ERP.Infrastructure.Persistence;
 using ERP.Infrastructure.Persistence.Repositories;
+using ERP.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,6 +29,11 @@ public static class DependencyInjection
         services.AddSingleton<RedisCacheService>();
         services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisCacheService>());
         services.AddSingleton<IDistributedLockService>(sp => sp.GetRequiredService<RedisCacheService>());
+
+        // Current User & Audit Services
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<AuditService>();
 
         return services;
     }
