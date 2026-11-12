@@ -94,3 +94,110 @@ public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand,
         return Result<Guid>.Success(product.Id);
     }
 }
+
+public record GetProductByIdQuery(Guid TenantId, Guid Id) : IRequest<Result<ProductDto?>>;
+
+public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, Result<ProductDto?>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public GetProductByIdQueryHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<ProductDto?>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            SELECT ""Id"", ""Code"", ""SKU"", ""Name"", ""PurchasePrice"", ""SalePrice"", ""MinStock"", ""ReorderPoint"", ""IsActive""
+            FROM ""products""
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var product = await connection.QueryFirstOrDefaultAsync<ProductDto>(sql, new { request.TenantId, request.Id });
+        return Result<ProductDto?>.Success(product);
+    }
+}
+
+public record UpdateProductCommand(
+    Guid TenantId,
+    Guid Id,
+    string Name,
+    decimal PurchasePrice,
+    decimal SalePrice,
+    int MinStock,
+    int ReorderPoint,
+    bool IsActive,
+    Guid UpdatedBy
+) : IRequest<Result<bool>>;
+
+public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public UpdateProductCommandHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<bool>> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            UPDATE ""products""
+            SET ""Name"" = @Name,
+                ""PurchasePrice"" = @PurchasePrice,
+                ""SalePrice"" = @SalePrice,
+                ""MinStock"" = @MinStock,
+                ""ReorderPoint"" = @ReorderPoint,
+                ""IsActive"" = @IsActive,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP,
+                ""UpdatedBy"" = @UpdatedBy
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await connection.ExecuteAsync(sql, new
+        {
+            request.Name,
+            request.PurchasePrice,
+            request.SalePrice,
+            request.MinStock,
+            request.ReorderPoint,
+            request.IsActive,
+            request.UpdatedBy,
+            request.TenantId,
+            request.Id
+        });
+
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Product not found or not modified.");
+    }
+}
+
+public record DeleteProductCommand(Guid TenantId, Guid Id, Guid DeletedBy) : IRequest<Result<bool>>;
+
+public class DeleteProductCommandHandler : IRequestHandler<DeleteProductCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public DeleteProductCommandHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<bool>> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            UPDATE ""products""
+            SET ""IsDeleted"" = TRUE,
+                ""DeletedAt"" = CURRENT_TIMESTAMP,
+                ""DeletedBy"" = @DeletedBy
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await connection.ExecuteAsync(sql, new { request.TenantId, request.Id, request.DeletedBy });
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Product not found or already deleted.");
+    }
+}

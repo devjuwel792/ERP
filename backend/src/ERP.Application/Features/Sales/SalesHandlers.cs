@@ -105,3 +105,98 @@ public class CreateSalesOrderCommandHandler : IRequestHandler<CreateSalesOrderCo
         return Result<Guid>.Success(order.Id);
     }
 }
+
+public record GetSalesOrderByIdQuery(Guid TenantId, Guid Id) : IRequest<Result<SalesOrderDto?>>;
+
+public class GetSalesOrderByIdQueryHandler : IRequestHandler<GetSalesOrderByIdQuery, Result<SalesOrderDto?>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public GetSalesOrderByIdQueryHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<SalesOrderDto?>> Handle(GetSalesOrderByIdQuery request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            SELECT ""Id"", ""OrderNumber"", ""OrderDate"", ""SubTotal"", ""TaxAmount"", ""TotalAmount"", ""Status""
+            FROM ""salesorders""
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var order = await connection.QueryFirstOrDefaultAsync<SalesOrderDto>(sql, new { request.TenantId, request.Id });
+        return Result<SalesOrderDto?>.Success(order);
+    }
+}
+
+public record UpdateSalesOrderCommand(
+    Guid TenantId,
+    Guid Id,
+    string Status,
+    decimal TotalAmount,
+    Guid UpdatedBy
+) : IRequest<Result<bool>>;
+
+public class UpdateSalesOrderCommandHandler : IRequestHandler<UpdateSalesOrderCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public UpdateSalesOrderCommandHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<bool>> Handle(UpdateSalesOrderCommand request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            UPDATE ""salesorders""
+            SET ""Status"" = @Status,
+                ""TotalAmount"" = @TotalAmount,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP,
+                ""UpdatedBy"" = @UpdatedBy
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await connection.ExecuteAsync(sql, new
+        {
+            request.Status,
+            request.TotalAmount,
+            request.UpdatedBy,
+            request.TenantId,
+            request.Id
+        });
+
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Sales order not found or not modified.");
+    }
+}
+
+public record DeleteSalesOrderCommand(Guid TenantId, Guid Id, Guid DeletedBy) : IRequest<Result<bool>>;
+
+public class DeleteSalesOrderCommandHandler : IRequestHandler<DeleteSalesOrderCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public DeleteSalesOrderCommandHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<bool>> Handle(DeleteSalesOrderCommand request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            UPDATE ""salesorders""
+            SET ""IsDeleted"" = TRUE,
+                ""DeletedAt"" = CURRENT_TIMESTAMP,
+                ""DeletedBy"" = @DeletedBy
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await connection.ExecuteAsync(sql, new { request.TenantId, request.Id, request.DeletedBy });
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Sales order not found or already deleted.");
+    }
+}

@@ -40,9 +40,26 @@ public record ProcessPayrollCommand(
     int Year
 ) : IRequest<Result<Guid>>;
 
+public record GetEmployeeByIdQuery(Guid TenantId, Guid Id) : IRequest<Result<Employee?>>;
+
+public record UpdateEmployeeCommand(
+    Guid TenantId,
+    Guid Id,
+    string FirstName,
+    string LastName,
+    string? Phone,
+    decimal GrossSalary,
+    string Status
+) : IRequest<Result<bool>>;
+
+public record DeleteEmployeeCommand(Guid TenantId, Guid Id) : IRequest<Result<bool>>;
+
 public class HrmHandlers :
     IRequestHandler<GetEmployeesQuery, Result<IEnumerable<Employee>>>,
+    IRequestHandler<GetEmployeeByIdQuery, Result<Employee?>>,
     IRequestHandler<CreateEmployeeCommand, Result<Guid>>,
+    IRequestHandler<UpdateEmployeeCommand, Result<bool>>,
+    IRequestHandler<DeleteEmployeeCommand, Result<bool>>,
     IRequestHandler<RecordAttendanceCommand, Result<Guid>>,
     IRequestHandler<ProcessPayrollCommand, Result<Guid>>
 {
@@ -163,5 +180,60 @@ public class HrmHandlers :
         });
 
         return Result<Guid>.Success(payrollId);
+    }
+
+    public async Task<Result<Employee?>> Handle(GetEmployeeByIdQuery request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            SELECT * FROM ""employees""
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var emp = await conn.QueryFirstOrDefaultAsync<Employee>(sql, new { request.TenantId, request.Id });
+        return Result<Employee?>.Success(emp);
+    }
+
+    public async Task<Result<bool>> Handle(UpdateEmployeeCommand request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            UPDATE ""employees""
+            SET ""FirstName"" = @FirstName,
+                ""LastName"" = @LastName,
+                ""Phone"" = @Phone,
+                ""GrossSalary"" = @GrossSalary,
+                ""Status"" = @Status,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await conn.ExecuteAsync(sql, new
+        {
+            request.FirstName,
+            request.LastName,
+            request.Phone,
+            request.GrossSalary,
+            request.Status,
+            request.TenantId,
+            request.Id
+        });
+
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Employee not found or not modified.");
+    }
+
+    public async Task<Result<bool>> Handle(DeleteEmployeeCommand request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            UPDATE ""employees""
+            SET ""IsDeleted"" = TRUE,
+                ""DeletedAt"" = CURRENT_TIMESTAMP
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await conn.ExecuteAsync(sql, new { request.TenantId, request.Id });
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Employee not found or already deleted.");
     }
 }

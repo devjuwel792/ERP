@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
-import { useGetEmployeesQuery, useCreateEmployeeMutation } from './hrmApi';
+import {
+  useGetEmployeesQuery,
+  useCreateEmployeeMutation,
+  useDeleteEmployeeMutation,
+} from './hrmApi';
 
 export interface EmployeeRecord {
   id: string;
@@ -87,6 +91,7 @@ export function HrmView() {
     companyId: '00000000-0000-0000-0000-000000000001',
   });
   const [createEmployeeApi, { isLoading: isCreating }] = useCreateEmployeeMutation();
+  const [deleteEmployeeApi] = useDeleteEmployeeMutation();
 
   const displayEmployees = apiEmployees && apiEmployees.length > 0
     ? [...apiEmployees, ...employees.filter(e => !apiEmployees.some(ae => ae.id === e.id || ae.code === e.code))]
@@ -168,8 +173,16 @@ export function HrmView() {
     );
   };
 
-  const handleDeleteEmployee = (id: string) => {
+  const handleDeleteEmployee = async (id: string) => {
     if (window.confirm('Delete this employee from registry?')) {
+      try {
+        await deleteEmployeeApi({
+          id,
+          tenantId: '00000000-0000-0000-0000-000000000001',
+        });
+      } catch {
+        // Fallback
+      }
       setEmployees((prev) => prev.filter((e) => e.id !== id));
       showToast('Employee profile archived.');
     }

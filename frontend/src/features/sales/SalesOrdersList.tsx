@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/data-table/DataTable';
-import { useGetSalesOrdersQuery, useCreateSalesOrderMutation } from './salesApi';
+import {
+  useGetSalesOrdersQuery,
+  useCreateSalesOrderMutation,
+  useUpdateSalesOrderMutation,
+  useDeleteSalesOrderMutation,
+} from './salesApi';
 
 export interface SalesOrderItem {
   id: string;
@@ -76,6 +81,8 @@ const initialSalesOrders: SalesOrderItem[] = [
 export function SalesOrdersList() {
   const { data: apiOrders } = useGetSalesOrdersQuery({});
   const [createOrderMutation] = useCreateSalesOrderMutation();
+  const [updateOrderMutation] = useUpdateSalesOrderMutation();
+  const [deleteOrderMutation] = useDeleteSalesOrderMutation();
   const [orders, setOrders] = useState<SalesOrderItem[]>(initialSalesOrders);
 
   useEffect(() => {
@@ -143,14 +150,37 @@ export function SalesOrdersList() {
     }
   };
 
-  const handleUpdateStatus = (id: string, newStatus: SalesOrderItem['status']) => {
+  const handleUpdateStatus = async (id: string, newStatus: SalesOrderItem['status']) => {
+    const target = orders.find((o) => o.id === id);
+    if (target) {
+      try {
+        await updateOrderMutation({
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          id,
+          status: newStatus,
+          totalAmount: target.totalAmount,
+          updatedBy: '00000000-0000-0000-0000-000000000001',
+        });
+      } catch {
+        // Fallback
+      }
+    }
     setOrders((prev) =>
       prev.map((order) => (order.id === id ? { ...order, status: newStatus } : order))
     );
   };
 
-  const handleDeleteOrder = (id: string) => {
+  const handleDeleteOrder = async (id: string) => {
     if (window.confirm('Are you sure you want to delete this sales order?')) {
+      try {
+        await deleteOrderMutation({
+          id,
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          deletedBy: '00000000-0000-0000-0000-000000000001',
+        });
+      } catch {
+        // Fallback
+      }
       setOrders((prev) => prev.filter((order) => order.id !== id));
     }
   };

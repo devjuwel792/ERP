@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/data-table/DataTable';
-import { useGetProductsQuery, useCreateProductMutation } from './productsApi';
+import {
+  useGetProductsQuery,
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
+} from './productsApi';
 
 export interface ProductItem {
   id: string;
@@ -90,6 +95,8 @@ export function ProductsList() {
     companyId: '00000000-0000-0000-0000-000000000001',
   });
   const [createProductApi, { isLoading: isCreating }] = useCreateProductMutation();
+  const [updateProductApi] = useUpdateProductMutation();
+  const [deleteProductApi] = useDeleteProductMutation();
 
   // Combine live API products with initial fallback demo records
   const displayProducts = apiProducts && apiProducts.length > 0
@@ -154,7 +161,26 @@ export function ProductsList() {
     setNewSku(`SKU-${Math.floor(1000 + Math.random() * 9000)}`);
   };
 
-  const handleToggleStatus = (id: string) => {
+  const handleToggleStatus = async (id: string) => {
+    const target = displayProducts.find((p) => p.id === id);
+    if (target) {
+      const nextActive = target.status !== 'Active';
+      try {
+        await updateProductApi({
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          id,
+          name: target.name,
+          purchasePrice: target.purchasePrice,
+          salePrice: target.salePrice,
+          minStock: target.minStock,
+          reorderPoint: target.minStock,
+          isActive: nextActive,
+          updatedBy: '00000000-0000-0000-0000-000000000001',
+        });
+      } catch {
+        // Fallback
+      }
+    }
     setProducts((prev) =>
       prev.map((p) =>
         p.id === id ? { ...p, status: p.status === 'Active' ? 'Discontinued' : 'Active' } : p
@@ -162,8 +188,17 @@ export function ProductsList() {
     );
   };
 
-  const handleDeleteProduct = (id: string) => {
+  const handleDeleteProduct = async (id: string) => {
     if (window.confirm('Delete this product SKU from the universal master catalog?')) {
+      try {
+        await deleteProductApi({
+          id,
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          deletedBy: '00000000-0000-0000-0000-000000000001',
+        });
+      } catch {
+        // Fallback
+      }
       setProducts((prev) => prev.filter((p) => p.id !== id));
     }
   };

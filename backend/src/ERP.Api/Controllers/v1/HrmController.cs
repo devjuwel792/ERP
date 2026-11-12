@@ -27,6 +27,19 @@ public class HrmController : ControllerBase
         return Ok(ApiResponse<IEnumerable<Employee>>.Ok(result.Value));
     }
 
+    [HttpGet("employees/{id:guid}")]
+    public async Task<IActionResult> GetEmployeeById(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetEmployeeByIdQuery(targetTenantId, id), cancellationToken);
+        if (result.Value == null)
+        {
+            return NotFound(ApiResponse<Employee?>.Fail("Employee not found."));
+        }
+
+        return Ok(ApiResponse<Employee>.Ok(result.Value));
+    }
+
     [HttpPost("employees")]
     [Authorize(Roles = "Admin,SuperAdmin,HRManager")]
     public async Task<IActionResult> CreateEmployee([FromBody] CreateEmployeeCommand command, CancellationToken cancellationToken)
@@ -38,6 +51,38 @@ public class HrmController : ControllerBase
         }
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Employee profile registered successfully."));
+    }
+
+    [HttpPut("employees/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,HRManager")]
+    public async Task<IActionResult> UpdateEmployee(Guid id, [FromBody] UpdateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.Id)
+        {
+            return BadRequest(ApiResponse<bool>.Fail("Route ID does not match command ID."));
+        }
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Employee profile updated successfully."));
+    }
+
+    [HttpDelete("employees/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,HRManager")]
+    public async Task<IActionResult> DeleteEmployee(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new DeleteEmployeeCommand(targetTenantId, id), cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Employee profile deleted successfully."));
     }
 
     [HttpPost("attendance")]

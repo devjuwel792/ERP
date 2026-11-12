@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
-import { useGetPurchaseOrdersQuery, useCreatePurchaseOrderMutation } from './purchasingApi';
+import {
+  useGetPurchaseOrdersQuery,
+  useCreatePurchaseOrderMutation,
+  useDeletePurchaseOrderMutation,
+} from './purchasingApi';
 
 export interface PurchaseOrderViewItem {
   id: string;
@@ -85,6 +89,7 @@ export function PurchasingView() {
     companyId: '00000000-0000-0000-0000-000000000001',
   });
   const [createPurchaseOrderApi, { isLoading: isCreating }] = useCreatePurchaseOrderMutation();
+  const [deletePurchaseOrderApi] = useDeletePurchaseOrderMutation();
 
   const displayOrders = apiOrders && apiOrders.length > 0
     ? [...apiOrders, ...purchaseOrders.filter(po => !apiOrders.some(ao => ao.id === po.id || ao.poNumber === po.poNumber))]
@@ -240,6 +245,23 @@ export function PurchasingView() {
       );
     }
     showNotification(`GRN Receipt created for ${selectedPo?.poNumber}. Inventory updated.`);
+  };
+
+  const handleDeletePo = async (id: string) => {
+    if (window.confirm('Cancel and void this purchase order?')) {
+      try {
+        await deletePurchaseOrderApi({
+          id,
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          deletedBy: '00000000-0000-0000-0000-000000000001',
+        });
+      } catch {
+        // Fallback
+      }
+      setPurchaseOrders((prev) => prev.filter((po) => po.id !== id));
+      if (selectedPo?.id === id) setSelectedPo(null);
+      showNotification('Purchase order cancelled successfully.');
+    }
   };
 
   return (
@@ -506,6 +528,13 @@ export function PurchasingView() {
                   ⚠️ Flag Issue
                 </button>
               </div>
+
+              <button
+                onClick={() => handleDeletePo(selectedPo.id)}
+                className="w-full py-2 bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <span>🗑️</span> Cancel / Void PO
+              </button>
             </div>
           )}
         </div>

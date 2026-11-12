@@ -88,3 +88,98 @@ public class CreatePurchaseOrderCommandHandler : IRequestHandler<CreatePurchaseO
         return Result<Guid>.Success(order.Id);
     }
 }
+
+public record GetPurchaseOrderByIdQuery(Guid TenantId, Guid Id) : IRequest<Result<PurchaseOrderDto?>>;
+
+public class GetPurchaseOrderByIdQueryHandler : IRequestHandler<GetPurchaseOrderByIdQuery, Result<PurchaseOrderDto?>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public GetPurchaseOrderByIdQueryHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<PurchaseOrderDto?>> Handle(GetPurchaseOrderByIdQuery request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            SELECT ""Id"", ""PoNumber"", ""OrderDate"", ""SubTotal"", ""TaxAmount"", ""TotalAmount"", ""Status""
+            FROM ""purchaseorders""
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var po = await connection.QueryFirstOrDefaultAsync<PurchaseOrderDto>(sql, new { request.TenantId, request.Id });
+        return Result<PurchaseOrderDto?>.Success(po);
+    }
+}
+
+public record UpdatePurchaseOrderCommand(
+    Guid TenantId,
+    Guid Id,
+    string Status,
+    decimal TotalAmount,
+    Guid UpdatedBy
+) : IRequest<Result<bool>>;
+
+public class UpdatePurchaseOrderCommandHandler : IRequestHandler<UpdatePurchaseOrderCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public UpdatePurchaseOrderCommandHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<bool>> Handle(UpdatePurchaseOrderCommand request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            UPDATE ""purchaseorders""
+            SET ""Status"" = @Status,
+                ""TotalAmount"" = @TotalAmount,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP,
+                ""UpdatedBy"" = @UpdatedBy
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await connection.ExecuteAsync(sql, new
+        {
+            request.Status,
+            request.TotalAmount,
+            request.UpdatedBy,
+            request.TenantId,
+            request.Id
+        });
+
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Purchase order not found or not modified.");
+    }
+}
+
+public record DeletePurchaseOrderCommand(Guid TenantId, Guid Id, Guid DeletedBy) : IRequest<Result<bool>>;
+
+public class DeletePurchaseOrderCommandHandler : IRequestHandler<DeletePurchaseOrderCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _connectionFactory;
+
+    public DeletePurchaseOrderCommandHandler(IDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public async Task<Result<bool>> Handle(DeletePurchaseOrderCommand request, CancellationToken cancellationToken)
+    {
+        using var connection = _connectionFactory.CreateConnection();
+        var sql = @"
+            UPDATE ""purchaseorders""
+            SET ""IsDeleted"" = TRUE,
+                ""DeletedAt"" = CURRENT_TIMESTAMP,
+                ""DeletedBy"" = @DeletedBy
+            WHERE ""TenantId"" = @TenantId AND ""Id"" = @Id AND ""IsDeleted"" = FALSE;";
+
+        var affected = await connection.ExecuteAsync(sql, new { request.TenantId, request.Id, request.DeletedBy });
+        return affected > 0
+            ? Result<bool>.Success(true)
+            : Result<bool>.Failure("Purchase order not found or already deleted.");
+    }
+}

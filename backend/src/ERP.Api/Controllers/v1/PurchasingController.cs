@@ -28,6 +28,19 @@ public class PurchasingController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<PurchaseOrderDto>>.Ok(result.Value));
     }
 
+    [HttpGet("orders/{id:guid}")]
+    public async Task<IActionResult> GetOrderById(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetPurchaseOrderByIdQuery(targetTenantId, id), cancellationToken);
+        if (result.Value == null)
+        {
+            return NotFound(ApiResponse<PurchaseOrderDto?>.Fail("Purchase order not found."));
+        }
+
+        return Ok(ApiResponse<PurchaseOrderDto>.Ok(result.Value));
+    }
+
     [HttpPost("orders")]
     [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
     public async Task<IActionResult> CreateOrder([FromBody] CreatePurchaseOrderCommand command, CancellationToken cancellationToken)
@@ -39,6 +52,40 @@ public class PurchasingController : ControllerBase
         }
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Purchase order created successfully."));
+    }
+
+    [HttpPut("orders/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] UpdatePurchaseOrderCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.Id)
+        {
+            return BadRequest(ApiResponse<bool>.Fail("Route ID does not match command ID."));
+        }
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Purchase order updated successfully."));
+    }
+
+    [HttpDelete("orders/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> DeleteOrder(Guid id, [FromQuery] Guid? tenantId, [FromQuery] Guid? deletedBy, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetDeletedBy = deletedBy ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+        var result = await _sender.Send(new DeletePurchaseOrderCommand(targetTenantId, id, targetDeletedBy), cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Purchase order deleted successfully."));
     }
 
     [HttpGet("orders/{id}/three-way-match")]

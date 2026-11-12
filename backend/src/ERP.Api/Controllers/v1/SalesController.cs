@@ -28,6 +28,19 @@ public class SalesController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<SalesOrderDto>>.Ok(result.Value));
     }
 
+    [HttpGet("orders/{id:guid}")]
+    public async Task<IActionResult> GetOrderById(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetSalesOrderByIdQuery(targetTenantId, id), cancellationToken);
+        if (result.Value == null)
+        {
+            return NotFound(ApiResponse<SalesOrderDto?>.Fail("Sales order not found."));
+        }
+
+        return Ok(ApiResponse<SalesOrderDto>.Ok(result.Value));
+    }
+
     [HttpPost("orders")]
     [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
     public async Task<IActionResult> CreateOrder([FromBody] CreateSalesOrderCommand command, CancellationToken cancellationToken)
@@ -39,6 +52,40 @@ public class SalesController : ControllerBase
         }
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Sales order created successfully."));
+    }
+
+    [HttpPut("orders/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] UpdateSalesOrderCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.Id)
+        {
+            return BadRequest(ApiResponse<bool>.Fail("Route ID does not match command ID."));
+        }
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Sales order updated successfully."));
+    }
+
+    [HttpDelete("orders/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeleteOrder(Guid id, [FromQuery] Guid? tenantId, [FromQuery] Guid? deletedBy, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetDeletedBy = deletedBy ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+        var result = await _sender.Send(new DeleteSalesOrderCommand(targetTenantId, id, targetDeletedBy), cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Sales order cancelled and deleted successfully."));
     }
 }
 

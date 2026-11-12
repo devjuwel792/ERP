@@ -10,6 +10,14 @@ export interface CreatePurchaseOrderRequest {
   totalAmount: number;
 }
 
+export interface UpdatePurchaseOrderRequest {
+  tenantId: string;
+  id: string;
+  status: string;
+  totalAmount: number;
+  updatedBy: string;
+}
+
 export const purchasingApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getPurchaseOrders: builder.query<PurchaseOrderViewItem[], { tenantId?: string; companyId?: string }>({
@@ -20,6 +28,14 @@ export const purchasingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['PurchaseOrder'],
     }),
+    getPurchaseOrderById: builder.query<PurchaseOrderViewItem, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/orders/${id}`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['PurchaseOrder'],
+    }),
     createPurchaseOrder: builder.mutation<{ success: boolean; data: string; message: string }, CreatePurchaseOrderRequest>({
       query: (body) => ({
         url: '/purchasing/orders',
@@ -28,8 +44,30 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrder'],
     }),
+    updatePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, UpdatePurchaseOrderRequest>({
+      query: ({ id, ...body }) => ({
+        url: `/purchasing/orders/${id}`,
+        method: 'PUT',
+        body: { id, ...body },
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    deletePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string; deletedBy?: string }>({
+      query: ({ id, tenantId, deletedBy }) => ({
+        url: `/purchasing/orders/${id}`,
+        method: 'DELETE',
+        params: { tenantId, deletedBy },
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
   }),
 });
 
-export const { useGetPurchaseOrdersQuery, useCreatePurchaseOrderMutation } = purchasingApi;
+export const {
+  useGetPurchaseOrdersQuery,
+  useGetPurchaseOrderByIdQuery,
+  useCreatePurchaseOrderMutation,
+  useUpdatePurchaseOrderMutation,
+  useDeletePurchaseOrderMutation,
+} = purchasingApi;
 
