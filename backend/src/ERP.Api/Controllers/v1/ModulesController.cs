@@ -55,3 +55,4 @@ public class ModulesController : ControllerBase
 }
 
 public record ToggleModuleRequest(Guid? TenantId, bool Enable);
+

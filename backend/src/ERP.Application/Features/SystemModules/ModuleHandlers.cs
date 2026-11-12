@@ -129,3 +129,4 @@ public class UploadAddonPackageCommandHandler : IRequestHandler<UploadAddonPacka
         return Result<Guid>.Success(addon.Id);
     }
 }
+

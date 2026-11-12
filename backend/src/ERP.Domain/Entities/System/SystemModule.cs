@@ -17,3 +17,4 @@ public class SystemModule : BaseEntity
     public string? Description { get; set; }
     public DateTime InstalledAt { get; set; } = DateTime.UtcNow;
 }
+
