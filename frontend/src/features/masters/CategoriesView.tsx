@@ -51,3 +51,4 @@ export function CategoriesView() {
     </div>
   );
 }
+

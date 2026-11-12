@@ -60,3 +60,4 @@ export function JournalVoucherListView() {
     </div>
   );
 }
+
