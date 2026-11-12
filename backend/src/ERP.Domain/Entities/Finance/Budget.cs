@@ -27,3 +27,4 @@ public class BudgetLine : BaseEntity
     public decimal VarianceAmount { get; set; }
     public string? Notes { get; set; }
 }
+
