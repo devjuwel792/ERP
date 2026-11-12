@@ -118,3 +118,4 @@ export function FixedAssetsView() {
     </div>
   );
 }
+

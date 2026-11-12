@@ -35,3 +35,4 @@ public class PosShift : BaseEntity
     public decimal CashDifference { get; set; }
     public string Status { get; set; } = "Open"; // "Open", "Closed"
 }
+
