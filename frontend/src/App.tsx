@@ -4,30 +4,16 @@ import { initPowerSync, powerSyncDb } from './powersync/PowerSyncClient';
 import { CompanyForm } from './features/organization/CompanyForm';
 import { SearchPalette } from './components/common/SearchPalette';
 import { LanguageToggle } from './components/common/LanguageToggle';
-import { DataTable } from './components/data-table/DataTable';
-import { type ColumnDef } from '@tanstack/react-table';
+import { ExecutiveDashboard } from './features/dashboard/ExecutiveDashboard';
+import { ProductsList } from './features/masters/ProductsList';
+import { SalesOrdersList } from './features/sales/SalesOrdersList';
+import { PosTerminalView } from './features/pos/PosTerminalView';
 
-interface DemoCompany {
-  code: string;
-  name: string;
-  currency: string;
-  status: string;
-}
-
-const sampleColumns: ColumnDef<DemoCompany>[] = [
-  { accessorKey: 'code', header: 'Code' },
-  { accessorKey: 'name', header: 'Company Name' },
-  { accessorKey: 'currency', header: 'Currency' },
-  { accessorKey: 'status', header: 'Status' }
-];
-
-const sampleData: DemoCompany[] = [
-  { code: 'HQ-01', name: 'Dhaka Headquarter Ltd', currency: 'BDT', status: 'Active' },
-  { code: 'CTG-02', name: 'Chittagong Distribution Hub', currency: 'BDT', status: 'Active' }
-];
+type TabType = 'dashboard' | 'organization' | 'products' | 'sales' | 'pos';
 
 export function App() {
   const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isDbReady, setIsDbReady] = useState(false);
   const [productCount, setProductCount] = useState<number>(0);
 
@@ -39,54 +25,125 @@ export function App() {
         const res = await powerSyncDb.getOptional<{ count: number }>('SELECT count(*) as count FROM products');
         setProductCount(res?.count ?? 0);
       } catch {
-        // Ready
+        // Operational
       }
     }
     setupDb();
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 p-8 font-sans">
+    <div className="min-h-screen bg-slate-50 text-slate-800 p-6 font-sans">
       <SearchPalette />
       
-      <div className="max-w-5xl mx-auto space-y-6">
-        <header className="border-b border-slate-200 pb-4 flex justify-between items-center">
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Navigation & Header */}
+        <header className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{t('appName')}</h1>
-            <p className="text-sm text-slate-500">
-              Clean Architecture + Dapper + PostgreSQL + Redis + PowerSync Local SQLite + RTK Query
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-blue-600"></span>
+              <h1 className="text-xl font-bold text-slate-900">{t('appName')}</h1>
+              <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
+                v1.0.0
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Clean Architecture + Dapper + PostgreSQL 17 + Redis + PowerSync Local SQLite + RTK Query
             </p>
           </div>
+
           <div className="flex items-center gap-3">
             <LanguageToggle />
-            <div className="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full border border-slate-200">
-              Press <kbd className="font-semibold text-slate-800">Ctrl + K</kbd>
+            <div className="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full border border-slate-200 flex items-center gap-1.5">
+              <span>Command Palette:</span>
+              <kbd className="font-semibold text-slate-800 bg-white px-1.5 py-0.5 rounded border border-slate-200 shadow-2xs">Ctrl + K</kbd>
             </div>
           </div>
         </header>
 
-        <section className="bg-white p-6 rounded-lg shadow-xs border border-slate-200">
-          <h2 className="text-lg font-semibold text-slate-800 mb-2">⚡ {t('engineStatus')}</h2>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="p-3 bg-slate-50 rounded border border-slate-100">
-              <span className="text-slate-500 block">{t('sqliteStatus')}</span>
-              <span className={`font-semibold ${isDbReady ? 'text-green-600' : 'text-orange-500'}`}>
-                {isDbReady ? 'Connected & Operational (Web WASM / OPFS)' : 'Initializing...'}
-              </span>
-            </div>
-            <div className="p-3 bg-slate-50 rounded border border-slate-100">
-              <span className="text-slate-500 block">{t('cachedProducts')}</span>
-              <span className="font-semibold text-slate-800">{productCount} items</span>
-            </div>
+        {/* Engine Status Banner */}
+        <div className="bg-white px-4 py-2.5 rounded-lg border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between text-xs text-slate-600 gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-800">{t('sqliteStatus')}</span>
+            <span className={`font-semibold inline-flex items-center gap-1 ${isDbReady ? 'text-emerald-600' : 'text-amber-500'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isDbReady ? 'bg-emerald-500' : 'bg-amber-400'}`}></span>
+              {isDbReady ? 'Operational (Web WASM / OPFS)' : 'Initializing...'}
+            </span>
           </div>
-        </section>
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-800">{t('cachedProducts')}</span>
+            <span className="font-semibold text-slate-800">{productCount} items cached</span>
+          </div>
+          <div className="text-slate-400">
+            PostgreSQL 17 + Redis 7 + Dapper ORM
+          </div>
+        </div>
 
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold text-slate-800">{t('registeredCompanies')}</h2>
-          <DataTable columns={sampleColumns} data={sampleData} />
-        </section>
+        {/* Module Navigation Tabs (Sections 1 to 14) */}
+        <nav className="flex space-x-1 border-b border-slate-200 bg-white p-1 rounded-lg shadow-2xs">
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'dashboard'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            📊 {t('navDashboard')}
+          </button>
+          <button
+            onClick={() => setActiveTab('products')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'products'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            📦 {t('navMasterData')}
+          </button>
+          <button
+            onClick={() => setActiveTab('sales')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'sales'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            📈 {t('navSales')}
+          </button>
+          <button
+            onClick={() => setActiveTab('pos')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'pos'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🛒 {t('navPos')}
+          </button>
+          <button
+            onClick={() => setActiveTab('organization')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'organization'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🏢 {t('navOrganization')}
+          </button>
+        </nav>
 
-        <CompanyForm />
+        {/* Active Module Content */}
+        <main>
+          {activeTab === 'dashboard' && <ExecutiveDashboard />}
+          {activeTab === 'products' && <ProductsList />}
+          {activeTab === 'sales' && <SalesOrdersList />}
+          {activeTab === 'pos' && <PosTerminalView />}
+          {activeTab === 'organization' && (
+            <div className="space-y-6">
+              <CompanyForm />
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );

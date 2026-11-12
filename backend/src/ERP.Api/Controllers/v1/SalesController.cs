@@ -1,0 +1,43 @@
+using ERP.Application.Features.Sales;
+using ERP.Shared.Models;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ERP.Api.Controllers.v1;
+
+[ApiController]
+[Authorize]
+[Route("api/v1/[controller]")]
+public class SalesController : ControllerBase
+{
+    private readonly ISender _sender;
+
+    public SalesController(ISender sender)
+    {
+        _sender = sender;
+    }
+
+    [HttpGet("orders")]
+    public async Task<IActionResult> GetOrders([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = companyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+        var result = await _sender.Send(new GetSalesOrdersQuery(targetTenantId, targetCompanyId), cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<SalesOrderDto>>.Ok(result.Value));
+    }
+
+    [HttpPost("orders")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> CreateOrder([FromBody] CreateSalesOrderCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<Guid>.Ok(result.Value, "Sales order created successfully."));
+    }
+}

@@ -35,20 +35,40 @@ export function SearchPalette() {
         </div>
         <div className="max-h-60 overflow-y-auto p-2 text-sm text-slate-600">
           <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span>Go to Dashboard</span>
-            <span className="text-xs text-slate-400">Navigation</span>
+            <span className="font-medium text-slate-800">📊 Executive Dashboard</span>
+            <span className="text-xs text-slate-400">Section 1</span>
           </div>
           <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span>Create Sales Invoice</span>
-            <span className="text-xs text-slate-400">Sales</span>
+            <span className="font-medium text-slate-800">🏢 Organization & Branches</span>
+            <span className="text-xs text-slate-400">Section 2</span>
           </div>
           <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span>Chart of Accounts</span>
-            <span className="text-xs text-slate-400">Finance</span>
+            <span className="font-medium text-slate-800">📦 Master Product Catalog</span>
+            <span className="text-xs text-slate-400">Section 4</span>
           </div>
           <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span>Add New Company</span>
-            <span className="text-xs text-slate-400">Organization</span>
+            <span className="font-medium text-slate-800">📒 Chart of Accounts & General Ledger</span>
+            <span className="text-xs text-slate-400">Section 5</span>
+          </div>
+          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
+            <span className="font-medium text-slate-800">🛒 Retail Point of Sale (POS)</span>
+            <span className="text-xs text-slate-400">Section 13</span>
+          </div>
+          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
+            <span className="font-medium text-slate-800">📈 Sales Orders & Distribution</span>
+            <span className="text-xs text-slate-400">Section 10</span>
+          </div>
+          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
+            <span className="font-medium text-slate-800">🚚 Procurement & Purchase Orders</span>
+            <span className="text-xs text-slate-400">Section 7</span>
+          </div>
+          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
+            <span className="font-medium text-slate-800">🏭 Inventory & Warehouse Locations</span>
+            <span className="text-xs text-slate-400">Section 8 & 9</span>
+          </div>
+          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
+            <span className="font-medium text-slate-800">🎯 CRM Leads & Pipelines</span>
+            <span className="text-xs text-slate-400">Section 11</span>
           </div>
         </div>
         <div className="p-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-400 text-right">

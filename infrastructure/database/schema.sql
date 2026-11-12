@@ -164,6 +164,261 @@ CREATE TABLE IF NOT EXISTS "sequencenumbers" (
 );
 
 -- ==============================================================================
+-- SECTIONS 4 - 14: ENTERPRISE MODULE SCHEMAS
+-- ==============================================================================
+
+-- 10. Master Data: Product Categories
+CREATE TABLE IF NOT EXISTS "productcategories" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Code" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(200) NOT NULL,
+    "ParentId" UUID,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+
+-- 11. Master Data: Units of Measure
+CREATE TABLE IF NOT EXISTS "unitsofmeasure" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Code" VARCHAR(20) NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Symbol" VARCHAR(10) NOT NULL,
+    "BaseConversionRate" NUMERIC(18, 4) NOT NULL DEFAULT 1.0000,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+-- 12. Master Data: Products & Services
+CREATE TABLE IF NOT EXISTS "products" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Code" VARCHAR(50) NOT NULL,
+    "SKU" VARCHAR(100) NOT NULL,
+    "Barcode" VARCHAR(100),
+    "Name" VARCHAR(255) NOT NULL,
+    "Description" TEXT,
+    "CategoryId" UUID REFERENCES "productcategories"("Id"),
+    "UomId" UUID REFERENCES "unitsofmeasure"("Id"),
+    "PurchasePrice" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "SalePrice" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "StandardCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "MinStock" INT NOT NULL DEFAULT 0,
+    "MaxStock" INT NOT NULL DEFAULT 1000,
+    "ReorderPoint" INT NOT NULL DEFAULT 10,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_products_tenant_sku" ON "products" ("TenantId", "SKU") WHERE ("IsDeleted" = FALSE);
+
+-- 13. Master Data: Business Partners (Customers & Suppliers)
+CREATE TABLE IF NOT EXISTS "businesspartners" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Code" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(255) NOT NULL,
+    "Type" INT NOT NULL DEFAULT 1, -- 1: Customer, 2: Supplier, 3: Both
+    "Email" VARCHAR(256),
+    "Phone" VARCHAR(50),
+    "Address" TEXT,
+    "TaxNumber" VARCHAR(100),
+    "CreditLimit" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "CreditDays" INT NOT NULL DEFAULT 30,
+    "Balance" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+
+-- 14. Inventory & WMS: Warehouses & Bins
+CREATE TABLE IF NOT EXISTS "warehouses" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "Code" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(200) NOT NULL,
+    "Address" TEXT,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "warehousebins" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "WarehouseId" UUID NOT NULL REFERENCES "warehouses"("Id") ON DELETE CASCADE,
+    "BinCode" VARCHAR(50) NOT NULL,
+    "Zone" VARCHAR(50),
+    "Aisle" VARCHAR(20),
+    "Rack" VARCHAR(20),
+    "Shelf" VARCHAR(20),
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS "stockitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "WarehouseId" UUID NOT NULL REFERENCES "warehouses"("Id"),
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "QuantityOnHand" INT NOT NULL DEFAULT 0,
+    "ReservedQuantity" INT NOT NULL DEFAULT 0,
+    "AverageCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "UpdatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 15. Sales Management: Orders & Lines
+CREATE TABLE IF NOT EXISTS "salesorders" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "CustomerId" UUID NOT NULL REFERENCES "businesspartners"("Id"),
+    "OrderNumber" VARCHAR(50) NOT NULL,
+    "OrderDate" DATE NOT NULL,
+    "DeliveryDate" DATE,
+    "SubTotal" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TaxAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "DiscountAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Confirmed', -- Draft, Confirmed, Shipped, Delivered, Cancelled
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS "salesorderlines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "SalesOrderId" UUID NOT NULL REFERENCES "salesorders"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "Quantity" INT NOT NULL DEFAULT 1,
+    "UnitPrice" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "DiscountPercent" NUMERIC(5, 2) NOT NULL DEFAULT 0.00,
+    "TaxAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalLineAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00
+);
+
+-- 16. Procurement: Purchase Orders & Lines
+CREATE TABLE IF NOT EXISTS "purchaseorders" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "SupplierId" UUID NOT NULL REFERENCES "businesspartners"("Id"),
+    "PoNumber" VARCHAR(50) NOT NULL,
+    "OrderDate" DATE NOT NULL,
+    "ExpectedDeliveryDate" DATE,
+    "SubTotal" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TaxAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Approved', -- Draft, Approved, Received, Closed, Cancelled
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS "purchaseorderlines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "PurchaseOrderId" UUID NOT NULL REFERENCES "purchaseorders"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "Quantity" INT NOT NULL DEFAULT 1,
+    "UnitPrice" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalLineAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ReceivedQuantity" INT NOT NULL DEFAULT 0
+);
+
+-- 17. CRM & Leads
+CREATE TABLE IF NOT EXISTS "crmleads" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID,
+    "Name" VARCHAR(200) NOT NULL,
+    "CompanyName" VARCHAR(200),
+    "Email" VARCHAR(256),
+    "Phone" VARCHAR(50),
+    "Source" VARCHAR(50) DEFAULT 'Direct',
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'New', -- New, Contacted, Qualified, Won, Lost
+    "EstimatedValue" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+-- 18. Retail POS: Terminals, Shifts, and Sales
+CREATE TABLE IF NOT EXISTS "posterminals" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "TerminalCode" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS "possales" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "TerminalId" UUID NOT NULL REFERENCES "posterminals"("Id"),
+    "ReceiptNumber" VARCHAR(50) NOT NULL,
+    "SaleDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "SubTotal" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TaxAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "DiscountAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "PaidAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ChangeAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "PaymentMethod" VARCHAR(50) NOT NULL DEFAULT 'Cash'
+);
+
+-- 19. E-Commerce Orders
+CREATE TABLE IF NOT EXISTS "ecommerceorders" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "OrderNumber" VARCHAR(50) NOT NULL,
+    "Platform" VARCHAR(50) NOT NULL DEFAULT 'WebStore',
+    "CustomerName" VARCHAR(200) NOT NULL,
+    "CustomerEmail" VARCHAR(256),
+    "CustomerPhone" VARCHAR(50),
+    "ShippingAddress" TEXT,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "PaymentStatus" VARCHAR(50) NOT NULL DEFAULT 'Paid',
+    "FulfillmentStatus" VARCHAR(50) NOT NULL DEFAULT 'Unfulfilled',
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ==============================================================================
 -- DEMO SEED DATA
 -- ==============================================================================
 
@@ -180,7 +435,6 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- Seed Demo SuperAdmin User (Password: Admin@123456)
--- Hash generated via BCrypt
 INSERT INTO "users" ("Id", "TenantId", "CompanyId", "BranchId", "Email", "PasswordHash", "FirstName", "LastName", "Role", "CreatedBy")
 VALUES 
 ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@erp.com', '$2a$11$w8N8h7N00u8b6O34346h3eezL9eO3h5G56p0aR2h6eU8gP4/7zM4S', 'Super', 'Admin', 'Admin', '00000000-0000-0000-0000-000000000000')
@@ -195,4 +449,50 @@ VALUES
 ('44444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '4010', 'Sales Revenue', 4, FALSE, 3000000.00, '33333333-3333-3333-3333-333333333333'),
 ('44444444-4444-4444-4444-444444444445', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '5010', 'Office Rent Expense', 5, FALSE, 150000.00, '33333333-3333-3333-3333-333333333333')
 ON CONFLICT DO NOTHING;
+
+-- Seed Product Categories & UOM
+INSERT INTO "productcategories" ("Id", "TenantId", "CompanyId", "Code", "Name", "CreatedBy")
+VALUES
+('55555555-5555-5555-5555-555555555551', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'CAT-IT', 'IT Hardware & Equipment', '33333333-3333-3333-3333-333333333333'),
+('55555555-5555-5555-5555-555555555552', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'CAT-OF', 'Office Furniture & Supplies', '33333333-3333-3333-3333-333333333333')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "unitsofmeasure" ("Id", "TenantId", "Code", "Name", "Symbol", "CreatedBy")
+VALUES
+('66666666-6666-6666-6666-666666666661', '00000000-0000-0000-0000-000000000001', 'PCS', 'Pieces', 'pcs', '33333333-3333-3333-3333-333333333333'),
+('66666666-6666-6666-6666-666666666662', '00000000-0000-0000-0000-000000000001', 'BOX', 'Carton Box', 'box', '33333333-3333-3333-3333-333333333333')
+ON CONFLICT DO NOTHING;
+
+-- Seed Master Products
+INSERT INTO "products" ("Id", "TenantId", "CompanyId", "Code", "SKU", "Barcode", "Name", "CategoryId", "UomId", "PurchasePrice", "SalePrice", "MinStock", "ReorderPoint", "CreatedBy")
+VALUES
+('77777777-7777-7777-7777-777777777771', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PRD-LPT-01', 'SKU-DELL-5520', '8901234567890', 'Dell Precision Core-i7 Workstation', '55555555-5555-5555-5555-555555555551', '66666666-6666-6666-6666-666666666661', 85000.00, 115000.00, 5, 10, '33333333-3333-3333-3333-333333333333'),
+('77777777-7777-7777-7777-777777777772', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PRD-CHR-02', 'SKU-ERGO-001', '8901234567891', 'Ergonomic Executive Mesh Chair', '55555555-5555-5555-5555-555555555552', '66666666-6666-6666-6666-666666666661', 12000.00, 18500.00, 10, 20, '33333333-3333-3333-3333-333333333333')
+ON CONFLICT DO NOTHING;
+
+-- Seed Business Partners
+INSERT INTO "businesspartners" ("Id", "TenantId", "CompanyId", "Code", "Name", "Type", "Email", "Phone", "Address", "CreditLimit", "CreatedBy")
+VALUES
+('88888888-8888-8888-8888-888888888881', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'CUST-001', 'Apex Technologies Corp', 1, 'contact@apextech.com', '+8801811111111', 'Mohakhali DOHS, Dhaka', 500000.00, '33333333-3333-3333-3333-333333333333'),
+('88888888-8888-8888-8888-888888888882', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'SUPP-001', 'Global Dell Distribution BD', 2, 'sales@delldistribution.com', '+8801822222222', 'Kawran Bazar, Dhaka', 2000000.00, '33333333-3333-3333-3333-333333333333')
+ON CONFLICT DO NOTHING;
+
+-- Seed Warehouses & Stock
+INSERT INTO "warehouses" ("Id", "TenantId", "CompanyId", "BranchId", "Code", "Name", "Address", "CreatedBy")
+VALUES
+('99999999-9999-9999-9999-999999999991', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'WH-CENTRAL', 'Central Logistics Depot', 'Tejgaon I/A, Dhaka', '33333333-3333-3333-3333-333333333333')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "stockitems" ("Id", "TenantId", "CompanyId", "BranchId", "WarehouseId", "ProductId", "QuantityOnHand", "AverageCost")
+VALUES
+('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999991', '77777777-7777-7777-7777-777777777771', 45, 85000.00),
+('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999991', '77777777-7777-7777-7777-777777777772', 120, 12000.00)
+ON CONFLICT DO NOTHING;
+
+-- Seed POS Terminal
+INSERT INTO "posterminals" ("Id", "TenantId", "CompanyId", "BranchId", "TerminalCode", "Name")
+VALUES
+('cccccccc-cccc-cccc-cccc-cccccccccccc', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'POS-01', 'Gulshan Counter 01')
+ON CONFLICT DO NOTHING;
+
 
