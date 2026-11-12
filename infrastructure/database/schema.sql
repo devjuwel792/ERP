@@ -454,6 +454,168 @@ CREATE TABLE IF NOT EXISTS "ecommerceorders" (
     "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 20. Budgets & Budget Lines (Section 6)
+CREATE TABLE IF NOT EXISTS "budgets" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID,
+    "Code" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(200) NOT NULL,
+    "FiscalYear" VARCHAR(20) NOT NULL DEFAULT '2026-2027',
+    "PeriodType" VARCHAR(50) NOT NULL DEFAULT 'Annual',
+    "Department" VARCHAR(100),
+    "CostCenterCode" VARCHAR(100),
+    "TotalAllocated" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalUtilized" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Approved',
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "budgetlines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "BudgetId" UUID NOT NULL REFERENCES "budgets"("Id") ON DELETE CASCADE,
+    "AccountCode" VARCHAR(50) NOT NULL,
+    "AllocatedAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "UtilizedAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "VarianceAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Notes" TEXT
+);
+
+-- 21. Purchase Requisitions & GRN (Section 7)
+CREATE TABLE IF NOT EXISTS "purchaserequisitions" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "PrNumber" VARCHAR(50) NOT NULL,
+    "Department" VARCHAR(100) NOT NULL,
+    "RequiredDate" DATE NOT NULL,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Approved',
+    "TotalEstimatedCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Notes" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "purchaserequisitionlines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "PurchaseRequisitionId" UUID NOT NULL REFERENCES "purchaserequisitions"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "Quantity" INT NOT NULL DEFAULT 1,
+    "EstimatedUnitPrice" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "EstimatedTotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00
+);
+
+CREATE TABLE IF NOT EXISTS "goodsreceivednotes" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "PurchaseOrderId" UUID NOT NULL REFERENCES "purchaseorders"("Id"),
+    "GrnNumber" VARCHAR(50) NOT NULL,
+    "ChallanNumber" VARCHAR(100),
+    "ReceivedDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "WarehouseId" UUID NOT NULL REFERENCES "warehouses"("Id"),
+    "ReceivedBy" UUID NOT NULL,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Received'
+);
+
+CREATE TABLE IF NOT EXISTS "goodsreceivednotelines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "GoodsReceivedNoteId" UUID NOT NULL REFERENCES "goodsreceivednotes"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "ReceivedQuantity" INT NOT NULL DEFAULT 0,
+    "AcceptedQuantity" INT NOT NULL DEFAULT 0,
+    "RejectedQuantity" INT NOT NULL DEFAULT 0,
+    "Remarks" TEXT
+);
+
+-- 22. Stock Movements (Section 8 & 9)
+CREATE TABLE IF NOT EXISTS "stockmovements" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "MovementType" VARCHAR(50) NOT NULL,
+    "ReferenceNumber" VARCHAR(100),
+    "SourceWarehouseId" UUID REFERENCES "warehouses"("Id"),
+    "DestinationWarehouseId" UUID REFERENCES "warehouses"("Id"),
+    "MovementDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "Notes" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "stockmovementlines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "StockMovementId" UUID NOT NULL REFERENCES "stockmovements"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "Quantity" INT NOT NULL DEFAULT 1,
+    "UnitCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "BatchNumber" VARCHAR(100),
+    "SourceBinId" UUID REFERENCES "warehousebins"("Id"),
+    "DestinationBinId" UUID REFERENCES "warehousebins"("Id")
+);
+
+-- 23. Delivery Orders / Dispatch Challans (Section 10)
+CREATE TABLE IF NOT EXISTS "deliveryorders" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "SalesOrderId" UUID NOT NULL REFERENCES "salesorders"("Id"),
+    "DoNumber" VARCHAR(50) NOT NULL,
+    "DispatchDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "Carrier" VARCHAR(100),
+    "TrackingNumber" VARCHAR(100),
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Dispatched',
+    "ProofOfDeliveryNotes" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "deliveryorderlines" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "DeliveryOrderId" UUID NOT NULL REFERENCES "deliveryorders"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "ShippedQuantity" INT NOT NULL DEFAULT 1
+);
+
+-- 24. CRM Opportunities & Marketing Campaigns (Section 11 & 12)
+CREATE TABLE IF NOT EXISTS "crmopportunities" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID,
+    "LeadId" UUID REFERENCES "crmleads"("Id"),
+    "CustomerId" UUID REFERENCES "businesspartners"("Id"),
+    "Title" VARCHAR(200) NOT NULL,
+    "Stage" VARCHAR(50) NOT NULL DEFAULT 'Qualified',
+    "Probability" NUMERIC(5, 2) NOT NULL DEFAULT 50.00,
+    "ExpectedRevenue" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ExpectedCloseDate" DATE,
+    "LostReason" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "marketingcampaigns" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Title" VARCHAR(200) NOT NULL,
+    "Channel" VARCHAR(50) NOT NULL DEFAULT 'Email',
+    "Budget" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ActualCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "StartDate" DATE NOT NULL,
+    "EndDate" DATE NOT NULL,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active',
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
 -- ==============================================================================
 -- DEMO SEED DATA
 -- ==============================================================================

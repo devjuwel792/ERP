@@ -40,3 +40,26 @@ public class StockItem : BaseEntity
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
+public class StockMovement : AuditableEntity
+{
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public string MovementType { get; set; } = "StockIn"; // StockIn, StockOut, Transfer, Adjustment, Scrap
+    public string? ReferenceNumber { get; set; }
+    public Guid? SourceWarehouseId { get; set; }
+    public Guid? DestinationWarehouseId { get; set; }
+    public DateTime MovementDate { get; set; } = DateTime.UtcNow;
+    public string? Notes { get; set; }
+}
+
+public class StockMovementLine : BaseEntity
+{
+    public Guid StockMovementId { get; set; }
+    public Guid ProductId { get; set; }
+    public int Quantity { get; set; } = 1;
+    public decimal UnitCost { get; set; }
+    public string? BatchNumber { get; set; }
+    public Guid? SourceBinId { get; set; }
+    public Guid? DestinationBinId { get; set; }
+}

@@ -33,8 +33,18 @@ public class DeliveryOrder : BaseEntity
     public Guid BranchId { get; set; }
     public Guid SalesOrderId { get; set; }
     public string DoNumber { get; set; } = string.Empty;
-    public DateTime DispatchDate { get; set; }
+    public DateTime DispatchDate { get; set; } = DateTime.UtcNow;
     public string? Carrier { get; set; }
     public string? TrackingNumber { get; set; }
-    public string Status { get; set; } = "Pending";
+    public string Status { get; set; } = "Dispatched";
+    public string? ProofOfDeliveryNotes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public Guid CreatedBy { get; set; }
+}
+
+public class DeliveryOrderLine : BaseEntity
+{
+    public Guid DeliveryOrderId { get; set; }
+    public Guid ProductId { get; set; }
+    public int ShippedQuantity { get; set; } = 1;
 }
