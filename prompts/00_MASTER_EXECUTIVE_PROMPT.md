@@ -11,7 +11,8 @@
 The product is a unified, modular, enterprise-grade commercial ERP/SaaS platform designed to manage end-to-end corporate and industrial operations from a single centralized system. It serves multi-company, multi-branch, multi-warehouse, and multi-currency business ecosystems across web, mobile, and desktop channels.
 
 ### 1.2 Core Architectural Philosophy
-- **Modular & Configurable:** Every tenant can independently enable/disable modules according to their industry, subscription tier, and business workflows without codebase bifurcation.
+- **Modular, Configurable & Uploadable:** Every tenant can independently enable/disable modules or upload custom Feature Modules and Industry Add-ons (`.zip` / `.erp-module` / `.erp-addon`) via the Module Marketplace without codebase bifurcation or core recompilation.
+- **Strict Required Core Protection:** Required Core modules (`Core.Organization`, `Core.Security`, `Core.Finance`, `Core.MasterData`) are immutable and permanently locked; they cannot be disabled or uninstalled.
 - **Single Source of Truth:** PostgreSQL acts as the immutable relational source of truth with strict referential integrity, double-entry financial posting, and auditability.
 - **Coordination & Cache Tier:** Redis is strictly utilized as a high-throughput caching, session management, distributed locking, pub/sub, and real-time coordination layer—never as a primary data store.
 - **Clean Architecture + Modular Monolith:** Start with a domain-driven Modular Monolith inside ASP.NET Core to ensure high cohesion, low coupling, and zero distributed-transaction complexity until scale mandates selective microservice extraction.

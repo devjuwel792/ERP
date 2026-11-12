@@ -29,7 +29,7 @@ Transform the extensive Enterprise ERP scope into an actionable engineering back
 1. **Product Vision & Boundaries:** Define target enterprise tiers, customer segments, deployment topologies (Single-tenant vs Multi-tenant SaaS), and license models.
 2. **Core vs Feature vs Dynamic Industry Add-on Separation:** Establish clear architectural boundaries separating:
    - **Required Core Modules:** Organization, Security/RBAC, Master Data, and General Ledger Accounting (Mandatory — cannot be disabled).
-   - **Pluggable Feature Modules:** Inventory/WMS, Procurement, Sales, HRM, CRM, POS, Budgeting, E-Commerce (Can be toggled per tenant).
+   - **Pluggable Feature Modules:** Inventory/WMS, Procurement, Sales, HRM, CRM, POS, Budgeting, E-Commerce, Manufacturing, Logistics (Can be uploaded as `.zip` packages or toggled per tenant).
    - **Dynamic Uploadable Industry Add-ons:** Uploadable `.zip` / `.erp-addon` bundles for vertical sectors (Restaurant with KOT/recipe costing, School Management with student SIS/exams/fees, Hospital EMR/OPD, Garments, Real Estate) via manifest validation and dynamic schema execution.
 3. **Organizational Hierarchy Model:** Finalize canonical schema hierarchies: Tenant → Company → Branch → Department → Warehouse → User, ensuring strict multi-company and branch data boundaries.
 4. **Master Data Dictionary:** Define canonical database schemas, foreign keys, and indexes for: Customer, Supplier, Partner, Product, Service, Chart of Accounts, UOM, Tax Category, Currency, and Payment Terms.

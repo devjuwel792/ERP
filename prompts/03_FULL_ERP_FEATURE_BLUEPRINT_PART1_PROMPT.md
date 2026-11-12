@@ -16,8 +16,8 @@ These 4 modules form the bedrock of the ERP platform. They cannot be turned off 
 3. **`Core.MasterData` (Section 4):** Currencies, UOM conversion, Categories, Universal product catalog, Business partners.
 4. **`Core.Finance` (Section 5):** Double-entry General Ledger, Chart of Accounts, Journal entries, Trial Balance, AR, AP.
 
-### Tier 2: Standard Enterprise Feature Modules (Configurable & Pluggable)
-Standard business operations that can be enabled or disabled per tenant:
+### Tier 2: Pluggable Feature Modules (Uploadable & Configurable Packages)
+Both Feature Modules and Industry Add-on Modules can be uploaded as self-contained bundles (`.zip` / `.erp-module` / `.erp-addon`) through the Marketplace or enabled/disabled per tenant. This allows platform owners to deploy lightweight core installations and dynamically upload operational modules as needed:
 - **`Module.Budgeting` (Section 6):** Cost centers, departmental OPEX/CAPEX budgets, variance control.
 - **`Module.Purchasing` (Section 7):** Purchase Requisitions, RFQs, POs, 3-Way Matching, Supplier bills.
 - **`Module.Inventory` (Section 8 & 9):** Warehouses, Bins, Stock movements, FIFO/WAC costing, WMS.
@@ -34,6 +34,13 @@ Uploadable `.zip` / `.erp-addon` bundles containing isolated schemas, backend DL
 - **`Addon.Healthcare`:** Hospital, Clinic & Healthcare Pack (Patient UHID, Doctor OPD/IPD, Bed allocation, EMR, Diagnostic lab).
 - **`Addon.Garments`:** RMG Garments & Apparel Manufacturing Pack (Style tech pack, Fabric consumption, Cutting bundles, Sewing line balancing, Export LC).
 - **`Addon.RealEstate`:** Real Estate & Construction Pack (Civil BOQ estimation, Site stores, Subcontractor billing, Installments).
+
+### 📦 Unified Module & Add-on Upload Engine
+All non-core modules (both Feature Modules and Industry Add-ons) share a standardized upload and installation pipeline:
+- **Upload Endpoint:** `POST /api/v1/modules/upload` (accepts `.zip`, `.erp-module`, `.erp-addon`).
+- **Manifest Specification:** Archive must contain `module.manifest.json` defining `id`, `name`, `category` (`"Feature"` or `"Addon"`), `version`, backend assemblies, SQL migrations, and frontend routes.
+- **Dynamic Registration:** Registers the module in `systemmodules`, applies SQL migrations, mounts dynamic permissions, and injects sidebar navigation.
+- **Core Protection Guarantee:** Required Core modules (`Core.Organization`, `Core.Security`, `Core.Finance`, `Core.MasterData`) are immutable and locked; they can never be uninstalled or disabled.
 
 ---
 

@@ -239,21 +239,25 @@ export function ModulesMarketplace() {
     e.preventDefault();
     if (!packageName.trim()) return;
 
-    const newAddon: SystemModuleItem = {
+    const isFeature = packageCategory === 'Feature';
+    const prefix = isFeature ? 'Module.' : 'Addon.';
+    const defaultIcon = isFeature ? '📦' : '🧩';
+
+    const newModule: SystemModuleItem = {
       id: Date.now().toString(),
-      moduleKey: `Addon.${packageName.replace(/\s+/g, '')}`,
+      moduleKey: `${prefix}${packageName.replace(/\s+/g, '')}`,
       name: packageName,
-      category: 'Addon',
+      category: isFeature ? 'Feature' : 'Addon',
       isRequired: false,
       isInstalled: true,
       isEnabled: true,
       version: '1.0.0',
       author: 'Uploaded Package',
-      icon: '🧩',
-      description: packageDesc || 'Custom uploaded add-on bundle with dynamic schemas and permissions.'
+      icon: defaultIcon,
+      description: packageDesc || `Custom uploaded ${isFeature ? 'feature module' : 'industry add-on'} with dynamic schemas and permissions.`
     };
 
-    setModules(prev => [...prev, newAddon]);
+    setModules(prev => [...prev, newModule]);
     setPackageName('');
     setPackageDesc('');
     setIsUploadModalOpen(false);
@@ -366,7 +370,10 @@ export function ModulesMarketplace() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 border border-slate-200 space-y-4">
             <div className="flex justify-between items-center border-b pb-2">
-              <h3 className="font-bold text-base text-slate-900">Upload & Install Add-on Package</h3>
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Upload & Install Module Package</h3>
+                <p className="text-[11px] text-slate-500">Upload either a Feature Module (e.g. HRM) or an Industry Add-on (e.g. Restaurant, School)</p>
+              </div>
               <button
                 onClick={() => setIsUploadModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 font-bold"
@@ -377,20 +384,32 @@ export function ModulesMarketplace() {
 
             <form onSubmit={handleUploadSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Add-on Package Archive (.zip / .erp-addon)</label>
-                <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-blue-500 cursor-pointer bg-slate-50">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Module Package Archive (.zip / .erp-module / .erp-addon)</label>
+                <div className="border-2 border-dashed border-slate-300 rounded-lg p-5 text-center hover:border-blue-500 cursor-pointer bg-slate-50">
                   <span className="text-2xl block mb-1">📦</span>
-                  <span className="text-xs text-slate-600 font-medium">Click to select or drag and drop package</span>
-                  <span className="text-[10px] text-slate-400 block mt-1">Must contain addon.manifest.json, backend DLLs, and SQL migrations</span>
+                  <span className="text-xs text-slate-600 font-medium">Click to select or drag and drop package archive</span>
+                  <span className="text-[10px] text-slate-400 block mt-1">Accepts module.manifest.json or addon.manifest.json with backend DLLs & SQL scripts</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Add-on Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Target Module Type</label>
+                <select
+                  value={packageCategory}
+                  onChange={e => setPackageCategory(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="Feature">Standard Feature Module (e.g. HRM, Manufacturing, Logistics, DMS)</option>
+                  <option value="Addon">Industry-Specific Add-on (e.g. Restaurant, School, Hospital, Garments)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Module Name</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g., School Management Pro or Restaurant KOT"
+                  placeholder={packageCategory === 'Feature' ? 'e.g., HRM & Payroll Advanced' : 'e.g., School Management Pro or Restaurant KOT'}
                   value={packageName}
                   onChange={e => setPackageName(e.target.value)}
                   className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"
@@ -398,22 +417,44 @@ export function ModulesMarketplace() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Target Category</label>
-                <select
-                  value={packageCategory}
-                  onChange={e => setPackageCategory(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"
-                >
-                  <option value="Addon">Industry Add-on Pack</option>
-                  <option value="Feature">Standard Feature Module</option>
-                </select>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Quick Presets</label>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => { setPackageCategory('Feature'); setPackageName('HRM & Advanced Payroll'); setPackageDesc('Employee records, biometrics, salary sheets, and leaves'); }}
+                    className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border"
+                  >
+                    + HRM & Payroll (Feature)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setPackageCategory('Feature'); setPackageName('Manufacturing & MRP'); setPackageDesc('Multi-level BOM, Work Orders, MRP routing'); }}
+                    className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border"
+                  >
+                    + Manufacturing (Feature)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setPackageCategory('Addon'); setPackageName('Restaurant & KDS Pro'); setPackageDesc('Table visualizer, Kitchen Order Tickets, and recipe costing'); }}
+                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200"
+                  >
+                    + Restaurant (Add-on)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setPackageCategory('Addon'); setPackageName('School & Education SIS'); setPackageDesc('Student admission, class routines, exams, and fee collection'); }}
+                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200"
+                  >
+                    + School (Add-on)
+                  </button>
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
                 <textarea
                   rows={2}
-                  placeholder="Summary of modules and features provided"
+                  placeholder="Summary of capabilities and database migrations included"
                   value={packageDesc}
                   onChange={e => setPackageDesc(e.target.value)}
                   className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"

@@ -1,18 +1,18 @@
-# DYNAMIC ADD-ON UPLOAD & PLUGIN SYSTEM IMPLEMENTATION PROMPT
+# DYNAMIC MODULE & ADD-ON UPLOAD PLUGIN SYSTEM IMPLEMENTATION PROMPT
 
 > **Role & Instruction:**  
-> You are the Principal Systems Architect and Lead Infrastructure Engineer. You must design and implement the **Dynamic Add-on Upload, Package Validation, Runtime Installation, and Plugin Architecture** for the Enterprise ERP. This allows administrators or platform owners to upload custom add-on bundles (e.g., `.zip` / `.erp-addon` packages) through the web UI, which dynamically registers database tables, backend APIs, frontend routes, menus, and permissions at runtime without requiring a full system rebuild.
+> You are the Principal Systems Architect and Lead Infrastructure Engineer. You must design and implement the **Unified Dynamic Module & Add-on Upload, Package Validation, Runtime Installation, and Plugin Architecture** for the Enterprise ERP. This allows administrators or platform owners to upload both **Pluggable Feature Modules** (e.g., HRM, Manufacturing, Logistics, CRM, Budgeting) and **Industry Add-on Packs** (e.g., Restaurant, School, Hospital, Garments, Real Estate) as `.zip`, `.erp-module`, or `.erp-addon` bundles through the web UI and API. The system dynamically registers database tables, backend APIs, frontend routes, menus, and permissions at runtime without requiring a full system rebuild.
 
 ---
 
-## 1. System Architecture Overview: Pluggable Modular System
+## 1. System Architecture Overview: Pluggable Modular System (Feature Modules & Add-ons)
 
 ```
                                ┌────────────────────────────────────────────────────────┐
                                │             SUPER ADMIN / TENANT ADMIN UI              │
-                               │   Add-on Marketplace • Upload Package (.zip) Screen   │
+                               │   Module Marketplace • Upload Package (.zip) Screen    │
                                └───────────────────────────┬────────────────────────────┘
-                                                           │ POST /api/v1/addons/upload
+                                                           │ POST /api/v1/modules/upload
                                                            ▼
 ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │                                   ERP CORE ADD-ON ENGINE (BACKEND)                                    │
@@ -211,6 +211,39 @@ The manifest defines the identity, security boundary, and capabilities of the ad
   ]
 }
 
+```
+
+### 3.3 Feature Module Manifest Example (`hrm.manifest.json`)
+```json
+{
+  "id": "hrm-payroll-feature-pack",
+  "name": "Human Resource Management & Payroll Pack",
+  "version": "1.0.0",
+  "category": "Feature",
+  "entryAssembly": "backend/ERP.Module.HRM.dll",
+  "frontendEntry": "frontend/remoteEntry.js",
+  "permissions": [
+    { "code": "HRM.Employee.Manage", "name": "Manage Employees", "category": "HRM" },
+    { "code": "HRM.Payroll.Process", "name": "Process Salary Sheets", "category": "HRM" },
+    { "code": "HRM.Attendance.View", "name": "View Biometric Attendance", "category": "HRM" }
+  ],
+  "menus": [
+    {
+      "id": "menu-hrm",
+      "title": "HR & Payroll",
+      "titleBn": "এইচআর ও বেতন",
+      "icon": "Users",
+      "requiredPermission": "HRM.Employee.Manage",
+      "order": 30,
+      "children": [
+        { "title": "Employee Directory", "route": "/hrm/employees" },
+        { "title": "Biometric Attendance", "route": "/hrm/attendance" },
+        { "title": "Salary Sheets & Payout", "route": "/hrm/payroll" },
+        { "title": "Leave Applications", "route": "/hrm/leaves" }
+      ]
+    }
+  ]
+}
 ```
 
 ---

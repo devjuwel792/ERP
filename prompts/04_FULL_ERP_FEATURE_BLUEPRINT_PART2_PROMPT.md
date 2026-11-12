@@ -5,26 +5,26 @@
 
 ---
 
-## 🏛️ Modular Taxonomy & Feature Module Classification (Part 2)
+## 🏛️ Modular Taxonomy & Uploadable Feature Modules (Part 2)
 
-All sections in this blueprint operate as pluggable **Feature Modules** that interact with the Required Core (Security, Organization, Master Data, Finance):
+All sections in this blueprint operate as **Uploadable Feature Modules** that can be packaged into `.zip` / `.erp-module` bundles, uploaded via the web UI (`/marketplace/upload` or `POST /api/v1/modules/upload`), dynamically registered into `systemmodules`, and toggled per tenant without modifying or recompiling the core kernel:
 
-| Section | Module Identifier | Category | Pluggable Feature Scope |
-| :--- | :--- | :--- | :--- |
-| **15** | `Module.HRM` | Feature Module | Complete employee lifecycle, ATS recruitment, documents vault |
-| **16** | `Module.Payroll` | Feature Module | Salary structures, allowances, deductions, bank advice, tax sheets |
-| **17** | `Module.Attendance` | Feature Module | Biometric devices, GPS field check-in, shifts, leaves, overtime |
-| **18** | `Module.PMS` | Feature Module | OKRs, KPIs, 360 appraisals, performance improvement plans |
-| **19** | `Module.LMS` | Feature Module | Training calendar, course catalog, assessment certifications |
-| **20** | `Module.Manufacturing` | Feature Module | Multi-level Bill of Materials (BOM), Work Orders, MRP, routing |
-| **21** | `Module.QMS` | Feature Module | Inbound/In-line/Outbound inspections, CAPA, Non-conformance |
-| **22** | `Module.Maintenance` | Feature Module | Preventative maintenance schedules, Breakdown work orders, MTBF |
-| **23** | `Module.Logistics` | Feature Module | 3PL carrier integration, Consignment tracking, Freight audits |
-| **24** | `Module.Fleet` | Feature Module | Vehicle profiles, GPS telematics, fuel consumption, driver logs |
-| **25** | `Module.Project` | Feature Module | Gantt charts, Milestone billing, Timesheets, Cost-to-complete |
-| **26** | `Module.Helpdesk` | Feature Module | SLA ticketing, Omnichannel tickets, Knowledge base portal |
-| **27** | `Module.FixedAssets` | Feature Module | Asset capitalization, Depreciation schedules, Barcode audits |
-| **28** | `Module.DMS` | Feature Module | Document versioning, OCR indexing, Access watermarking |
+| Section | Module Identifier | Category | Pluggable Feature Scope | Package Upload Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **15** | `Module.HRM` | Feature Module | Complete employee lifecycle, ATS recruitment, documents vault | Uploadable Package (`hrm-pack.zip`) |
+| **16** | `Module.Payroll` | Feature Module | Salary structures, allowances, deductions, bank advice, tax sheets | Uploadable Package (`payroll-pack.zip`) |
+| **17** | `Module.Attendance` | Feature Module | Biometric devices, GPS field check-in, shifts, leaves, overtime | Uploadable Package (`attendance-pack.zip`) |
+| **18** | `Module.PMS` | Feature Module | OKRs, KPIs, 360 appraisals, performance improvement plans | Uploadable Package (`pms-pack.zip`) |
+| **19** | `Module.LMS` | Feature Module | Training calendar, course catalog, assessment certifications | Uploadable Package (`lms-pack.zip`) |
+| **20** | `Module.Manufacturing` | Feature Module | Multi-level Bill of Materials (BOM), Work Orders, MRP, routing | Uploadable Package (`mrp-pack.zip`) |
+| **21** | `Module.QMS` | Feature Module | Inbound/In-line/Outbound inspections, CAPA, Non-conformance | Uploadable Package (`qms-pack.zip`) |
+| **22** | `Module.Maintenance` | Feature Module | Preventative maintenance schedules, Breakdown work orders, MTBF | Uploadable Package (`cmms-pack.zip`) |
+| **23** | `Module.Logistics` | Feature Module | 3PL carrier integration, Consignment tracking, Freight audits | Uploadable Package (`logistics-pack.zip`) |
+| **24** | `Module.Fleet` | Feature Module | Vehicle profiles, GPS telematics, fuel consumption, driver logs | Uploadable Package (`fleet-pack.zip`) |
+| **25** | `Module.Project` | Feature Module | Gantt charts, Milestone billing, Timesheets, Cost-to-complete | Uploadable Package (`project-pack.zip`) |
+| **26** | `Module.Helpdesk` | Feature Module | SLA ticketing, Omnichannel tickets, Knowledge base portal | Uploadable Package (`helpdesk-pack.zip`) |
+| **27** | `Module.FixedAssets` | Feature Module | Asset capitalization, Depreciation schedules, Barcode audits | Uploadable Package (`assets-pack.zip`) |
+| **28** | `Module.DMS` | Feature Module | Document versioning, OCR indexing, Access watermarking | Uploadable Package (`dms-pack.zip`) |
 
 ---
 

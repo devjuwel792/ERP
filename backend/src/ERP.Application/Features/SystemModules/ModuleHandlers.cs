@@ -106,27 +106,32 @@ public class UploadAddonPackageCommandHandler : IRequestHandler<UploadAddonPacka
 
     public async Task<Result<Guid>> Handle(UploadAddonPackageCommand request, CancellationToken cancellationToken)
     {
-        var addon = new SystemModule
+        var isFeature = string.Equals(request.Category, "Feature", StringComparison.OrdinalIgnoreCase);
+        var normalizedCategory = isFeature ? "Feature" : "Addon";
+        var prefix = isFeature ? "Module." : "Addon.";
+        var key = request.ModuleKey.StartsWith(prefix) ? request.ModuleKey : prefix + request.ModuleKey.TrimStart('.', ' ');
+
+        var module = new SystemModule
         {
             TenantId = request.TenantId,
-            ModuleKey = request.ModuleKey.StartsWith("Addon.") ? request.ModuleKey : "Addon." + request.ModuleKey,
+            ModuleKey = key,
             Name = request.Name,
-            Category = "Addon",
+            Category = normalizedCategory,
             IsRequired = false,
             IsInstalled = true,
             IsEnabled = true,
             Version = request.Version,
             Author = request.Author,
             Description = request.Description,
-            Icon = request.Icon ?? "puzzle-piece",
+            Icon = request.Icon ?? (isFeature ? "box" : "puzzle-piece"),
             InstalledAt = DateTime.UtcNow
         };
 
         var repo = _unitOfWork.Repository<SystemModule>();
-        await repo.AddAsync(addon, cancellationToken);
+        await repo.AddAsync(module, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<Guid>.Success(addon.Id);
+        return Result<Guid>.Success(module.Id);
     }
 }
 
