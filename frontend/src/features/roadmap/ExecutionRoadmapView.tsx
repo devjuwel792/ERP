@@ -406,6 +406,71 @@ export function ExecutionRoadmapView() {
           </div>
         </div>
       </div>
+
+      {/* Section 11 — Implementation Boundaries & Critical Notes */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+            <span>⚖️</span> Section 11 — Implementation Boundaries & Critical Operational Notes
+          </h4>
+          <span className="text-xs font-semibold px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+            5 Critical Principles Active
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+            <span className="font-bold text-slate-900 block mb-1 flex items-center gap-1.5">
+              <span>🧾</span> 1. Statutory & Regional Tax Compliance
+            </span>
+            <p className="text-slate-600 leading-relaxed">
+              Regional tax (e.g., Bangladesh NBR VAT Mushak-6.3, Mushak-9.1, withholding tax TDS/VDS)
+              is fully integrated into finance journal calculation rules prior to production ledger posting.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+            <span className="font-bold text-slate-900 block mb-1 flex items-center gap-1.5">
+              <span>🔌</span> 2. Third-Party API Dependencies
+            </span>
+            <p className="text-slate-600 leading-relaxed">
+              Integrations with payment gateways (Stripe, SSLCommerz), commercial banks, WhatsApp,
+              SMS, and courier APIs (Pathao, Steadfast, DHL) utilize contract-backed mock fallbacks and live webhook handlers.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+            <span className="font-bold text-slate-900 block mb-1 flex items-center gap-1.5">
+              <span>⚡</span> 3. Offline Sync Scope
+            </span>
+            <p className="text-slate-600 leading-relaxed">
+              Offline operation is strictly restricted to designated workflows (POS checkout, warehouse scanning, mobile ESS)
+              via PowerSync SQLite. Financial postings and stock ledgers require server-side conflict resolution.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+            <span className="font-bold text-slate-900 block mb-1 flex items-center gap-1.5">
+              <span>🧩</span> 4. Dynamic Industry Vertical Packs
+            </span>
+            <p className="text-slate-600 leading-relaxed">
+              Industry add-ons (Hospital, Restaurant, Construction, School) are pluggable .zip / .erp-addon extensions
+              over the shared core and are never hardcoded into core database tables or navigation menus.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 lg:col-span-2">
+            <span className="font-bold text-slate-900 block mb-1 flex items-center gap-1.5">
+              <span>🛡️</span> 5. Compliance Certifications
+            </span>
+            <p className="text-slate-600 leading-relaxed">
+              Features supporting ISO 9001, ISO 27001, GDPR, and SOC 2 provide compliance evidence, immutable audit logs,
+              and policy acceptance workflows ready for external auditor verification.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
+
