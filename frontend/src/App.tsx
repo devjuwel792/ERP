@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { initPowerSync } from './powersync/PowerSyncClient';
 import { HorizonAppLayout } from './layouts/HorizonAppLayout';
+import { LoginView } from './features/auth/LoginView';
+import { ProtectedRoute } from './features/auth/ProtectedRoute';
 
 // Module views
 import { ExecutiveDashboard } from './features/dashboard/ExecutiveDashboard';
@@ -42,51 +44,57 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<HorizonAppLayout />}>
-        {/* Default route redirect to dashboard */}
-        <Route index element={<Navigate to="/dashboard" replace />} />
+      {/* Public Login Route */}
+      <Route path="/login" element={<LoginView />} />
 
-        {/* Main Menu Routes */}
-        <Route path="dashboard" element={<ExecutiveDashboard />} />
-        <Route
-          path="screens"
-          element={<MasterScreenInventoryView onSelectTutorial={() => navigate('/tutorials')} />}
-        />
-        <Route path="roadmap" element={<ExecutionRoadmapView />} />
-        <Route path="common-system" element={<CommonSystemFeaturesView />} />
+      {/* Protected Routes Guard */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<HorizonAppLayout />}>
+          {/* Default route redirect to dashboard */}
+          <Route index element={<Navigate to="/dashboard" replace />} />
 
-        {/* Operations Routes */}
-        <Route path="sales" element={<SalesOrdersList />} />
-        <Route path="purchasing" element={<PurchasingView />} />
-        <Route path="products" element={<ProductsList />} />
-        <Route path="operations" element={<LogisticsAndDmsView />} />
-        <Route path="pos" element={<PosTerminalView />} />
-        <Route path="manufacturing" element={<ManufacturingView />} />
-        <Route path="projects" element={<ProjectsView />} />
+          {/* Main Menu Routes */}
+          <Route path="dashboard" element={<ExecutiveDashboard />} />
+          <Route
+            path="screens"
+            element={<MasterScreenInventoryView onSelectTutorial={() => navigate('/tutorials')} />}
+          />
+          <Route path="roadmap" element={<ExecutionRoadmapView />} />
+          <Route path="common-system" element={<CommonSystemFeaturesView />} />
 
-        {/* Management & People Routes */}
-        <Route path="hrm" element={<HrmView />} />
-        <Route path="crm" element={<CrmPipelineView />} />
-        <Route path="fixedassets" element={<FixedAssetsView />} />
-        <Route path="workflows" element={<WorkflowAndBpmView />} />
-        <Route path="analytics" element={<AnalyticsAndBiView />} />
-        <Route path="collaboration" element={<CollaborationAndCalendarView />} />
+          {/* Operations Routes */}
+          <Route path="sales" element={<SalesOrdersList />} />
+          <Route path="purchasing" element={<PurchasingView />} />
+          <Route path="products" element={<ProductsList />} />
+          <Route path="operations" element={<LogisticsAndDmsView />} />
+          <Route path="pos" element={<PosTerminalView />} />
+          <Route path="manufacturing" element={<ManufacturingView />} />
+          <Route path="projects" element={<ProjectsView />} />
 
-        {/* Platform & SaaS Routes */}
-        <Route path="modules" element={<ModulesMarketplace />} />
-        <Route path="saas" element={<SaasAndComplianceView />} />
-        <Route
-          path="organization"
-          element={
-            <div className="space-y-6">
-              <CompanyForm />
-            </div>
-          }
-        />
-        <Route path="tutorials" element={<TutorialsHub />} />
+          {/* Management & People Routes */}
+          <Route path="hrm" element={<HrmView />} />
+          <Route path="crm" element={<CrmPipelineView />} />
+          <Route path="fixedassets" element={<FixedAssetsView />} />
+          <Route path="workflows" element={<WorkflowAndBpmView />} />
+          <Route path="analytics" element={<AnalyticsAndBiView />} />
+          <Route path="collaboration" element={<CollaborationAndCalendarView />} />
 
-        {/* Fallback Catch-all -> Dashboard */}
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          {/* Platform & SaaS Routes */}
+          <Route path="modules" element={<ModulesMarketplace />} />
+          <Route path="saas" element={<SaasAndComplianceView />} />
+          <Route
+            path="organization"
+            element={
+              <div className="space-y-6">
+                <CompanyForm />
+              </div>
+            }
+          />
+          <Route path="tutorials" element={<TutorialsHub />} />
+
+          {/* Fallback Catch-all -> Dashboard */}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Route>
       </Route>
     </Routes>
   );

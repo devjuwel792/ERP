@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
+import type { RootState } from '../app/store';
+import { logOut } from '../store/authSlice';
 import { SearchPalette } from '../components/common/SearchPalette';
 import { LanguageToggle } from '../components/common/LanguageToggle';
 
@@ -46,8 +49,28 @@ export function HorizonAppLayout() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [searchFilter, setSearchFilter] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const user = useSelector((state: RootState) => state.auth.user);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = () => {
+    dispatch(logOut());
+    navigate('/login');
+  };
 
   // Filter navigation items by search
   const filteredNav = NAV_ITEMS.filter((item) =>
@@ -406,6 +429,92 @@ export function HorizonAppLayout() {
               <span>＋</span>
               <span>Quick Action</span>
             </button>
+
+            {/* User Profile Menu with Logout */}
+            <div className="relative" ref={userMenuRef}>
+              <button
+                onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                className="flex items-center gap-2 p-1.5 pl-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer"
+                title="User profile and settings"
+              >
+                <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shadow-xs">
+                  {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
+                </div>
+                <div className="hidden sm:block text-left text-xs leading-none mr-1">
+                  <div className="font-bold text-slate-800 dark:text-slate-100 truncate max-w-[110px]">
+                    {user?.name || 'Administrator'}
+                  </div>
+                  <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                    {user?.roles?.[0] || 'SuperAdmin'}
+                  </div>
+                </div>
+                <span className="text-[10px] text-slate-400">▾</span>
+              </button>
+
+              {isUserMenuOpen && (
+                <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                      {user?.name || 'Super Administrator'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {user?.email || 'admin@enterprise.erp'}
+                    </div>
+                    <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        {user?.roles?.join(', ') || 'SuperAdmin'}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                        Active
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-1 text-xs">
+                    <button
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        navigate('/organization');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left cursor-pointer"
+                    >
+                      <span>🏢</span>
+                      <span>Tenant Organization</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        navigate('/screens');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left cursor-pointer"
+                    >
+                      <span>🖥️</span>
+                      <span>Screen Catalog (1,250+)</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        navigate('/tutorials');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left cursor-pointer"
+                    >
+                      <span>📚</span>
+                      <span>Help & SOP Guides</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-1 mt-1 border-t border-slate-100 dark:border-slate-800 px-1">
+                    <button
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold transition text-left cursor-pointer"
+                    >
+                      <span>🚪</span>
+                      <span>Sign Out / Log Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

@@ -19,8 +19,18 @@ interface AuthState {
   isAuthenticated: boolean;
 }
 
+const savedUserStr = localStorage.getItem('erp_user');
+let initialUser: User | null = null;
+if (savedUserStr) {
+  try {
+    initialUser = JSON.parse(savedUserStr);
+  } catch {
+    initialUser = null;
+  }
+}
+
 const initialState: AuthState = {
-  user: null,
+  user: initialUser,
   accessToken: localStorage.getItem('erp_access_token'),
   refreshToken: localStorage.getItem('erp_refresh_token'),
   currentBranchId: localStorage.getItem('erp_branch_id'),
@@ -41,6 +51,7 @@ export const authSlice = createSlice({
       state.currentBranchId = action.payload.branchId || null;
       state.isAuthenticated = true;
 
+      localStorage.setItem('erp_user', JSON.stringify(action.payload.user));
       localStorage.setItem('erp_access_token', action.payload.accessToken);
       localStorage.setItem('erp_refresh_token', action.payload.refreshToken);
       if (action.payload.branchId) {
@@ -58,6 +69,7 @@ export const authSlice = createSlice({
       state.currentBranchId = null;
       state.isAuthenticated = false;
 
+      localStorage.removeItem('erp_user');
       localStorage.removeItem('erp_access_token');
       localStorage.removeItem('erp_refresh_token');
       localStorage.removeItem('erp_branch_id');
