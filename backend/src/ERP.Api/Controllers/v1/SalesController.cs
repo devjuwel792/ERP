@@ -41,3 +41,4 @@ public class SalesController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Sales order created successfully."));
     }
 }
+

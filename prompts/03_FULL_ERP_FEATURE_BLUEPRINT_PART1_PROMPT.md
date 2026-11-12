@@ -5,6 +5,38 @@
 
 ---
 
+## 🏛️ Modular Taxonomy & Extensibility Architecture
+
+All ERP capabilities are organized into three distinct tiers of modules:
+
+### Tier 1: Required Core Modules (Mandatory — Cannot Be Disabled)
+These 4 modules form the bedrock of the ERP platform. They cannot be turned off or uninstalled:
+1. **`Core.Organization` (Section 2):** Multi-tenancy, Multi-Company, Multi-Branch, SBU, Department, and Fiscal Calendar.
+2. **`Core.Security` (Section 3):** User identity, Authentication, RBAC, Field-level access, Audit trails.
+3. **`Core.MasterData` (Section 4):** Currencies, UOM conversion, Categories, Universal product catalog, Business partners.
+4. **`Core.Finance` (Section 5):** Double-entry General Ledger, Chart of Accounts, Journal entries, Trial Balance, AR, AP.
+
+### Tier 2: Standard Enterprise Feature Modules (Configurable & Pluggable)
+Standard business operations that can be enabled or disabled per tenant:
+- **`Module.Budgeting` (Section 6):** Cost centers, departmental OPEX/CAPEX budgets, variance control.
+- **`Module.Purchasing` (Section 7):** Purchase Requisitions, RFQs, POs, 3-Way Matching, Supplier bills.
+- **`Module.Inventory` (Section 8 & 9):** Warehouses, Bins, Stock movements, FIFO/WAC costing, WMS.
+- **`Module.Sales` (Section 10):** Quotations, Sales Orders, Dispatch challans, Invoicing, Commissions.
+- **`Module.CRM` (Section 11):** Leads, Opportunities, Pipeline Kanban, Customer 360 timeline.
+- **`Module.Marketing` (Section 12):** Multi-channel campaigns, Audience segmentation, ROI attribution.
+- **`Module.POS` (Section 13):** Retail terminals, Cashier shifts, Barcode scanner, Offline queue, Receipt printing.
+- **`Module.Ecommerce` (Section 14):** Digital storefront sync, Online order aggregation, Multi-channel inventory.
+
+### Tier 3: Industry-Specific Add-on Modules (Dynamic Upload & Plugin Packages)
+Uploadable `.zip` / `.erp-addon` bundles containing isolated schemas, backend DLLs, and microfrontend views:
+- **`Addon.Restaurant`:** Restaurant, Cafe & Food Hospitality Pack (Table visualizer, KOT, KDS, Recipe/Ingredient costing).
+- **`Addon.School`:** School & Education Management Pack (Student SIS, Class routine, Biometric attendance SMS, Exams, Gradebook, Student fee collection).
+- **`Addon.Healthcare`:** Hospital, Clinic & Healthcare Pack (Patient UHID, Doctor OPD/IPD, Bed allocation, EMR, Diagnostic lab).
+- **`Addon.Garments`:** RMG Garments & Apparel Manufacturing Pack (Style tech pack, Fabric consumption, Cutting bundles, Sewing line balancing, Export LC).
+- **`Addon.RealEstate`:** Real Estate & Construction Pack (Civil BOQ estimation, Site stores, Subcontractor billing, Installments).
+
+---
+
 ## 1. ERP Dashboard & Executive Overview
 Every user accesses a tailored dashboard filtered by their Role, Permission, Department, and Assigned Branch.
 

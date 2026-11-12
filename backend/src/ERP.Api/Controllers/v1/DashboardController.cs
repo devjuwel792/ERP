@@ -33,3 +33,4 @@ public class DashboardController : ControllerBase
         return Ok(ApiResponse<ExecutiveDashboardDto>.Ok(result.Value));
     }
 }
+

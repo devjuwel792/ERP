@@ -80,6 +80,17 @@ The solution adheres strictly to **Clean Architecture** and **CQRS** principles:
 - **Real-Time Notifications:** Push notifications powered by ASP.NET Core SignalR.
 - **Reporting & Exporting:** Excel spreadsheets via ClosedXML and PDF reports via QuestPDF.
 
+### 7. Pluggable Modules & Dynamic Add-on Marketplace
+- **Required Core Modules:** `Core.Organization`, `Core.Security`, `Core.Finance`, and `Core.MasterData` form the foundational layer and are permanently locked.
+- **Feature Modules:** Standard operations (`Inventory`, `Purchasing`, `Sales`, `HRM`, `CRM`, `POS`, `Budgeting`, `Ecommerce`) can be toggled on/off dynamically per tenant.
+- **Uploadable Industry Add-ons:** Dedicated vertical extensions packaged as `.zip` or `.erp-addon` archives:
+  - 🍽️ **Restaurant, Cafe & Hospitality Pack:** Table visualizer, Kitchen Order Tickets (KOT), KDS, and ingredient costing.
+  - 🎓 **School & Education Management Pack:** Student admissions (SIS), class routines, gate attendance SMS, and tuition fee billing.
+  - 🏥 **Hospital & Healthcare Pack:** OPD/IPD, EMR, and diagnostic lab.
+  - 🧵 **RMG Garments & Apparel Pack:** Tech packs, cutting room, and export LCs.
+  - 🏗️ **Real Estate & Construction Pack:** Civil BOQ, site stores, and installment schedules.
+- **Package Upload & Runtime Activation:** Upload add-ons via `POST /api/v1/modules/upload` or the frontend Add-ons Marketplace tab.
+
 ---
 
 ## 🛠 Quick Start

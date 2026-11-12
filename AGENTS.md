@@ -35,6 +35,11 @@ The ERP system follows **Clean Architecture** with strict layer separation:
 - **Tailwind CSS v4:** Use modern semantic Tailwind classes. Do not use legacy deprecated class patterns.
 - **Localization:** All user-facing strings must use `useTranslation()` from `react-i18next`.
 
+### D. Modular Architecture & Add-on Rules
+- **Required Core Modules:** `Core.Organization`, `Core.Security`, `Core.Finance`, and `Core.MasterData` are locked and required. Handlers must reject any request attempting to disable them.
+- **Feature Modules:** Standard business operations (`Inventory`, `Purchasing`, `Sales`, `HRM`, `CRM`, `POS`, `Budgeting`, `Ecommerce`) can be enabled or disabled via `systemmodules`.
+- **Dynamic Industry Add-on Uploads:** Industry verticals (e.g. `Addon.Restaurant`, `Addon.School`, `Addon.Healthcare`) are packaged as `.zip` / `.erp-addon` bundles containing `addon.manifest.json`. Handlers register them through `POST /api/v1/modules/upload`.
+
 ---
 
 ## 3. Essential Commands

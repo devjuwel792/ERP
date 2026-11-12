@@ -31,3 +31,4 @@ public class PosController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "POS receipt generated successfully."));
     }
 }
+

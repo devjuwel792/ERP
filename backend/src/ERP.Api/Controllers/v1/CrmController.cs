@@ -41,3 +41,4 @@ public class CrmController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "CRM Lead created successfully."));
     }
 }
+

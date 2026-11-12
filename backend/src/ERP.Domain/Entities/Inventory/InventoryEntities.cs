@@ -39,3 +39,4 @@ public class StockItem : BaseEntity
     public decimal AverageCost { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
+

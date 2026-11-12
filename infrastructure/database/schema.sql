@@ -495,4 +495,59 @@ VALUES
 ('cccccccc-cccc-cccc-cccc-cccccccccccc', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'POS-01', 'Gulshan Counter 01')
 ON CONFLICT DO NOTHING;
 
+-- ==============================================================================
+-- 20. SYSTEM MODULES & DYNAMIC ADD-ON REGISTRY
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS "systemmodules" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ModuleKey" VARCHAR(100) NOT NULL,
+    "Name" VARCHAR(200) NOT NULL,
+    "Category" VARCHAR(50) NOT NULL, -- 'Core', 'Feature', 'Addon'
+    "IsRequired" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsInstalled" BOOLEAN NOT NULL DEFAULT TRUE,
+    "IsEnabled" BOOLEAN NOT NULL DEFAULT TRUE,
+    "Version" VARCHAR(50) NOT NULL DEFAULT '1.0.0',
+    "Author" VARCHAR(200) NOT NULL DEFAULT 'Enterprise Core Team',
+    "Icon" VARCHAR(50),
+    "Description" TEXT,
+    "InstalledAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_systemmodules_tenant_key" ON "systemmodules" ("TenantId", "ModuleKey");
+
+-- Seed Core Modules (Required - Cannot be disabled)
+INSERT INTO "systemmodules" ("TenantId", "ModuleKey", "Name", "Category", "IsRequired", "IsInstalled", "IsEnabled", "Icon", "Description")
+VALUES
+('00000000-0000-0000-0000-000000000001', 'Core.Organization', 'Organization & Governance', 'Core', TRUE, TRUE, TRUE, 'building', 'Multi-tenant, multi-company, multi-branch, and currency governance.'),
+('00000000-0000-0000-0000-000000000001', 'Core.Security', 'Security & Access Control (RBAC)', 'Core', TRUE, TRUE, TRUE, 'shield', 'User authentication, roles, granular permissions, and audit logging.'),
+('00000000-0000-0000-0000-000000000001', 'Core.Finance', 'Financial Accounting & General Ledger', 'Core', TRUE, TRUE, TRUE, 'book-open', 'Double-entry general ledger, Chart of Accounts, and trial balances.'),
+('00000000-0000-0000-0000-000000000001', 'Core.MasterData', 'Universal Master Data Catalog', 'Core', TRUE, TRUE, TRUE, 'database', 'Canonical item master, customers, suppliers, UOM, and tax rates.')
+ON CONFLICT DO NOTHING;
+
+-- Seed Standard Feature Modules (Optional / Configurable)
+INSERT INTO "systemmodules" ("TenantId", "ModuleKey", "Name", "Category", "IsRequired", "IsInstalled", "IsEnabled", "Icon", "Description")
+VALUES
+('00000000-0000-0000-0000-000000000001', 'Module.Inventory', 'Inventory & Warehouse Management (WMS)', 'Feature', FALSE, TRUE, TRUE, 'box', 'Multi-warehouse stock valuation, lot/serial tracking, and bin locations.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Purchasing', 'Procurement & Purchase Management (P2P)', 'Feature', FALSE, TRUE, TRUE, 'shopping-cart', 'Requisitions, RFQs, purchase orders, 3-way matching, and supplier bills.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Sales', 'Sales & Order Management (O2C)', 'Feature', FALSE, TRUE, TRUE, 'trending-up', 'Quotations, sales orders, dispatch challans, and customer invoicing.'),
+('00000000-0000-0000-0000-000000000001', 'Module.HRM', 'Human Resource Management & Payroll', 'Feature', FALSE, TRUE, TRUE, 'users', 'Employee lifecycle, attendance, biometrics, salary sheets, and leaves.'),
+('00000000-0000-0000-0000-000000000001', 'Module.CRM', 'Customer Relationship Management (CRM)', 'Feature', FALSE, TRUE, TRUE, 'phone-call', 'Lead qualification, pipeline Kanban, opportunities, and customer 360.'),
+('00000000-0000-0000-0000-000000000001', 'Module.POS', 'Retail Point of Sale (POS)', 'Feature', FALSE, TRUE, TRUE, 'credit-card', 'Counter shift checkout, thermal receipt printing, and barcode scanner.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Budgeting', 'Budgeting & Cost Allocation', 'Feature', FALSE, TRUE, TRUE, 'pie-chart', 'Cost centers, OPEX/CAPEX budgets, and variance threshold alerts.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Ecommerce', 'E-Commerce & Omnichannel Integration', 'Feature', FALSE, TRUE, TRUE, 'globe', 'Storefront sync, marketplace aggregation, and unified inventory.')
+ON CONFLICT DO NOTHING;
+
+-- Seed Industry Add-on Modules (Pluggable / Uploadable Packs)
+INSERT INTO "systemmodules" ("TenantId", "ModuleKey", "Name", "Category", "IsRequired", "IsInstalled", "IsEnabled", "Icon", "Description")
+VALUES
+('00000000-0000-0000-0000-000000000001', 'Addon.Restaurant', 'Restaurant, Cafe & Hospitality Pack', 'Addon', FALSE, TRUE, TRUE, 'utensils', 'Table layout manager, Kitchen Display (KDS), KOT, recipe ingredient costing, and waste logs.'),
+('00000000-0000-0000-0000-000000000001', 'Addon.School', 'School & Education Management Pack', 'Addon', FALSE, TRUE, TRUE, 'graduation-cap', 'Student admissions (SIS), class routines, gate attendance SMS, exams, grading, and student fee collection.'),
+('00000000-0000-0000-0000-000000000001', 'Addon.Healthcare', 'Hospital, Clinic & Healthcare Pack', 'Addon', FALSE, TRUE, FALSE, 'activity', 'Doctor appointments (OPD), bed allocation (IPD), EMR records, and lab testing.'),
+('00000000-0000-0000-0000-000000000001', 'Addon.Garments', 'RMG Garments & Apparel Manufacturing Pack', 'Addon', FALSE, TRUE, FALSE, 'scissors', 'Style tech packs, fabric consumption, cutting bundles, sewing line balancing, and export LCs.'),
+('00000000-0000-0000-0000-000000000001', 'Addon.RealEstate', 'Real Estate & Construction Pack', 'Addon', FALSE, TRUE, FALSE, 'hard-hat', 'Civil BOQ estimation, site stores, subcontractor billing, flat bookings, and installment schedules.')
+ON CONFLICT DO NOTHING;
+
+
 

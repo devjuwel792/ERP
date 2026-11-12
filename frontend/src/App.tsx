@@ -8,8 +8,9 @@ import { ExecutiveDashboard } from './features/dashboard/ExecutiveDashboard';
 import { ProductsList } from './features/masters/ProductsList';
 import { SalesOrdersList } from './features/sales/SalesOrdersList';
 import { PosTerminalView } from './features/pos/PosTerminalView';
+import { ModulesMarketplace } from './features/modules/ModulesMarketplace';
 
-type TabType = 'dashboard' | 'organization' | 'products' | 'sales' | 'pos';
+type TabType = 'dashboard' | 'modules' | 'products' | 'sales' | 'pos' | 'organization';
 
 export function App() {
   const { t } = useTranslation();
@@ -91,6 +92,16 @@ export function App() {
             📊 {t('navDashboard')}
           </button>
           <button
+            onClick={() => setActiveTab('modules')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'modules'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🧩 Modules & Add-ons
+          </button>
+          <button
             onClick={() => setActiveTab('products')}
             className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
               activeTab === 'products'
@@ -135,6 +146,7 @@ export function App() {
         {/* Active Module Content */}
         <main>
           {activeTab === 'dashboard' && <ExecutiveDashboard />}
+          {activeTab === 'modules' && <ModulesMarketplace />}
           {activeTab === 'products' && <ProductsList />}
           {activeTab === 'sales' && <SalesOrdersList />}
           {activeTab === 'pos' && <PosTerminalView />}

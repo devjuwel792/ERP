@@ -27,7 +27,10 @@ Transform the extensive Enterprise ERP scope into an actionable engineering back
 
 ### 2.2 Detailed Implementation Scope
 1. **Product Vision & Boundaries:** Define target enterprise tiers, customer segments, deployment topologies (Single-tenant vs Multi-tenant SaaS), and license models.
-2. **Core vs Industry Pack Separation:** Establish clear architectural boundaries separating the shared Core ERP platform from optional vertical add-on modules (Hospital, Restaurant, Construction, Garments, etc.) using dynamic feature flags.
+2. **Core vs Feature vs Dynamic Industry Add-on Separation:** Establish clear architectural boundaries separating:
+   - **Required Core Modules:** Organization, Security/RBAC, Master Data, and General Ledger Accounting (Mandatory — cannot be disabled).
+   - **Pluggable Feature Modules:** Inventory/WMS, Procurement, Sales, HRM, CRM, POS, Budgeting, E-Commerce (Can be toggled per tenant).
+   - **Dynamic Uploadable Industry Add-ons:** Uploadable `.zip` / `.erp-addon` bundles for vertical sectors (Restaurant with KOT/recipe costing, School Management with student SIS/exams/fees, Hospital EMR/OPD, Garments, Real Estate) via manifest validation and dynamic schema execution.
 3. **Organizational Hierarchy Model:** Finalize canonical schema hierarchies: Tenant → Company → Branch → Department → Warehouse → User, ensuring strict multi-company and branch data boundaries.
 4. **Master Data Dictionary:** Define canonical database schemas, foreign keys, and indexes for: Customer, Supplier, Partner, Product, Service, Chart of Accounts, UOM, Tax Category, Currency, and Payment Terms.
 5. **Business Workflows & State Machines:** Formalize state transitions, document numbering sequences, cancellation rules, and approval matrices for all primary document lifecycles.
@@ -68,6 +71,7 @@ Construct the reusable, secure, multi-company, multi-tenant administrative shell
 9. **Notification Hub:** Real-time in-app notification center via SignalR, email dispatch via MailKit, and SMS gateway hooks.
 10. **Workflow Primitives:** Standard document state transitions (Draft, Submitted, Approved, Rejected, Cancelled, Reopened) with approval history logging.
 11. **Adaptive Dashboard Shell:** Responsive layout, collapsible sidebar, breadcrumbs, search shortcut (`Ctrl+K`), and role-based widget placeholders.
+12. **System Module Registry & Add-on Marketplace:** Dynamic registry for Required Core modules, feature modules, and uploadable industry add-on packages (`.zip` / `.erp-addon`) with runtime package validation, isolated schemas, and tenant-level activation.
 
 ### 3.3 Expected Deliverables
 - [ ] Fully functional, responsive ERP application shell with dynamic navigation.

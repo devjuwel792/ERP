@@ -69,3 +69,4 @@ public class PaymentTerm : TenantEntity
     public string Name { get; set; } = string.Empty;
     public int Days { get; set; }
 }
+

@@ -89,3 +89,4 @@ public class GetExecutiveDashboardQueryHandler : IRequestHandler<GetExecutiveDas
         return Result<ExecutiveDashboardDto>.Success(dto);
     }
 }
+

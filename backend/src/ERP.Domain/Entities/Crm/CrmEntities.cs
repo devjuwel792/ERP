@@ -30,3 +30,4 @@ public class MarketingCampaign : BaseEntity
     public DateTime EndDate { get; set; }
     public string Status { get; set; } = "Active";
 }
+

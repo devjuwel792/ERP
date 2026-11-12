@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - TanStack Table v8 implementation for responsive, high-volume data tables.
   - Keyboard Command Palette (`SearchPalette.tsx`) accessible via `Ctrl + K`.
   - Multilingual localization system (`i18next`) with dynamic English (`EN`) and Bengali (`বাংলা`) language toggle.
+- **Modular Architecture & Dynamic Add-on System:**
+  - Implemented 3-tier modular system: Required Core (`Organization`, `Security`, `Finance`, `MasterData`), Pluggable Features (`Inventory`, `Purchasing`, `Sales`, `HRM`, `CRM`, `POS`, `Budgeting`, `Ecommerce`), and Dynamic Industry Add-ons (`Restaurant`, `School`, `Hospital`, `Garments`, `Real Estate`).
+  - Added `systemmodules` registry table and `ModulesController` (`GET /api/v1/modules`, `POST /api/v1/modules/{key}/toggle`, `POST /api/v1/modules/upload`).
+  - Enforced immutability and anti-tamper locking on Required Core modules.
+  - Implemented frontend Modules & Add-on Marketplace (`ModulesMarketplace.tsx`) with package upload modal.
 - **Enterprise Services:**
   - Redis distributed cache and distributed lock service (`RedisCacheService`).
   - Document export engines: Excel via ClosedXML (`ExcelExportService`) and PDF via QuestPDF (`PdfExportService`).

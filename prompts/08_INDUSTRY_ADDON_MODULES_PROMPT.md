@@ -181,4 +181,6 @@ To prevent database bloat and ensure the Core ERP stays clean:
 1. **Schema Isolation:** Add-on specific tables reside either in dedicated schemas or with explicit prefixes (e.g., `garments_styles`, `hosp_patients`, `const_boq_items`).
 2. **Event-Driven Integration:** Add-ons communicate with Core ERP via domain events (e.g., `PatientDischargedEvent` triggers `CreateInvoiceCommand`; `SewingBatchCompletedEvent` triggers `UpdateWipStockCommand`).
 3. **Dynamic UI Mounting:** Sidebar menus and routes for an add-on are dynamically registered only when the tenant has an active license for that specific industry pack.
+4. **Dynamic Package Upload:** Every add-on module (including Restaurant, School, Hospital, Garments, Real Estate) is packaged as a `.zip` / `.erp-addon` bundle and installed via the web UI marketplace (`/marketplace/addons` / `POST /api/v1/modules/upload`) without requiring a server reboot or full application recompile.
+5. **Required Core Protection:** Core modules (`Core.Organization`, `Core.Security`, `Core.Finance`, `Core.MasterData`) are immutable and locked; they can never be uninstalled or disabled by an add-on.
 

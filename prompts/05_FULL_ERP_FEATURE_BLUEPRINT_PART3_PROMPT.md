@@ -5,6 +5,21 @@
 
 ---
 
+## 🏛️ Modular Taxonomy & Core vs Pluggable Intelligence Classification (Part 3)
+
+| Section | Module Identifier | Category | Architectural Role |
+| :--- | :--- | :--- | :--- |
+| **29** | `Module.BI` | Feature Module | Cross-module OLAP cubes, custom report builder, pivot queries |
+| **30** | `Core.BPM` | Core Platform | Visual workflow designer, multi-tier approvals, escalation timers |
+| **31** | `Core.Notifications` | Core Platform | SignalR real-time broadcast, SMS/Email queues, notification center |
+| **32** | `Core.SaaS` | Core Platform | Tenant provisioning, plan tiers, usage meters, billing integration |
+| **33** | `Module.AI` | Feature Module | Natural language queries, anomaly detection, predictive demand |
+| **34** | `Core.Mobile` | Core Platform | PowerSync offline SQLite, camera barcode scanning, GPS geofencing |
+| **35** | `Core.Compliance` | Core Platform | Immutable audit trail, data privacy, backup/restore, system health |
+| **36** | `Core.Integration` | Core Platform | REST OpenAPIs, webhook dispatchers, rate limiters, partner SDKs |
+
+---
+
 ## 29. Business Intelligence (BI), Analytics & Reporting
 Unified data pipeline delivering cross-module executive visibility.
 

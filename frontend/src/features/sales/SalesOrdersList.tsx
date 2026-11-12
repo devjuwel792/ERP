@@ -52,3 +52,4 @@ export function SalesOrdersList() {
     </div>
   );
 }
+

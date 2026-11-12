@@ -41,3 +41,4 @@ public class ProductsController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Product created successfully."));
     }
 }
+

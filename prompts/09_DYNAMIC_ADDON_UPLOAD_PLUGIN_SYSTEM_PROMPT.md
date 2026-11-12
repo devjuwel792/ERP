@@ -143,6 +143,76 @@ The manifest defines the identity, security boundary, and capabilities of the ad
 }
 ```
 
+### 3.1 Restaurant Pack Manifest Example (`restaurant.manifest.json`)
+```json
+{
+  "id": "restaurant-hospitality-pack",
+  "name": "Restaurant, Cafe & Food Hospitality Pack",
+  "version": "1.2.0",
+  "category": "Hospitality",
+  "isolatedSchema": "addon_restaurant",
+  "entryAssembly": "backend/ERP.Addon.Restaurant.dll",
+  "frontendEntry": "frontend/remoteEntry.js",
+  "permissions": [
+    { "code": "Restaurant.Table.Manage", "name": "Manage Table Layouts", "category": "Restaurant" },
+    { "code": "Restaurant.KOT.Process", "name": "Process Kitchen Order Tickets", "category": "Restaurant" },
+    { "code": "Restaurant.Recipe.Costing", "name": "Manage Ingredient Recipes", "category": "Restaurant" }
+  ],
+  "menus": [
+    {
+      "id": "menu-restaurant",
+      "title": "Restaurant & KDS",
+      "titleBn": "রেস্তোরাঁ ও কিচেন",
+      "icon": "Utensils",
+      "requiredPermission": "Restaurant.KOT.Process",
+      "order": 50,
+      "children": [
+        { "title": "Floor & Table Visualizer", "route": "/restaurant/tables" },
+        { "title": "Kitchen Display System (KDS)", "route": "/restaurant/kds" },
+        { "title": "Recipe & Food Costing", "route": "/restaurant/recipes" },
+        { "title": "Food Waste Log", "route": "/restaurant/waste" }
+      ]
+    }
+  ]
+}
+```
+
+### 3.2 School Management Pack Manifest Example (`school.manifest.json`)
+```json
+{
+  "id": "school-education-pack",
+  "name": "School & Education Management Pack",
+  "version": "1.1.0",
+  "category": "Education",
+  "isolatedSchema": "addon_school",
+  "entryAssembly": "backend/ERP.Addon.School.dll",
+  "frontendEntry": "frontend/remoteEntry.js",
+  "permissions": [
+    { "code": "School.Student.Enroll", "name": "Enroll Students", "category": "School" },
+    { "code": "School.Exams.Grade", "name": "Manage Exams and Grading", "category": "School" },
+    { "code": "School.Fees.Collect", "name": "Collect Student Tuition Fees", "category": "School" }
+  ],
+  "menus": [
+    {
+      "id": "menu-school",
+      "title": "School & Academic",
+      "titleBn": "স্কুল ও শিক্ষা ব্যবস্থাপনা",
+      "icon": "GraduationCap",
+      "requiredPermission": "School.Student.Enroll",
+      "order": 55,
+      "children": [
+        { "title": "Student Admission (SIS)", "route": "/school/students" },
+        { "title": "Class Routine & Subjects", "route": "/school/routines" },
+        { "title": "Gate Attendance SMS", "route": "/school/attendance" },
+        { "title": "Exams & Report Cards", "route": "/school/exams" },
+        { "title": "Tuition Fee Collection", "route": "/school/fees" }
+      ]
+    }
+  ]
+}
+
+```
+
 ---
 
 ## 4. Backend Implementation: Dynamic Loading & Migration Pipeline

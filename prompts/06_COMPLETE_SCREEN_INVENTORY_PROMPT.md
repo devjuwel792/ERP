@@ -1289,7 +1289,10 @@
 - `Custom Field Builder` (`/settings/custom-fields`): Add dynamic fields to entities.
 - `Form Builder` (`/settings/forms`): Form layout editor and required field toggles.
 - `Menu Builder` (`/settings/menus`): Sidebar navigation item order and visibility.
-- `Module Settings` (`/settings/modules`): Enable/disable functional modules per company.
+- `Module Settings` (`/settings/modules`): Enable/disable functional modules per company (Required Core vs Optional Features).
+- `Add-on Marketplace` (`/marketplace/addons`): Browse, install, and configure Industry Add-ons (Restaurant, School, Healthcare, Garments, Real Estate).
+- `Upload Add-on Package` (`/marketplace/upload`): Upload and install custom `.zip` / `.erp-addon` bundles with manifest validation and dynamic schema execution.
+- `Add-on Migration & Health` (`/marketplace/status`): View isolated schema versions, hook registrations, and DLL runtime status.
 - `Feature Toggle` (`/settings/features`): Granular feature flags for beta testing.
 - `Backup Settings` (`/settings/backup`): Automated pgBackRest backup schedule and retention.
 - `Restore Settings` (`/settings/restore`): Point-in-time recovery testing interface.

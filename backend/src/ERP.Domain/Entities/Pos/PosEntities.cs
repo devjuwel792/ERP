@@ -28,3 +28,4 @@ public class PosSale : BaseEntity
     public decimal ChangeAmount { get; set; }
     public string PaymentMethod { get; set; } = "Cash";
 }
+
