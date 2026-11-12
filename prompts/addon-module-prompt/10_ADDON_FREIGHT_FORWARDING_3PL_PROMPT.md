@@ -78,3 +78,4 @@ CREATE TABLE IF NOT EXISTS addon_freight.consignments (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Generates customer freight debit notes, shipping line payables, and customs agency invoices.
 - **Operations Fleet:** Synchronizes port container moves with internal fleet truck drivers.
+

@@ -94,3 +94,4 @@ CREATE TABLE IF NOT EXISTS addon_restaurant.recipes (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Inventory Ledger:** Deducts meat, oil, buns, and spices in real-time as dishes are prepared.
 - **Finance Accounting:** Daily register closing, tips allocation, VAT/Supplementary Duty (SD) reporting.
+

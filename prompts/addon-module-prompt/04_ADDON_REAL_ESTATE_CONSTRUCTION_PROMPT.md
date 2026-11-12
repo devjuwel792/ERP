@@ -98,3 +98,4 @@ CREATE TABLE IF NOT EXISTS addon_realestate.installments (
 - **Finance Accounting:** Capitalizes site material into Work-in-Progress (WIP) asset accounts and recognizes revenue based on Percentage of Completion (POC).
 - **Procurement:** Issues bulk purchase orders for rod, cement, and bricks directly to construction project sites.
 - **HR:** Manages site labor muster roll attendance and daily wage payouts.
+

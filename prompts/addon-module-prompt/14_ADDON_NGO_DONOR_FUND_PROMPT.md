@@ -72,3 +72,4 @@ CREATE TABLE IF NOT EXISTS addon_ngo.donor_grants (
 
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Maps expenditures to specific donor grant cost centers and enforces budget locks on payment vouchers.
+

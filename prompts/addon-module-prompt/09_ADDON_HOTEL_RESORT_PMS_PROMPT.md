@@ -90,3 +90,4 @@ CREATE TABLE IF NOT EXISTS addon_hotel.bookings (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Generates guest tax invoices, municipal tourism levies, and POS cross-postings.
 - **Inventory:** Tracks linen, toiletries, and mini-bar beverage inventories.
+

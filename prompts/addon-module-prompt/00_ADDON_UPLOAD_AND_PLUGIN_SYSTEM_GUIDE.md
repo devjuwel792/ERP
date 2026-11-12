@@ -40,3 +40,4 @@ Upload Archive (.zip / .erp-addon)
    - Ensures no foreign keys cross from add-on tables directly into mutable core transactional tables without soft event boundaries.
 3. **Dynamic Route Injection:**
    - React application listens to installed add-on states and dynamically adds navigation items to the sidebar and routing tables.
+

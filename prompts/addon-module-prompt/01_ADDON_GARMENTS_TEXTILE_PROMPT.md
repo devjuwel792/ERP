@@ -101,3 +101,4 @@ CREATE TABLE IF NOT EXISTS addon_garments.cutting_lays (
 - **Stock Ledger:** Deducts fabric rolls and trims upon lay completion.
 - **Finance GL:** Automatically records BTB LC opening liabilities and export realization receipts.
 - **HR & Attendance:** Calculates line-level piece-rate bonuses and operator efficiency percentages.
+

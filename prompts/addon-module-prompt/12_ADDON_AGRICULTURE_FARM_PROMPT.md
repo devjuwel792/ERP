@@ -72,3 +72,4 @@ CREATE TABLE IF NOT EXISTS addon_agriculture.farm_plots (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Inventory Ledger:** Issues seeds, fertilizers, and animal feed from the farm store.
 - **Finance Accounting:** Capitalizes seasonal inputs into biological assets and records agricultural revenue upon harvest sales.
+

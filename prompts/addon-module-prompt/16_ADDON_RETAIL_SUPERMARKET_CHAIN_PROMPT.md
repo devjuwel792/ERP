@@ -74,3 +74,4 @@ CREATE TABLE IF NOT EXISTS addon_supermarket.shelf_contracts (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **POS Engine:** Automatically evaluates promotional discount rules during cashier barcode scanning.
 - **Finance Accounting:** Generates supplier debit notes and shelf-space rental income invoices.
+

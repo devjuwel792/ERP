@@ -99,3 +99,4 @@ CREATE TABLE IF NOT EXISTS addon_distribution.trade_schemes (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **WMS Warehouse:** Automatically creates carton picking waves and truck loading slips.
 - **Finance Accounting:** Generates dealer sales invoices, credit notes for market returns, and collection receipts.
+

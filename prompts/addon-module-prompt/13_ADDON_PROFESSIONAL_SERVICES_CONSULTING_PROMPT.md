@@ -72,3 +72,4 @@ CREATE TABLE IF NOT EXISTS addon_services.engagements (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Generates professional fee invoices directly from approved timesheet hours.
 - **HR & Payroll:** Calculates partner profit distributions and associate billing bonuses.
+

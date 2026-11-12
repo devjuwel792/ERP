@@ -97,3 +97,4 @@ CREATE TABLE IF NOT EXISTS addon_healthcare.beds (
 - **Finance Accounting:** Generates consolidated patient invoices, corporate insurance receivables, and doctor revenue-share commission entries.
 - **Inventory Ledger:** Deducts surgical consumables, syringes, and medication batches upon dispensing.
 - **HR:** Manages on-call doctor shifts and nurse duty rosters.
+

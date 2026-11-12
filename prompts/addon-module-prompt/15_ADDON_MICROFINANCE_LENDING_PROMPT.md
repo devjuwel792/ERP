@@ -84,3 +84,4 @@ CREATE TABLE IF NOT EXISTS addon_microfinance.loans (
 
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Generates loan disbursement vouchers, interest revenue recognition, and borrower savings ledgers.
+

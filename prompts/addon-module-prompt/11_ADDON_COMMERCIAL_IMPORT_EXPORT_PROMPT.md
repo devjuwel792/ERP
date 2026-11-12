@@ -73,3 +73,4 @@ CREATE TABLE IF NOT EXISTS addon_commercial.letters_of_credit (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Generates LC margin vouchers, bank acceptances, and Forex gain/loss entries upon retirement.
 - **Inventory:** Updates true unit landed costs when imported stock arrives at the warehouse.
+

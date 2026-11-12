@@ -93,3 +93,4 @@ CREATE TABLE IF NOT EXISTS addon_pharma.batch_records (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **QMS Quality Engine:** Mandates QA Certificate of Analysis (COA) sign-off before raw materials move out of quarantine or finished goods enter commercial inventory.
 - **Inventory Ledger:** Strictly restricts raw material lot picking by FEFO (First Expired First Out).
+

@@ -92,3 +92,4 @@ CREATE TABLE IF NOT EXISTS addon_automotive.job_cards (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Inventory:** Automatically issues vehicle spare parts from the central warehouse upon mechanic punch.
 - **Finance Accounting:** Invoices customer combining labor charge + parts consumed + VAT.
+

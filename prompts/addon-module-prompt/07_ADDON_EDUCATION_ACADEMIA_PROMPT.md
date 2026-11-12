@@ -98,3 +98,4 @@ CREATE TABLE IF NOT EXISTS addon_education.student_fees (
 ## 5. Core ERP Touchpoints & Event Hooks
 - **Finance Accounting:** Maps student fee receipts directly into cash/bank GL accounts and creates automated late payment penalty vouchers.
 - **HR:** Synchronizes teacher attendance and workload allocation with staff payroll.
+
