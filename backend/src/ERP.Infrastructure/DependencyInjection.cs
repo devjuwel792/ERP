@@ -35,6 +35,11 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<AuditService>();
 
+        // Export and Document Management Services
+        services.AddScoped<IExcelExportService, ExcelExportService>();
+        services.AddScoped<IPdfExportService, PdfExportService>();
+        services.AddScoped<IFileStorageService, LocalFileStorageService>();
+
         return services;
     }
 }
