@@ -275,3 +275,4 @@
 | **15.2** | Upload Module Bundle | `/settings/modules/upload`| `/api/v1/modules/upload` | `POST` | Dynamic upload of `.erp-module` / `.erp-addon` bundles |
 | **15.3** | Module Toggle On/Off | `/settings/modules/toggle`| `/api/v1/modules/{key}/toggle` | `POST` | Enables/disables feature modules while locking Core |
 | **15.4** | Add-on Schema Migration | `/settings/addons/migrate`| `/api/v1/modules/{key}/migrate` | `POST` | Executes isolated database DDL scripts for dynamic addons |
+

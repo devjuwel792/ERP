@@ -6,6 +6,12 @@ import screensData from './screensCatalogData.json';
 import { TwoFactorAuthView, ForgotPasswordView, ActiveSessionsView } from '../auth';
 import { CompanyForm, CompanyListView, BranchListView, DepartmentListView } from '../organization';
 import { ChartOfAccountsView, JournalVoucherListView, FinancialReportsView, AccountsPayableBillView, FixedAssetsView } from '../finance';
+import { BudgetCostManagementView } from '../finance/BudgetCostManagementView';
+import { UserListView } from '../security/UserListView';
+import { RolePermissionMatrixView } from '../security/RolePermissionMatrixView';
+import { EcommerceStorefrontView } from '../ecommerce/EcommerceStorefrontView';
+import { ContractManagementView } from '../contracts/ContractManagementView';
+import { RiskComplianceView } from '../governance/RiskComplianceView';
 import { ProductsList, CategoriesView, CustomerMasterView, SupplierMasterView } from '../masters';
 import { PurchasingView, PurchaseRequisitionListView, RfqTenderView } from '../purchasing';
 import { SalesOrdersList, QuotationsListView, DeliveryChallansView } from '../sales';
@@ -119,22 +125,33 @@ export function IndividualScreenView() {
       return <CompanyListView onNewCompany={() => navigate('/screens/90')} />;
     }
 
+    // 5. User & Permission Management (features/security/)
+    if (cat === 5) {
+      if (name.includes('permission') || name.includes('matrix') || name.includes('role')) return <RolePermissionMatrixView />;
+      return <UserListView />;
+    }
+
     // 6, 7, 8, 12, 14. Finance & Accounting screens (features/finance/)
     if (cat === 6) {
       if (name.includes('journal') || name.includes('voucher')) return <JournalVoucherListView />;
       return <ChartOfAccountsView />;
     }
     if (cat === 7) return <AccountsPayableBillView />;
-    if (cat === 8) return <AccountsPayableBillView />;
+    if (cat === 8 || name.includes('budget')) return <BudgetCostManagementView />;
     if (cat === 12) return <FinancialReportsView />;
     if (cat === 14) return <FixedAssetsView />;
 
     // 15, 16, 17. Master Data screens (features/masters/)
-    if (cat === 15 || cat === 16) {
+    if (cat === 15) {
       if (name.includes('category')) return <CategoriesView />;
       if (name.includes('customer')) return <CustomerMasterView />;
       if (name.includes('supplier') || name.includes('vendor')) return <SupplierMasterView />;
       return <ProductsList />;
+    }
+
+    // 16. E-commerce screens (features/ecommerce/)
+    if (cat === 16 || name.includes('ecommerce') || name.includes('storefront')) {
+      return <EcommerceStorefrontView />;
     }
 
     // 18, 19, 26. Operations & Inventory WMS (features/operations/)
@@ -190,6 +207,12 @@ export function IndividualScreenView() {
 
     // 30. Analytics & BI (features/analytics/)
     if (cat === 30 || name.includes('analytics') || name.includes('bi')) return <AnalyticsAndBiView />;
+
+    // 28. Contract & Legal Management (features/contracts/)
+    if (cat === 28 || name.includes('contract') || name.includes('legal')) return <ContractManagementView />;
+
+    // 35. Risk, Audit & Compliance (features/governance/)
+    if (cat === 35 || name.includes('risk') || name.includes('compliance') || name.includes('audit')) return <RiskComplianceView />;
 
     // 41. Dynamic Modules & Plugins (features/modules/)
     if (cat === 41 || name.includes('module') || name.includes('plugin')) return <ModulesMarketplace />;

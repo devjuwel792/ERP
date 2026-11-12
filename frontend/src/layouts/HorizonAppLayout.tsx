@@ -22,23 +22,29 @@ const NAV_ITEMS: NavigationItem[] = [
   { path: '/common-system', label: 'Core System A-Z', icon: '⚡', category: 'MAIN', badge: '711' },
 
   // OPERATIONS
+  { path: '/finance', label: 'Financial Accounting', icon: '📒', category: 'OPERATIONS' },
   { path: '/sales', label: 'Sales & Delivery', icon: '📈', category: 'OPERATIONS' },
   { path: '/purchasing', label: 'Procurement (P2P)', icon: '🚚', category: 'OPERATIONS' },
   { path: '/products', label: 'Master Catalog', icon: '📦', category: 'OPERATIONS' },
   { path: '/operations', label: 'Fleet & Logistics', icon: '🚛', category: 'OPERATIONS', badge: 'Live' },
   { path: '/pos', label: 'Retail Point of Sale', icon: '🛒', category: 'OPERATIONS' },
+  { path: '/ecommerce', label: 'Omnichannel Store', icon: '🌐', category: 'OPERATIONS' },
   { path: '/manufacturing', label: 'Manufacturing & MRP', icon: '⚙️', category: 'OPERATIONS' },
   { path: '/projects', label: 'Project Milestones', icon: '📋', category: 'OPERATIONS' },
 
   // CONTROL & PEOPLE
+  { path: '/budget', label: 'Budget & Cost Centers', icon: '📉', category: 'CONTROL' },
   { path: '/hrm', label: 'HRM & Payroll', icon: '👥', category: 'CONTROL' },
   { path: '/crm', label: 'CRM & Pipeline', icon: '🎯', category: 'CONTROL' },
+  { path: '/contracts', label: 'Contracts & Legal', icon: '⚖️', category: 'CONTROL' },
   { path: '/fixedassets', label: 'Fixed Assets & Dep.', icon: '🏛️', category: 'CONTROL' },
   { path: '/workflows', label: 'BPM & Approvals', icon: '⚡', category: 'CONTROL' },
   { path: '/analytics', label: 'BI & AI Analytics', icon: '🧠', category: 'CONTROL' },
   { path: '/collaboration', label: 'Notice & Calendar', icon: '📅', category: 'CONTROL' },
 
   // SYSTEM & ADMIN
+  { path: '/security/users', label: 'Users & IAM Roles', icon: '🛡️', category: 'SYSTEM' },
+  { path: '/governance', label: 'Risk & Compliance', icon: '📋', category: 'SYSTEM' },
   { path: '/modules', label: 'Modules Marketplace', icon: '🧩', category: 'SYSTEM', badge: 'Upload' },
   { path: '/saas', label: 'SaaS Super Admin', icon: '👑', category: 'SYSTEM' },
   { path: '/organization', label: 'Company Hierarchy', icon: '🏢', category: 'SYSTEM' },
@@ -83,13 +89,7 @@ export function HorizonAppLayout() {
     <div className={`min-h-screen flex bg-[#f8fafc] text-slate-800 font-sans transition-colors duration-300 ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : ''}`}>
       <SearchPalette
         onSelectScreen={(screen) => {
-          // If suggested route corresponds to one of our mapped sections, navigate there
-          const matched = NAV_ITEMS.find((item) => screen.route.startsWith(item.path));
-          if (matched) {
-            navigate(matched.path);
-          } else {
-            navigate('/screens');
-          }
+          navigate(`/screens/${screen.id}`);
         }}
       />
 
