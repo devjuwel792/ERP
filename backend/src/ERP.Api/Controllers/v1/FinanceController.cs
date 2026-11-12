@@ -1,11 +1,13 @@
 using ERP.Application.Features.Finance.JournalEntries.Commands.CreateJournalEntry;
 using ERP.Shared.Models;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ERP.Api.Controllers.v1;
 
 [ApiController]
+[Authorize]
 [Route("api/v1/[controller]")]
 public class FinanceController : ControllerBase
 {
@@ -17,6 +19,7 @@ public class FinanceController : ControllerBase
     }
 
     [HttpPost("journal-entries")]
+    [Authorize(Roles = "Admin,SuperAdmin,Accountant")]
     public async Task<IActionResult> CreateJournalEntry([FromBody] CreateJournalEntryCommand command, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(command, cancellationToken);

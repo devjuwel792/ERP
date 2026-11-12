@@ -1,3 +1,4 @@
+using System.Text;
 using ERP.Application.Common.Interfaces;
 using ERP.Domain.Interfaces;
 using ERP.Infrastructure.Cache;
@@ -5,8 +6,10 @@ using ERP.Infrastructure.Identity;
 using ERP.Infrastructure.Persistence;
 using ERP.Infrastructure.Persistence.Repositories;
 using ERP.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 
 namespace ERP.Infrastructure;
 
@@ -24,6 +27,31 @@ public static class DependencyInjection
         // Identity & Security
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
+
+        var jwtSecret = configuration["JwtSettings:Secret"] ?? "ENTERPRISE_ERP_ULTRA_SECURE_256_BIT_SECRET_KEY_CHANGE_IN_PROD";
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer(options =>
+        {
+            options.RequireHttpsMetadata = false;
+            options.SaveToken = true;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+                ValidateIssuer = true,
+                ValidIssuer = configuration["JwtSettings:Issuer"] ?? "ERP.Api",
+                ValidateAudience = true,
+                ValidAudience = configuration["JwtSettings:Audience"] ?? "ERP.WebClient",
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+        });
+
+        services.AddAuthorization();
 
         // Redis Cache & Distributed Lock
         services.AddSingleton<RedisCacheService>();
