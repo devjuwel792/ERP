@@ -66,3 +66,4 @@ public class HrmController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Monthly payroll processed and disbursed successfully."));
     }
 }
+

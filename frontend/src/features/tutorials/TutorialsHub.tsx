@@ -543,6 +543,228 @@ export const ALL_TUTORIALS: ModuleTutorial[] = [
     roles: ['ProjectEngineer', 'QuantitySurveyor', 'SiteSupervisor', 'SalesHead'],
     integrationPoints: ['Project Accounting', 'Site Inventory', 'Customer Installments'],
     tips: 'Deduct standard 5% retention money on all subcontractor RA bills until completion defect liability period.'
+  },
+
+  // --- Part 3: Intelligence, Workflows & SaaS Architecture (Sections 29 to 46) ---
+  {
+    key: 'Module.BI',
+    name: 'Business Intelligence & Analytics (Sec 29)',
+    tier: 'Feature',
+    icon: '📊',
+    shortDescription: 'Cross-module OLAP cubes, dynamic pivot queries, KPI trend analysis, and custom report builder.',
+    features: [
+      'Cross-module OLAP cubes spanning Finance, Sales, WMS, and Manufacturing',
+      'Dynamic Pivot Table query builder with slice-and-dice aggregations',
+      'Interactive executive dashboards with source voucher drill-through',
+      'Automated scheduled report distribution via email in Excel and PDF',
+      'Statistical sales predictions, cash flow projections, and customer churn metrics'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Select Data Cube', description: 'Choose transactional dimensions (e.g., Sales Margin by Branch & Product Category).' },
+      { step: 2, title: 'Apply Aggregations', description: 'Configure dynamic pivot columns, filters, and comparative YoY percentage deltas.' },
+      { step: 3, title: 'Save & Export', description: 'Save layout to role-based dashboard or schedule weekly automated PDF summaries.' }
+    ],
+    roles: ['Executive', 'ChiefFinancialOfficer', 'BusinessAnalyst'],
+    integrationPoints: ['Executive Dashboard', 'General Ledger', 'Sales Orders'],
+    tips: 'Use drill-down links to inspect individual journal vouchers directly from high-level P&L rows.'
+  },
+  {
+    key: 'Core.BPM',
+    name: 'Workflows & Process Automation (Sec 30)',
+    tier: 'Core',
+    icon: '⚡',
+    shortDescription: 'Visual workflow designer, multi-tier approvals, delegation rules, and escalation timers.',
+    features: [
+      'Visual drag-and-drop workflow canvas with conditional branching',
+      'Multi-tier approval matrices for POs, expense claims, and credit limits',
+      'Automated SLA escalation timers routing stalled requests to senior directors',
+      'Event-driven automation rules (e.g. low stock triggers automated buyer alerts)',
+      'Immutable workflow execution logs and audit trail'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Define Trigger', description: 'Specify initiating business event (e.g., Purchase Order > ৳500,000).' },
+      { step: 2, title: 'Build Topology', description: 'Configure sequential approval gates: Department Manager → Finance Director.' },
+      { step: 3, title: 'Monitor & Escalate', description: 'System dispatches push notifications; if unapproved in 24h, escalates automatically.' }
+    ],
+    roles: ['SuperAdmin', 'ProcessArchitect', 'DepartmentManager'],
+    integrationPoints: ['Procurement Orders', 'HR Leaves', 'Sales Credit Holds'],
+    tips: 'Always set a fallback delegator in workflow steps to prevent approval bottlenecks during manager leave.'
+  },
+  {
+    key: 'Core.Notifications',
+    name: 'Communication & Notice Board (Sec 31 & 32)',
+    tier: 'Core',
+    icon: '📢',
+    shortDescription: 'SignalR real-time websocket broadcasts, corporate notice board, and SMS/Email alert queues.',
+    features: [
+      'Real-time WebSocket alerts via SignalR for immediate operational events',
+      'Digital Corporate Bulletin Board with priority tags (Normal, Important, Urgent)',
+      'Omnichannel alert queues supporting SMS, Email, and In-App notifications',
+      'User preference center with quiet hours and channel filtering',
+      'Record-level contextual discussion threads with @mentions'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Broadcast Event', description: 'System or manager publishes announcement or transaction update.' },
+      { step: 2, title: 'Channel Routing', description: 'Hub routes alert via WebSocket, SMS, or transactional email according to user preferences.' },
+      { step: 3, title: 'Read Receipt', description: 'User acknowledges notice and badge counter updates across all active sessions.' }
+    ],
+    roles: ['AllUsers', 'HRAdmin', 'Management'],
+    integrationPoints: ['SignalR WebSocket Hub', 'SMS Telecom Gateway', 'MailKit SMTP'],
+    tips: 'Flag urgent notices only for critical plant announcements or financial closing deadlines.'
+  },
+  {
+    key: 'Core.Calendar',
+    name: 'Universal Calendar & Scheduling (Sec 33)',
+    tier: 'Core',
+    icon: '📅',
+    shortDescription: 'Enterprise scheduling, meeting room booking, vehicle pool reservations, and conflict prevention.',
+    features: [
+      'Universal Multi-view Calendar: Day, Week, Month, and Agenda timelines',
+      'Domain overlays: Corporate holidays, shift rosters, project milestones, and audits',
+      'Meeting room and vehicle pool reservation engine with conflict detection',
+      'External synchronization via iCal, Google Calendar, and Microsoft Outlook',
+      'Automated calendar invites with location geo-tags'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Select Resource', description: 'Choose conference room or pool vehicle and desired time window.' },
+      { step: 2, title: 'Verify Conflict', description: 'Engine checks for overlapping reservations; blocks double-booking.' },
+      { step: 3, title: 'Confirm & Sync', description: 'Reservation locked; calendar invite dispatched to participants with agenda.' }
+    ],
+    roles: ['AllStaff', 'AdminOfficer', 'DepartmentLead'],
+    integrationPoints: ['Shift Rosters', 'Project Milestones', 'Fleet Dispatch'],
+    tips: 'Check the conflict detector before scheduling company-wide town halls across shared boardrooms.'
+  },
+  {
+    key: 'Core.Compliance',
+    name: 'Risk & Regulatory Compliance (Sec 34)',
+    tier: 'Core',
+    icon: '🛡️',
+    shortDescription: 'Immutable audit trails, corporate risk registers, ISO 9001/27001 certifications, and NBR VAT.',
+    features: [
+      'System-wide immutable audit trail recording Before/After diffs in JSONB',
+      'Corporate Risk Register with calculated probability, impact, and risk score',
+      'Regulatory compliance tracking: ISO 9001, ISO 27001, and Bangladesh NBR VAT 6.3',
+      'Sensitive record access logging (view, download, export audit)',
+      'Automated evidence pack generation for external financial and quality auditors'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Identify & Score Risk', description: 'Log operational or financial risk; system calculates Risk Score (Probability x Impact).' },
+      { step: 2, title: 'Assign Mitigation Plan', description: 'Designate responsible risk owner and establish corrective action steps.' },
+      { step: 3, title: 'Audit Verification', description: 'Auditors inspect immutable logs and sign off on annual ISO recertification.' }
+    ],
+    roles: ['ComplianceOfficer', 'InternalAuditor', 'LegalCounsel'],
+    integrationPoints: ['Audit Logs Table', 'Financial Vouchers', 'Security RBAC'],
+    tips: 'Audit trail records cannot be edited or deleted by any user—including SuperAdmin.'
+  },
+  {
+    key: 'Core.Admin',
+    name: 'System Admin & Custom Fields (Sec 35)',
+    tier: 'Core',
+    icon: '⚙️',
+    shortDescription: 'Custom field engine, dynamic forms, diagnostic telemetry, and Serilog error monitoring.',
+    features: [
+      'Custom Field Engine: Add attributes (Text, Number, Date, Dropdown) without DB migrations',
+      'Enterprise branding: Custom application names, company logos, and color palettes',
+      'System Diagnostics: PostgreSQL connection counts, Redis latency, and memory telemetry',
+      'Background job monitoring with retry queues and dead-letter handling',
+      'Feature flags allowing progressive zero-downtime feature rollouts'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Define Custom Field', description: 'Attach new metadata field to any entity (e.g. "Fabric Warp Count" on Product).' },
+      { step: 2, title: 'Form Rendering', description: 'UI automatically renders new field in creation forms with validation rules.' },
+      { step: 3, title: 'Monitor Health', description: 'System administrators review CPU, memory, and database connection metrics.' }
+    ],
+    roles: ['SuperAdmin', 'DevOpsEngineer'],
+    integrationPoints: ['System Diagnostics', 'Serilog Logging', 'Redis Cache'],
+    tips: 'Use feature flags to test vertical add-on modules on staging branches before production rollout.'
+  },
+  {
+    key: 'Core.SaaS',
+    name: 'Multi-Tenant SaaS Console (Sec 36)',
+    tier: 'Core',
+    icon: '☁️',
+    shortDescription: 'Tenant lifecycle provisioning, subscription tiers, MRR/ARR analytics, and resource quotas.',
+    features: [
+      'Automated tenant provisioning with strict logical data isolation',
+      'Subscription plan management: Starter, Professional, and Enterprise Unlimited',
+      'Resource quota enforcement: Max user seats, database storage, and API rate limits',
+      'SaaS financial intelligence: Monthly Recurring Revenue (MRR), ARR, and churn rates',
+      'Automated subscription invoicing with recurring payment gateway integration'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Provision Tenant', description: 'Create commercial tenant; assign dedicated company and default admin credentials.' },
+      { step: 2, title: 'Assign Plan & Quota', description: 'Bind subscription plan, user seat limits, and storage capacity.' },
+      { step: 3, title: 'Track Revenue & Usage', description: 'Monitor MRR metrics and trigger automated alerts when tenant reaches 90% quota.' }
+    ],
+    roles: ['PlatformSuperAdmin', 'BillingAdmin'],
+    integrationPoints: ['Tenant Isolation Engine', 'Payment Gateways', 'Storage Metering'],
+    tips: 'Enforce tenant ID partitioning strictly on every query to guarantee zero multi-tenant data leakage.'
+  },
+  {
+    key: 'Core.Integration',
+    name: 'API Gateway & Webhooks (Sec 37)',
+    tier: 'Core',
+    icon: '🔑',
+    shortDescription: 'REST OpenAPIs, HMAC-signed webhooks, sliding-window rate limiters, and external connectors.',
+    features: [
+      'Standardized RESTful OpenAPIs covering every operational ERP domain',
+      'Scoped API Key generation with custom rate limits (e.g. 600 req/min)',
+      'Outbound Webhook dispatchers with event filtering and HMAC SHA-256 payload signing',
+      'Connectors for Payment Gateways (bKash, SSLCommerz, Stripe) and Couriers (Pathao, DHL)',
+      'Bulk data migration engine with visual column mapping and error reconciliation'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Issue API Key', description: 'Generate scoped API key for third-party e-commerce or accounting software.' },
+      { step: 2, title: 'Subscribe to Webhooks', description: 'Register callback endpoint for event topics like `order.created` or `invoice.paid`.' },
+      { step: 3, title: 'Sign & Deliver', description: 'System sends signed webhook; retries with exponential backoff if recipient is offline.' }
+    ],
+    roles: ['IntegrationArchitect', 'Developer', 'SecurityOfficer'],
+    integrationPoints: ['OpenAPI Swagger', 'Rate Limiter Middleware', 'External Gateways'],
+    tips: 'Always verify the HMAC secret signature on inbound webhooks to authenticate origin.'
+  },
+  {
+    key: 'Module.AI',
+    name: 'Assistive AI & Anomaly Detection (Sec 38)',
+    tier: 'Feature',
+    icon: '✨',
+    shortDescription: 'Natural language queries, anomaly detection, document OCR, and human-in-the-loop safety.',
+    features: [
+      'Natural Language ERP Data Query Assistant ("Show top products by gross margin")',
+      'Automated transaction anomaly detection highlighting potential duplicate supplier bills',
+      'Document OCR parsing extracting line items from scanned PDF bills and receipts',
+      'Strict Human-in-the-Loop: Zero unconfirmed mutations allowed by AI models',
+      'Immutable AI prompt and response audit logs with sensitive PII masking'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Inquire in Natural Language', description: 'User inputs business question; assistant parses intent and queries data lakes.' },
+      { step: 2, title: 'Detect Anomalies', description: 'Statistical engine evaluates transaction outliers and flags discrepancies.' },
+      { step: 3, title: 'Human Manager Sign-off', description: 'Assistant presents recommendations; manager must click "Approve" before execution.' }
+    ],
+    roles: ['Executives', 'Accountant', 'BranchManager'],
+    integrationPoints: ['BI Analytics Engine', '3-Way Match Audit', 'Audit Logs'],
+    tips: 'AI provides suggestions and insights only—critical financial vouchers require human authorization.'
+  },
+  {
+    key: 'Core.Mobile',
+    name: 'Mobile & Desktop PWA Offline Engine (Sec 39 & 40)',
+    tier: 'Core',
+    icon: '📱',
+    shortDescription: 'PowerSync WebAssembly SQLite, mobile GPS geofenced check-in, and ESC/POS thermal printing.',
+    features: [
+      'Local-first WebAssembly SQLite engine (wa-sqlite with OPFS) for 100% offline resilience',
+      'Mobile GPS attendance check-in validating authorized branch geo-radius',
+      'Handheld camera barcode scanning for warehouse inventory put-away and picking',
+      'Installable Progressive Web App (PWA) with background sync queue',
+      'Direct thermal receipt printing to 58mm/80mm ESC/POS hardware'
+    ],
+    howItWorks: [
+      { step: 1, title: 'Local-first Operation', description: 'User enters sales or scans inventory; transactions write directly to local SQLite.' },
+      { step: 2, title: 'Background Synchronization', description: 'PowerSync streams mutations to PostgreSQL 17 in the background over WebSockets.' },
+      { step: 3, title: 'Zero Downtime', description: 'If internet connection drops, counter sales proceed without any latency or interruption.' }
+    ],
+    roles: ['Cashier', 'FieldSalesAgent', 'WarehouseWorker'],
+    integrationPoints: ['PowerSync SQLite OPFS', 'Retail POS', 'Warehouse Handhelds'],
+    tips: 'Counters can process hundreds of sales offline; all records auto-synchronize when network returns.'
   }
 ];
 

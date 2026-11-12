@@ -918,6 +918,164 @@ CREATE TABLE IF NOT EXISTS "dmsdocuments" (
 );
 
 -- ==============================================================================
+-- PART 3: SECTIONS 29 TO 46 ENTERPRISE ARCHITECTURE TABLES
+-- ==============================================================================
+
+-- 38. Visual Workflows & Approvals (Section 30)
+CREATE TABLE IF NOT EXISTS "workflowdefinitions" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Name" VARCHAR(200) NOT NULL,
+    "TriggerEvent" VARCHAR(100) NOT NULL, -- 'OnOrderCreated', 'OnExpenseSubmitted', 'OnStockThreshold'
+    "ConditionsJson" JSONB,
+    "StepsJson" JSONB NOT NULL,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "workflowexecutionlogs" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "WorkflowId" UUID NOT NULL REFERENCES "workflowdefinitions"("Id") ON DELETE CASCADE,
+    "TenantId" UUID NOT NULL,
+    "EntityId" UUID NOT NULL,
+    "CurrentStep" VARCHAR(100) NOT NULL,
+    "Action" VARCHAR(50) NOT NULL, -- 'Pending', 'Approved', 'Rejected', 'AutoEscalated'
+    "ActorName" VARCHAR(100),
+    "Comments" TEXT,
+    "ExecutedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 39. Communication & Digital Notice Board (Section 31 & 32)
+CREATE TABLE IF NOT EXISTS "companyannouncements" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Title" VARCHAR(200) NOT NULL,
+    "Content" TEXT NOT NULL,
+    "Priority" VARCHAR(20) NOT NULL DEFAULT 'Normal', -- 'Normal', 'Important', 'Urgent'
+    "TargetDepartment" VARCHAR(100),
+    "PublishedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ExpiresAt" TIMESTAMPTZ
+);
+
+-- 40. Universal Calendar & Resource Bookings (Section 33)
+CREATE TABLE IF NOT EXISTS "calendarevents" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Title" VARCHAR(200) NOT NULL,
+    "EventType" VARCHAR(50) NOT NULL DEFAULT 'CorporateMeeting', -- 'Holiday', 'Shift', 'Audit', 'Meeting'
+    "StartTime" TIMESTAMPTZ NOT NULL,
+    "EndTime" TIMESTAMPTZ NOT NULL,
+    "Location" VARCHAR(150),
+    "OrganizerEmail" VARCHAR(256)
+);
+
+CREATE TABLE IF NOT EXISTS "resourcebookings" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ResourceName" VARCHAR(100) NOT NULL, -- 'Main Boardroom', 'Pool Car 01', 'High-res Projector'
+    "BookedBy" VARCHAR(100) NOT NULL,
+    "StartTime" TIMESTAMPTZ NOT NULL,
+    "EndTime" TIMESTAMPTZ NOT NULL,
+    "Purpose" TEXT,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Confirmed'
+);
+
+-- 41. Risk Register & Regulatory Compliance (Section 34)
+CREATE TABLE IF NOT EXISTS "riskregisters" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "RiskTitle" VARCHAR(200) NOT NULL,
+    "Category" VARCHAR(100) NOT NULL DEFAULT 'Financial', -- 'Operational', 'Compliance', 'Security'
+    "Probability" INT NOT NULL DEFAULT 3, -- 1 to 5
+    "Impact" INT NOT NULL DEFAULT 4, -- 1 to 5
+    "RiskScore" INT GENERATED ALWAYS AS ("Probability" * "Impact") STORED,
+    "MitigationPlan" TEXT,
+    "Owner" VARCHAR(100) NOT NULL,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Mitigating'
+);
+
+CREATE TABLE IF NOT EXISTS "compliancerecords" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "StandardName" VARCHAR(100) NOT NULL, -- 'ISO 9001:2015', 'ISO 27001', 'NBR VAT 6.3 Audit'
+    "AuditPeriod" VARCHAR(50) NOT NULL DEFAULT '2026-Annual',
+    "ComplianceScore" NUMERIC(5, 2) NOT NULL DEFAULT 98.50,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Certified',
+    "NextAuditDate" DATE NOT NULL
+);
+
+-- 42. Custom Dynamic Fields Engine (Section 35)
+CREATE TABLE IF NOT EXISTS "customfields" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "EntityName" VARCHAR(100) NOT NULL, -- 'Product', 'Customer', 'Employee', 'SalesOrder'
+    "FieldName" VARCHAR(100) NOT NULL,
+    "FieldLabel" VARCHAR(150) NOT NULL,
+    "FieldType" VARCHAR(50) NOT NULL DEFAULT 'Text', -- 'Text', 'Number', 'Date', 'Dropdown', 'Boolean'
+    "IsRequired" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DefaultValue" TEXT
+);
+
+-- 43. Multi-Tenant SaaS Subscriptions & Billing (Section 36)
+CREATE TABLE IF NOT EXISTS "subscriptionplans" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "Name" VARCHAR(100) NOT NULL,
+    "MonthlyFee" NUMERIC(18, 2) NOT NULL DEFAULT 99.00,
+    "AnnualFee" NUMERIC(18, 2) NOT NULL DEFAULT 999.00,
+    "MaxUsers" INT NOT NULL DEFAULT 50,
+    "MaxStorageGb" INT NOT NULL DEFAULT 200,
+    "FeaturesJson" JSONB
+);
+
+CREATE TABLE IF NOT EXISTS "tenantsubscriptions" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "PlanId" UUID NOT NULL REFERENCES "subscriptionplans"("Id"),
+    "StartDate" DATE NOT NULL,
+    "EndDate" DATE NOT NULL,
+    "BillingCycle" VARCHAR(30) NOT NULL DEFAULT 'Annual', -- 'Monthly', 'Annual'
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active', -- 'Trial', 'Active', 'Overdue', 'Cancelled'
+    "MonthlyRecurringRevenue" NUMERIC(18, 2) NOT NULL DEFAULT 99.00
+);
+
+-- 44. API Gateway, Webhooks & Rate Limiters (Section 37)
+CREATE TABLE IF NOT EXISTS "apikeys" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "KeyPrefix" VARCHAR(20) NOT NULL,
+    "HashedSecret" VARCHAR(256) NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Scopes" VARCHAR(255) NOT NULL DEFAULT 'read,write',
+    "RateLimitPerMin" INT NOT NULL DEFAULT 600,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "webhooksubscriptions" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "TargetUrl" VARCHAR(500) NOT NULL,
+    "SubscribedEvents" VARCHAR(255) NOT NULL DEFAULT 'order.created,invoice.paid',
+    "SecretToken" VARCHAR(100) NOT NULL,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- 45. AI Assistant & Anomaly Detection Logs (Section 38 - Human in the Loop)
+CREATE TABLE IF NOT EXISTS "aiquerylogs" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "UserId" UUID NOT NULL,
+    "PromptQuery" TEXT NOT NULL,
+    "GeneratedSqlOrSummary" TEXT NOT NULL,
+    "AnomalyFlag" BOOLEAN NOT NULL DEFAULT FALSE,
+    "AnomalyDetails" TEXT,
+    "HumanApproved" BOOLEAN NOT NULL DEFAULT FALSE,
+    "ExecutedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ==============================================================================
 -- DEMO SEED DATA
 -- ==============================================================================
 
@@ -1105,6 +1263,32 @@ ON CONFLICT DO NOTHING;
 INSERT INTO "supporttickets" ("Id", "TenantId", "TicketNumber", "Subject", "CustomerName", "CustomerEmail", "Priority", "Channel", "AssignedTo", "Status")
 VALUES
 ('s1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'TICK-1042', 'Integration verification of offline PowerSync POS terminal', 'Apex Footwear Ltd', 'support@apex.com', 'High', 'Email', 'Enterprise Support Team', 'Open')
+ON CONFLICT DO NOTHING;
+
+-- Seed Part 3 Demo Records (SaaS, Workflows, Compliance & AI)
+INSERT INTO "subscriptionplans" ("Id", "Name", "MonthlyFee", "AnnualFee", "MaxUsers", "MaxStorageGb")
+VALUES
+('a1111111-1111-1111-1111-111111111111', 'Enterprise Unlimited', 499.00, 4990.00, 500, 1000)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "tenantsubscriptions" ("Id", "TenantId", "PlanId", "StartDate", "EndDate", "BillingCycle", "Status", "MonthlyRecurringRevenue")
+VALUES
+('b1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'a1111111-1111-1111-1111-111111111111', '2026-01-01', '2026-12-31', 'Annual', 'Active', 499.00)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "workflowdefinitions" ("Id", "TenantId", "Name", "TriggerEvent", "StepsJson", "IsActive", "CreatedBy")
+VALUES
+('c1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'High Value PO Multi-Tier Approval', 'OnPurchaseOrderCreated', '[{"step": 1, "role": "DepartmentManager"}, {"step": 2, "role": "FinanceDirector"}]'::jsonb, TRUE, '00000000-0000-0000-0000-000000000000')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "compliancerecords" ("Id", "TenantId", "StandardName", "AuditPeriod", "ComplianceScore", "Status", "NextAuditDate")
+VALUES
+('c2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', 'ISO 9001:2015 Quality Management', '2026-Annual', 99.20, 'Certified', '2027-01-15')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "companyannouncements" ("Id", "TenantId", "CompanyId", "Title", "Content", "Priority")
+VALUES
+('c3333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Q4 Strategy & Cloud Migration Announcement', 'All branches successfully migrated to Dapper Clean Architecture and PowerSync Local-first SQLite.', 'Important')
 ON CONFLICT DO NOTHING;
 
 

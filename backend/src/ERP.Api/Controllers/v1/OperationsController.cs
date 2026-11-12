@@ -66,3 +66,4 @@ public class OperationsController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Document indexed in DMS vault successfully."));
     }
 }
+

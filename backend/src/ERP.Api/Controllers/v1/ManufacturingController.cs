@@ -53,3 +53,4 @@ public class ManufacturingController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Quality inspection logged successfully."));
     }
 }
+

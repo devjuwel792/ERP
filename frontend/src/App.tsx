@@ -16,6 +16,10 @@ import { HrmView } from './features/hrm/HrmView';
 import { ManufacturingView } from './features/manufacturing/ManufacturingView';
 import { ProjectsView } from './features/projects/ProjectsView';
 import { LogisticsAndDmsView } from './features/operations/LogisticsAndDmsView';
+import { AnalyticsAndBiView } from './features/analytics/AnalyticsAndBiView';
+import { WorkflowAndBpmView } from './features/workflows/WorkflowAndBpmView';
+import { SaasAndComplianceView } from './features/saas/SaasAndComplianceView';
+import { CollaborationAndCalendarView } from './features/collaboration/CollaborationAndCalendarView';
 import { TutorialsHub } from './features/tutorials/TutorialsHub';
 
 type TabType = 
@@ -31,6 +35,10 @@ type TabType =
   | 'manufacturing' 
   | 'projects' 
   | 'operations' 
+  | 'analytics' 
+  | 'workflows' 
+  | 'saas' 
+  | 'collaboration' 
   | 'organization' 
   | 'tutorials';
 
@@ -200,6 +208,46 @@ export function App() {
             🚛 Logistics & DMS
           </button>
           <button
+            onClick={() => setActiveTab('analytics')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'analytics'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🧠 BI & AI
+          </button>
+          <button
+            onClick={() => setActiveTab('workflows')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'workflows'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            ⚡ Workflows
+          </button>
+          <button
+            onClick={() => setActiveTab('saas')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'saas'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🌐 SaaS & Audit
+          </button>
+          <button
+            onClick={() => setActiveTab('collaboration')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'collaboration'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            📢 Notice & Calendar
+          </button>
+          <button
             onClick={() => setActiveTab('crm')}
             className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'crm'
@@ -262,6 +310,10 @@ export function App() {
           {activeTab === 'manufacturing' && <ManufacturingView />}
           {activeTab === 'projects' && <ProjectsView />}
           {activeTab === 'operations' && <LogisticsAndDmsView />}
+          {activeTab === 'analytics' && <AnalyticsAndBiView />}
+          {activeTab === 'workflows' && <WorkflowAndBpmView />}
+          {activeTab === 'saas' && <SaasAndComplianceView />}
+          {activeTab === 'collaboration' && <CollaborationAndCalendarView />}
           {activeTab === 'crm' && <CrmPipelineView />}
           {activeTab === 'fixedassets' && <FixedAssetsView />}
           {activeTab === 'pos' && <PosTerminalView />}
