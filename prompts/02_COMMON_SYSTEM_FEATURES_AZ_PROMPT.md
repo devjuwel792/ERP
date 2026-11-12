@@ -1,7 +1,13 @@
 # A TO Z COMMON SYSTEM FEATURES IMPLEMENTATION PROMPT
 
 > **Role & Instruction:**  
-> You are the Enterprise Systems Lead Architect and Core UI/UX Framework Designer. You must implement the following **Universal Core Platform Features (A to Z)** across all business modules in this ERP. These 36 feature categories represent the shared, reusable backbone of the entire product. Every single item listed below must be designed, implemented, and enforced across the codebase without omissions.
+> You are the Enterprise Systems Lead Architect and Core UI/UX Framework Designer. You must implement the following **Universal Core Platform Features (A to Z)** across all business modules in this ERP. These 36 feature categories represent the shared, reusable backbone of the entire product.
+> 
+> **Architectural Standard Enforcement:**
+> - **Backend ORM & Querying:** High-performance **Dapper** with **PostgreSQL Native Driver (`Npgsql`)** and Repository / UnitOfWork pattern.
+> - **Frontend Local-First Architecture:** **PowerSync Client (`@powersync/web`)** backed by **SQLite WebAssembly (`wa-sqlite` / OPFS)** for offline-first transactional reads/writes with cloud synchronization.
+> - **State Management & Networking:** **Redux Toolkit + RTK Query** with mutex-protected automatic JWT token rotation.
+> - **UI Design System:** **Tailwind CSS v4** + **TanStack Table v8** + Headless Primitives + Accessible Components.
 
 ---
 
@@ -206,9 +212,10 @@
 ---
 
 ## 9. Advanced Table Management
-- Dynamic Data Table built on `@tanstack/react-table`
-- Pagination with customizable page sizes (10, 25, 50, 100, 500)
-- Server-side Pagination, Sorting, and Filtering
+- Dynamic Data Table built on `@tanstack/react-table` (v8) with headless rendering
+- Client-side and Local-First SQLite virtualized queries powered by PowerSync
+- Server-side Pagination with customizable page sizes (10, 25, 50, 100, 500)
+- Optimized Dapper parameterized count and window function queries (`ROW_NUMBER() OVER (...)`)
 - Column Sorting (ascending, descending, neutral)
 - Multi-column Sorting
 - Column Visibility toggling (show/hide individual columns)
@@ -634,10 +641,12 @@
 ---
 
 ## 27. Performance & Reliability
-- Mandatory Server-side Pagination for datasets over 50 records
-- Comprehensive Database Indexing on all foreign keys, query fields, and tenant IDs
+- Mandatory Server-side Pagination for datasets over 50 records using ultra-fast Dapper queries
+- Local-First SQLite instant UI renders via PowerSync eliminating loading spinners for cached entities
+- Comprehensive Database Indexing on all foreign keys, query fields, and tenant IDs (`idx_tenant_id_code`, etc.)
 - Query Optimization via execution plan inspection (`EXPLAIN ANALYZE`)
-- L1 Memory Cache & L2 Distributed Redis Caching
+- L1 Memory Cache & L2 Distributed Redis Caching via `StackExchange.Redis`
+- Resilient Startup & Graceful Fallback if Redis is unreachable
 - API Response Optimization (compression via Brotli / Gzip)
 - Frontend Lazy Loading & Route-based Code Splitting
 - Image Optimization, WebP conversion, and responsive srcset
