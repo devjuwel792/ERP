@@ -4,7 +4,6 @@ using ERP.Infrastructure.Cache;
 using ERP.Infrastructure.Identity;
 using ERP.Infrastructure.Persistence;
 using ERP.Infrastructure.Persistence.Repositories;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,18 +13,18 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? "Host=localhost;Port=5432;Database=erp_core;Username=postgres;Password=postgres";
+        // Register Dapper Connection Factory (PostgreSQL)
+        services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
 
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseNpgsql(connectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+        // Register Dapper Repository and UnitOfWork
+        services.AddScoped(typeof(IRepository<>), typeof(DapperGenericRepository<>));
+        services.AddScoped<IUnitOfWork, DapperUnitOfWork>();
 
-        services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
-
+        // Identity & Security
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
 
+        // Redis Cache & Distributed Lock
         services.AddSingleton<RedisCacheService>();
         services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisCacheService>());
         services.AddSingleton<IDistributedLockService>(sp => sp.GetRequiredService<RedisCacheService>());

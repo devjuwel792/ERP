@@ -1,0 +1,103 @@
+# ==============================================================================
+# Comprehensive .gitignore for Enterprise ERP (ASP.NET Core + React + Vite + PowerSync)
+# ==============================================================================
+
+### --- .NET / C# Build Artifacts --- ###
+[Bb]in/
+[Oo]bj/
+[Aa]rms/
+[Aa]rm64/
+[Dd]ebug/
+[Rr]elease/
+_ReSharper*/
+*.xproj
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+*.launchSettings.json.user
+msbuild.log
+msbuild.err
+msbuild.wrn
+
+### --- Visual Studio & IDEs --- ###
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.ide/
+.idea/
+*.swp
+*.*~
+.directory
+
+### --- Automated Testing & Coverage --- ###
+TestResults/
+[Tt]est[Rr]esult*/
+coverage/
+*.coverage
+*.coveragexml
+
+### --- Node.js & React Frontend --- ###
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.pnpm-store/
+.npm/
+.yarn/
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+### --- PowerSync & Local SQLite Databases --- ###
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+erp_local.sqlite*
+
+### --- Secrets, Keys & Environment Variables --- ###
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+appsettings.Production.json
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+*.key
+*.cer
+*.crt
+
+### --- OS Specific --- ###
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+### --- Logs & Temp --- ###
+*.log
+logs/
+temp/
+tmp/
+.gemini/
