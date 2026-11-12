@@ -22,9 +22,11 @@ import { SaasAndComplianceView } from './features/saas/SaasAndComplianceView';
 import { CollaborationAndCalendarView } from './features/collaboration/CollaborationAndCalendarView';
 import { TutorialsHub } from './features/tutorials/TutorialsHub';
 import { MasterScreenInventoryView } from './features/screens/MasterScreenInventoryView';
+import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 
 type TabType = 
   | 'dashboard' 
+  | 'roadmap'
   | 'screens'
   | 'modules' 
   | 'products' 
@@ -86,6 +88,12 @@ export function App() {
 
           <div className="flex items-center gap-3">
             <button
+              onClick={() => setActiveTab('roadmap')}
+              className="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 shadow-2xs flex items-center gap-1.5 transition"
+            >
+              <span>🗺️</span> Roadmap (Phases 0-7)
+            </button>
+            <button
               onClick={() => setActiveTab('screens')}
               className="text-xs px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200 shadow-2xs flex items-center gap-1.5 transition"
             >
@@ -125,6 +133,16 @@ export function App() {
 
         {/* Module Navigation Tabs (Sections 1 to 28 + Tutorials) */}
         <nav className="flex space-x-1 border-b border-slate-200 bg-white p-1 rounded-lg shadow-2xs overflow-x-auto">
+          <button
+            onClick={() => setActiveTab('roadmap')}
+            className={`px-3 py-2 text-xs font-bold rounded-md transition whitespace-nowrap flex items-center gap-1 ${
+              activeTab === 'roadmap'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-950'
+            }`}
+          >
+            <span>🗺️</span> Phases 0-7 Roadmap
+          </button>
           <button
             onClick={() => setActiveTab('screens')}
             className={`px-3 py-2 text-xs font-bold rounded-md transition whitespace-nowrap flex items-center gap-1 ${
@@ -319,6 +337,7 @@ export function App() {
 
         {/* Active Module Content */}
         <main>
+          {activeTab === 'roadmap' && <ExecutionRoadmapView />}
           {activeTab === 'screens' && (
             <MasterScreenInventoryView onSelectTutorial={() => setActiveTab('tutorials')} />
           )}
