@@ -1,122 +1,53 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
+import { initPowerSync, powerSyncDb } from './powersync/PowerSyncClient';
 
-function App() {
-  const [count, setCount] = useState(0)
+export function App() {
+  const [isDbReady, setIsDbReady] = useState(false);
+  const [productCount, setProductCount] = useState<number>(0);
+
+  useEffect(() => {
+    async function setupDb() {
+      await initPowerSync();
+      setIsDbReady(true);
+      try {
+        const res = await powerSyncDb.getOptional<{ count: number }>('SELECT count(*) as count FROM products');
+        setProductCount(res?.count ?? 0);
+      } catch {
+        // Table created via schema
+      }
+    }
+    setupDb();
+  }, []);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+    <div style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: '800px', margin: '0 auto' }}>
+      <header style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '2rem' }}>
+        <h1 style={{ color: '#0f172a', margin: 0 }}>Enterprise ERP (Local-First Architecture)</h1>
+        <p style={{ color: '#64748b', marginTop: '0.5rem' }}>
+          ASP.NET Core (.NET 11) Clean Architecture + PostgreSQL + Redis + PowerSync Local SQLite
+        </p>
+      </header>
+
+      <main>
+        <div style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+          <h2 style={{ fontSize: '1.25rem', color: '#1e293b', marginTop: 0 }}>⚡ Local-First Engine Status</h2>
           <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+            <strong>SQLite Database Status: </strong>
+            <span style={{ color: isDbReady ? '#16a34a' : '#ea580c', fontWeight: 'bold' }}>
+              {isDbReady ? 'Connected & Operational (Web WASM / OPFS)' : 'Initializing...'}
+            </span>
+          </p>
+          <p>
+            <strong>Local Products Cached: </strong>
+            <span>{productCount} items</span>
+          </p>
+          <p style={{ fontSize: '0.9rem', color: '#64748b' }}>
+            সব অফলাইন মিউটেশন এবং রিড সরাসরি লোকাল SQLite-এ ঘটছে এবং পাওয়ারসিঙ্কের মাধ্যমে ব্যাকএন্ডে সিঙ্ক হবে।
           </p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      </main>
+    </div>
+  );
 }
 
-export default App
+export default App;

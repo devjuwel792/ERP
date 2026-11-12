@@ -10,8 +10,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@journeyapps/wa-sqlite": "^2.0.10",
+    "@powersync/web": "^2.7.0",
+    "@reduxjs/toolkit": "^2.14.0",
+    "lucide-react": "^1.72.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-redux": "^9.3.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
