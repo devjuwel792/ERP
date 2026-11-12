@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TutorialsHub } from '../tutorials/TutorialsHub';
 
 interface LeadCard {
   id: string;
@@ -20,6 +21,7 @@ const stages = ['New', 'Contacted', 'Qualified', 'Proposal', 'Won'] as const;
 
 export function CrmPipelineView() {
   const [leads, setLeads] = useState<LeadCard[]>(initialLeads);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   const moveLead = (id: string, nextStage: typeof stages[number]) => {
     setLeads(prev => prev.map(l => l.id === id ? { ...l, stage: nextStage } : l));
@@ -29,16 +31,30 @@ export function CrmPipelineView() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs flex justify-between items-center">
+      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">CRM Opportunity & Lead Pipeline (Section 11)</h2>
           <p className="text-xs text-slate-500">Visual Kanban stages with win probability weighting and value velocity</p>
         </div>
-        <div className="text-right">
-          <span className="text-xs text-slate-500 block">Total Pipeline Value</span>
-          <span className="text-base font-bold text-emerald-600">৳ {totalPipelineValue.toLocaleString()}</span>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setShowTutorial(true)}
+            className="px-3 py-1.5 text-xs font-semibold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1 shadow-2xs"
+          >
+            <span>💡</span> Tutorial
+          </button>
+          <div className="text-right">
+            <span className="text-xs text-slate-500 block">Total Pipeline Value</span>
+            <span className="text-base font-bold text-emerald-600">৳ {totalPipelineValue.toLocaleString()}</span>
+          </div>
         </div>
       </div>
+
+      {showTutorial && (
+        <div className="mb-6">
+          <TutorialsHub initialModuleKey="Module.CRM" onClose={() => setShowTutorial(false)} />
+        </div>
+      )}
 
       {/* Kanban Columns */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-3">

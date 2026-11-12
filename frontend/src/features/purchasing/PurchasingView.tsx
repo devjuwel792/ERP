@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TutorialsHub } from '../tutorials/TutorialsHub';
 
 interface PurchaseOrderViewItem {
   id: string;
@@ -17,18 +18,33 @@ const samplePOs: PurchaseOrderViewItem[] = [
 
 export function PurchasingView() {
   const [selectedPo, setSelectedPo] = useState<PurchaseOrderViewItem | null>(samplePOs[0]);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs flex justify-between items-center">
+      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Procurement & 3-Way Matching (Section 7)</h2>
           <p className="text-xs text-slate-500">Automated verification: Purchase Order (PO) ↔ Goods Received (GRN) ↔ Supplier Bill</p>
         </div>
-        <button className="px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded hover:bg-blue-700">
-          + New Purchase Order
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowTutorial(true)}
+            className="px-3 py-1.5 text-xs font-semibold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1"
+          >
+            <span>💡</span> Tutorial
+          </button>
+          <button className="px-3 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded hover:bg-blue-700">
+            + New Purchase Order
+          </button>
+        </div>
       </div>
+
+      {showTutorial && (
+        <div className="mb-6">
+          <TutorialsHub initialModuleKey="Module.Purchasing" onClose={() => setShowTutorial(false)} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Left: PO List */}

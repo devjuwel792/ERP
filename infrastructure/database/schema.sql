@@ -617,6 +617,307 @@ CREATE TABLE IF NOT EXISTS "marketingcampaigns" (
 );
 
 -- ==============================================================================
+-- PART 2: SECTIONS 15 TO 28 ENTERPRISE DOMAIN TABLES
+-- ==============================================================================
+
+-- 25. HRM: Departments, Designations & Employees (Section 15)
+CREATE TABLE IF NOT EXISTS "departments" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Code" VARCHAR(50) NOT NULL,
+    "ManagerName" VARCHAR(100),
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "designations" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Title" VARCHAR(100) NOT NULL,
+    "Grade" VARCHAR(20) NOT NULL DEFAULT 'L1',
+    "BaseSalary" NUMERIC(18, 2) NOT NULL DEFAULT 35000.00
+);
+
+CREATE TABLE IF NOT EXISTS "employees" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "DepartmentId" UUID REFERENCES "departments"("Id"),
+    "DesignationId" UUID REFERENCES "designations"("Id"),
+    "EmployeeCode" VARCHAR(50) NOT NULL,
+    "FirstName" VARCHAR(100) NOT NULL,
+    "LastName" VARCHAR(100) NOT NULL,
+    "Email" VARCHAR(256) NOT NULL,
+    "Phone" VARCHAR(50),
+    "JoiningDate" DATE NOT NULL,
+    "EmploymentType" VARCHAR(50) NOT NULL DEFAULT 'Permanent', -- 'Permanent', 'Contract', 'Probation'
+    "GrossSalary" NUMERIC(18, 2) NOT NULL DEFAULT 50000.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active', -- 'Active', 'OnLeave', 'Resigned', 'Terminated'
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 26. Attendance & Leave Management (Section 16)
+CREATE TABLE IF NOT EXISTS "attendancelogs" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "EmployeeId" UUID NOT NULL REFERENCES "employees"("Id") ON DELETE CASCADE,
+    "AttendanceDate" DATE NOT NULL,
+    "CheckInTime" TIME,
+    "CheckOutTime" TIME,
+    "TotalHours" NUMERIC(4, 2) NOT NULL DEFAULT 8.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Present', -- 'Present', 'Late', 'HalfDay', 'Absent'
+    "DeviceSource" VARCHAR(50) NOT NULL DEFAULT 'Biometric' -- 'Biometric', 'MobileGPS', 'Web'
+);
+
+CREATE TABLE IF NOT EXISTS "leaverequests" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "EmployeeId" UUID NOT NULL REFERENCES "employees"("Id") ON DELETE CASCADE,
+    "LeaveType" VARCHAR(50) NOT NULL DEFAULT 'Annual', -- 'Annual', 'Casual', 'Sick', 'Maternity'
+    "StartDate" DATE NOT NULL,
+    "EndDate" DATE NOT NULL,
+    "TotalDays" INT NOT NULL DEFAULT 1,
+    "Reason" TEXT,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Approved', -- 'Pending', 'Approved', 'Rejected'
+    "ApprovedBy" UUID
+);
+
+-- 27. Payroll & Compensation (Section 17)
+CREATE TABLE IF NOT EXISTS "payrolls" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Month" INT NOT NULL,
+    "Year" INT NOT NULL,
+    "TotalGrossAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalDeductions" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TotalNetAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Approved', -- 'Draft', 'Approved', 'Disbursed'
+    "DisbursedAt" TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS "payrollitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "PayrollId" UUID NOT NULL REFERENCES "payrolls"("Id") ON DELETE CASCADE,
+    "EmployeeId" UUID NOT NULL REFERENCES "employees"("Id"),
+    "BasicSalary" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "HouseRent" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "MedicalAllowance" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "SpecialAllowance" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TaxDeduction" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ProvidentFund" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "NetSalary" NUMERIC(18, 2) NOT NULL DEFAULT 0.00
+);
+
+-- 28. Performance (PMS) & Learning (LMS) (Sections 18 & 19)
+CREATE TABLE IF NOT EXISTS "performancereviews" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "EmployeeId" UUID NOT NULL REFERENCES "employees"("Id"),
+    "ReviewPeriod" VARCHAR(50) NOT NULL DEFAULT '2026-Q1',
+    "KpiScore" NUMERIC(5, 2) NOT NULL DEFAULT 85.00,
+    "Rating" VARCHAR(20) NOT NULL DEFAULT 'Exceeds Expectations',
+    "Feedback" TEXT,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Completed'
+);
+
+CREATE TABLE IF NOT EXISTS "trainingcourses" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Title" VARCHAR(200) NOT NULL,
+    "Category" VARCHAR(100) NOT NULL DEFAULT 'Technical',
+    "DurationHours" INT NOT NULL DEFAULT 16,
+    "Instructor" VARCHAR(100),
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active'
+);
+
+-- 29. Project & Task Management (Section 20)
+CREATE TABLE IF NOT EXISTS "projects" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Code" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(200) NOT NULL,
+    "CustomerId" UUID REFERENCES "businesspartners"("Id"),
+    "StartDate" DATE NOT NULL,
+    "EndDate" DATE NOT NULL,
+    "Budget" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ActualCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active' -- 'Planning', 'Active', 'OnHold', 'Completed'
+);
+
+CREATE TABLE IF NOT EXISTS "projecttasks" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ProjectId" UUID NOT NULL REFERENCES "projects"("Id") ON DELETE CASCADE,
+    "Title" VARCHAR(200) NOT NULL,
+    "AssignedTo" VARCHAR(100),
+    "Priority" VARCHAR(20) NOT NULL DEFAULT 'Medium', -- 'High', 'Medium', 'Low'
+    "EstimatedHours" INT NOT NULL DEFAULT 10,
+    "ActualHours" INT NOT NULL DEFAULT 0,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'InProgress', -- 'Todo', 'InProgress', 'Review', 'Done'
+    "DueDate" DATE
+);
+
+-- 30. Manufacturing & Production: BOM & Work Orders (Section 21)
+CREATE TABLE IF NOT EXISTS "billsofmaterials" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "BomCode" VARCHAR(50) NOT NULL,
+    "Version" VARCHAR(20) NOT NULL DEFAULT '1.0',
+    "BatchSize" INT NOT NULL DEFAULT 1,
+    "TotalCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS "bomitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "BomId" UUID NOT NULL REFERENCES "billsofmaterials"("Id") ON DELETE CASCADE,
+    "ComponentProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "Quantity" NUMERIC(10, 4) NOT NULL DEFAULT 1.0000,
+    "UnitCost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "ScrapPercentage" NUMERIC(5, 2) NOT NULL DEFAULT 0.00
+);
+
+CREATE TABLE IF NOT EXISTS "workorders" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "OrderNumber" VARCHAR(50) NOT NULL,
+    "BomId" UUID NOT NULL REFERENCES "billsofmaterials"("Id"),
+    "TargetProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "TargetQuantity" INT NOT NULL DEFAULT 100,
+    "CompletedQuantity" INT NOT NULL DEFAULT 0,
+    "ScrapQuantity" INT NOT NULL DEFAULT 0,
+    "StartDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "DueDate" TIMESTAMPTZ NOT NULL,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'InProduction' -- 'Released', 'InProduction', 'Completed', 'Closed'
+);
+
+-- 31. Quality Management System (QMS) (Section 22)
+CREATE TABLE IF NOT EXISTS "qualityinspections" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "InspectionNumber" VARCHAR(50) NOT NULL,
+    "Type" VARCHAR(50) NOT NULL DEFAULT 'IncomingGRN', -- 'IncomingGRN', 'InProcess', 'FinalFinished'
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id"),
+    "SampleSize" INT NOT NULL DEFAULT 10,
+    "PassedQuantity" INT NOT NULL DEFAULT 10,
+    "FailedQuantity" INT NOT NULL DEFAULT 0,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Passed', -- 'Passed', 'Conditional', 'Rejected'
+    "Inspector" VARCHAR(100) NOT NULL,
+    "InspectedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "Remarks" TEXT
+);
+
+-- 32. Maintenance & Facility Management (CMMS) (Section 23)
+CREATE TABLE IF NOT EXISTS "maintenanceorders" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "OrderNumber" VARCHAR(50) NOT NULL,
+    "MachineCode" VARCHAR(50) NOT NULL,
+    "MachineName" VARCHAR(100) NOT NULL,
+    "Type" VARCHAR(50) NOT NULL DEFAULT 'Preventive', -- 'Preventive', 'Breakdown', 'Calibration'
+    "ScheduledDate" DATE NOT NULL,
+    "CompletedDate" DATE,
+    "Technician" VARCHAR(100) NOT NULL,
+    "Cost" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "DowntimeHours" NUMERIC(5, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Completed' -- 'Scheduled', 'InProgress', 'Completed'
+);
+
+-- 33. IT Asset Management (Section 24)
+CREATE TABLE IF NOT EXISTS "itassets" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "AssetTag" VARCHAR(50) NOT NULL,
+    "Name" VARCHAR(150) NOT NULL,
+    "Category" VARCHAR(50) NOT NULL DEFAULT 'Laptop', -- 'Laptop', 'Server', 'Networking', 'License'
+    "SerialNumber" VARCHAR(100),
+    "AssignedEmployeeId" UUID REFERENCES "employees"("Id"),
+    "PurchaseDate" DATE NOT NULL,
+    "WarrantyExpiry" DATE,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Assigned' -- 'InStock', 'Assigned', 'InRepair', 'Retired'
+);
+
+-- 34. Logistics, Carrier & Fleet Management (Section 25)
+CREATE TABLE IF NOT EXISTS "fleetvehicles" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "RegistrationNumber" VARCHAR(50) NOT NULL,
+    "Model" VARCHAR(100) NOT NULL,
+    "CapacityTons" NUMERIC(5, 2) NOT NULL DEFAULT 5.0,
+    "DriverName" VARCHAR(100) NOT NULL,
+    "DriverPhone" VARCHAR(50),
+    "FuelType" VARCHAR(30) NOT NULL DEFAULT 'Diesel',
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Available' -- 'Available', 'OnTrip', 'Maintenance'
+);
+
+CREATE TABLE IF NOT EXISTS "consignments" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "TrackingCode" VARCHAR(50) NOT NULL,
+    "SalesOrderId" UUID REFERENCES "salesorders"("Id"),
+    "VehicleId" UUID REFERENCES "fleetvehicles"("Id"),
+    "CarrierName" VARCHAR(100) DEFAULT 'Enterprise In-House Fleet',
+    "DestinationCity" VARCHAR(100) NOT NULL,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'InTransit', -- 'Dispatched', 'InTransit', 'Delivered'
+    "DispatchedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "DeliveredAt" TIMESTAMPTZ
+);
+
+-- 35. Helpdesk & Support Tickets (Section 26)
+CREATE TABLE IF NOT EXISTS "supporttickets" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "TicketNumber" VARCHAR(50) NOT NULL,
+    "Subject" VARCHAR(200) NOT NULL,
+    "CustomerName" VARCHAR(100) NOT NULL,
+    "CustomerEmail" VARCHAR(256),
+    "Priority" VARCHAR(20) NOT NULL DEFAULT 'Medium', -- 'Urgent', 'High', 'Medium', 'Low'
+    "Channel" VARCHAR(50) NOT NULL DEFAULT 'Email', -- 'Email', 'WebPortal', 'WhatsApp'
+    "AssignedTo" VARCHAR(100),
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Open', -- 'Open', 'InProgress', 'Resolved', 'Closed'
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ResolvedAt" TIMESTAMPTZ
+);
+
+-- 36. Contract & Legal Agreements (Section 27)
+CREATE TABLE IF NOT EXISTS "contracts" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ContractNumber" VARCHAR(50) NOT NULL,
+    "Title" VARCHAR(200) NOT NULL,
+    "PartnerName" VARCHAR(150) NOT NULL,
+    "Type" VARCHAR(50) NOT NULL DEFAULT 'CustomerSLA', -- 'CustomerSLA', 'VendorSupply', 'Employment', 'NDA'
+    "StartDate" DATE NOT NULL,
+    "EndDate" DATE NOT NULL,
+    "TotalValue" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active', -- 'Draft', 'Active', 'Expired'
+    "AutoRenew" BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- 37. Document Management System (DMS) (Section 28)
+CREATE TABLE IF NOT EXISTS "dmsdocuments" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Title" VARCHAR(200) NOT NULL,
+    "Folder" VARCHAR(100) NOT NULL DEFAULT 'General',
+    "FileName" VARCHAR(255) NOT NULL,
+    "FileSizeKb" INT NOT NULL DEFAULT 512,
+    "Version" VARCHAR(20) NOT NULL DEFAULT '1.0',
+    "OcrTags" TEXT,
+    "UploadedBy" VARCHAR(100) NOT NULL,
+    "UploadedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "Status" VARCHAR(50) NOT NULL DEFAULT 'Active'
+);
+
+-- ==============================================================================
 -- DEMO SEED DATA
 -- ==============================================================================
 
@@ -739,7 +1040,19 @@ VALUES
 ('00000000-0000-0000-0000-000000000001', 'Module.Inventory', 'Inventory & Warehouse Management (WMS)', 'Feature', FALSE, TRUE, TRUE, 'box', 'Multi-warehouse stock valuation, lot/serial tracking, and bin locations.'),
 ('00000000-0000-0000-0000-000000000001', 'Module.Purchasing', 'Procurement & Purchase Management (P2P)', 'Feature', FALSE, TRUE, TRUE, 'shopping-cart', 'Requisitions, RFQs, purchase orders, 3-way matching, and supplier bills.'),
 ('00000000-0000-0000-0000-000000000001', 'Module.Sales', 'Sales & Order Management (O2C)', 'Feature', FALSE, TRUE, TRUE, 'trending-up', 'Quotations, sales orders, dispatch challans, and customer invoicing.'),
-('00000000-0000-0000-0000-000000000001', 'Module.HRM', 'Human Resource Management & Payroll', 'Feature', FALSE, TRUE, TRUE, 'users', 'Employee lifecycle, attendance, biometrics, salary sheets, and leaves.'),
+('00000000-0000-0000-0000-000000000001', 'Module.HRM', 'Human Resource Management & Lifecycle', 'Feature', FALSE, TRUE, TRUE, 'users', 'Employee directory, designations, onboarding/offboarding, and ATS recruitment.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Attendance', 'Attendance & Workforce Shifts', 'Feature', FALSE, TRUE, TRUE, 'clock', 'Biometric sync, mobile GPS geofencing, shift rosters, and leave approvals.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Payroll', 'Payroll & Compensation Management', 'Feature', FALSE, TRUE, TRUE, 'dollar-sign', 'Salary structures, tax TDS, deductions, bank advice, and digital payslips.'),
+('00000000-0000-0000-0000-000000000001', 'Module.PMS', 'Performance Management (PMS)', 'Feature', FALSE, TRUE, TRUE, 'award', 'OKRs, KPIs, 360 performance appraisals, and promotion recommendations.'),
+('00000000-0000-0000-0000-000000000001', 'Module.LMS', 'Training & Learning Management (LMS)', 'Feature', FALSE, TRUE, TRUE, 'book-open', 'Enterprise training calendar, courses, assessments, and certifications.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Manufacturing', 'Manufacturing & Production (MRP)', 'Feature', FALSE, TRUE, TRUE, 'cpu', 'Multi-level BOM, Work Orders, shop floor execution, and production costing.'),
+('00000000-0000-0000-0000-000000000001', 'Module.QMS', 'Quality Management System (QMS)', 'Feature', FALSE, TRUE, TRUE, 'check-circle', 'Incoming, in-process, and final inspection, AQL sampling, and CAPA resolution.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Maintenance', 'Equipment Maintenance & CMMS', 'Feature', FALSE, TRUE, TRUE, 'tool', 'Preventive/breakdown maintenance, work orders, MTBF/MTTR tracking.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Project', 'Project & Task Management', 'Feature', FALSE, TRUE, TRUE, 'trello', 'Interactive Gantt charts, Kanban tasks, timesheets, and project accounting.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Logistics', 'Logistics, Fleet & Consignments', 'Feature', FALSE, TRUE, TRUE, 'truck', 'Vehicle telematics, driver rosters, multi-stop delivery routes, and tracking.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Helpdesk', 'Customer Support & Helpdesk Ticketing', 'Feature', FALSE, TRUE, TRUE, 'life-buoy', 'SLA ticket routing, multi-channel intake, knowledge base, and CSAT ratings.'),
+('00000000-0000-0000-0000-000000000001', 'Module.Contracts', 'Contract & Legal Agreement Management', 'Feature', FALSE, TRUE, TRUE, 'file-text', 'Contract lifecycles, milestone deliverables, renewals, and e-signatures.'),
+('00000000-0000-0000-0000-000000000001', 'Module.DMS', 'Document Management System (DMS)', 'Feature', FALSE, TRUE, TRUE, 'folder', 'Central repository, version control, OCR tags, and tamper-evident audit logs.'),
 ('00000000-0000-0000-0000-000000000001', 'Module.CRM', 'Customer Relationship Management (CRM)', 'Feature', FALSE, TRUE, TRUE, 'phone-call', 'Lead qualification, pipeline Kanban, opportunities, and customer 360.'),
 ('00000000-0000-0000-0000-000000000001', 'Module.POS', 'Retail Point of Sale (POS)', 'Feature', FALSE, TRUE, TRUE, 'credit-card', 'Counter shift checkout, thermal receipt printing, and barcode scanner.'),
 ('00000000-0000-0000-0000-000000000001', 'Module.Budgeting', 'Budgeting & Cost Allocation', 'Feature', FALSE, TRUE, TRUE, 'pie-chart', 'Cost centers, OPEX/CAPEX budgets, and variance threshold alerts.'),
@@ -755,6 +1068,45 @@ VALUES
 ('00000000-0000-0000-0000-000000000001', 'Addon.Garments', 'RMG Garments & Apparel Manufacturing Pack', 'Addon', FALSE, TRUE, FALSE, 'scissors', 'Style tech packs, fabric consumption, cutting bundles, sewing line balancing, and export LCs.'),
 ('00000000-0000-0000-0000-000000000001', 'Addon.RealEstate', 'Real Estate & Construction Pack', 'Addon', FALSE, TRUE, FALSE, 'hard-hat', 'Civil BOQ estimation, site stores, subcontractor billing, flat bookings, and installment schedules.')
 ON CONFLICT DO NOTHING;
+
+-- Seed Part 2 Demo Records
+INSERT INTO "departments" ("Id", "TenantId", "CompanyId", "Name", "Code", "ManagerName")
+VALUES 
+('d1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Engineering & IT', 'DEP-IT', 'Tariqul Islam'),
+('d2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Manufacturing & Assembly', 'DEP-MFG', 'Kamrul Hasan')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "designations" ("Id", "TenantId", "CompanyId", "Title", "Grade", "BaseSalary")
+VALUES
+('e1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Principal Systems Architect', 'L5', 120000.00),
+('e2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Production Line Lead', 'L3', 65000.00)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "employees" ("Id", "TenantId", "CompanyId", "BranchId", "DepartmentId", "DesignationId", "EmployeeCode", "FirstName", "LastName", "Email", "Phone", "JoiningDate", "GrossSalary", "Status")
+VALUES
+('f1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'd1111111-1111-1111-1111-111111111111', 'e1111111-1111-1111-1111-111111111111', 'EMP-001', 'Juwel', 'Rana', 'juwel@enterprise.com', '+8801711000001', '2024-01-01', 120000.00, 'Active')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "projects" ("Id", "TenantId", "CompanyId", "Code", "Name", "StartDate", "EndDate", "Budget", "ActualCost", "Status")
+VALUES
+('p1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PRJ-2026-01', 'ERP Cloud Enterprise Architecture & Automation', '2026-01-01', '2026-12-31', 2500000.00, 850000.00, 'Active')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "projecttasks" ("Id", "TenantId", "ProjectId", "Title", "AssignedTo", "Priority", "EstimatedHours", "ActualHours", "Status", "DueDate")
+VALUES
+('t1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'p1111111-1111-1111-1111-111111111111', 'Deploy Dapper Clean Architecture and PowerSync Local-First', 'Juwel Rana', 'High', 80, 75, 'Done', '2026-03-31')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "fleetvehicles" ("Id", "TenantId", "RegistrationNumber", "Model", "CapacityTons", "DriverName", "DriverPhone", "FuelType", "Status")
+VALUES
+('v1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'Dhaka Metro-TA 11-4521', 'Tata Prima 2528 Heavy Hauler', 10.0, 'Abdul Karim', '+8801819000002', 'Diesel', 'Available')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "supporttickets" ("Id", "TenantId", "TicketNumber", "Subject", "CustomerName", "CustomerEmail", "Priority", "Channel", "AssignedTo", "Status")
+VALUES
+('s1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'TICK-1042', 'Integration verification of offline PowerSync POS terminal', 'Apex Footwear Ltd', 'support@apex.com', 'High', 'Email', 'Enterprise Support Team', 'Open')
+ON CONFLICT DO NOTHING;
+
 
 
 

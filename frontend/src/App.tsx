@@ -12,6 +12,11 @@ import { ModulesMarketplace } from './features/modules/ModulesMarketplace';
 import { CrmPipelineView } from './features/crm/CrmPipelineView';
 import { PurchasingView } from './features/purchasing/PurchasingView';
 import { FixedAssetsView } from './features/finance/FixedAssetsView';
+import { HrmView } from './features/hrm/HrmView';
+import { ManufacturingView } from './features/manufacturing/ManufacturingView';
+import { ProjectsView } from './features/projects/ProjectsView';
+import { LogisticsAndDmsView } from './features/operations/LogisticsAndDmsView';
+import { TutorialsHub } from './features/tutorials/TutorialsHub';
 
 type TabType = 
   | 'dashboard' 
@@ -22,7 +27,12 @@ type TabType =
   | 'crm' 
   | 'fixedassets' 
   | 'pos' 
-  | 'organization';
+  | 'hrm' 
+  | 'manufacturing' 
+  | 'projects' 
+  | 'operations' 
+  | 'organization' 
+  | 'tutorials';
 
 export function App() {
   const { t } = useTranslation();
@@ -65,6 +75,12 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => setActiveTab('tutorials')}
+              className="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 shadow-2xs flex items-center gap-1.5 transition"
+            >
+              <span>📚</span> Tutorials & SOP Hub
+            </button>
             <LanguageToggle />
             <div className="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full border border-slate-200 flex items-center gap-1.5">
               <span>Command Palette:</span>
@@ -91,11 +107,11 @@ export function App() {
           </div>
         </div>
 
-        {/* Module Navigation Tabs (Sections 1 to 14) */}
-        <nav className="flex space-x-1 border-b border-slate-200 bg-white p-1 rounded-lg shadow-2xs">
+        {/* Module Navigation Tabs (Sections 1 to 28 + Tutorials) */}
+        <nav className="flex space-x-1 border-b border-slate-200 bg-white p-1 rounded-lg shadow-2xs overflow-x-auto">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'dashboard'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -105,83 +121,133 @@ export function App() {
           </button>
           <button
             onClick={() => setActiveTab('modules')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'modules'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            🧩 Modules & Add-ons
+            🧩 Modules
           </button>
           <button
             onClick={() => setActiveTab('products')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'products'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            📦 {t('navMasterData')}
+            📦 Masters
           </button>
           <button
             onClick={() => setActiveTab('sales')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'sales'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            📈 {t('navSales')}
+            📈 Sales
           </button>
           <button
             onClick={() => setActiveTab('purchasing')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'purchasing'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            🚚 Procurement & 3-Way
+            🚚 3-Way Match
+          </button>
+          <button
+            onClick={() => setActiveTab('hrm')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'hrm'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            👥 HRM & Payroll
+          </button>
+          <button
+            onClick={() => setActiveTab('manufacturing')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'manufacturing'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            ⚙️ Manufacturing
+          </button>
+          <button
+            onClick={() => setActiveTab('projects')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'projects'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            📊 Projects
+          </button>
+          <button
+            onClick={() => setActiveTab('operations')}
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
+              activeTab === 'operations'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🚛 Logistics & DMS
           </button>
           <button
             onClick={() => setActiveTab('crm')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'crm'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            🎯 CRM Pipeline
+            🎯 CRM
           </button>
           <button
             onClick={() => setActiveTab('fixedassets')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'fixedassets'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            🏛️ Fixed Assets & Dep.
+            🏛️ Assets & Dep.
           </button>
           <button
             onClick={() => setActiveTab('pos')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'pos'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            🛒 {t('navPos')}
+            🛒 POS
           </button>
           <button
             onClick={() => setActiveTab('organization')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+            className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
               activeTab === 'organization'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
             🏢 {t('navOrganization')}
+          </button>
+          <button
+            onClick={() => setActiveTab('tutorials')}
+            className={`px-3 py-2 text-xs font-bold rounded-md transition whitespace-nowrap flex items-center gap-1 ${
+              activeTab === 'tutorials'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 hover:text-indigo-900'
+            }`}
+          >
+            <span>📚</span> Tutorial
           </button>
         </nav>
 
@@ -192,9 +258,14 @@ export function App() {
           {activeTab === 'products' && <ProductsList />}
           {activeTab === 'sales' && <SalesOrdersList />}
           {activeTab === 'purchasing' && <PurchasingView />}
+          {activeTab === 'hrm' && <HrmView />}
+          {activeTab === 'manufacturing' && <ManufacturingView />}
+          {activeTab === 'projects' && <ProjectsView />}
+          {activeTab === 'operations' && <LogisticsAndDmsView />}
           {activeTab === 'crm' && <CrmPipelineView />}
           {activeTab === 'fixedassets' && <FixedAssetsView />}
           {activeTab === 'pos' && <PosTerminalView />}
+          {activeTab === 'tutorials' && <TutorialsHub />}
           {activeTab === 'organization' && (
             <div className="space-y-6">
               <CompanyForm />
