@@ -23,9 +23,11 @@ import { CollaborationAndCalendarView } from './features/collaboration/Collabora
 import { TutorialsHub } from './features/tutorials/TutorialsHub';
 import { MasterScreenInventoryView } from './features/screens/MasterScreenInventoryView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
+import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 
 type TabType = 
   | 'dashboard' 
+  | 'common-system'
   | 'roadmap'
   | 'screens'
   | 'modules' 
@@ -88,6 +90,12 @@ export function App() {
 
           <div className="flex items-center gap-3">
             <button
+              onClick={() => setActiveTab('common-system')}
+              className="text-xs px-3 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 font-bold border border-cyan-300 shadow-2xs flex items-center gap-1.5 transition"
+            >
+              <span>⚡</span> Core System A-Z (710+)
+            </button>
+            <button
               onClick={() => setActiveTab('roadmap')}
               className="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 shadow-2xs flex items-center gap-1.5 transition"
             >
@@ -133,6 +141,16 @@ export function App() {
 
         {/* Module Navigation Tabs (Sections 1 to 28 + Tutorials) */}
         <nav className="flex space-x-1 border-b border-slate-200 bg-white p-1 rounded-lg shadow-2xs overflow-x-auto">
+          <button
+            onClick={() => setActiveTab('common-system')}
+            className={`px-3 py-2 text-xs font-bold rounded-md transition whitespace-nowrap flex items-center gap-1 ${
+              activeTab === 'common-system'
+                ? 'bg-cyan-700 text-white shadow-xs'
+                : 'bg-cyan-50/70 text-cyan-800 hover:bg-cyan-100 hover:text-cyan-950'
+            }`}
+          >
+            <span>⚡</span> Core System A-Z
+          </button>
           <button
             onClick={() => setActiveTab('roadmap')}
             className={`px-3 py-2 text-xs font-bold rounded-md transition whitespace-nowrap flex items-center gap-1 ${
@@ -337,6 +355,7 @@ export function App() {
 
         {/* Active Module Content */}
         <main>
+          {activeTab === 'common-system' && <CommonSystemFeaturesView />}
           {activeTab === 'roadmap' && <ExecutionRoadmapView />}
           {activeTab === 'screens' && (
             <MasterScreenInventoryView onSelectTutorial={() => setActiveTab('tutorials')} />
