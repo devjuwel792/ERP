@@ -1,0 +1,20 @@
+# Multi-stage build for ASP.NET Core
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+WORKDIR /app
+
+COPY src/ERP.Shared/ src/ERP.Shared/
+COPY src/ERP.Domain/ src/ERP.Domain/
+COPY src/ERP.Application/ src/ERP.Application/
+COPY src/ERP.Infrastructure/ src/ERP.Infrastructure/
+COPY src/ERP.Api/ src/ERP.Api/
+COPY ERP.sln .
+
+RUN dotnet restore ERP.sln
+RUN dotnet publish src/ERP.Api/ERP.Api.csproj -c Release -o /app/out
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/out .
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "ERP.Api.dll"]
+

@@ -1,3 +1,4 @@
+using ERP.Api.Hubs;
 using ERP.Api.Middleware;
 using ERP.Application;
 using ERP.Infrastructure;
@@ -16,6 +17,7 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddSignalR();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -34,5 +36,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

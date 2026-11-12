@@ -1,5 +1,6 @@
 using ERP.Application.Common.Interfaces;
 using ERP.Domain.Interfaces;
+using ERP.Infrastructure.Cache;
 using ERP.Infrastructure.Identity;
 using ERP.Infrastructure.Persistence;
 using ERP.Infrastructure.Persistence.Repositories;
@@ -24,6 +25,10 @@ public static class DependencyInjection
 
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
+
+        services.AddSingleton<RedisCacheService>();
+        services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisCacheService>());
+        services.AddSingleton<IDistributedLockService>(sp => sp.GetRequiredService<RedisCacheService>());
 
         return services;
     }
