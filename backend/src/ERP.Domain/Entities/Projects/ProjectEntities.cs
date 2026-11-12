@@ -28,3 +28,4 @@ public class ProjectTask : BaseEntity
     public string Status { get; set; } = "InProgress"; // Todo, InProgress, Review, Done
     public DateOnly? DueDate { get; set; }
 }
+

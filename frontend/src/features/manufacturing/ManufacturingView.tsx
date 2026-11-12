@@ -181,3 +181,4 @@ export function ManufacturingView() {
     </div>
   );
 }
+

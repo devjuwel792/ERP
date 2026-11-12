@@ -39,3 +39,4 @@ public class ItAsset : BaseEntity
     public DateOnly? WarrantyExpiry { get; set; }
     public string Status { get; set; } = "Assigned"; // InStock, Assigned, InRepair, Retired
 }
+

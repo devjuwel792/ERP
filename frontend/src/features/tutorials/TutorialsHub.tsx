@@ -791,3 +791,4 @@ export function TutorialsHub({ initialModuleKey, onClose }: Props) {
     </div>
   );
 }
+

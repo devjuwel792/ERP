@@ -44,3 +44,4 @@ public class DmsDocument : BaseEntity
     public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
     public string Status { get; set; } = "Active";
 }
+

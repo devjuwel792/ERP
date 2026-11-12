@@ -67,3 +67,4 @@ public class MaintenanceOrder : BaseEntity
     public decimal DowntimeHours { get; set; }
     public string Status { get; set; } = "Completed"; // Scheduled, InProgress, Completed
 }
+
