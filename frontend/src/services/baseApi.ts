@@ -66,7 +66,8 @@ export const baseApi = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: [
     'User', 'Role', 'Company', 'Branch', 'Product', 'Account',
-    'Journal', 'Invoice', 'PurchaseOrder', 'Inventory', 'Payroll', 'Workflow'
+    'Journal', 'Invoice', 'PurchaseOrder', 'Inventory', 'Payroll', 'Workflow',
+    'Module', 'SalesOrder', 'Employee'
   ],
   endpoints: () => ({})
 });

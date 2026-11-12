@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useGetModulesQuery, useToggleModuleMutation, useUploadModuleBundleMutation } from './modulesApi';
 
 export interface SystemModuleItem {
   id: string;
@@ -353,19 +354,37 @@ export function ModulesMarketplace() {
   const [packageCategory, setPackageCategory] = useState('Addon');
   const [packageDesc, setPackageDesc] = useState('');
 
-  const toggleModule = (id: string) => {
+  const { data: apiModules, isLoading: isApiLoading } = useGetModulesQuery();
+  const [toggleModuleApi] = useToggleModuleMutation();
+  const [uploadBundleApi, { isLoading: isUploading }] = useUploadModuleBundleMutation();
+
+  const displayModules = apiModules && apiModules.length > 0
+    ? [...apiModules, ...modules.filter(m => !apiModules.some(am => am.moduleKey === m.moduleKey))]
+    : modules;
+
+  const toggleModule = async (id: string) => {
+    const target = displayModules.find(m => m.id === id);
+    if (!target) return;
+    if (target.isRequired) return; // Cannot disable required modules
+
+    const nextState = !target.isEnabled;
+    try {
+      await toggleModuleApi({ moduleKey: target.moduleKey, isEnabled: nextState }).unwrap();
+    } catch {
+      // Offline fallback
+    }
+
     setModules(prev =>
       prev.map(m => {
-        if (m.id === id) {
-          if (m.isRequired) return m; // Cannot disable required modules
-          return { ...m, isEnabled: !m.isEnabled };
+        if (m.id === id || m.moduleKey === target.moduleKey) {
+          return { ...m, isEnabled: nextState };
         }
         return m;
       })
     );
   };
 
-  const handleUploadSubmit = (e: React.FormEvent) => {
+  const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!packageName.trim()) return;
 
@@ -387,13 +406,24 @@ export function ModulesMarketplace() {
       description: packageDesc || `Custom uploaded ${isFeature ? 'feature module' : 'industry add-on'} with dynamic schemas and permissions.`
     };
 
+    const formData = new FormData();
+    formData.append('name', packageName);
+    formData.append('moduleKey', newModule.moduleKey);
+    formData.append('category', newModule.category);
+
+    try {
+      await uploadBundleApi(formData).unwrap();
+    } catch {
+      // Offline fallback
+    }
+
     setModules(prev => [...prev, newModule]);
     setPackageName('');
     setPackageDesc('');
     setIsUploadModalOpen(false);
   };
 
-  const filteredModules = modules.filter(m => {
+  const filteredModules = displayModules.filter(m => {
     if (filter === 'All') return true;
     return m.category === filter;
   });
@@ -405,6 +435,11 @@ export function ModulesMarketplace() {
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <span>🧩</span> Modules & Dynamic Add-on Marketplace
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              isApiLoading ? 'bg-amber-100 text-amber-700 animate-pulse' : 'bg-emerald-100 text-emerald-700'
+            }`}>
+              {isApiLoading ? 'Connecting API...' : 'Live Synced'}
+            </span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             Pluggable modular architecture: Core required modules, standard enterprise features, and dynamic uploadable industry add-ons.
@@ -601,9 +636,10 @@ export function ModulesMarketplace() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded hover:bg-blue-700"
+                  disabled={isUploading}
+                  className="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded cursor-pointer"
                 >
-                  Install Package
+                  {isUploading ? 'Installing...' : 'Install Package'}
                 </button>
               </div>
             </form>

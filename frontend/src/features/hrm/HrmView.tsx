@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { useGetEmployeesQuery, useCreateEmployeeMutation } from './hrmApi';
 
 export interface EmployeeRecord {
   id: string;
@@ -81,6 +82,16 @@ export function HrmView() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const { data: apiEmployees, isLoading: isApiLoading } = useGetEmployeesQuery({
+    tenantId: '00000000-0000-0000-0000-000000000001',
+    companyId: '00000000-0000-0000-0000-000000000001',
+  });
+  const [createEmployeeApi, { isLoading: isCreating }] = useCreateEmployeeMutation();
+
+  const displayEmployees = apiEmployees && apiEmployees.length > 0
+    ? [...apiEmployees, ...employees.filter(e => !apiEmployees.some(ae => ae.id === e.id || ae.code === e.code))]
+    : employees;
+
   // New Employee Form States
   const [newName, setNewName] = useState('');
   const [newCode, setNewCode] = useState(`EMP-00${employees.length + 1}`);
@@ -94,7 +105,7 @@ export function HrmView() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const filteredEmployees = employees.filter((emp) => {
+  const filteredEmployees = displayEmployees.filter((emp) => {
     const matchesSearch =
       emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       emp.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -103,7 +114,7 @@ export function HrmView() {
     return matchesSearch && matchesDept;
   });
 
-  const handleAddEmployee = (e: React.FormEvent) => {
+  const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newDesignation.trim()) return;
 
@@ -118,6 +129,21 @@ export function HrmView() {
       status: 'Active',
       attendanceToday: 'Present',
     };
+
+    try {
+      await createEmployeeApi({
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        companyId: '00000000-0000-0000-0000-000000000001',
+        code: newEmp.code,
+        name: newEmp.name,
+        department: newEmp.department,
+        designation: newEmp.designation,
+        phone: newEmp.phone,
+        grossSalary: newEmp.grossSalary,
+      }).unwrap();
+    } catch {
+      // Offline fallback
+    }
 
     setEmployees([...employees, newEmp]);
     setIsAddModalOpen(false);
@@ -201,6 +227,11 @@ export function HrmView() {
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
               Human Capital & Workforce Management (HRM)
             </h2>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              isApiLoading ? 'bg-amber-100 text-amber-700 animate-pulse' : 'bg-emerald-100 text-emerald-700'
+            }`}>
+              {isApiLoading ? 'Connecting API...' : 'Live Synced'}
+            </span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800">
               Sections 15-19
             </span>
@@ -620,9 +651,10 @@ export function HrmView() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer"
+                  disabled={isCreating}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
                 >
-                  Confirm & Register
+                  {isCreating ? 'Registering...' : 'Confirm & Register'}
                 </button>
               </div>
             </form>

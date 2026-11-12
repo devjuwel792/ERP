@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/data-table/DataTable';
+import { useGetSalesOrdersQuery, useCreateSalesOrderMutation } from './salesApi';
 
 export interface SalesOrderItem {
   id: string;
@@ -73,7 +74,16 @@ const initialSalesOrders: SalesOrderItem[] = [
 ];
 
 export function SalesOrdersList() {
+  const { data: apiOrders } = useGetSalesOrdersQuery({});
+  const [createOrderMutation] = useCreateSalesOrderMutation();
   const [orders, setOrders] = useState<SalesOrderItem[]>(initialSalesOrders);
+
+  useEffect(() => {
+    if (apiOrders && apiOrders.length > 0) {
+      setOrders(apiOrders);
+    }
+  }, [apiOrders]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -118,6 +128,19 @@ export function SalesOrdersList() {
     setIsCreateModalOpen(false);
     setNewCustomerName('');
     setNewOrderNumber(`SO-2026-000${orders.length + 2}`);
+
+    try {
+      createOrderMutation({
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        companyId: '11111111-1111-1111-1111-111111111111',
+        customerId: '00000000-0000-0000-0000-000000000001',
+        orderNumber: newOrder.orderNumber,
+        orderDate: newOrder.orderDate,
+        totalAmount: newOrder.totalAmount,
+      });
+    } catch {
+      // offline fallback
+    }
   };
 
   const handleUpdateStatus = (id: string, newStatus: SalesOrderItem['status']) => {

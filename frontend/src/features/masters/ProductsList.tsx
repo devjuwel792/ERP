@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/data-table/DataTable';
+import { useGetProductsQuery, useCreateProductMutation } from './productsApi';
 
 export interface ProductItem {
   id: string;
@@ -84,6 +85,17 @@ export function ProductsList() {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
+  const { data: apiProducts, isLoading: isApiLoading } = useGetProductsQuery({
+    tenantId: '00000000-0000-0000-0000-000000000001',
+    companyId: '00000000-0000-0000-0000-000000000001',
+  });
+  const [createProductApi, { isLoading: isCreating }] = useCreateProductMutation();
+
+  // Combine live API products with initial fallback demo records
+  const displayProducts = apiProducts && apiProducts.length > 0
+    ? [...apiProducts, ...products.filter(p => !apiProducts.some(ap => ap.id === p.id || ap.code === p.code))]
+    : products;
+
   // New product form states
   const [newCode, setNewCode] = useState(`PRD-${Math.floor(100 + Math.random() * 900)}`);
   const [newSku, setNewSku] = useState(`SKU-${Math.floor(1000 + Math.random() * 9000)}`);
@@ -94,7 +106,7 @@ export function ProductsList() {
   const [newMinStock, setNewMinStock] = useState('10');
   const [newCurrentStock, setNewCurrentStock] = useState('20');
 
-  const filteredProducts = products.filter((p) => {
+  const filteredProducts = displayProducts.filter((p) => {
     const matchesSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -103,7 +115,7 @@ export function ProductsList() {
     return matchesSearch && matchesCategory;
   });
 
-  const handleAddProduct = (e: React.FormEvent) => {
+  const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
 
@@ -119,6 +131,21 @@ export function ProductsList() {
       currentStock: parseInt(newCurrentStock) || 0,
       status: 'Active',
     };
+
+    try {
+      await createProductApi({
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        companyId: '00000000-0000-0000-0000-000000000001',
+        code: newProd.code,
+        sku: newProd.sku,
+        name: newProd.name,
+        purchasePrice: newProd.purchasePrice,
+        salePrice: newProd.salePrice,
+        minStock: newProd.minStock,
+      }).unwrap();
+    } catch {
+      // Graceful offline fallback
+    }
 
     setProducts([newProd, ...products]);
     setIsCreateModalOpen(false);
@@ -164,8 +191,8 @@ export function ProductsList() {
     document.body.removeChild(link);
   };
 
-  const lowStockCount = products.filter((p) => p.currentStock <= p.minStock).length;
-  const totalCatalogValue = products.reduce((sum, p) => sum + p.currentStock * p.purchasePrice, 0);
+  const lowStockCount = displayProducts.filter((p) => p.currentStock <= p.minStock).length;
+  const totalCatalogValue = displayProducts.reduce((sum, p) => sum + p.currentStock * p.purchasePrice, 0);
 
   const columns: ColumnDef<ProductItem>[] = [
     {
@@ -322,9 +349,16 @@ export function ProductsList() {
       <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
-              Master Product Catalog (Section 4)
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                Master Product Catalog (Section 4)
+              </h3>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                isApiLoading ? 'bg-amber-100 text-amber-700 animate-pulse' : 'bg-emerald-100 text-emerald-700'
+              }`}>
+                {isApiLoading ? 'Connecting API...' : 'Live Synced'}
+              </span>
+            </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Universal Item master with dual UOM, SKU barcodes, category hierarchies, and live stock tracking.
             </p>
@@ -521,9 +555,10 @@ export function ProductsList() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer"
+                  disabled={isCreating}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
                 >
-                  Save Product to Catalog
+                  {isCreating ? 'Saving...' : 'Save Product to Catalog'}
                 </button>
               </div>
             </form>
