@@ -32,3 +32,4 @@ export const salesApi = baseApi.injectEndpoints({
 });
 
 export const { useGetSalesOrdersQuery, useCreateSalesOrderMutation } = salesApi;
+

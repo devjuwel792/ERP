@@ -34,3 +34,4 @@ export const hrmApi = baseApi.injectEndpoints({
 });
 
 export const { useGetEmployeesQuery, useCreateEmployeeMutation } = hrmApi;
+

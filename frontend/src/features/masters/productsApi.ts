@@ -34,3 +34,4 @@ export const productsApi = baseApi.injectEndpoints({
 });
 
 export const { useGetProductsQuery, useCreateProductMutation } = productsApi;
+
