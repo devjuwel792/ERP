@@ -9,8 +9,20 @@ import { ProductsList } from './features/masters/ProductsList';
 import { SalesOrdersList } from './features/sales/SalesOrdersList';
 import { PosTerminalView } from './features/pos/PosTerminalView';
 import { ModulesMarketplace } from './features/modules/ModulesMarketplace';
+import { CrmPipelineView } from './features/crm/CrmPipelineView';
+import { PurchasingView } from './features/purchasing/PurchasingView';
+import { FixedAssetsView } from './features/finance/FixedAssetsView';
 
-type TabType = 'dashboard' | 'modules' | 'products' | 'sales' | 'pos' | 'organization';
+type TabType = 
+  | 'dashboard' 
+  | 'modules' 
+  | 'products' 
+  | 'sales' 
+  | 'purchasing' 
+  | 'crm' 
+  | 'fixedassets' 
+  | 'pos' 
+  | 'organization';
 
 export function App() {
   const { t } = useTranslation();
@@ -122,6 +134,36 @@ export function App() {
             📈 {t('navSales')}
           </button>
           <button
+            onClick={() => setActiveTab('purchasing')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'purchasing'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🚚 Procurement & 3-Way
+          </button>
+          <button
+            onClick={() => setActiveTab('crm')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'crm'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🎯 CRM Pipeline
+          </button>
+          <button
+            onClick={() => setActiveTab('fixedassets')}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === 'fixedassets'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            🏛️ Fixed Assets & Dep.
+          </button>
+          <button
             onClick={() => setActiveTab('pos')}
             className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
               activeTab === 'pos'
@@ -149,6 +191,9 @@ export function App() {
           {activeTab === 'modules' && <ModulesMarketplace />}
           {activeTab === 'products' && <ProductsList />}
           {activeTab === 'sales' && <SalesOrdersList />}
+          {activeTab === 'purchasing' && <PurchasingView />}
+          {activeTab === 'crm' && <CrmPipelineView />}
+          {activeTab === 'fixedassets' && <FixedAssetsView />}
           {activeTab === 'pos' && <PosTerminalView />}
           {activeTab === 'organization' && (
             <div className="space-y-6">

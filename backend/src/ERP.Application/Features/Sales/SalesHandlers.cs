@@ -59,14 +59,31 @@ public record CreateSalesOrderCommand(
 public class CreateSalesOrderCommandHandler : IRequestHandler<CreateSalesOrderCommand, Result<Guid>>
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDbConnectionFactory _connectionFactory;
 
-    public CreateSalesOrderCommandHandler(IUnitOfWork unitOfWork)
+    public CreateSalesOrderCommandHandler(IUnitOfWork unitOfWork, IDbConnectionFactory connectionFactory)
     {
         _unitOfWork = unitOfWork;
+        _connectionFactory = connectionFactory;
     }
 
     public async Task<Result<Guid>> Handle(CreateSalesOrderCommand request, CancellationToken cancellationToken)
     {
+        using var connection = _connectionFactory.CreateConnection();
+        var partnerSql = @"SELECT ""CreditLimit"", ""Balance"" FROM ""businesspartners"" WHERE ""Id"" = @CustomerId;";
+        var partner = await connection.QueryFirstOrDefaultAsync<dynamic>(partnerSql, new { request.CustomerId });
+
+        string initialStatus = "Confirmed";
+        if (partner != null)
+        {
+            decimal creditLimit = (decimal)partner.creditlimit;
+            decimal currentBalance = (decimal)partner.balance;
+            if (creditLimit > 0 && (currentBalance + request.TotalAmount) > creditLimit)
+            {
+                initialStatus = "CreditHold"; // Section 10.3 Credit Limit breach hold
+            }
+        }
+
         var order = new SalesOrder
         {
             TenantId = request.TenantId,
@@ -78,7 +95,7 @@ public class CreateSalesOrderCommandHandler : IRequestHandler<CreateSalesOrderCo
             SubTotal = request.SubTotal,
             TaxAmount = request.TaxAmount,
             TotalAmount = request.TotalAmount,
-            Status = "Confirmed",
+            Status = initialStatus,
             CreatedBy = request.CreatedBy
         };
 

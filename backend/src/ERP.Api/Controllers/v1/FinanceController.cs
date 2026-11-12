@@ -30,5 +30,18 @@ public class FinanceController : ControllerBase
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Journal entry created successfully."));
     }
+
+    [HttpPost("assets/depreciate")]
+    [Authorize(Roles = "Admin,SuperAdmin,Accountant")]
+    public async Task<IActionResult> RunDepreciation([FromBody] ERP.Application.Features.Finance.Assets.RunMonthlyDepreciationCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<ERP.Application.Features.Finance.Assets.DepreciationResultDto>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<ERP.Application.Features.Finance.Assets.DepreciationResultDto>.Ok(result.Value, "Monthly depreciation processed and posted to General Ledger."));
+    }
 }
 

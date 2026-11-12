@@ -40,5 +40,19 @@ public class PurchasingController : ControllerBase
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Purchase order created successfully."));
     }
+
+    [HttpGet("orders/{id}/three-way-match")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager,Accountant")]
+    public async Task<IActionResult> GetThreeWayMatch(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new ERP.Application.Features.Purchasing.Matching.PerformThreeWayMatchQuery(targetTenantId, id), cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<ERP.Application.Features.Purchasing.Matching.ThreeWayMatchResultDto>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<ERP.Application.Features.Purchasing.Matching.ThreeWayMatchResultDto>.Ok(result.Value));
+    }
 }
 
