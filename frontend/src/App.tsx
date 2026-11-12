@@ -21,9 +21,11 @@ import { WorkflowAndBpmView } from './features/workflows/WorkflowAndBpmView';
 import { SaasAndComplianceView } from './features/saas/SaasAndComplianceView';
 import { CollaborationAndCalendarView } from './features/collaboration/CollaborationAndCalendarView';
 import { TutorialsHub } from './features/tutorials/TutorialsHub';
+import { MasterScreenInventoryView } from './features/screens/MasterScreenInventoryView';
 
 type TabType = 
   | 'dashboard' 
+  | 'screens'
   | 'modules' 
   | 'products' 
   | 'sales' 
@@ -84,6 +86,12 @@ export function App() {
 
           <div className="flex items-center gap-3">
             <button
+              onClick={() => setActiveTab('screens')}
+              className="text-xs px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200 shadow-2xs flex items-center gap-1.5 transition"
+            >
+              <span>🖥️</span> Screen Catalog (1,250+)
+            </button>
+            <button
               onClick={() => setActiveTab('tutorials')}
               className="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 shadow-2xs flex items-center gap-1.5 transition"
             >
@@ -117,6 +125,16 @@ export function App() {
 
         {/* Module Navigation Tabs (Sections 1 to 28 + Tutorials) */}
         <nav className="flex space-x-1 border-b border-slate-200 bg-white p-1 rounded-lg shadow-2xs overflow-x-auto">
+          <button
+            onClick={() => setActiveTab('screens')}
+            className={`px-3 py-2 text-xs font-bold rounded-md transition whitespace-nowrap flex items-center gap-1 ${
+              activeTab === 'screens'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'bg-blue-50/70 text-blue-700 hover:bg-blue-100 hover:text-blue-900'
+            }`}
+          >
+            <span>🖥️</span> Screen Catalog (300+)
+          </button>
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`px-3 py-2 text-xs font-semibold rounded-md transition whitespace-nowrap ${
@@ -301,6 +319,9 @@ export function App() {
 
         {/* Active Module Content */}
         <main>
+          {activeTab === 'screens' && (
+            <MasterScreenInventoryView onSelectTutorial={() => setActiveTab('tutorials')} />
+          )}
           {activeTab === 'dashboard' && <ExecutiveDashboard />}
           {activeTab === 'modules' && <ModulesMarketplace />}
           {activeTab === 'products' && <ProductsList />}

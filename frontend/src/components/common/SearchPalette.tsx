@@ -1,6 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
+import screensData from '../../features/screens/screensCatalogData.json';
 
-export function SearchPalette() {
+interface ScreenItem {
+  id: number;
+  catId: number;
+  category: string;
+  subCategory: string;
+  name: string;
+  route: string;
+  description: string;
+}
+
+const allScreens = screensData as ScreenItem[];
+
+export function SearchPalette({
+  onSelectScreen,
+}: {
+  onSelectScreen?: (screen: ScreenItem) => void;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -18,64 +35,91 @@ export function SearchPalette() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const results = useMemo(() => {
+    if (!query.trim()) {
+      // Default top suggestions across major domains
+      return allScreens.slice(0, 10);
+    }
+    const q = query.toLowerCase().trim();
+    return allScreens
+      .filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.route.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q) ||
+          s.description.toLowerCase().includes(q)
+      )
+      .slice(0, 25);
+  }, [query]);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-slate-900/50 backdrop-blur-xs">
-      <div className="w-full max-w-lg bg-white rounded-lg shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="p-3 border-b border-slate-200">
+      <div className="w-full max-w-xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div className="p-3 border-b border-slate-200 flex items-center gap-2">
+          <span className="text-slate-400 pl-1 text-sm">🔍</span>
           <input
             type="text"
             autoFocus
-            placeholder="Type a command, search menu, or customer (Ctrl+K)..."
+            placeholder="Search across all 1,250+ enterprise screens & routes (Ctrl+K)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full px-3 py-2 text-sm outline-none text-slate-800 placeholder-slate-400"
+            className="w-full px-2 py-1.5 text-sm outline-none text-slate-800 placeholder-slate-400"
           />
+          {query && (
+            <button
+              onClick={() => setQuery('')}
+              className="text-xs text-slate-400 hover:text-slate-600 px-2 py-0.5"
+            >
+              Clear
+            </button>
+          )}
         </div>
-        <div className="max-h-60 overflow-y-auto p-2 text-sm text-slate-600">
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">📊 Executive Dashboard</span>
-            <span className="text-xs text-slate-400">Section 1</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">🏢 Organization & Branches</span>
-            <span className="text-xs text-slate-400">Section 2</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">📦 Master Product Catalog</span>
-            <span className="text-xs text-slate-400">Section 4</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">📒 Chart of Accounts & General Ledger</span>
-            <span className="text-xs text-slate-400">Section 5</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">🛒 Retail Point of Sale (POS)</span>
-            <span className="text-xs text-slate-400">Section 13</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">📈 Sales Orders & Distribution</span>
-            <span className="text-xs text-slate-400">Section 10</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">🚚 Procurement & Purchase Orders</span>
-            <span className="text-xs text-slate-400">Section 7</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">🏭 Inventory & Warehouse Locations</span>
-            <span className="text-xs text-slate-400">Section 8 & 9</span>
-          </div>
-          <div className="px-3 py-2 hover:bg-slate-100 rounded cursor-pointer flex justify-between">
-            <span className="font-medium text-slate-800">🎯 CRM Leads & Pipelines</span>
-            <span className="text-xs text-slate-400">Section 11</span>
-          </div>
+
+        <div className="max-h-80 overflow-y-auto p-2 text-sm text-slate-600 divide-y divide-slate-100">
+          {results.map((screen) => (
+            <div
+              key={screen.id}
+              onClick={() => {
+                if (onSelectScreen) onSelectScreen(screen);
+                setIsOpen(false);
+              }}
+              className="p-2.5 hover:bg-indigo-50/60 rounded-lg cursor-pointer transition flex flex-col gap-0.5"
+            >
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
+                  <span className="text-indigo-600 font-mono text-[11px] bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+                    {screen.route}
+                  </span>
+                  <span>{screen.name}</span>
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium whitespace-nowrap">
+                  {screen.category.replace(' Screens', '')}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 line-clamp-1">
+                {screen.description}
+              </p>
+            </div>
+          ))}
+
+          {results.length === 0 && (
+            <div className="p-6 text-center text-xs text-slate-400">
+              No screens found matching "{query}".
+            </div>
+          )}
         </div>
-        <div className="p-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-400 text-right">
-          Press <kbd className="px-1.5 py-0.5 bg-slate-200 rounded text-slate-600">Esc</kbd> to close
+
+        <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between items-center">
+          <span>
+            Indexing <strong className="text-indigo-600">{allScreens.length} screens</strong> across 43 categories
+          </span>
+          <span>
+            Press <kbd className="px-1.5 py-0.5 bg-slate-200 rounded text-slate-700 font-mono">Esc</kbd> to close
+          </span>
         </div>
       </div>
     </div>
   );
 }
-
