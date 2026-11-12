@@ -147,6 +147,136 @@ const initialModules: SystemModuleItem[] = [
     icon: '💳',
     description: 'Counter shift checkout, thermal receipt printing, and barcode scanner.'
   },
+  {
+    id: '101',
+    moduleKey: 'Module.Attendance',
+    name: 'Attendance & Workforce Shifts (Sec 16)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Workforce Team',
+    icon: '⏰',
+    description: 'Biometric sync, mobile GPS geofencing, shift rosters, and leave approvals.'
+  },
+  {
+    id: '102',
+    moduleKey: 'Module.Payroll',
+    name: 'Payroll & Tax Deductions (Sec 17)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Finance Team',
+    icon: '💵',
+    description: 'Salary structures, tax TDS, deductions, bank advice, and digital payslips.'
+  },
+  {
+    id: '103',
+    moduleKey: 'Module.Manufacturing',
+    name: 'Manufacturing & Production MRP (Sec 21)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Plant Team',
+    icon: '⚙️',
+    description: 'Multi-level BOM, Work Orders, shop floor execution, and production costing.'
+  },
+  {
+    id: '104',
+    moduleKey: 'Module.QMS',
+    name: 'Quality Management System QMS (Sec 22)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Quality Team',
+    icon: '✅',
+    description: 'Incoming, in-process, and final inspection, AQL sampling, and CAPA resolution.'
+  },
+  {
+    id: '105',
+    moduleKey: 'Module.Maintenance',
+    name: 'Equipment Maintenance CMMS (Sec 23)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Engineering Team',
+    icon: '🔧',
+    description: 'Preventive/breakdown maintenance, work orders, MTBF/MTTR tracking.'
+  },
+  {
+    id: '106',
+    moduleKey: 'Module.Project',
+    name: 'Project & Task Management (Sec 20)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise PMO Team',
+    icon: '📊',
+    description: 'Interactive Gantt charts, Kanban tasks, timesheets, and project accounting.'
+  },
+  {
+    id: '107',
+    moduleKey: 'Module.Logistics',
+    name: 'Logistics, Fleet & Telematics (Sec 25)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Supply Chain',
+    icon: '🚛',
+    description: 'Vehicle telematics, driver rosters, multi-stop delivery routes, and tracking.'
+  },
+  {
+    id: '108',
+    moduleKey: 'Module.Helpdesk',
+    name: 'Customer Support & SLA Ticketing (Sec 26)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Customer Care',
+    icon: '🛟',
+    description: 'SLA ticket routing, multi-channel intake, knowledge base, and CSAT ratings.'
+  },
+  {
+    id: '109',
+    moduleKey: 'Module.Contracts',
+    name: 'Contract & Legal Agreements (Sec 27)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Legal Team',
+    icon: '📜',
+    description: 'Contract lifecycles, milestone deliverables, renewals, and e-signatures.'
+  },
+  {
+    id: '110',
+    moduleKey: 'Module.DMS',
+    name: 'Document Management System DMS (Sec 28)',
+    category: 'Feature',
+    isRequired: false,
+    isInstalled: true,
+    isEnabled: true,
+    version: '1.0.0',
+    author: 'Enterprise Records Team',
+    icon: '📁',
+    description: 'Central repository, version control, OCR tags, and tamper-evident audit logs.'
+  },
   // Industry Add-on Modules
   {
     id: '11',
@@ -300,7 +430,7 @@ export function ModulesMarketplace() {
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            {cat === 'All' ? 'All Modules (15)' : cat === 'Core' ? 'Required Core (4)' : cat === 'Feature' ? 'Standard Features (6)' : 'Industry Add-ons (5)'}
+            {cat === 'All' ? `All Modules (${modules.length})` : cat === 'Core' ? `Required Core (${modules.filter(m => m.category === 'Core').length})` : cat === 'Feature' ? `Features (${modules.filter(m => m.category === 'Feature').length})` : `Industry Add-ons (${modules.filter(m => m.category === 'Addon').length})`}
           </button>
         ))}
       </div>
