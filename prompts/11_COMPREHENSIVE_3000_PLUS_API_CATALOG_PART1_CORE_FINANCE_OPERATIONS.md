@@ -287,3 +287,4 @@
 - `GET /api/v1/ecommerce/orders` — List e-commerce orders with payment gateway authorization status. [Authorize]
 - `POST /api/v1/ecommerce/orders/{orderId}/sync-status` — Push tracking number and shipping status to e-commerce customer. [Authorize(Roles = "LogisticsOfficer")]
 - `GET /api/v1/ecommerce/abandoned-carts` — Retrieve abandoned cart telemetry for automated CRM recovery campaigns. [Authorize(Roles = "MarketingManager")]
+

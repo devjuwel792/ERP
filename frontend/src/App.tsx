@@ -25,6 +25,7 @@ import { PosTerminalView } from './features/pos/PosTerminalView';
 import { CompanyForm } from './features/organization/CompanyForm';
 import { TutorialsHub } from './features/tutorials/TutorialsHub';
 import { MasterScreenInventoryView } from './features/screens/MasterScreenInventoryView';
+import { IndividualScreenView } from './features/screens/IndividualScreenView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 
@@ -59,6 +60,7 @@ export function App() {
             path="screens"
             element={<MasterScreenInventoryView onSelectTutorial={() => navigate('/tutorials')} />}
           />
+          <Route path="screens/:screenId" element={<IndividualScreenView />} />
           <Route path="roadmap" element={<ExecutionRoadmapView />} />
           <Route path="common-system" element={<CommonSystemFeaturesView />} />
 

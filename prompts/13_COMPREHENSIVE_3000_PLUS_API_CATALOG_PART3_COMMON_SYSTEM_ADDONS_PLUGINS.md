@@ -161,3 +161,4 @@ The system dynamically accepts `.zip`, `.erp-module`, or `.erp-addon` bundles co
 - `POST /api/v1/addons/legal/cases` — Open new legal case matter with client retainer agreement. [Authorize(Roles = "Advocate,Partner")]
 - `GET /api/v1/addons/legal/court-diary` — Daily court cause list and hearing schedule calendar with alerts. [Authorize]
 - `POST /api/v1/addons/legal/time-entries` — Record partner billable hearing hours and brief preparation fees. [Authorize(Roles = "Lawyer")]
+

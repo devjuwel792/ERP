@@ -1516,12 +1516,12 @@ To maintain absolute UI/UX consistency across all business domains, every busine
                            │
 ┌──────────────────────────▼─────────────────────────────┐
 │                  2. OPERATIONS LAYER                   │
-│         List Tables • Create Forms • Edit • Details     │
+│         List Tables • Create Forms • Edit • Details    │
 └──────────────────────────┬─────────────────────────────┘
                            │
 ┌──────────────────────────▼─────────────────────────────┐
 │                   3. CONTROL LAYER                     │
-│      Approval Queues • Status Steppers • Workflows      │
+│      Approval Queues • Status Steppers • Workflows     │
 └──────────────────────────┬─────────────────────────────┘
                            │
 ┌──────────────────────────▼─────────────────────────────┐

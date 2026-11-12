@@ -185,3 +185,4 @@
 - `GET /api/v1/analytics/sales/trends` — Sales revenue trends by product group, customer tier, and geographic branch. [Authorize]
 - `GET /api/v1/analytics/inventory/aging-valuation` — Fast-moving vs slow-moving vs dead stock valuation breakdown. [Authorize]
 - `GET /api/v1/analytics/financial/cash-flow-forecast` — 90-day predictive cash flow model based on AR due dates and AP payment schedules. [Authorize(Roles = "FinanceManager,Executive")]
+

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import screensData from './screensCatalogData.json';
 
 export interface ScreenItem {
@@ -62,6 +63,7 @@ export function MasterScreenInventoryView({
 }: {
   onSelectTutorial?: (moduleId: string) => void;
 }) {
+  const navigate = useNavigate();
   const [selectedCatId, setSelectedCatId] = useState<number | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [activePreviewScreen, setActivePreviewScreen] = useState<ScreenItem | null>(null);
@@ -264,12 +266,22 @@ export function MasterScreenInventoryView({
                       {s.description}
                     </td>
                     <td className="p-3 text-center">
-                      <button
-                        onClick={() => setActivePreviewScreen(s)}
-                        className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold shadow-2xs transition"
-                      >
-                        Inspect
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => setActivePreviewScreen(s)}
+                          className="px-2 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded text-[11px] font-semibold shadow-2xs transition cursor-pointer"
+                          title="Inspect Metadata"
+                        >
+                          Inspect
+                        </button>
+                        <button
+                          onClick={() => navigate(`/screens/${s.id}`)}
+                          className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                          title="Open Dedicated Screen Page"
+                        >
+                          Open →
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -346,9 +358,19 @@ export function MasterScreenInventoryView({
             <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
               <button
                 onClick={() => setActivePreviewScreen(null)}
-                className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded text-xs transition"
+                className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded text-xs transition cursor-pointer"
               >
                 Close
+              </button>
+              <button
+                onClick={() => {
+                  const targetId = activePreviewScreen.id;
+                  setActivePreviewScreen(null);
+                  navigate(`/screens/${targetId}`);
+                }}
+                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded text-xs transition cursor-pointer flex items-center gap-1.5"
+              >
+                <span>🚀</span> Launch Dedicated Screen Page →
               </button>
             </div>
           </div>
