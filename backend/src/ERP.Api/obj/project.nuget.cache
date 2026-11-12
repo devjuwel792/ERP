@@ -1,10 +1,11 @@
 {
   "version": 2,
-  "dgSpecHash": "QkQ3/VRHy8E=",
+  "dgSpecHash": "UikBnJRCMqM=",
   "success": true,
   "projectFilePath": "H:\\ERP\\backend\\src\\ERP.Api\\ERP.Api.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Juwel Rana\\.nuget\\packages\\automapper\\17.0.0\\automapper.17.0.0.nupkg.sha512",
+    "C:\\Users\\Juwel Rana\\.nuget\\packages\\bcrypt.net-next\\4.2.0\\bcrypt.net-next.4.2.0.nupkg.sha512",
     "C:\\Users\\Juwel Rana\\.nuget\\packages\\fluentvalidation\\11.11.0\\fluentvalidation.11.11.0.nupkg.sha512",
     "C:\\Users\\Juwel Rana\\.nuget\\packages\\fluentvalidation.aspnetcore\\11.3.1\\fluentvalidation.aspnetcore.11.3.1.nupkg.sha512",
     "C:\\Users\\Juwel Rana\\.nuget\\packages\\fluentvalidation.dependencyinjectionextensions\\11.11.0\\fluentvalidation.dependencyinjectionextensions.11.11.0.nupkg.sha512",

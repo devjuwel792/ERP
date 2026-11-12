@@ -86,3 +86,4 @@ H:\ERP\backend\src\ERP.Api\bin\Debug\net11.0\Serilog.Sinks.Seq.dll
 H:\ERP\backend\src\ERP.Api\bin\Debug\net11.0\StackExchange.Redis.dll
 H:\ERP\backend\src\ERP.Api\bin\Debug\net11.0\System.IdentityModel.Tokens.Jwt.dll
 H:\ERP\backend\src\ERP.Api\bin\Debug\net11.0\System.IO.Hashing.dll
+H:\ERP\backend\src\ERP.Api\bin\Debug\net11.0\BCrypt-Net-Next.dll
