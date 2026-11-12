@@ -97,3 +97,4 @@ public class AiHandlers : IRequestHandler<AskAiAssistantCommand, Result<AiAssist
         });
     }
 }
+

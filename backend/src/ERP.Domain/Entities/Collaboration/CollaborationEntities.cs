@@ -35,3 +35,4 @@ public class ResourceBooking : BaseEntity
     public string? Purpose { get; set; }
     public string Status { get; set; } = "Confirmed";
 }
+

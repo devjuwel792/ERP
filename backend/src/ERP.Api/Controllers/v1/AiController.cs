@@ -30,3 +30,4 @@ public class AiController : ControllerBase
         return Ok(ApiResponse<AiAssistantResponseDto>.Ok(result.Value));
     }
 }
+

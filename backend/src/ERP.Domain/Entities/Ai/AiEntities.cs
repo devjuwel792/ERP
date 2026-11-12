@@ -13,3 +13,4 @@ public class AiQueryLog : BaseEntity
     public bool HumanApproved { get; set; } = false;
     public DateTime ExecutedAt { get; set; } = DateTime.UtcNow;
 }
+

@@ -43,3 +43,4 @@ public class WebhookSubscription : BaseEntity
     public string SecretToken { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
 }
+

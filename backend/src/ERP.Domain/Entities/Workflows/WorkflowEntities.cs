@@ -25,3 +25,4 @@ public class WorkflowExecutionLog : BaseEntity
     public string? Comments { get; set; }
     public DateTime ExecutedAt { get; set; } = DateTime.UtcNow;
 }
+

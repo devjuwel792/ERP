@@ -35,3 +35,4 @@ public class CustomField : BaseEntity
     public bool IsRequired { get; set; } = false;
     public string? DefaultValue { get; set; }
 }
+
