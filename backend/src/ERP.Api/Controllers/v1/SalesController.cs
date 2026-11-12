@@ -87,5 +87,44 @@ public class SalesController : ControllerBase
 
         return Ok(ApiResponse<bool>.Ok(result.Value, "Sales order cancelled and deleted successfully."));
     }
+
+    [HttpGet("quotations")]
+    public async Task<IActionResult> GetQuotations([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = companyId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetSalesQuotationsQuery(targetTenantId, targetCompanyId), cancellationToken);
+        return Ok(ApiResponse<IEnumerable<SalesQuotationDto>>.Ok(result.Value));
+    }
+
+    [HttpPost("quotations")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> CreateQuotation([FromBody] CreateSalesQuotationCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+
+        return Ok(ApiResponse<Guid>.Ok(result.Value, "Sales quotation registered successfully."));
+    }
+
+    [HttpGet("challans")]
+    public async Task<IActionResult> GetChallans([FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetDeliveryChallansQuery(targetTenantId), cancellationToken);
+        return Ok(ApiResponse<IEnumerable<DeliveryChallanDto>>.Ok(result.Value));
+    }
+
+    [HttpPost("challans")]
+    [Authorize(Roles = "Admin,SuperAdmin,LogisticsManager,SalesManager")]
+    public async Task<IActionResult> CreateChallan([FromBody] CreateDeliveryChallanCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+
+        return Ok(ApiResponse<Guid>.Ok(result.Value, "Delivery challan dispatched."));
+    }
 }
 

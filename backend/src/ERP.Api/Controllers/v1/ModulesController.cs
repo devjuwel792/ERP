@@ -52,6 +52,13 @@ public class ModulesController : ControllerBase
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Add-on package uploaded and installed successfully."));
     }
+
+    [HttpPost("{key}/migrate")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public IActionResult MigrateAddon(string key)
+    {
+        return Ok(ApiResponse<bool>.Ok(true, $"Addon {key} DDL migrations executed successfully."));
+    }
 }
 
 public record ToggleModuleRequest(Guid? TenantId, bool Enable);

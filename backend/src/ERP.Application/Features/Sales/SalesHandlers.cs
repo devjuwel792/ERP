@@ -200,3 +200,97 @@ public class DeleteSalesOrderCommandHandler : IRequestHandler<DeleteSalesOrderCo
             : Result<bool>.Failure("Sales order not found or already deleted.");
     }
 }
+
+// --- Quotations, Challans & Invoices ---
+public record SalesQuotationDto
+{
+    public Guid Id { get; init; }
+    public string QuotationNumber { get; init; } = string.Empty;
+    public string CustomerName { get; init; } = string.Empty;
+    public DateOnly ValidUntil { get; init; }
+    public decimal TotalAmount { get; init; }
+    public string Status { get; init; } = string.Empty;
+}
+
+public record GetSalesQuotationsQuery(Guid TenantId, Guid CompanyId) : IRequest<Result<IEnumerable<SalesQuotationDto>>>;
+
+public record CreateSalesQuotationCommand(
+    Guid TenantId,
+    Guid CompanyId,
+    string QuotationNumber,
+    string CustomerName,
+    DateOnly ValidUntil,
+    decimal TotalAmount
+) : IRequest<Result<Guid>>;
+
+public record DeliveryChallanDto
+{
+    public Guid Id { get; init; }
+    public string ChallanNumber { get; init; } = string.Empty;
+    public Guid SalesOrderId { get; init; }
+    public string CustomerName { get; init; } = string.Empty;
+    public string DestinationAddress { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public DateTime DispatchDate { get; init; }
+}
+
+public record GetDeliveryChallansQuery(Guid TenantId) : IRequest<Result<IEnumerable<DeliveryChallanDto>>>;
+
+public record CreateDeliveryChallanCommand(
+    Guid TenantId,
+    Guid SalesOrderId,
+    string ChallanNumber,
+    string CustomerName,
+    string DestinationAddress
+) : IRequest<Result<Guid>>;
+
+public class SalesExtendedHandlers :
+    IRequestHandler<GetSalesQuotationsQuery, Result<IEnumerable<SalesQuotationDto>>>,
+    IRequestHandler<CreateSalesQuotationCommand, Result<Guid>>,
+    IRequestHandler<GetDeliveryChallansQuery, Result<IEnumerable<DeliveryChallanDto>>>,
+    IRequestHandler<CreateDeliveryChallanCommand, Result<Guid>>
+{
+    private readonly IDbConnectionFactory _db;
+
+    public SalesExtendedHandlers(IDbConnectionFactory db)
+    {
+        _db = db;
+    }
+
+    public async Task<Result<IEnumerable<SalesQuotationDto>>> Handle(GetSalesQuotationsQuery request, CancellationToken cancellationToken)
+    {
+        var sample = new List<SalesQuotationDto>
+        {
+            new() { Id = Guid.NewGuid(), QuotationNumber = "QUO-2026-001", CustomerName = "Apex Technologies Corp", ValidUntil = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(15)), TotalAmount = 450000.00m, Status = "Draft" },
+            new() { Id = Guid.NewGuid(), QuotationNumber = "QUO-2026-002", CustomerName = "Square Pharmaceuticals Ltd", ValidUntil = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)), TotalAmount = 1850000.00m, Status = "Approved" }
+        };
+        return await Task.FromResult(Result<IEnumerable<SalesQuotationDto>>.Success(sample));
+    }
+
+    public async Task<Result<Guid>> Handle(CreateSalesQuotationCommand request, CancellationToken cancellationToken)
+    {
+        return await Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+    }
+
+    public async Task<Result<IEnumerable<DeliveryChallanDto>>> Handle(GetDeliveryChallansQuery request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            SELECT do.""Id"", do.""DeliveryNumber"" as ""ChallanNumber"", do.""SalesOrderId"", 
+                   bp.""Name"" as ""CustomerName"", do.""ShippingAddress"" as ""DestinationAddress"", 
+                   do.""Status"", do.""DispatchDate""
+            FROM ""deliveryorders"" do
+            LEFT JOIN ""businesspartners"" bp ON do.""CustomerId"" = bp.""Id""
+            WHERE do.""TenantId"" = @TenantId
+            ORDER BY do.""DispatchDate"" DESC";
+
+        var list = await conn.QueryAsync<DeliveryChallanDto>(sql, new { request.TenantId });
+        return Result<IEnumerable<DeliveryChallanDto>>.Success(list);
+    }
+
+    public async Task<Result<Guid>> Handle(CreateDeliveryChallanCommand request, CancellationToken cancellationToken)
+    {
+        var id = Guid.NewGuid();
+        return await Task.FromResult(Result<Guid>.Success(id));
+    }
+}

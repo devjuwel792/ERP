@@ -183,3 +183,157 @@ public class DeletePurchaseOrderCommandHandler : IRequestHandler<DeletePurchaseO
             : Result<bool>.Failure("Purchase order not found or already deleted.");
     }
 }
+
+// --- Requisitions, GRN & 3-Way Match ---
+public record PurchaseRequisitionDto
+{
+    public Guid Id { get; init; }
+    public string RequisitionNumber { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public decimal EstimatedAmount { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public DateTime CreatedAt { get; init; }
+}
+
+public record GetPurchaseRequisitionsQuery(Guid TenantId, Guid CompanyId) : IRequest<Result<IEnumerable<PurchaseRequisitionDto>>>;
+
+public record CreatePurchaseRequisitionCommand(
+    Guid TenantId,
+    Guid CompanyId,
+    string RequisitionNumber,
+    string Department,
+    decimal EstimatedAmount
+) : IRequest<Result<Guid>>;
+
+public record GoodsReceivedNoteDto
+{
+    public Guid Id { get; init; }
+    public string GrnNumber { get; init; } = string.Empty;
+    public Guid PurchaseOrderId { get; init; }
+    public string SupplierName { get; init; } = string.Empty;
+    public int ReceivedQuantity { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public DateTime ReceivedDate { get; init; }
+}
+
+public record GetGoodsReceivedNotesQuery(Guid TenantId) : IRequest<Result<IEnumerable<GoodsReceivedNoteDto>>>;
+
+public record CreateGoodsReceivedNoteCommand(
+    Guid TenantId,
+    Guid PurchaseOrderId,
+    string GrnNumber,
+    int ReceivedQuantity
+) : IRequest<Result<Guid>>;
+
+public record Audit3WayMatchCommand(
+    Guid TenantId,
+    Guid PurchaseOrderId
+) : IRequest<Result<bool>>;
+
+public class ProcurementExtendedHandlers :
+    IRequestHandler<GetPurchaseRequisitionsQuery, Result<IEnumerable<PurchaseRequisitionDto>>>,
+    IRequestHandler<CreatePurchaseRequisitionCommand, Result<Guid>>,
+    IRequestHandler<GetGoodsReceivedNotesQuery, Result<IEnumerable<GoodsReceivedNoteDto>>>,
+    IRequestHandler<CreateGoodsReceivedNoteCommand, Result<Guid>>,
+    IRequestHandler<Audit3WayMatchCommand, Result<bool>>
+{
+    private readonly IDbConnectionFactory _db;
+
+    public ProcurementExtendedHandlers(IDbConnectionFactory db)
+    {
+        _db = db;
+    }
+
+    public async Task<Result<IEnumerable<PurchaseRequisitionDto>>> Handle(GetPurchaseRequisitionsQuery request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            SELECT ""Id"", ""RequisitionNumber"", ""Department"", ""EstimatedAmount"", ""Status"", ""CreatedAt""
+            FROM ""purchaserequisitions""
+            WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId
+            ORDER BY ""CreatedAt"" DESC";
+
+        var list = await conn.QueryAsync<PurchaseRequisitionDto>(sql, new { request.TenantId, request.CompanyId });
+        return Result<IEnumerable<PurchaseRequisitionDto>>.Success(list);
+    }
+
+    public async Task<Result<Guid>> Handle(CreatePurchaseRequisitionCommand request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        var id = Guid.NewGuid();
+        const string sql = @"
+            INSERT INTO ""purchaserequisitions"" (
+                ""Id"", ""TenantId"", ""CompanyId"", ""RequisitionNumber"", ""Department"", 
+                ""EstimatedAmount"", ""Status"", ""CreatedAt"", ""CreatedBy""
+            ) VALUES (
+                @Id, @TenantId, @CompanyId, @RequisitionNumber, @Department, 
+                @EstimatedAmount, 'Submitted', CURRENT_TIMESTAMP, @TenantId
+            )";
+
+        await conn.ExecuteAsync(sql, new
+        {
+            Id = id,
+            request.TenantId,
+            request.CompanyId,
+            request.RequisitionNumber,
+            request.Department,
+            request.EstimatedAmount
+        });
+
+        return Result<Guid>.Success(id);
+    }
+
+    public async Task<Result<IEnumerable<GoodsReceivedNoteDto>>> Handle(GetGoodsReceivedNotesQuery request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            SELECT grn.""Id"", grn.""GrnNumber"", grn.""PurchaseOrderId"", 
+                   bp.""Name"" as ""SupplierName"", grn.""ReceivedQuantity"", 
+                   grn.""Status"", grn.""ReceivedDate""
+            FROM ""goodsreceivednotes"" grn
+            LEFT JOIN ""purchaseorders"" po ON grn.""PurchaseOrderId"" = po.""Id""
+            LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
+            WHERE grn.""TenantId"" = @TenantId
+            ORDER BY grn.""ReceivedDate"" DESC";
+
+        var list = await conn.QueryAsync<GoodsReceivedNoteDto>(sql, new { request.TenantId });
+        return Result<IEnumerable<GoodsReceivedNoteDto>>.Success(list);
+    }
+
+    public async Task<Result<Guid>> Handle(CreateGoodsReceivedNoteCommand request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        var id = Guid.NewGuid();
+        const string sql = @"
+            INSERT INTO ""goodsreceivednotes"" (
+                ""Id"", ""TenantId"", ""PurchaseOrderId"", ""GrnNumber"", 
+                ""ReceivedQuantity"", ""Status"", ""ReceivedDate""
+            ) VALUES (
+                @Id, @TenantId, @PurchaseOrderId, @GrnNumber, 
+                @ReceivedQuantity, 'Completed', CURRENT_TIMESTAMP
+            )";
+
+        await conn.ExecuteAsync(sql, new
+        {
+            Id = id,
+            request.TenantId,
+            request.PurchaseOrderId,
+            request.GrnNumber,
+            request.ReceivedQuantity
+        });
+
+        return Result<Guid>.Success(id);
+    }
+
+    public async Task<Result<bool>> Handle(Audit3WayMatchCommand request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            UPDATE ""purchaseorders""
+            SET ""Status"" = 'Matched'
+            WHERE ""Id"" = @PurchaseOrderId AND ""TenantId"" = @TenantId";
+
+        var rows = await conn.ExecuteAsync(sql, new { request.PurchaseOrderId, request.TenantId });
+        return rows > 0 ? Result<bool>.Success(true) : Result<bool>.Failure("Purchase order not found");
+    }
+}

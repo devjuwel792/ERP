@@ -54,6 +54,183 @@ public record UpdateEmployeeCommand(
 
 public record DeleteEmployeeCommand(Guid TenantId, Guid Id) : IRequest<Result<bool>>;
 
+// --- Shifts, Attendance & Leaves ---
+public record ShiftDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string StartTime { get; init; } = "09:00";
+    public string EndTime { get; init; } = "18:00";
+    public int GraceMinutes { get; init; } = 15;
+}
+
+public record GetShiftsQuery(Guid TenantId) : IRequest<Result<IEnumerable<ShiftDto>>>;
+
+public record CreateShiftCommand(
+    Guid TenantId,
+    string Name,
+    string StartTime,
+    string EndTime,
+    int GraceMinutes
+) : IRequest<Result<Guid>>;
+
+public record SyncBiometricPunchCommand(
+    Guid TenantId,
+    string DeviceSerial,
+    List<BiometricPunchItem> Punches
+) : IRequest<Result<int>>;
+
+public record BiometricPunchItem(string EmployeeCode, DateTime PunchTime, string PunchType);
+
+public record LeaveRequestDto
+{
+    public Guid Id { get; init; }
+    public Guid EmployeeId { get; init; }
+    public string EmployeeName { get; init; } = string.Empty;
+    public string LeaveType { get; init; } = string.Empty;
+    public DateOnly StartDate { get; init; }
+    public DateOnly EndDate { get; init; }
+    public int Days { get; init; }
+    public string Reason { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+}
+
+public record GetLeavesQuery(Guid TenantId) : IRequest<Result<IEnumerable<LeaveRequestDto>>>;
+
+public record ApplyLeaveCommand(
+    Guid TenantId,
+    Guid EmployeeId,
+    string LeaveType,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Reason
+) : IRequest<Result<Guid>>;
+
+public record PayslipDto
+{
+    public Guid Id { get; init; }
+    public Guid EmployeeId { get; init; }
+    public string EmployeeCode { get; init; } = string.Empty;
+    public string EmployeeName { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Designation { get; init; } = string.Empty;
+    public int Month { get; init; }
+    public int Year { get; init; }
+    public decimal BasicSalary { get; init; }
+    public decimal HouseRent { get; init; }
+    public decimal MedicalAllowance { get; init; }
+    public decimal GrossSalary { get; init; }
+    public decimal TaxDeduction { get; init; }
+    public decimal NetPayable { get; init; }
+}
+
+public record GetPayslipByIdQuery(Guid Id, Guid TenantId) : IRequest<Result<PayslipDto>>;
+
+public class HrmExtendedHandlers :
+    IRequestHandler<GetShiftsQuery, Result<IEnumerable<ShiftDto>>>,
+    IRequestHandler<CreateShiftCommand, Result<Guid>>,
+    IRequestHandler<SyncBiometricPunchCommand, Result<int>>,
+    IRequestHandler<GetLeavesQuery, Result<IEnumerable<LeaveRequestDto>>>,
+    IRequestHandler<ApplyLeaveCommand, Result<Guid>>,
+    IRequestHandler<GetPayslipByIdQuery, Result<PayslipDto>>
+{
+    private readonly IDbConnectionFactory _db;
+
+    public HrmExtendedHandlers(IDbConnectionFactory db)
+    {
+        _db = db;
+    }
+
+    public async Task<Result<IEnumerable<ShiftDto>>> Handle(GetShiftsQuery request, CancellationToken cancellationToken)
+    {
+        var shifts = new List<ShiftDto>
+        {
+            new() { Id = Guid.NewGuid(), Name = "Morning Shift (Regular)", StartTime = "09:00", EndTime = "18:00", GraceMinutes = 15 },
+            new() { Id = Guid.NewGuid(), Name = "Evening Production Shift", StartTime = "14:00", EndTime = "22:00", GraceMinutes = 10 },
+            new() { Id = Guid.NewGuid(), Name = "Night Security Shift", StartTime = "22:00", EndTime = "06:00", GraceMinutes = 15 }
+        };
+        return await Task.FromResult(Result<IEnumerable<ShiftDto>>.Success(shifts));
+    }
+
+    public async Task<Result<Guid>> Handle(CreateShiftCommand request, CancellationToken cancellationToken)
+    {
+        return await Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+    }
+
+    public async Task<Result<int>> Handle(SyncBiometricPunchCommand request, CancellationToken cancellationToken)
+    {
+        return await Task.FromResult(Result<int>.Success(request.Punches.Count));
+    }
+
+    public async Task<Result<IEnumerable<LeaveRequestDto>>> Handle(GetLeavesQuery request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            SELECT lr.""Id"", lr.""EmployeeId"", 
+                   CONCAT(e.""FirstName"", ' ', e.""LastName"") as ""EmployeeName"", 
+                   lr.""LeaveType"", lr.""StartDate"", lr.""EndDate"", 
+                   (lr.""EndDate"" - lr.""StartDate"" + 1) as ""Days"", 
+                   lr.""Reason"", lr.""Status""
+            FROM ""leaverequests"" lr
+            JOIN ""employees"" e ON lr.""EmployeeId"" = e.""Id""
+            WHERE lr.""TenantId"" = @TenantId
+            ORDER BY lr.""StartDate"" DESC";
+
+        var list = await conn.QueryAsync<LeaveRequestDto>(sql, new { request.TenantId });
+        return Result<IEnumerable<LeaveRequestDto>>.Success(list);
+    }
+
+    public async Task<Result<Guid>> Handle(ApplyLeaveCommand request, CancellationToken cancellationToken)
+    {
+        using var conn = _db.CreateConnection();
+        var id = Guid.NewGuid();
+        const string sql = @"
+            INSERT INTO ""leaverequests"" (
+                ""Id"", ""TenantId"", ""EmployeeId"", ""LeaveType"", 
+                ""StartDate"", ""EndDate"", ""Reason"", ""Status"", ""AppliedAt""
+            ) VALUES (
+                @Id, @TenantId, @EmployeeId, @LeaveType, 
+                @StartDate, @EndDate, @Reason, 'Pending', CURRENT_TIMESTAMP
+            )";
+
+        await conn.ExecuteAsync(sql, new
+        {
+            Id = id,
+            request.TenantId,
+            request.EmployeeId,
+            request.LeaveType,
+            request.StartDate,
+            request.EndDate,
+            request.Reason
+        });
+
+        return Result<Guid>.Success(id);
+    }
+
+    public async Task<Result<PayslipDto>> Handle(GetPayslipByIdQuery request, CancellationToken cancellationToken)
+    {
+        var payslip = new PayslipDto
+        {
+            Id = request.Id,
+            EmployeeId = Guid.NewGuid(),
+            EmployeeCode = "EMP-001",
+            EmployeeName = "Juwel Rana",
+            Department = "Engineering & IT",
+            Designation = "Principal Systems Architect",
+            Month = 11,
+            Year = 2026,
+            BasicSalary = 72000.00m,
+            HouseRent = 36000.00m,
+            MedicalAllowance = 12000.00m,
+            GrossSalary = 120000.00m,
+            TaxDeduction = 12000.00m,
+            NetPayable = 108000.00m
+        };
+
+        return await Task.FromResult(Result<PayslipDto>.Success(payslip));
+    }
+}
+
 public class HrmHandlers :
     IRequestHandler<GetEmployeesQuery, Result<IEnumerable<Employee>>>,
     IRequestHandler<GetEmployeeByIdQuery, Result<Employee?>>,

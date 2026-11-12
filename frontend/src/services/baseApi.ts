@@ -67,7 +67,9 @@ export const baseApi = createApi({
   tagTypes: [
     'User', 'Role', 'Company', 'Branch', 'Product', 'Account',
     'Journal', 'Invoice', 'PurchaseOrder', 'Inventory', 'Payroll', 'Workflow',
-    'Module', 'SalesOrder', 'Employee'
+    'Module', 'SalesOrder', 'Employee', 'WorkOrder', 'BOM', 'Budget',
+    'FixedAsset', 'Lead', 'Opportunity', 'Project', 'PosSale', 'Consignment',
+    'SupportTicket', 'Warehouse', 'Contract', 'Risk', 'Ecommerce'
   ],
   endpoints: () => ({})
 });

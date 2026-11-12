@@ -19,6 +19,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("executive-overview")]
+    [HttpGet("home-summary")]
+    [HttpGet("/api/v1/analytics/executive-kpis")]
     public async Task<IActionResult> GetExecutiveOverview([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
@@ -31,6 +33,22 @@ public class DashboardController : ControllerBase
         }
 
         return Ok(ApiResponse<ExecutiveDashboardDto>.Ok(result.Value));
+    }
+
+    [HttpGet("widget-catalog")]
+    public IActionResult GetWidgetCatalog()
+    {
+        var widgets = new[]
+        {
+            new { Id = "w-kpi-revenue", Title = "Total Gross Revenue", Category = "Finance", DefaultWidth = 3, DefaultHeight = 2 },
+            new { Id = "w-kpi-working-capital", Title = "Working Capital Ratio", Category = "Finance", DefaultWidth = 3, DefaultHeight = 2 },
+            new { Id = "w-chart-sales-funnel", Title = "Sales Deal Velocity", Category = "Sales", DefaultWidth = 6, DefaultHeight = 4 },
+            new { Id = "w-gauge-oee", Title = "Overall Equipment Effectiveness (OEE)", Category = "Manufacturing", DefaultWidth = 4, DefaultHeight = 3 },
+            new { Id = "w-table-pending-po", Title = "Pending 3-Way Matches", Category = "Purchasing", DefaultWidth = 6, DefaultHeight = 4 },
+            new { Id = "w-stat-headcount", Title = "Staff Headcount & Attendance", Category = "HRM", DefaultWidth = 3, DefaultHeight = 2 }
+        };
+
+        return Ok(ApiResponse<object>.Ok(widgets));
     }
 }
 

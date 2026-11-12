@@ -148,3 +148,4 @@ public class DeleteCompanyCommandHandler : IRequestHandler<DeleteCompanyCommand,
             : Result<bool>.Failure("Company not found or already deleted.");
     }
 }
+

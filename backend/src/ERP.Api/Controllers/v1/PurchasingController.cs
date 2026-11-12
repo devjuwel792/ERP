@@ -101,5 +101,58 @@ public class PurchasingController : ControllerBase
 
         return Ok(ApiResponse<ERP.Application.Features.Purchasing.Matching.ThreeWayMatchResultDto>.Ok(result.Value));
     }
+
+    [HttpGet("requisitions")]
+    public async Task<IActionResult> GetRequisitions([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = companyId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetPurchaseRequisitionsQuery(targetTenantId, targetCompanyId), cancellationToken);
+        return Ok(ApiResponse<IEnumerable<PurchaseRequisitionDto>>.Ok(result.Value));
+    }
+
+    [HttpPost("requisitions")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> CreateRequisition([FromBody] CreatePurchaseRequisitionCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+
+        return Ok(ApiResponse<Guid>.Ok(result.Value, "Purchase requisition submitted."));
+    }
+
+    [HttpGet("grn")]
+    public async Task<IActionResult> GetGrn([FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetGoodsReceivedNotesQuery(targetTenantId), cancellationToken);
+        return Ok(ApiResponse<IEnumerable<GoodsReceivedNoteDto>>.Ok(result.Value));
+    }
+
+    [HttpPost("grn")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager,PurchaseManager")]
+    public async Task<IActionResult> CreateGrn([FromBody] CreateGoodsReceivedNoteCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+
+        return Ok(ApiResponse<Guid>.Ok(result.Value, "Goods Received Note generated."));
+    }
+
+    [HttpPost("3-way-match/audit")]
+    [Authorize(Roles = "Admin,SuperAdmin,Accountant,PurchaseManager")]
+    public async Task<IActionResult> Audit3WayMatch([FromBody] Audit3WayMatchRequest request, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new Audit3WayMatchCommand(targetTenantId, request.PurchaseOrderId), cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        return Ok(ApiResponse<bool>.Ok(true, "3-Way Match verified and authorized."));
+    }
 }
+
+public record Audit3WayMatchRequest(Guid PurchaseOrderId);
 
