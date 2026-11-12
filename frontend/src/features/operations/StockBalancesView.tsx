@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetStockBalancesQuery } from '../inventory/inventoryApi';
 
 export interface StockBalance {
   id: string;
@@ -19,7 +20,25 @@ const initialBalances: StockBalance[] = [
 ];
 
 export function StockBalancesView() {
+  const { data: remoteBalances } = useGetStockBalancesQuery();
   const [balances] = useState<StockBalance[]>(initialBalances);
+
+  const displayBalances = useMemo(() => {
+    if (remoteBalances && remoteBalances.length > 0) {
+      return remoteBalances.map(rb => ({
+        id: rb.id,
+        sku: rb.productCode || `SKU-${rb.id.slice(0, 6)}`,
+        itemName: rb.productName || 'Industrial Inventory Item',
+        warehouse: rb.warehouseName || 'Main Warehouse',
+        binLocation: 'A-01-R01',
+        onHand: rb.quantityOnHand || 0,
+        reserved: 0,
+        available: rb.quantityOnHand || 0,
+        unitCost: 12500,
+      }));
+    }
+    return balances;
+  }, [remoteBalances, balances]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -48,7 +67,7 @@ export function StockBalancesView() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-            {balances.map(b => (
+            {displayBalances.map(b => (
               <tr key={b.id}>
                 <td className="p-3">
                   <div className="font-bold text-slate-900 dark:text-white">{b.itemName}</div>

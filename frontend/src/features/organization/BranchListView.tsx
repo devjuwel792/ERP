@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetBranchesQuery } from './organizationApi';
 
 export interface BranchItem {
   id: string;
@@ -18,10 +19,26 @@ const initialBranches: BranchItem[] = [
 ];
 
 export function BranchListView() {
+  const { data: remoteBranches } = useGetBranchesQuery();
   const [branches] = useState<BranchItem[]>(initialBranches);
   const [search, setSearch] = useState('');
 
-  const filtered = branches.filter(b => b.name.toLowerCase().includes(search.toLowerCase()) || b.code.toLowerCase().includes(search.toLowerCase()));
+  const displayBranches = useMemo(() => {
+    if (remoteBranches && remoteBranches.length > 0) {
+      return remoteBranches.map(rb => ({
+        id: rb.id,
+        name: rb.name,
+        code: rb.code,
+        type: 'HeadOffice' as any,
+        city: 'Dhaka',
+        phone: '+88028810001',
+        isActive: rb.isActive,
+      }));
+    }
+    return branches;
+  }, [remoteBranches, branches]);
+
+  const filtered = displayBranches.filter(b => b.name.toLowerCase().includes(search.toLowerCase()) || b.code.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

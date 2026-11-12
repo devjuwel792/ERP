@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetSupportTicketsQuery } from './crmApi';
 
 export interface SupportTicket {
   id: string;
@@ -17,7 +18,23 @@ const initialTickets: SupportTicket[] = [
 ];
 
 export function SupportTicketsListView() {
+  const { data: remoteTickets } = useGetSupportTicketsQuery();
   const [tickets] = useState<SupportTicket[]>(initialTickets);
+
+  const displayTickets = useMemo(() => {
+    if (remoteTickets && remoteTickets.length > 0) {
+      return remoteTickets.map(rt => ({
+        id: rt.id,
+        ticketNo: rt.ticketNumber || `TCK-${rt.id.slice(0, 8)}`,
+        subject: rt.subject,
+        customerName: rt.customerName,
+        priority: (rt.priority as any) || 'Medium',
+        slaDue: '4 hours remaining',
+        status: (rt.status as any) || 'Open',
+      }));
+    }
+    return tickets;
+  }, [remoteTickets, tickets]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -34,7 +51,7 @@ export function SupportTicketsListView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {tickets.map(t => (
+        {displayTickets.map(t => (
           <div key={t.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

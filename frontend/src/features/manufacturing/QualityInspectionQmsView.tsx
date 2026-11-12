@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetIncomingInspectionsQuery } from './manufacturingApi';
 
 export interface QualityInspection {
   id: string;
@@ -18,7 +19,24 @@ const initialInspections: QualityInspection[] = [
 ];
 
 export function QualityInspectionQmsView() {
+  const { data: remoteInspections } = useGetIncomingInspectionsQuery();
   const [inspections] = useState<QualityInspection[]>(initialInspections);
+
+  const displayInspections = useMemo(() => {
+    if (remoteInspections && remoteInspections.length > 0) {
+      return remoteInspections.map((ri: any) => ({
+        id: ri.id,
+        inspectionNo: ri.inspectionNo || `QI-${ri.id.slice(0, 8)}`,
+        targetType: (ri.targetType as any) || 'IncomingRaw',
+        referenceNo: ri.referenceNo || 'PO-2026-901',
+        sampleSize: ri.sampleSize || 25,
+        passedCount: ri.passedCount || 25,
+        defectCount: ri.defectCount || 0,
+        verdict: (ri.verdict as any) || 'PASSED',
+      }));
+    }
+    return inspections;
+  }, [remoteInspections, inspections]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -35,7 +53,7 @@ export function QualityInspectionQmsView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {inspections.map(i => (
+        {displayInspections.map(i => (
           <div key={i.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

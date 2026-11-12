@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetBomsQuery } from './manufacturingApi';
 
 export interface BomItem {
   id: string;
@@ -17,7 +18,23 @@ const initialBoms: BomItem[] = [
 ];
 
 export function BillOfMaterialsListView() {
+  const { data: remoteBoms } = useGetBomsQuery();
   const [boms] = useState<BomItem[]>(initialBoms);
+
+  const displayBoms = useMemo(() => {
+    if (remoteBoms && remoteBoms.length > 0) {
+      return remoteBoms.map(rb => ({
+        id: rb.id,
+        bomCode: rb.bomCode,
+        finishedProduct: rb.finishedProduct || 'Standard Assembly Kit',
+        revision: `Rev ${rb.version || 'A'}`,
+        componentsCount: rb.lines?.length || 4,
+        standardUnitCost: rb.standardUnitCost || 2500,
+        status: (rb.status as any) || 'Approved',
+      }));
+    }
+    return boms;
+  }, [remoteBoms, boms]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -34,7 +51,7 @@ export function BillOfMaterialsListView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {boms.map(b => (
+        {displayBoms.map(b => (
           <div key={b.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

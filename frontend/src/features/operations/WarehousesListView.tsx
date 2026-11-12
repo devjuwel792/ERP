@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetWarehousesQuery } from '../inventory/inventoryApi';
 
 export interface WarehouseItem {
   id: string;
@@ -18,7 +19,24 @@ const initialWarehouses: WarehouseItem[] = [
 ];
 
 export function WarehousesListView() {
+  const { data: remoteWarehouses } = useGetWarehousesQuery();
   const [warehouses] = useState<WarehouseItem[]>(initialWarehouses);
+
+  const displayWarehouses = useMemo(() => {
+    if (remoteWarehouses && remoteWarehouses.length > 0) {
+      return remoteWarehouses.map(rw => ({
+        id: rw.id,
+        name: rw.name,
+        code: rw.code,
+        branch: rw.location || 'Head Office',
+        manager: 'Logistics Supervisor',
+        totalCapacityBins: rw.capacity || 1000,
+        occupiedBins: Math.round((rw.capacity || 1000) * 0.65),
+        status: (rw.isActive ? 'Operational' : 'Maintenance') as any,
+      }));
+    }
+    return warehouses;
+  }, [remoteWarehouses, warehouses]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -35,7 +53,7 @@ export function WarehousesListView() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        {warehouses.map(w => {
+        {displayWarehouses.map(w => {
           const occupancy = Math.round((w.occupiedBins / w.totalCapacityBins) * 100);
           return (
             <div key={w.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-2">

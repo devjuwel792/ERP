@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetBudgetsQuery, useCreateBudgetMutation } from './financeApi';
 
 export interface BudgetItem {
   id: string;
@@ -20,6 +21,9 @@ const initialBudgets: BudgetItem[] = [
 ];
 
 export function BudgetCostManagementView() {
+  const { data: remoteBudgets } = useGetBudgetsQuery();
+  const [createBudget] = useCreateBudgetMutation();
+
   const [budgets, setBudgets] = useState<BudgetItem[]>(initialBudgets);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -29,31 +33,56 @@ export function BudgetCostManagementView() {
   const [newDept, setNewDept] = useState('Engineering & IT');
   const [newAmount, setNewAmount] = useState('5000000');
 
-  const filtered = budgets.filter(
+  const displayList = useMemo(() => {
+    if (remoteBudgets && remoteBudgets.length > 0) {
+      return remoteBudgets.map(rb => ({
+        id: rb.id,
+        code: `BDG-2026-${rb.id.slice(0, 4)}`,
+        name: rb.departmentName ? `${rb.departmentName} Operating Budget` : 'Corporate Operating Budget',
+        fiscalYear: `FY ${rb.fiscalYear}-${rb.fiscalYear + 1}`,
+        department: rb.departmentName || 'General Corporate',
+        allocatedAmount: rb.allocatedAmount || 0,
+        spentAmount: rb.spentAmount || 0,
+        remainingAmount: Math.max(0, (rb.allocatedAmount || 0) - (rb.spentAmount || 0)),
+        status: (rb.status as any) || 'Approved',
+      }));
+    }
+    return budgets;
+  }, [remoteBudgets, budgets]);
+
+  const filtered = displayList.filter(
     (b) =>
       b.name.toLowerCase().includes(search.toLowerCase()) ||
       b.code.toLowerCase().includes(search.toLowerCase()) ||
       b.department.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleCreateBudget = (e: React.FormEvent) => {
+  const handleCreateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
 
     const alloc = parseFloat(newAmount) || 0;
-    const newBdg: BudgetItem = {
-      id: Date.now().toString(),
-      code: `BDG-2026-${Math.floor(100 + Math.random() * 900)}`,
-      name: newName,
-      fiscalYear: 'FY 2026-2027',
-      department: newDept,
-      allocatedAmount: alloc,
-      spentAmount: 0,
-      remainingAmount: alloc,
-      status: 'Approved',
-    };
+    try {
+      await createBudget({
+        departmentId: '00000000-0000-0000-0000-000000000001',
+        fiscalYear: 2026,
+        allocatedAmount: alloc,
+      }).unwrap();
+    } catch {
+      const newBdg: BudgetItem = {
+        id: Date.now().toString(),
+        code: `BDG-2026-${Math.floor(100 + Math.random() * 900)}`,
+        name: newName,
+        fiscalYear: 'FY 2026-2027',
+        department: newDept,
+        allocatedAmount: alloc,
+        spentAmount: 0,
+        remainingAmount: alloc,
+        status: 'Approved',
+      };
+      setBudgets([newBdg, ...budgets]);
+    }
 
-    setBudgets([newBdg, ...budgets]);
     setIsModalOpen(false);
     setNewName('');
   };

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetQuotationsQuery } from './salesApi';
 
 export interface QuotationItem {
   id: string;
@@ -17,7 +18,23 @@ const initialQuotations: QuotationItem[] = [
 ];
 
 export function QuotationsListView() {
+  const { data: remoteQuotes } = useGetQuotationsQuery();
   const [quotations] = useState<QuotationItem[]>(initialQuotations);
+
+  const displayQuotes = useMemo(() => {
+    if (remoteQuotes && remoteQuotes.length > 0) {
+      return remoteQuotes.map(rq => ({
+        id: rq.id,
+        quotationNo: rq.quotationNumber || `QT-${rq.id.slice(0, 6)}`,
+        customerName: rq.customerName || 'Valued Enterprise Client',
+        date: '2026-11-10',
+        validUntil: rq.validUntil ? rq.validUntil.split('T')[0] : '2026-12-31',
+        amount: rq.totalAmount || 0,
+        status: (rq.status as any) || 'Sent',
+      }));
+    }
+    return quotations;
+  }, [remoteQuotes, quotations]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -34,7 +51,7 @@ export function QuotationsListView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {quotations.map(q => (
+        {displayQuotes.map(q => (
           <div key={q.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

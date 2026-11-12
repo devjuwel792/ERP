@@ -18,12 +18,30 @@ export interface UpdateSalesOrderRequest {
   updatedBy: string;
 }
 
+export interface SalesQuotationItem {
+  id: string;
+  quotationNumber: string;
+  customerName: string;
+  validUntil: string;
+  totalAmount: number;
+  status: string;
+}
+
+export interface DeliveryChallanItem {
+  id: string;
+  challanNumber: string;
+  salesOrderId: string;
+  dispatchDate: string;
+  vehicleNumber?: string;
+  status: string;
+}
+
 export const salesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getSalesOrders: builder.query<SalesOrderItem[], { tenantId?: string; companyId?: string }>({
+    getSalesOrders: builder.query<SalesOrderItem[], { tenantId?: string; companyId?: string } | void>({
       query: (params) => ({
         url: '/sales/orders',
-        params,
+        params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['SalesOrder'],
@@ -60,6 +78,45 @@ export const salesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['SalesOrder'],
     }),
+    getQuotations: builder.query<SalesQuotationItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/sales/quotations',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    createQuotation: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      customerId: string;
+      quotationNumber: string;
+      totalAmount: number;
+      validUntil?: string;
+    }>({
+      query: (body) => ({
+        url: '/sales/quotations',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getDeliveryChallans: builder.query<DeliveryChallanItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/sales/challans',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    createDeliveryChallan: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      salesOrderId: string;
+      challanNumber: string;
+      vehicleNumber?: string;
+    }>({
+      query: (body) => ({
+        url: '/sales/challans',
+        method: 'POST',
+        body,
+      }),
+    }),
   }),
 });
 
@@ -69,5 +126,8 @@ export const {
   useCreateSalesOrderMutation,
   useUpdateSalesOrderMutation,
   useDeleteSalesOrderMutation,
+  useGetQuotationsQuery,
+  useCreateQuotationMutation,
+  useGetDeliveryChallansQuery,
+  useCreateDeliveryChallanMutation,
 } = salesApi;
-

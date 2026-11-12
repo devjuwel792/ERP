@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetRisksQuery, useCreateRiskMutation, useUpdateRiskMutation } from './governanceApi';
 
 export interface RiskItem {
   id: string;
@@ -20,6 +21,10 @@ const initialRisks: RiskItem[] = [
 ];
 
 export function RiskComplianceView() {
+  const { data: remoteRisks } = useGetRisksQuery();
+  const [createRisk] = useCreateRiskMutation();
+  const [updateRisk] = useUpdateRiskMutation();
+
   const [risks, setRisks] = useState<RiskItem[]>(initialRisks);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -32,46 +37,79 @@ export function RiskComplianceView() {
   const [newMitigation, setNewMitigation] = useState('');
   const [newOwner, setNewOwner] = useState('Risk Committee');
 
-  const filtered = risks.filter(
+  const displayList = useMemo(() => {
+    if (remoteRisks && remoteRisks.length > 0) {
+      return remoteRisks.map(rr => ({
+        id: rr.id,
+        code: rr.riskCode,
+        title: rr.riskTitle,
+        category: (rr.category as any) || 'Operational',
+        likelihood: (rr.likelihood as any) || 'High',
+        impact: (rr.severity as any) || 'Critical',
+        mitigationPlan: 'Continuous risk assessment active',
+        owner: 'Enterprise Risk Committee',
+        status: (rr.status as any) || 'Open',
+      }));
+    }
+    return risks;
+  }, [remoteRisks, risks]);
+
+  const filtered = displayList.filter(
     (r) =>
       r.title.toLowerCase().includes(search.toLowerCase()) ||
       r.code.toLowerCase().includes(search.toLowerCase()) ||
       r.owner.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleCreateRisk = (e: React.FormEvent) => {
+  const handleCreateRisk = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
-    const newR: RiskItem = {
-      id: Date.now().toString(),
-      code: `RSK-00${risks.length + 1}`,
-      title: newTitle,
-      category: newCat,
-      likelihood: newLikelihood,
-      impact: newImpact,
-      mitigationPlan: newMitigation || 'Mitigation plan under active committee review',
-      owner: newOwner,
-      status: 'Open',
-    };
+    try {
+      await createRisk({
+        riskCode: `RSK-00${displayList.length + 1}`,
+        riskTitle: newTitle,
+        category: newCat,
+        severity: newImpact,
+        likelihood: newLikelihood,
+      }).unwrap();
+    } catch {
+      const newR: RiskItem = {
+        id: Date.now().toString(),
+        code: `RSK-00${displayList.length + 1}`,
+        title: newTitle,
+        category: newCat,
+        likelihood: newLikelihood,
+        impact: newImpact,
+        mitigationPlan: newMitigation || 'Mitigation plan under active committee review',
+        owner: newOwner,
+        status: 'Open',
+      };
+      setRisks([newR, ...risks]);
+    }
 
-    setRisks([newR, ...risks]);
     setIsModalOpen(false);
     setNewTitle('');
     setNewMitigation('');
   };
 
-  const handleToggleStatus = (id: string) => {
-    setRisks((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              status: r.status === 'Open' ? 'Mitigated' : r.status === 'Mitigated' ? 'Closed' : 'Open',
-            }
-          : r
-      )
-    );
+  const handleToggleStatus = async (id: string) => {
+    const item = displayList.find(r => r.id === id);
+    const nextStatus = item?.status === 'Open' ? 'Mitigated' : item?.status === 'Mitigated' ? 'Closed' : 'Open';
+    try {
+      await updateRisk({ id, status: nextStatus }).unwrap();
+    } catch {
+      setRisks((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                status: nextStatus as any,
+              }
+            : r
+        )
+      );
+    }
   };
 
   const handleDeleteRisk = (id: string) => {

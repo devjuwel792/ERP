@@ -22,12 +22,30 @@ export interface UpdateEmployeeRequest {
   status: string;
 }
 
+export interface ShiftItem {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  graceMinutes: number;
+}
+
+export interface LeaveItem {
+  id: string;
+  employeeName: string;
+  leaveType: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  reason?: string;
+}
+
 export const hrmApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getEmployees: builder.query<EmployeeRecord[], { tenantId?: string; companyId?: string }>({
+    getEmployees: builder.query<EmployeeRecord[], { tenantId?: string; companyId?: string } | void>({
       query: (params) => ({
         url: '/hrm/employees',
-        params,
+        params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['Employee'],
@@ -64,6 +82,65 @@ export const hrmApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Employee'],
     }),
+    getShifts: builder.query<ShiftItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/hrm/shifts',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    createShift: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      name: string;
+      startTime: string;
+      endTime: string;
+      graceMinutes?: number;
+    }>({
+      query: (body) => ({
+        url: '/hrm/shifts',
+        method: 'POST',
+        body,
+      }),
+    }),
+    syncBiometricPunch: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      biometricDeviceId: string;
+      rawPunchesCount: number;
+    }>({
+      query: (body) => ({
+        url: '/hrm/attendance/sync',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getLeaves: builder.query<LeaveItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/hrm/leaves',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    applyLeave: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      employeeId: string;
+      leaveType: string;
+      startDate: string;
+      endDate: string;
+      reason?: string;
+    }>({
+      query: (body) => ({
+        url: '/hrm/leaves',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getPayslipById: builder.query<any, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/hrm/payslips/${id}`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+    }),
   }),
 });
 
@@ -73,5 +150,10 @@ export const {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
+  useGetShiftsQuery,
+  useCreateShiftMutation,
+  useSyncBiometricPunchMutation,
+  useGetLeavesQuery,
+  useApplyLeaveMutation,
+  useGetPayslipByIdQuery,
 } = hrmApi;
-

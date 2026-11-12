@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetDeliveryChallansQuery } from './salesApi';
 
 export interface DeliveryChallan {
   id: string;
@@ -18,7 +19,24 @@ const initialChallans: DeliveryChallan[] = [
 ];
 
 export function DeliveryChallansView() {
+  const { data: remoteChallans } = useGetDeliveryChallansQuery();
   const [challans] = useState<DeliveryChallan[]>(initialChallans);
+
+  const displayChallans = useMemo(() => {
+    if (remoteChallans && remoteChallans.length > 0) {
+      return remoteChallans.map(rc => ({
+        id: rc.id,
+        challanNo: rc.challanNumber,
+        soReference: `SO-${rc.salesOrderId?.slice(0, 8)}`,
+        customerName: 'Enterprise Client Dispatch',
+        dispatchDate: rc.dispatchDate ? rc.dispatchDate.split('T')[0] : 'Today',
+        vehicleNo: rc.vehicleNumber || 'Dhaka Metro TA-11-4091',
+        driverName: 'Fleet Driver',
+        podStatus: (rc.status as any) || 'Signed',
+      }));
+    }
+    return challans;
+  }, [remoteChallans, challans]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -35,7 +53,7 @@ export function DeliveryChallansView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {challans.map(ch => (
+        {displayChallans.map(ch => (
           <div key={ch.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

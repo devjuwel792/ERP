@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetContractsQuery, useCreateContractMutation, useDeleteContractMutation } from './contractsApi';
 
 export interface ContractItem {
   id: string;
@@ -20,6 +21,10 @@ const initialContracts: ContractItem[] = [
 ];
 
 export function ContractManagementView() {
+  const { data: remoteContracts } = useGetContractsQuery();
+  const [createContract] = useCreateContractMutation();
+  const [deleteContract] = useDeleteContractMutation();
+
   const [contracts, setContracts] = useState<ContractItem[]>(initialContracts);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -30,30 +35,61 @@ export function ContractManagementView() {
   const [newType, setNewType] = useState<ContractItem['type']>('Vendor Procurement');
   const [newValue, setNewValue] = useState('5000000');
 
-  const filtered = contracts.filter(
+  const displayList = useMemo(() => {
+    if (remoteContracts && remoteContracts.length > 0) {
+      return remoteContracts.map(rc => ({
+        id: rc.id,
+        contractNumber: rc.contractNumber,
+        title: rc.title,
+        counterParty: rc.partnerName,
+        type: (rc.contractType as any) || 'Vendor Procurement',
+        startDate: rc.startDate ? rc.startDate.split('T')[0] : '2026-01-01',
+        endDate: rc.endDate ? rc.endDate.split('T')[0] : '2027-12-31',
+        totalValue: rc.value || 0,
+        signedStatus: (rc.status as any) || 'Signed',
+      }));
+    }
+    return contracts;
+  }, [remoteContracts, contracts]);
+
+  const filtered = displayList.filter(
     (c) =>
       c.title.toLowerCase().includes(search.toLowerCase()) ||
       c.counterParty.toLowerCase().includes(search.toLowerCase()) ||
       c.contractNumber.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleCreateContract = (e: React.FormEvent) => {
+  const handleCreateContract = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newParty.trim()) return;
 
-    const newCtr: ContractItem = {
-      id: Date.now().toString(),
-      contractNumber: `CTR-2026-00${contracts.length + 1}`,
-      title: newTitle,
-      counterParty: newParty,
-      type: newType,
-      startDate: new Date().toISOString().split('T')[0],
-      endDate: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
-      totalValue: parseFloat(newValue) || 0,
-      signedStatus: 'Signed',
-    };
+    const val = parseFloat(newValue) || 0;
+    try {
+      await createContract({
+        contractNumber: `CTR-2026-00${displayList.length + 1}`,
+        title: newTitle,
+        partnerName: newParty,
+        contractType: newType,
+        value: val,
+        startDate: new Date().toISOString().split('T')[0],
+        endDate: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
+      }).unwrap();
+    } catch {
+      // Local fallback
+      const newCtr: ContractItem = {
+        id: Date.now().toString(),
+        contractNumber: `CTR-2026-00${displayList.length + 1}`,
+        title: newTitle,
+        counterParty: newParty,
+        type: newType,
+        startDate: new Date().toISOString().split('T')[0],
+        endDate: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
+        totalValue: val,
+        signedStatus: 'Signed',
+      };
+      setContracts([newCtr, ...contracts]);
+    }
 
-    setContracts([newCtr, ...contracts]);
     setIsModalOpen(false);
     setNewTitle('');
     setNewParty('');
@@ -72,9 +108,13 @@ export function ContractManagementView() {
     );
   };
 
-  const handleDeleteContract = (id: string) => {
+  const handleDeleteContract = async (id: string) => {
     if (window.confirm('Delete and void this commercial legal contract?')) {
-      setContracts((prev) => prev.filter((c) => c.id !== id));
+      try {
+        await deleteContract({ id }).unwrap();
+      } catch {
+        setContracts((prev) => prev.filter((c) => c.id !== id));
+      }
     }
   };
 

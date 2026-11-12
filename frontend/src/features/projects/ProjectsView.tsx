@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { useGetProjectsQuery } from './projectsApi';
 
 interface TaskItem {
   id: string;
@@ -46,8 +47,11 @@ const DEMO_TASKS: TaskItem[] = [
 ];
 
 export function ProjectsView() {
+  const { data: remoteProjects } = useGetProjectsQuery();
   const [tasks] = useState<TaskItem[]>(DEMO_TASKS);
   const [showTutorial, setShowTutorial] = useState(false);
+
+  const activeProject = remoteProjects && remoteProjects.length > 0 ? remoteProjects[0] : null;
 
   return (
     <div className="space-y-6">
@@ -84,12 +88,12 @@ export function ProjectsView() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
           <span className="text-slate-500">Active Enterprise Project</span>
-          <p className="text-sm font-bold text-slate-900 mt-1">ERP Cloud Architecture</p>
-          <span className="text-[11px] text-blue-600 font-medium">Code: PRJ-2026-01</span>
+          <p className="text-sm font-bold text-slate-900 mt-1">{activeProject?.projectName || 'ERP Cloud Architecture'}</p>
+          <span className="text-[11px] text-blue-600 font-medium">Code: {activeProject?.projectCode || 'PRJ-2026-01'}</span>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
           <span className="text-slate-500">Project Budget (CAPEX)</span>
-          <p className="text-sm font-bold text-slate-900 mt-1">৳2,500,000.00</p>
+          <p className="text-sm font-bold text-slate-900 mt-1">৳{(activeProject?.budget || 2500000).toLocaleString()}</p>
           <span className="text-[11px] text-emerald-600 font-medium">৳850,000 Utilized (34%)</span>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">

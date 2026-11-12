@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetRequisitionsQuery } from './purchasingApi';
 
 export interface PurchaseRequisition {
   id: string;
@@ -17,7 +18,23 @@ const initialPRs: PurchaseRequisition[] = [
 ];
 
 export function PurchaseRequisitionListView() {
+  const { data: remotePRs } = useGetRequisitionsQuery();
   const [requisitions] = useState<PurchaseRequisition[]>(initialPRs);
+
+  const displayPRs = useMemo(() => {
+    if (remotePRs && remotePRs.length > 0) {
+      return remotePRs.map(pr => ({
+        id: pr.id,
+        prNo: pr.requisitionNumber,
+        department: pr.departmentName || 'Procurement & Logistics',
+        requestedBy: pr.requestedBy || 'Procurement Officer',
+        requiredDate: '2026-11-30',
+        totalEstAmount: pr.estimatedTotal || 0,
+        status: (pr.status as any) || 'Approved',
+      }));
+    }
+    return requisitions;
+  }, [remotePRs, requisitions]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -34,7 +51,7 @@ export function PurchaseRequisitionListView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {requisitions.map(pr => (
+        {displayPRs.map(pr => (
           <div key={pr.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

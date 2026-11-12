@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetTimesheetsQuery } from './projectsApi';
 
 export interface TimesheetEntry {
   id: string;
@@ -18,7 +19,24 @@ const initialTimesheets: TimesheetEntry[] = [
 ];
 
 export function TimesheetsApprovalView() {
+  const { data: remoteTimesheets } = useGetTimesheetsQuery();
   const [timesheets, setTimesheets] = useState<TimesheetEntry[]>(initialTimesheets);
+
+  const displayTimesheets = useMemo(() => {
+    if (remoteTimesheets && remoteTimesheets.length > 0) {
+      return remoteTimesheets.map(rt => ({
+        id: rt.id,
+        employeeName: rt.employeeName || 'Project Specialist',
+        projectCode: rt.projectName || 'PRJ-2026-01',
+        taskTitle: 'Sprint Task Execution',
+        loggedHours: rt.hoursWorked || 8,
+        billableHours: rt.hoursWorked || 8,
+        period: rt.date ? rt.date.split('T')[0] : 'Current Week',
+        status: (rt.status as any) || 'PendingApproval',
+      }));
+    }
+    return timesheets;
+  }, [remoteTimesheets, timesheets]);
 
   const handleApprove = (id: string) => {
     setTimesheets(prev => prev.map(t => t.id === id ? { ...t, status: 'Approved' } : t));
@@ -36,7 +54,7 @@ export function TimesheetsApprovalView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {timesheets.map(t => (
+        {displayTimesheets.map(t => (
           <div key={t.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

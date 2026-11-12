@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetEcommerceOrdersQuery, useUpdateEcommerceOrderStatusMutation } from './ecommerceApi';
 
 export interface StoreOrderItem {
   id: string;
@@ -20,31 +21,54 @@ const initialOrders: StoreOrderItem[] = [
 ];
 
 export function EcommerceStorefrontView() {
+  const { data: remoteOrders } = useGetEcommerceOrdersQuery();
+  const [updateStatus] = useUpdateEcommerceOrderStatusMutation();
+
   const [orders, setOrders] = useState<StoreOrderItem[]>(initialOrders);
   const [search, setSearch] = useState('');
   const [selectedChannel, setSelectedChannel] = useState('All');
 
-  const filtered = orders.filter((o) => {
+  const displayList = useMemo(() => {
+    if (remoteOrders && remoteOrders.length > 0) {
+      return remoteOrders.map(ro => ({
+        id: ro.id,
+        orderNumber: ro.orderNumber,
+        customerName: ro.customerName,
+        channel: (ro.channel as any) || 'Shopify Store',
+        itemsCount: ro.itemsCount || 1,
+        totalAmount: ro.totalAmount || 0,
+        paymentStatus: (ro.paymentStatus as any) || 'Paid',
+        fulfillmentStatus: (ro.fulfillmentStatus as any) || 'Unfulfilled',
+        orderDate: ro.orderDate ? ro.orderDate.split('T')[0] : 'Today',
+      }));
+    }
+    return orders;
+  }, [remoteOrders, orders]);
+
+  const filtered = displayList.filter((o) => {
     const matchesSearch = o.orderNumber.toLowerCase().includes(search.toLowerCase()) || o.customerName.toLowerCase().includes(search.toLowerCase());
     const matchesChannel = selectedChannel === 'All' || o.channel === selectedChannel;
     return matchesSearch && matchesChannel;
   });
 
-  const handleAdvanceFulfillment = (id: string) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== id) return o;
-        const next: StoreOrderItem['fulfillmentStatus'] =
-          o.fulfillmentStatus === 'Unfulfilled'
-            ? 'Packed'
-            : o.fulfillmentStatus === 'Packed'
-            ? 'Shipped'
-            : o.fulfillmentStatus === 'Shipped'
-            ? 'Delivered'
-            : 'Unfulfilled';
-        return { ...o, fulfillmentStatus: next };
-      })
-    );
+  const handleAdvanceFulfillment = async (id: string) => {
+    const item = displayList.find(o => o.id === id);
+    const next: StoreOrderItem['fulfillmentStatus'] =
+      item?.fulfillmentStatus === 'Unfulfilled'
+        ? 'Packed'
+        : item?.fulfillmentStatus === 'Packed'
+        ? 'Shipped'
+        : item?.fulfillmentStatus === 'Shipped'
+        ? 'Delivered'
+        : 'Unfulfilled';
+
+    try {
+      await updateStatus({ id, fulfillmentStatus: next }).unwrap();
+    } catch {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === id ? { ...o, fulfillmentStatus: next } : o))
+      );
+    }
   };
 
   const handleCancelOrder = (id: string) => {

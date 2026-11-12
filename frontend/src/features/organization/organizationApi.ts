@@ -9,22 +9,28 @@ export interface Company {
   isActive: boolean;
 }
 
-export interface CreateCompanyRequest {
-  tenantId: string;
+export interface BranchItem {
+  id: string;
+  companyId: string;
   name: string;
   code: string;
-  taxNumber?: string;
-  currencyCode?: string;
+  address?: string;
+  isActive: boolean;
 }
 
-export interface UpdateCompanyRequest {
-  tenantId: string;
+export interface DepartmentItem {
   id: string;
+  branchId?: string;
   name: string;
-  taxNumber?: string;
-  currencyCode?: string;
+  code: string;
   isActive: boolean;
-  updatedBy: string;
+}
+
+export interface DesignationItem {
+  id: string;
+  departmentId?: string;
+  title: string;
+  code: string;
 }
 
 export const organizationApi = baseApi.injectEndpoints({
@@ -39,7 +45,7 @@ export const organizationApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['Company']
     }),
-    createCompany: builder.mutation<{ success: boolean; data: string; message: string }, CreateCompanyRequest>({
+    createCompany: builder.mutation<{ success: boolean; data: string; message: string }, { tenantId?: string; name: string; code: string; taxNumber?: string; currencyCode?: string }>({
       query: (body) => ({
         url: '/companies',
         method: 'POST',
@@ -47,7 +53,7 @@ export const organizationApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Company']
     }),
-    updateCompany: builder.mutation<{ success: boolean; data: boolean; message: string }, UpdateCompanyRequest>({
+    updateCompany: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string; name: string; taxNumber?: string; currencyCode?: string; isActive?: boolean; updatedBy?: string }>({
       query: ({ id, ...body }) => ({
         url: `/companies/${id}`,
         method: 'PUT',
@@ -62,7 +68,62 @@ export const organizationApi = baseApi.injectEndpoints({
         params: { tenantId, deletedBy }
       }),
       invalidatesTags: ['Company']
-    })
+    }),
+    getBranches: builder.query<BranchItem[], { tenantId?: string; companyId?: string } | void>({
+      query: (params) => ({
+        url: '/branches',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Branch'],
+    }),
+    createBranch: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      companyId: string;
+      name: string;
+      code: string;
+      address?: string;
+    }>({
+      query: (body) => ({
+        url: '/branches',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Branch'],
+    }),
+    getDepartments: builder.query<DepartmentItem[], { tenantId?: string; branchId?: string } | void>({
+      query: (params) => ({
+        url: '/departments',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    createDepartment: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      branchId?: string;
+      name: string;
+      code: string;
+    }>({
+      query: (body) => ({
+        url: '/departments',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getOrgStructureTree: builder.query<any, { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/organization/structure-tree',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response,
+    }),
+    getDesignations: builder.query<DesignationItem[], { tenantId?: string; departmentId?: string } | void>({
+      query: (params) => ({
+        url: '/organization/designations',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
   })
 });
 
@@ -71,6 +132,11 @@ export const {
   useGetCompanyByIdQuery,
   useCreateCompanyMutation,
   useUpdateCompanyMutation,
-  useDeleteCompanyMutation
+  useDeleteCompanyMutation,
+  useGetBranchesQuery,
+  useCreateBranchMutation,
+  useGetDepartmentsQuery,
+  useCreateDepartmentMutation,
+  useGetOrgStructureTreeQuery,
+  useGetDesignationsQuery,
 } = organizationApi;
-

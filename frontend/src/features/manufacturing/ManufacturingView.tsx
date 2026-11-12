@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { useGetWorkOrdersQuery, useCreateWorkOrderMutation } from './manufacturingApi';
 
 interface WorkOrder {
   id: string;
@@ -46,6 +47,9 @@ const initialWorkOrders: WorkOrder[] = [
 ];
 
 export function ManufacturingView() {
+  const { data: remoteOrders } = useGetWorkOrdersQuery();
+  const [createWorkOrder] = useCreateWorkOrderMutation();
+
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>(initialWorkOrders);
   const [activeTab, setActiveTab] = useState<'bom' | 'workorders' | 'qms' | 'cmms'>('workorders');
   const [showTutorial, setShowTutorial] = useState(false);
@@ -59,25 +63,51 @@ export function ManufacturingView() {
   const [newTargetUnits, setNewTargetUnits] = useState('200');
   const [newLine, setNewLine] = useState('Narayanganj Assembly Line 1');
 
-  const handleReleaseOrder = (e: React.FormEvent) => {
+  const displayOrders = useMemo(() => {
+    if (remoteOrders && remoteOrders.length > 0) {
+      return remoteOrders.map(ro => ({
+        id: ro.id,
+        code: ro.orderNumber || ro.code || `WO-${ro.id.slice(0, 8)}`,
+        productName: ro.productName || 'Industrial Assembly',
+        bomCode: ro.bomCode || 'BOM-MAIN-V1',
+        targetUnits: ro.quantityPlanned || ro.targetUnits || 100,
+        completedUnits: ro.quantityProduced || ro.completedUnits || 0,
+        assemblyLine: ro.assemblyLine || 'Dhaka Main Line',
+        status: (ro.status as any) || 'In Production',
+      }));
+    }
+    return workOrders;
+  }, [remoteOrders, workOrders]);
+
+  const handleReleaseOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProductName.trim()) return;
 
-    const order: WorkOrder = {
-      id: Date.now().toString(),
-      code: newCode,
-      productName: newProductName,
-      bomCode: newBomCode,
-      targetUnits: parseInt(newTargetUnits) || 100,
-      completedUnits: 0,
-      assemblyLine: newLine,
-      status: 'In Production',
-    };
+    const planned = parseInt(newTargetUnits) || 100;
+    try {
+      await createWorkOrder({
+        productId: '00000000-0000-0000-0000-000000000001',
+        orderNumber: newCode,
+        quantityPlanned: planned,
+        status: 'In Production',
+      }).unwrap();
+    } catch {
+      const order: WorkOrder = {
+        id: Date.now().toString(),
+        code: newCode,
+        productName: newProductName,
+        bomCode: newBomCode,
+        targetUnits: planned,
+        completedUnits: 0,
+        assemblyLine: newLine,
+        status: 'In Production',
+      };
+      setWorkOrders([order, ...workOrders]);
+    }
 
-    setWorkOrders([order, ...workOrders]);
     setIsReleaseModalOpen(false);
     setNewProductName('');
-    setNewCode(`WO-2026-089${workOrders.length + 2}`);
+    setNewCode(`WO-2026-089${displayOrders.length + 2}`);
   };
 
   const handleIncrementProduction = (id: string, step: number = 25) => {
@@ -192,7 +222,7 @@ export function ManufacturingView() {
           </div>
 
           <div className="p-5 space-y-4">
-            {workOrders.map((wo) => {
+            {displayOrders.map((wo) => {
               const percent = Math.round((wo.completedUnits / wo.targetUnits) * 100);
               return (
                 <div

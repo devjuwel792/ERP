@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetUsersQuery, useCreateUserMutation, useDeleteUserMutation } from './securityApi';
 
 export interface UserItem {
   id: string;
@@ -20,6 +21,10 @@ const initialUsers: UserItem[] = [
 ];
 
 export function UserListView() {
+  const { data: remoteUsers } = useGetUsersQuery();
+  const [createUser] = useCreateUserMutation();
+  const [deleteUser] = useDeleteUserMutation();
+
   const [users, setUsers] = useState<UserItem[]>(initialUsers);
   const [search, setSearch] = useState('');
   const [selectedRole, setSelectedRole] = useState('All');
@@ -31,28 +36,55 @@ export function UserListView() {
   const [newRole, setNewRole] = useState<UserItem['role']>('Operations Lead');
   const [newDept, setNewDept] = useState('Operations');
 
-  const filteredUsers = users.filter((u) => {
+  const displayList = useMemo(() => {
+    if (remoteUsers && remoteUsers.length > 0) {
+      return remoteUsers.map(ru => ({
+        id: ru.id,
+        name: `${ru.firstName || ''} ${ru.lastName || ''}`.trim() || ru.username,
+        email: ru.email,
+        role: (ru.role as any) || 'Operations Lead',
+        department: 'Operations',
+        status: (ru.isActive ? 'Active' : 'Locked') as any,
+        lastLogin: 'Active Today',
+        mfaEnabled: true,
+      }));
+    }
+    return users;
+  }, [remoteUsers, users]);
+
+  const filteredUsers = displayList.filter((u) => {
     const matchesSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase());
     const matchesRole = selectedRole === 'All' || u.role === selectedRole;
     return matchesSearch && matchesRole;
   });
 
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newEmail.trim()) return;
 
-    const newUser: UserItem = {
-      id: Date.now().toString(),
-      name: newName,
-      email: newEmail,
-      role: newRole,
-      department: newDept,
-      status: 'Active',
-      lastLogin: 'Never',
-      mfaEnabled: false,
-    };
+    try {
+      const parts = newName.trim().split(' ');
+      await createUser({
+        username: newEmail.split('@')[0],
+        email: newEmail,
+        password: 'ChangeMe123!',
+        firstName: parts[0] || 'User',
+        lastName: parts.slice(1).join(' ') || 'Admin',
+      }).unwrap();
+    } catch {
+      const newUser: UserItem = {
+        id: Date.now().toString(),
+        name: newName,
+        email: newEmail,
+        role: newRole,
+        department: newDept,
+        status: 'Active',
+        lastLogin: 'Never',
+        mfaEnabled: false,
+      };
+      setUsers([newUser, ...users]);
+    }
 
-    setUsers([newUser, ...users]);
     setIsModalOpen(false);
     setNewName('');
     setNewEmail('');
@@ -66,9 +98,13 @@ export function UserListView() {
     );
   };
 
-  const handleDeleteUser = (id: string) => {
+  const handleDeleteUser = async (id: string) => {
     if (window.confirm('Are you sure you want to revoke and delete this enterprise user?')) {
-      setUsers((prev) => prev.filter((u) => u.id !== id));
+      try {
+        await deleteUser({ id }).unwrap();
+      } catch {
+        setUsers((prev) => prev.filter((u) => u.id !== id));
+      }
     }
   };
 

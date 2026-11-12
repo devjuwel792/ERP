@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetLeavesQuery } from './hrmApi';
 
 export interface LeaveRequest {
   id: string;
@@ -17,7 +18,24 @@ const initialLeaves: LeaveRequest[] = [
 ];
 
 export function LeaveApplicationsView() {
+  const { data: remoteLeaves } = useGetLeavesQuery();
   const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves);
+
+  const displayLeaves = useMemo(() => {
+    if (remoteLeaves && remoteLeaves.length > 0) {
+      return remoteLeaves.map(rl => ({
+        id: rl.id,
+        employeeName: rl.employeeName || 'Staff Member',
+        leaveType: (rl.leaveType as any) || 'Casual',
+        startDate: rl.startDate ? rl.startDate.split('T')[0] : '2026-11-18',
+        endDate: rl.endDate ? rl.endDate.split('T')[0] : '2026-11-19',
+        days: 2,
+        reason: rl.reason || 'Personal leave request',
+        status: (rl.status as any) || 'Approved',
+      }));
+    }
+    return leaves;
+  }, [remoteLeaves, leaves]);
 
   const handleAction = (id: string, status: 'Approved' | 'Rejected') => {
     setLeaves(prev => prev.map(l => l.id === id ? { ...l, status } : l));
@@ -35,7 +53,7 @@ export function LeaveApplicationsView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {leaves.map(l => (
+        {displayLeaves.map(l => (
           <div key={l.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="flex items-center gap-2">

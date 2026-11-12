@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetShiftsQuery } from './hrmApi';
 
 export interface ShiftRosterItem {
   id: string;
@@ -16,7 +17,22 @@ const initialShifts: ShiftRosterItem[] = [
 ];
 
 export function AttendanceRosterView() {
+  const { data: remoteShifts } = useGetShiftsQuery();
   const [shifts] = useState<ShiftRosterItem[]>(initialShifts);
+
+  const displayShifts = useMemo(() => {
+    if (remoteShifts && remoteShifts.length > 0) {
+      return remoteShifts.map(rs => ({
+        id: rs.id,
+        department: 'Operations & Engineering',
+        shiftName: rs.name,
+        timings: `${rs.startTime} - ${rs.endTime}`,
+        assignedStaffCount: 20,
+        gracePeriod: `${rs.graceMinutes || 15} mins`,
+      }));
+    }
+    return shifts;
+  }, [remoteShifts, shifts]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -33,7 +49,7 @@ export function AttendanceRosterView() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        {shifts.map(s => (
+        {displayShifts.map(s => (
           <div key={s.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-2">
             <div className="font-bold text-slate-900 dark:text-white">{s.shiftName}</div>
             <div className="text-[11px] text-slate-500">{s.department}</div>

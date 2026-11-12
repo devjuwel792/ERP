@@ -18,12 +18,29 @@ export interface UpdatePurchaseOrderRequest {
   updatedBy: string;
 }
 
+export interface PurchaseRequisitionItem {
+  id: string;
+  requisitionNumber: string;
+  departmentName?: string;
+  requestedBy: string;
+  status: string;
+  estimatedTotal: number;
+}
+
+export interface GoodsReceivedNoteItem {
+  id: string;
+  grnNumber: string;
+  purchaseOrderId: string;
+  receivedDate: string;
+  status: string;
+}
+
 export const purchasingApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getPurchaseOrders: builder.query<PurchaseOrderViewItem[], { tenantId?: string; companyId?: string }>({
+    getPurchaseOrders: builder.query<PurchaseOrderViewItem[], { tenantId?: string; companyId?: string } | void>({
       query: (params) => ({
         url: '/purchasing/orders',
-        params,
+        params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['PurchaseOrder'],
@@ -60,6 +77,56 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrder'],
     }),
+    getRequisitions: builder.query<PurchaseRequisitionItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/requisitions',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    createRequisition: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      departmentId: string;
+      requestedBy: string;
+      requisitionNumber: string;
+      estimatedTotal: number;
+    }>({
+      query: (body) => ({
+        url: '/purchasing/requisitions',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getGoodsReceivedNotes: builder.query<GoodsReceivedNoteItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/grn',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+    }),
+    createGoodsReceivedNote: builder.mutation<{ success: boolean; data: string; message: string }, {
+      tenantId?: string;
+      purchaseOrderId: string;
+      grnNumber: string;
+    }>({
+      query: (body) => ({
+        url: '/purchasing/grn',
+        method: 'POST',
+        body,
+      }),
+    }),
+    audit3WayMatch: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      tenantId?: string;
+      purchaseOrderId: string;
+      grnId: string;
+      invoiceId: string;
+    }>({
+      query: (body) => ({
+        url: '/purchasing/3-way-match/audit',
+        method: 'POST',
+        body,
+      }),
+    }),
   }),
 });
 
@@ -69,5 +136,9 @@ export const {
   useCreatePurchaseOrderMutation,
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+  useGetRequisitionsQuery,
+  useCreateRequisitionMutation,
+  useGetGoodsReceivedNotesQuery,
+  useCreateGoodsReceivedNoteMutation,
+  useAudit3WayMatchMutation,
 } = purchasingApi;
-

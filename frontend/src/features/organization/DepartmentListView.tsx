@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useGetDepartmentsQuery } from './organizationApi';
 
 export interface DepartmentItem {
   id: string;
@@ -17,7 +18,22 @@ const initialDepartments: DepartmentItem[] = [
 ];
 
 export function DepartmentListView() {
+  const { data: remoteDepts } = useGetDepartmentsQuery();
   const [departments] = useState<DepartmentItem[]>(initialDepartments);
+
+  const displayDepts = useMemo(() => {
+    if (remoteDepts && remoteDepts.length > 0) {
+      return remoteDepts.map(rd => ({
+        id: rd.id,
+        name: rd.name,
+        code: rd.code,
+        headOfDepartment: 'Department Head',
+        staffCount: 15,
+        costCenterCode: `CC-${rd.code}`,
+      }));
+    }
+    return departments;
+  }, [remoteDepts, departments]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -34,7 +50,7 @@ export function DepartmentListView() {
       </div>
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-        {departments.map(d => (
+        {displayDepts.map(d => (
           <div key={d.id} className="py-3 flex justify-between items-center">
             <div>
               <div className="font-bold text-slate-900 dark:text-white">{d.name}</div>
