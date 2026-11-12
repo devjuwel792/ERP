@@ -90,3 +90,4 @@ docker exec -i erp_postgres psql -U postgres -d erp_core < infrastructure/databa
 | **RTK Query Base API** | `frontend/src/store/api/baseApi.ts` | Base API with mutex token refresh |
 | **Command Palette** | `frontend/src/components/common/SearchPalette.tsx` | Global search dialog (`Ctrl+K`) |
 | **Setup Instructions** | `HowToSetup.md` | Clean-machine setup documentation |
+

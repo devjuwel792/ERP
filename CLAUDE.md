@@ -11,3 +11,4 @@ Please refer to [AGENTS.md](file:///H:/ERP/AGENTS.md) for full architecture stan
 - **Database Script:** Canonical DDL & seed in `infrastructure/database/schema.sql`.
 - **Setup Guide:** Follow `HowToSetup.md` for clean machine deployment instructions.
 - **Demo User:** `admin@erp.com` / `Admin@123456`.
+

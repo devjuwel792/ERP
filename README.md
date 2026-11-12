@@ -132,3 +132,4 @@ Open your browser at `http://localhost:5173`.
 
 ## 📄 License
 Enterprise Commercial License. All rights reserved.
+
