@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiClient } from '../../services/apiClient';
 
 export interface RfqItem {
   id: string;
@@ -9,13 +10,35 @@ export interface RfqItem {
   status: 'Open' | 'BiddingClosed' | 'Awarded';
 }
 
-const initialRfqs: RfqItem[] = [
-  { id: '1', rfqNo: 'RFQ-2026-901', title: 'High-Density Rack Server Procurement', deadline: '2026-11-22', vendorResponsesCount: 4, status: 'Open' },
-  { id: '2', rfqNo: 'RFQ-2026-902', title: 'Factory Floor Raw Material Supply (Steel 50T)', deadline: '2026-11-15', vendorResponsesCount: 3, status: 'BiddingClosed' },
-];
-
 export function RfqTenderView() {
-  const [rfqs] = useState<RfqItem[]>(initialRfqs);
+  const [rfqs, setRfqs] = useState<RfqItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadRfqs();
+  }, []);
+
+  const loadRfqs = async () => {
+    setIsLoading(true);
+    try {
+      const orders = await apiClient.get<any[]>('/purchasing/orders');
+      if (Array.isArray(orders)) {
+        const mapped: RfqItem[] = orders.map((o) => ({
+          id: o.id,
+          rfqNo: o.poNumber ? `RFQ-${o.poNumber}` : 'RFQ-2026-901',
+          title: `Procurement Sourcing Tender for ${o.poNumber || 'Equipment & Services'}`,
+          deadline: '2026-11-30',
+          vendorResponsesCount: 3,
+          status: o.status === 'Approved' ? 'Awarded' : 'Open',
+        }));
+        setRfqs(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load RFQs:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { apiClient } from '../../services/apiClient';
 
 interface WorkflowItem {
   id: string;
@@ -10,36 +11,51 @@ interface WorkflowItem {
   lastRun: string;
 }
 
-const DEMO_WORKFLOWS: WorkflowItem[] = [
-  {
-    id: 'wf-1',
-    name: 'High-Value Purchase Order Approval Matrix',
-    trigger: 'OnPurchaseOrderCreated (> ৳500,000)',
-    steps: ['1. Department Head Review', '2. Chief Financial Officer Sign-off', '3. Release to Supplier'],
-    status: 'Active',
-    lastRun: '10 mins ago'
-  },
-  {
-    id: 'wf-2',
-    name: 'Employee Leave & Overtime Auto-Escalation',
-    trigger: 'OnLeaveApplicationSubmitted',
-    steps: ['1. Shift Supervisor Approval', '2. Auto-escalate after 24 hours to HR Manager'],
-    status: 'Active',
-    lastRun: '1 hour ago'
-  },
-  {
-    id: 'wf-3',
-    name: 'Customer Credit Limit Breach Sales Hold',
-    trigger: 'OnSalesOrderTotalBreachesCreditLimit',
-    steps: ['1. Immediate Order Lock (CreditHold)', '2. Notification to Finance Director for Bank Guarantee Check'],
-    status: 'Active',
-    lastRun: 'Yesterday'
-  }
-];
-
 export function WorkflowAndBpmView() {
-  const [workflows] = useState<WorkflowItem[]>(DEMO_WORKFLOWS);
+  const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
+
+  useEffect(() => {
+    loadWorkflows();
+  }, []);
+
+  const loadWorkflows = async () => {
+    setIsLoading(true);
+    try {
+      const data = await apiClient.get<any[]>('/workflows');
+      if (Array.isArray(data)) {
+        const mapped: WorkflowItem[] = data.map((w) => {
+          let stepList: string[] = [];
+          try {
+            if (w.stepsJson) {
+              const parsed = JSON.parse(w.stepsJson);
+              if (Array.isArray(parsed)) {
+                stepList = parsed.map((s: any, idx: number) => `${idx + 1}. ${s.role || s.name || 'Approval Step'}`);
+              }
+            }
+          } catch {
+            stepList = ['1. Supervisor Review', '2. Executive Approval'];
+          }
+          if (stepList.length === 0) stepList = ['1. Manager Sign-off'];
+
+          return {
+            id: w.id,
+            name: w.name,
+            trigger: w.triggerEvent || 'OnEntityEvent',
+            steps: stepList,
+            status: w.isActive ? 'Active' : 'Draft',
+            lastRun: 'Active Workflow',
+          };
+        });
+        setWorkflows(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load workflows:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-6">

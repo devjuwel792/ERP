@@ -13,19 +13,11 @@ export interface ContractItem {
   signedStatus: 'Signed' | 'PendingSignature' | 'Draft';
 }
 
-const initialContracts: ContractItem[] = [
-  { id: '1', contractNumber: 'CTR-2026-001', title: 'Enterprise Dedicated Fiber SLA Agreement', counterParty: 'Fiber@Home Telecommunications', type: 'Customer SLA', startDate: '2026-01-01', endDate: '2027-12-31', totalValue: 4800000, signedStatus: 'Signed' },
-  { id: '2', contractNumber: 'CTR-2026-002', title: 'Annual Raw Steel Bulk Procurement Master Contract', counterParty: 'BSRM Steels Ltd', type: 'Vendor Procurement', startDate: '2026-03-01', endDate: '2027-02-28', totalValue: 35000000, signedStatus: 'Signed' },
-  { id: '3', contractNumber: 'CTR-2026-003', title: 'Tejgaon Central Distribution Warehouse Commercial Lease', counterParty: 'Rahman Properties PLC', type: 'Office Lease', startDate: '2025-06-01', endDate: '2028-05-31', totalValue: 18000000, signedStatus: 'Signed' },
-  { id: '4', contractNumber: 'CTR-2026-004', title: 'B2B Joint Venture Intellectual Property NDA', counterParty: 'Global Logistics Partners FZE', type: 'NDA Confidentiality', startDate: '2026-11-01', endDate: '2029-10-31', totalValue: 0, signedStatus: 'PendingSignature' },
-];
-
 export function ContractManagementView() {
-  const { data: remoteContracts } = useGetContractsQuery();
+  const { data: remoteContracts, isLoading, refetch } = useGetContractsQuery();
   const [createContract] = useCreateContractMutation();
   const [deleteContract] = useDeleteContractMutation();
 
-  const [contracts, setContracts] = useState<ContractItem[]>(initialContracts);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -36,21 +28,19 @@ export function ContractManagementView() {
   const [newValue, setNewValue] = useState('5000000');
 
   const displayList = useMemo(() => {
-    if (remoteContracts && remoteContracts.length > 0) {
-      return remoteContracts.map(rc => ({
-        id: rc.id,
-        contractNumber: rc.contractNumber,
-        title: rc.title,
-        counterParty: rc.partnerName,
-        type: (rc.contractType as any) || 'Vendor Procurement',
-        startDate: rc.startDate ? rc.startDate.split('T')[0] : '2026-01-01',
-        endDate: rc.endDate ? rc.endDate.split('T')[0] : '2027-12-31',
-        totalValue: rc.value || 0,
-        signedStatus: (rc.status as any) || 'Signed',
-      }));
-    }
-    return contracts;
-  }, [remoteContracts, contracts]);
+    if (!remoteContracts) return [];
+    return remoteContracts.map(rc => ({
+      id: rc.id,
+      contractNumber: rc.contractNumber,
+      title: rc.title,
+      counterParty: rc.partnerName,
+      type: (rc.contractType as any) || 'Vendor Procurement',
+      startDate: rc.startDate ? rc.startDate.split('T')[0] : '2026-01-01',
+      endDate: rc.endDate ? rc.endDate.split('T')[0] : '2027-12-31',
+      totalValue: Number(rc.value) || 0,
+      signedStatus: (rc.status as any) || 'Signed',
+    }));
+  }, [remoteContracts]);
 
   const filtered = displayList.filter(
     (c) =>

@@ -229,7 +229,7 @@ public class WarehouseHandlers :
         using var conn = _db.CreateConnection();
         const string sql = @"
             SELECT si.""Id"", si.""WarehouseId"", w.""Name"" as ""WarehouseName"", 
-                   si.""ProductId"", p.""Sku"" as ""ProductSku"", p.""Name"" as ""ProductName"", 
+                   si.""ProductId"", p.""SKU"" as ""ProductSku"", p.""Name"" as ""ProductName"", 
                    si.""QuantityOnHand"", si.""ReservedQuantity"", si.""AverageCost""
             FROM ""stockitems"" si
             JOIN ""warehouses"" w ON si.""WarehouseId"" = w.""Id""

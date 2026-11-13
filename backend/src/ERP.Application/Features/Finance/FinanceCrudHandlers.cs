@@ -286,7 +286,9 @@ public class FinanceCrudHandlers :
         using var conn = _db.CreateConnection();
         const string sql = @"
             SELECT * FROM ""budgets""
-            WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId AND ""IsDeleted"" = FALSE
+            WHERE ""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
+              AND ""IsDeleted"" = FALSE
             ORDER BY ""CreatedAt"" DESC";
         var budgets = await conn.QueryAsync<Budget>(sql, new { request.TenantId, request.CompanyId });
         return Result<IEnumerable<Budget>>.Success(budgets);

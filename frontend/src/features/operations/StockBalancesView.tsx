@@ -13,32 +13,23 @@ export interface StockBalance {
   unitCost: number;
 }
 
-const initialBalances: StockBalance[] = [
-  { id: '1', sku: 'SKU-DELL-5520', itemName: 'Dell Precision Core-i7 Workstation', warehouse: 'Narayanganj Central Hub', binLocation: 'A-01-R02-B04', onHand: 14, reserved: 2, available: 12, unitCost: 85000 },
-  { id: '2', sku: 'SKU-ERGO-001', itemName: 'Ergonomic Executive Mesh Chair', warehouse: 'Gulshan Buffer Store', binLocation: 'B-04-R01-B01', onHand: 8, reserved: 3, available: 5, unitCost: 12000 },
-  { id: '3', sku: 'SKU-CAT6-1000', itemName: 'Schneider Cat6 Industrial Cable 305M', warehouse: 'Narayanganj Central Hub', binLocation: 'C-02-R05-B12', onHand: 42, reserved: 10, available: 32, unitCost: 14500 },
-];
-
 export function StockBalancesView() {
-  const { data: remoteBalances } = useGetStockBalancesQuery();
-  const [balances] = useState<StockBalance[]>(initialBalances);
+  const { data: remoteBalances, isLoading, refetch } = useGetStockBalancesQuery();
 
   const displayBalances = useMemo(() => {
-    if (remoteBalances && remoteBalances.length > 0) {
-      return remoteBalances.map(rb => ({
-        id: rb.id,
-        sku: rb.productCode || `SKU-${rb.id.slice(0, 6)}`,
-        itemName: rb.productName || 'Industrial Inventory Item',
-        warehouse: rb.warehouseName || 'Main Warehouse',
-        binLocation: 'A-01-R01',
-        onHand: rb.quantityOnHand || 0,
-        reserved: 0,
-        available: rb.quantityOnHand || 0,
-        unitCost: 12500,
-      }));
-    }
-    return balances;
-  }, [remoteBalances, balances]);
+    if (!remoteBalances) return [];
+    return remoteBalances.map((rb: any) => ({
+      id: rb.id,
+      sku: rb.productSku || rb.productCode || `SKU-${rb.id.slice(0, 6)}`,
+      itemName: rb.productName || 'Industrial Inventory Item',
+      warehouse: rb.warehouseName || 'Central Logistics Depot',
+      binLocation: 'A-01-R01',
+      onHand: Number(rb.quantityOnHand) || 0,
+      reserved: Number(rb.reservedQuantity) || 0,
+      available: Math.max(0, (Number(rb.quantityOnHand) || 0) - (Number(rb.reservedQuantity) || 0)),
+      unitCost: Number(rb.averageCost) || 12500,
+    }));
+  }, [remoteBalances]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

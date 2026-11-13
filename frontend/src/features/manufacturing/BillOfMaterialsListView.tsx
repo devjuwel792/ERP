@@ -11,30 +11,21 @@ export interface BomItem {
   status: 'Approved' | 'Draft';
 }
 
-const initialBoms: BomItem[] = [
-  { id: '1', bomCode: 'BOM-CTRL-V2', finishedProduct: 'Custom Industrial Controller Box', revision: 'Rev B', componentsCount: 12, standardUnitCost: 1450, status: 'Approved' },
-  { id: '2', bomCode: 'BOM-CHR-01', finishedProduct: 'Ergonomic Mesh Chair Sub-Assembly', revision: 'Rev A', componentsCount: 8, standardUnitCost: 6500, status: 'Approved' },
-  { id: '3', bomCode: 'BOM-PWR-10', finishedProduct: 'Heavy-Duty Power Strip 10-Gang', revision: 'Rev C', componentsCount: 6, standardUnitCost: 820, status: 'Approved' },
-];
-
 export function BillOfMaterialsListView() {
-  const { data: remoteBoms } = useGetBomsQuery();
-  const [boms] = useState<BomItem[]>(initialBoms);
+  const { data: remoteBoms, isLoading, refetch } = useGetBomsQuery();
 
   const displayBoms = useMemo(() => {
-    if (remoteBoms && remoteBoms.length > 0) {
-      return remoteBoms.map(rb => ({
-        id: rb.id,
-        bomCode: rb.bomCode,
-        finishedProduct: rb.finishedProduct || 'Standard Assembly Kit',
-        revision: `Rev ${rb.version || 'A'}`,
-        componentsCount: rb.lines?.length || 4,
-        standardUnitCost: rb.standardUnitCost || 2500,
-        status: (rb.status as any) || 'Approved',
-      }));
-    }
-    return boms;
-  }, [remoteBoms, boms]);
+    if (!remoteBoms) return [];
+    return remoteBoms.map(rb => ({
+      id: rb.id,
+      bomCode: rb.bomCode,
+      finishedProduct: rb.finishedProduct || 'Standard Assembly Kit',
+      revision: `Rev ${rb.version || 'A'}`,
+      componentsCount: rb.lines?.length || 4,
+      standardUnitCost: Number(rb.standardUnitCost) || 2500,
+      status: (rb.status as any) || 'Approved',
+    }));
+  }, [remoteBoms]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

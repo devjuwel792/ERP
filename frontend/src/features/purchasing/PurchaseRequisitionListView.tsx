@@ -11,30 +11,21 @@ export interface PurchaseRequisition {
   status: 'PendingApproval' | 'Approved' | 'POIssued';
 }
 
-const initialPRs: PurchaseRequisition[] = [
-  { id: '1', prNo: 'PR-2026-011', department: 'Engineering & IT', requestedBy: 'Juwel Rana', requiredDate: '2026-11-20', totalEstAmount: 450000, status: 'Approved' },
-  { id: '2', prNo: 'PR-2026-012', department: 'Manufacturing Plant', requestedBy: 'Tanvir Ahmed', requiredDate: '2026-11-25', totalEstAmount: 1800000, status: 'PendingApproval' },
-  { id: '3', prNo: 'PR-2026-013', department: 'Administration', requestedBy: 'Sharmin Sultana', requiredDate: '2026-11-18', totalEstAmount: 120000, status: 'POIssued' },
-];
-
 export function PurchaseRequisitionListView() {
-  const { data: remotePRs } = useGetRequisitionsQuery();
-  const [requisitions] = useState<PurchaseRequisition[]>(initialPRs);
+  const { data: remotePRs, isLoading, refetch } = useGetRequisitionsQuery();
 
   const displayPRs = useMemo(() => {
-    if (remotePRs && remotePRs.length > 0) {
-      return remotePRs.map(pr => ({
-        id: pr.id,
-        prNo: pr.requisitionNumber,
-        department: pr.departmentName || 'Procurement & Logistics',
-        requestedBy: pr.requestedBy || 'Procurement Officer',
-        requiredDate: '2026-11-30',
-        totalEstAmount: pr.estimatedTotal || 0,
-        status: (pr.status as any) || 'Approved',
-      }));
-    }
-    return requisitions;
-  }, [remotePRs, requisitions]);
+    if (!remotePRs) return [];
+    return remotePRs.map(pr => ({
+      id: pr.id,
+      prNo: pr.requisitionNumber,
+      department: pr.departmentName || 'Procurement & Logistics',
+      requestedBy: pr.requestedBy || 'Procurement Officer',
+      requiredDate: '2026-11-30',
+      totalEstAmount: Number(pr.estimatedTotal) || 0,
+      status: (pr.status as any) || 'Approved',
+    }));
+  }, [remotePRs]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

@@ -13,37 +13,27 @@ export interface StoreOrderItem {
   orderDate: string;
 }
 
-const initialOrders: StoreOrderItem[] = [
-  { id: '1', orderNumber: 'WEB-9821', customerName: 'Fahim Morshed', channel: 'Shopify Store', itemsCount: 3, totalAmount: 48500, paymentStatus: 'Paid', fulfillmentStatus: 'Shipped', orderDate: 'Today, 10:24 AM' },
-  { id: '2', orderNumber: 'WEB-9822', customerName: 'Nusrat Jahan', channel: 'Direct Web', itemsCount: 1, totalAmount: 18500, paymentStatus: 'COD', fulfillmentStatus: 'Unfulfilled', orderDate: 'Today, 11:15 AM' },
-  { id: '3', orderNumber: 'WEB-9823', customerName: 'Kamal Hossain', channel: 'Daraz Marketplace', itemsCount: 5, totalAmount: 112000, paymentStatus: 'Paid', fulfillmentStatus: 'Packed', orderDate: 'Yesterday' },
-  { id: '4', orderNumber: 'WEB-9824', customerName: 'Sadia Afroz', channel: 'WooCommerce', itemsCount: 2, totalAmount: 32000, paymentStatus: 'Paid', fulfillmentStatus: 'Delivered', orderDate: '2 days ago' },
-];
-
 export function EcommerceStorefrontView() {
-  const { data: remoteOrders } = useGetEcommerceOrdersQuery();
+  const { data: remoteOrders, isLoading, refetch } = useGetEcommerceOrdersQuery();
   const [updateStatus] = useUpdateEcommerceOrderStatusMutation();
 
-  const [orders, setOrders] = useState<StoreOrderItem[]>(initialOrders);
   const [search, setSearch] = useState('');
   const [selectedChannel, setSelectedChannel] = useState('All');
 
   const displayList = useMemo(() => {
-    if (remoteOrders && remoteOrders.length > 0) {
-      return remoteOrders.map(ro => ({
-        id: ro.id,
-        orderNumber: ro.orderNumber,
-        customerName: ro.customerName,
-        channel: (ro.channel as any) || 'Shopify Store',
-        itemsCount: ro.itemsCount || 1,
-        totalAmount: ro.totalAmount || 0,
-        paymentStatus: (ro.paymentStatus as any) || 'Paid',
-        fulfillmentStatus: (ro.fulfillmentStatus as any) || 'Unfulfilled',
-        orderDate: ro.orderDate ? ro.orderDate.split('T')[0] : 'Today',
-      }));
-    }
-    return orders;
-  }, [remoteOrders, orders]);
+    if (!remoteOrders) return [];
+    return remoteOrders.map(ro => ({
+      id: ro.id,
+      orderNumber: ro.orderNumber,
+      customerName: ro.customerName,
+      channel: (ro.channel as any) || 'Shopify Store',
+      itemsCount: ro.itemsCount || 1,
+      totalAmount: Number(ro.totalAmount) || 0,
+      paymentStatus: (ro.paymentStatus as any) || 'Paid',
+      fulfillmentStatus: (ro.fulfillmentStatus as any) || 'Unfulfilled',
+      orderDate: ro.orderDate ? ro.orderDate.split('T')[0] : 'Today',
+    }));
+  }, [remoteOrders]);
 
   const filtered = displayList.filter((o) => {
     const matchesSearch = o.orderNumber.toLowerCase().includes(search.toLowerCase()) || o.customerName.toLowerCase().includes(search.toLowerCase());

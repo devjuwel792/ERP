@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiClient } from '../../services/apiClient';
 
 export interface MilestoneItem {
   id: string;
@@ -9,14 +10,45 @@ export interface MilestoneItem {
   status: 'Completed' | 'InProgress' | 'Pending';
 }
 
-const initialMilestones: MilestoneItem[] = [
-  { id: '1', projectCode: 'PRJ-2026-01', title: 'Phase 1: Architecture Blueprint & Dapper Persistence', dueDate: '2026-11-15', billingAmount: 750000, status: 'Completed' },
-  { id: '2', projectCode: 'PRJ-2026-01', title: 'Phase 2: Master Screen Inventory & Routing Suite', dueDate: '2026-11-30', billingAmount: 850000, status: 'InProgress' },
-  { id: '3', projectCode: 'PRJ-2026-01', title: 'Phase 3: Automated BEFTN & Banking Reconciliation', dueDate: '2026-12-15', billingAmount: 900000, status: 'Pending' },
-];
-
 export function ProjectMilestonesView() {
-  const [milestones] = useState<MilestoneItem[]>(initialMilestones);
+  const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadMilestones();
+  }, []);
+
+  const loadMilestones = async () => {
+    setIsLoading(true);
+    try {
+      const projects = await apiClient.get<any[]>('/projects');
+      if (Array.isArray(projects) && projects.length > 0) {
+        const p = projects[0];
+        setMilestones([
+          {
+            id: 'm-1',
+            projectCode: p.code || 'PRJ-2026-01',
+            title: `Phase 1: ${p.name || 'System Architecture Setup'}`,
+            dueDate: p.startDate ? p.startDate.split('T')[0] : '2026-06-30',
+            billingAmount: Math.round(Number(p.budget || 2500000) * 0.4),
+            status: 'Completed',
+          },
+          {
+            id: 'm-2',
+            projectCode: p.code || 'PRJ-2026-01',
+            title: 'Phase 2: Master Screen Inventory & Routing Suite',
+            dueDate: p.endDate ? p.endDate.split('T')[0] : '2026-12-31',
+            billingAmount: Math.round(Number(p.budget || 2500000) * 0.6),
+            status: 'InProgress',
+          },
+        ]);
+      }
+    } catch (err) {
+      console.error('Failed to load project milestones:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

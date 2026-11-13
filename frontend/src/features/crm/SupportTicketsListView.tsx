@@ -11,30 +11,21 @@ export interface SupportTicket {
   status: 'Open' | 'InProgress' | 'Resolved';
 }
 
-const initialTickets: SupportTicket[] = [
-  { id: '1', ticketNo: 'TCK-2026-1081', subject: 'Inverter Spindle Speed Sensor Alarm', customerName: 'Apex Technologies Corp', priority: 'High', slaDue: '2 hours remaining', status: 'InProgress' },
-  { id: '2', ticketNo: 'TCK-2026-1082', subject: 'Invoice Mushak 6.3 PDF Reprint Request', customerName: 'Dhaka Bank Ltd Corporate HQ', priority: 'Medium', slaDue: '1 day remaining', status: 'Open' },
-  { id: '3', ticketNo: 'TCK-2026-1083', subject: 'Scheduled Maintenance Visit Confirmation', customerName: 'Beximco Industrial Park', priority: 'Low', slaDue: 'Met SLA', status: 'Resolved' },
-];
-
 export function SupportTicketsListView() {
-  const { data: remoteTickets } = useGetSupportTicketsQuery();
-  const [tickets] = useState<SupportTicket[]>(initialTickets);
+  const { data: remoteTickets, isLoading, refetch } = useGetSupportTicketsQuery();
 
   const displayTickets = useMemo(() => {
-    if (remoteTickets && remoteTickets.length > 0) {
-      return remoteTickets.map(rt => ({
-        id: rt.id,
-        ticketNo: rt.ticketNumber || `TCK-${rt.id.slice(0, 8)}`,
-        subject: rt.subject,
-        customerName: rt.customerName,
-        priority: (rt.priority as any) || 'Medium',
-        slaDue: '4 hours remaining',
-        status: (rt.status as any) || 'Open',
-      }));
-    }
-    return tickets;
-  }, [remoteTickets, tickets]);
+    if (!remoteTickets) return [];
+    return remoteTickets.map(rt => ({
+      id: rt.id,
+      ticketNo: rt.ticketNumber || `TCK-${rt.id.slice(0, 8)}`,
+      subject: rt.subject,
+      customerName: rt.customerName,
+      priority: (rt.priority as any) || 'Medium',
+      slaDue: '4 hours remaining',
+      status: (rt.status as any) || 'Open',
+    }));
+  }, [remoteTickets]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

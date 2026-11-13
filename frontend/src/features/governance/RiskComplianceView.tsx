@@ -13,19 +13,11 @@ export interface RiskItem {
   status: 'Open' | 'Mitigated' | 'Closed';
 }
 
-const initialRisks: RiskItem[] = [
-  { id: '1', code: 'RSK-001', title: 'Single-source dependency on imported microchips', category: 'Operational', likelihood: 'High', impact: 'Critical', mitigationPlan: 'Qualify secondary regional suppliers in India & Vietnam', owner: 'Tanvir Ahmed', status: 'Open' },
-  { id: '2', code: 'RSK-002', title: 'Foreign exchange USD/BDT volatility impact on import margins', category: 'Financial', likelihood: 'High', impact: 'Moderate', mitigationPlan: 'Open forward FX contracts with Standard Chartered', owner: 'Farzana Yasmin', status: 'Mitigated' },
-  { id: '3', code: 'RSK-003', title: 'Ransomware threat on local warehouse on-prem servers', category: 'Cybersecurity', likelihood: 'Medium', impact: 'Critical', mitigationPlan: 'Deploy air-gapped immutable backups & endpoint EDR', owner: 'Juwel Rana', status: 'Mitigated' },
-  { id: '4', code: 'RSK-004', title: 'Annual NBR Mushak 9.1 VAT audit compliance', category: 'Statutory Regulatory', likelihood: 'Medium', impact: 'Moderate', mitigationPlan: 'Retain certified external tax chartered accountancy firm', owner: 'Sharmin Sultana', status: 'Closed' },
-];
-
 export function RiskComplianceView() {
-  const { data: remoteRisks } = useGetRisksQuery();
+  const { data: remoteRisks, isLoading, refetch } = useGetRisksQuery();
   const [createRisk] = useCreateRiskMutation();
   const [updateRisk] = useUpdateRiskMutation();
 
-  const [risks, setRisks] = useState<RiskItem[]>(initialRisks);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -38,21 +30,19 @@ export function RiskComplianceView() {
   const [newOwner, setNewOwner] = useState('Risk Committee');
 
   const displayList = useMemo(() => {
-    if (remoteRisks && remoteRisks.length > 0) {
-      return remoteRisks.map(rr => ({
-        id: rr.id,
-        code: rr.riskCode,
-        title: rr.riskTitle,
-        category: (rr.category as any) || 'Operational',
-        likelihood: (rr.likelihood as any) || 'High',
-        impact: (rr.severity as any) || 'Critical',
-        mitigationPlan: 'Continuous risk assessment active',
-        owner: 'Enterprise Risk Committee',
-        status: (rr.status as any) || 'Open',
-      }));
-    }
-    return risks;
-  }, [remoteRisks, risks]);
+    if (!remoteRisks) return [];
+    return remoteRisks.map(rr => ({
+      id: rr.id,
+      code: rr.riskCode,
+      title: rr.riskTitle,
+      category: (rr.category as any) || 'Operational',
+      likelihood: (rr.likelihood as any) || 'High',
+      impact: (rr.severity as any) || 'Critical',
+      mitigationPlan: 'Continuous risk assessment active',
+      owner: 'Enterprise Risk Committee',
+      status: (rr.status as any) || 'Open',
+    }));
+  }, [remoteRisks]);
 
   const filtered = displayList.filter(
     (r) =>

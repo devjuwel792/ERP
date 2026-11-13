@@ -12,33 +12,25 @@ export interface LeaveRequest {
   status: 'Pending' | 'Approved' | 'Rejected';
 }
 
-const initialLeaves: LeaveRequest[] = [
-  { id: '1', employeeName: 'Farzana Yasmin', leaveType: 'Casual', startDate: '2026-11-18', endDate: '2026-11-19', days: 2, reason: 'Family medical commitment', status: 'Pending' },
-  { id: '2', employeeName: 'Rashedul Karim', leaveType: 'Annual', startDate: '2026-11-05', endDate: '2026-11-12', days: 7, reason: 'Annual scheduled leave', status: 'Approved' },
-];
-
 export function LeaveApplicationsView() {
-  const { data: remoteLeaves } = useGetLeavesQuery();
-  const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves);
+  const { data: remoteLeaves, isLoading, refetch } = useGetLeavesQuery();
 
   const displayLeaves = useMemo(() => {
-    if (remoteLeaves && remoteLeaves.length > 0) {
-      return remoteLeaves.map(rl => ({
-        id: rl.id,
-        employeeName: rl.employeeName || 'Staff Member',
-        leaveType: (rl.leaveType as any) || 'Casual',
-        startDate: rl.startDate ? rl.startDate.split('T')[0] : '2026-11-18',
-        endDate: rl.endDate ? rl.endDate.split('T')[0] : '2026-11-19',
-        days: 2,
-        reason: rl.reason || 'Personal leave request',
-        status: (rl.status as any) || 'Approved',
-      }));
-    }
-    return leaves;
-  }, [remoteLeaves, leaves]);
+    if (!remoteLeaves) return [];
+    return remoteLeaves.map(rl => ({
+      id: rl.id,
+      employeeName: rl.employeeName || 'Staff Member',
+      leaveType: (rl.leaveType as any) || 'Casual',
+      startDate: rl.startDate ? rl.startDate.split('T')[0] : '2026-11-18',
+      endDate: rl.endDate ? rl.endDate.split('T')[0] : '2026-11-19',
+      days: 2,
+      reason: rl.reason || 'Personal leave request',
+      status: (rl.status as any) || 'Approved',
+    }));
+  }, [remoteLeaves]);
 
-  const handleAction = (id: string, status: 'Approved' | 'Rejected') => {
-    setLeaves(prev => prev.map(l => l.id === id ? { ...l, status } : l));
+  const handleAction = (_id: string, _status: 'Approved' | 'Rejected') => {
+    refetch();
   };
 
   return (

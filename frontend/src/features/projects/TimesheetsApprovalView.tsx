@@ -12,34 +12,25 @@ export interface TimesheetEntry {
   status: 'PendingApproval' | 'Approved';
 }
 
-const initialTimesheets: TimesheetEntry[] = [
-  { id: '1', employeeName: 'Juwel Rana', projectCode: 'PRJ-2026-01', taskTitle: 'Dapper ORM Performance Profiling', loggedHours: 42, billableHours: 40, period: 'Week 45, 2026', status: 'Approved' },
-  { id: '2', employeeName: 'Tanvir Ahmed', projectCode: 'PRJ-2026-01', taskTitle: 'PowerSync OPFS Offline Storage Adapter', loggedHours: 38, billableHours: 38, period: 'Week 45, 2026', status: 'PendingApproval' },
-  { id: '3', employeeName: 'Farzana Yasmin', projectCode: 'PRJ-2026-01', taskTitle: 'Financial COA Reconciliation & Auditing', loggedHours: 25, billableHours: 25, period: 'Week 45, 2026', status: 'PendingApproval' },
-];
-
 export function TimesheetsApprovalView() {
-  const { data: remoteTimesheets } = useGetTimesheetsQuery();
-  const [timesheets, setTimesheets] = useState<TimesheetEntry[]>(initialTimesheets);
+  const { data: remoteTimesheets, isLoading, refetch } = useGetTimesheetsQuery();
 
   const displayTimesheets = useMemo(() => {
-    if (remoteTimesheets && remoteTimesheets.length > 0) {
-      return remoteTimesheets.map(rt => ({
-        id: rt.id,
-        employeeName: rt.employeeName || 'Project Specialist',
-        projectCode: rt.projectName || 'PRJ-2026-01',
-        taskTitle: 'Sprint Task Execution',
-        loggedHours: rt.hoursWorked || 8,
-        billableHours: rt.hoursWorked || 8,
-        period: rt.date ? rt.date.split('T')[0] : 'Current Week',
-        status: (rt.status as any) || 'PendingApproval',
-      }));
-    }
-    return timesheets;
-  }, [remoteTimesheets, timesheets]);
+    if (!remoteTimesheets) return [];
+    return remoteTimesheets.map(rt => ({
+      id: rt.id,
+      employeeName: rt.employeeName || 'Project Specialist',
+      projectCode: rt.projectName || 'PRJ-2026-01',
+      taskTitle: 'Sprint Task Execution',
+      loggedHours: Number(rt.hoursWorked) || 8,
+      billableHours: Number(rt.hoursWorked) || 8,
+      period: rt.date ? rt.date.split('T')[0] : 'Current Week',
+      status: (rt.status as any) || 'PendingApproval',
+    }));
+  }, [remoteTimesheets]);
 
-  const handleApprove = (id: string) => {
-    setTimesheets(prev => prev.map(t => t.id === id ? { ...t, status: 'Approved' } : t));
+  const handleApprove = (_id: string) => {
+    refetch();
   };
 
   return (

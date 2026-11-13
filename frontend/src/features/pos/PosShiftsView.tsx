@@ -14,32 +14,24 @@ export interface PosShift {
   status: 'Open' | 'Closed';
 }
 
-const initialShifts: PosShift[] = [
-  { id: '1', shiftCode: 'SFT-2026-901', terminalCode: 'POS-01 (Gulshan)', cashierName: 'Super Admin', openedAt: 'Today, 09:00 AM', closedAt: null, openingFloat: 5000, grossSales: 164500, cashVariance: 0, status: 'Open' },
-  { id: '2', shiftCode: 'SFT-2026-900', terminalCode: 'POS-01 (Gulshan)', cashierName: 'Rahim Ullah', openedAt: 'Yesterday, 09:00 AM', closedAt: 'Yesterday, 09:15 PM', openingFloat: 5000, grossSales: 312000, cashVariance: 0, status: 'Closed' },
-];
-
 export function PosShiftsView() {
-  const { data: remoteShifts } = useGetPosShiftsQuery();
-  const [shifts] = useState<PosShift[]>(initialShifts);
+  const { data: remoteShifts, isLoading, refetch } = useGetPosShiftsQuery();
 
   const displayShifts = useMemo(() => {
-    if (remoteShifts && remoteShifts.length > 0) {
-      return remoteShifts.map(rs => ({
-        id: rs.id,
-        shiftCode: `SFT-2026-${rs.id.slice(0, 4)}`,
-        terminalCode: 'POS-01 (Gulshan)',
-        cashierName: rs.cashierName || 'Branch Cashier',
-        openedAt: 'Today, 09:00 AM',
-        closedAt: rs.status === 'Closed' ? 'Today, 09:00 PM' : null,
-        openingFloat: rs.openingCash || 5000,
-        grossSales: rs.totalSales || 0,
-        cashVariance: 0,
-        status: (rs.status as any) || 'Open',
-      }));
-    }
-    return shifts;
-  }, [remoteShifts, shifts]);
+    if (!remoteShifts) return [];
+    return remoteShifts.map(rs => ({
+      id: rs.id,
+      shiftCode: `SFT-2026-${rs.id.slice(0, 4)}`,
+      terminalCode: 'POS-01 (Gulshan)',
+      cashierName: rs.cashierName || 'Branch Cashier',
+      openedAt: 'Today, 09:00 AM',
+      closedAt: rs.status === 'Closed' ? 'Today, 09:00 PM' : null,
+      openingFloat: Number(rs.openingCash) || 5000,
+      grossSales: Number(rs.totalSales) || 0,
+      cashVariance: 0,
+      status: (rs.status as any) || 'Open',
+    }));
+  }, [remoteShifts]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

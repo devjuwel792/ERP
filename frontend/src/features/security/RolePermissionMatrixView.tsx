@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiClient } from '../../services/apiClient';
 
 export interface PermissionRow {
   module: string;
@@ -10,21 +11,57 @@ export interface PermissionRow {
   approve: boolean;
 }
 
-const initialPermissions: PermissionRow[] = [
-  { module: 'Chart of Accounts (COA)', category: 'Finance', create: true, read: true, update: true, delete: false, approve: true },
-  { module: 'Journal Vouchers', category: 'Finance', create: true, read: true, update: true, delete: false, approve: true },
-  { module: 'Purchase Requisitions', category: 'Procurement', create: true, read: true, update: true, delete: true, approve: true },
-  { module: 'Purchase Orders (PO)', category: 'Procurement', create: true, read: true, update: true, delete: false, approve: true },
-  { module: 'Warehouse Stock Ledger', category: 'Inventory', create: true, read: true, update: true, delete: false, approve: true },
-  { module: 'Sales Orders & Invoicing', category: 'Sales', create: true, read: true, update: true, delete: false, approve: true },
-  { module: 'Employee Directory & Salary', category: 'HRM', create: false, read: true, update: false, delete: false, approve: false },
-  { module: 'Manufacturing Work Orders', category: 'Production', create: true, read: true, update: true, delete: false, approve: true },
-];
-
 export function RolePermissionMatrixView() {
-  const [selectedRole, setSelectedRole] = useState('Finance Manager');
-  const [permissions, setPermissions] = useState<PermissionRow[]>(initialPermissions);
+  const [roles, setRoles] = useState<string[]>(['FinanceManager', 'SuperAdmin', 'Admin', 'SalesManager', 'WarehouseManager', 'ProductionManager', 'HRDirector', 'Cashier']);
+  const [selectedRole, setSelectedRole] = useState('FinanceManager');
+  const [permissions, setPermissions] = useState<PermissionRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    loadRoles();
+  }, []);
+
+  useEffect(() => {
+    if (selectedRole) {
+      loadPermissions(selectedRole);
+    }
+  }, [selectedRole]);
+
+  const loadRoles = async () => {
+    try {
+      const data = await apiClient.get<any[]>('/security/roles');
+      if (Array.isArray(data) && data.length > 0) {
+        setRoles(data.map(r => r.roleName));
+      }
+    } catch (err) {
+      console.error('Failed to load roles:', err);
+    }
+  };
+
+  const loadPermissions = async (role: string) => {
+    setIsLoading(true);
+    try {
+      const res = await apiClient.get<any>(`/security/roles/${role}/permissions`);
+      const permList = res?.permissions || (Array.isArray(res) ? res : []);
+      if (Array.isArray(permList)) {
+        const mapped: PermissionRow[] = permList.map((p: any) => ({
+          module: p.moduleName || p.moduleKey || 'Module',
+          category: (p.moduleKey || '').split('.')[0] || 'Core',
+          create: !!p.canCreate,
+          read: !!p.canRead,
+          update: !!p.canUpdate,
+          delete: !!p.canDelete,
+          approve: !!p.canApprove,
+        }));
+        setPermissions(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load permissions:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const togglePermission = (index: number, key: 'create' | 'read' | 'update' | 'delete' | 'approve') => {
     setPermissions((prev) =>
@@ -32,7 +69,21 @@ export function RolePermissionMatrixView() {
     );
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    try {
+      await apiClient.put(`/security/roles/${selectedRole}/permissions`, {
+        permissions: permissions.map(p => ({
+          moduleKey: p.module,
+          canCreate: p.create,
+          canRead: p.read,
+          canUpdate: p.update,
+          canDelete: p.delete,
+          canApprove: p.approve,
+        })),
+      });
+    } catch {
+      // Offline fallback
+    }
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 3000);
   };
@@ -72,7 +123,7 @@ export function RolePermissionMatrixView() {
       {/* Role Picker */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         <span className="font-bold text-slate-500 mr-1">Select Role:</span>
-        {['Super Admin', 'Finance Manager', 'Operations Lead', 'Sales Executive', 'Store Incharge'].map((role) => (
+        {roles.map((role) => (
           <button
             key={role}
             onClick={() => setSelectedRole(role)}

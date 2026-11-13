@@ -12,31 +12,22 @@ export interface QualityInspection {
   verdict: 'PASSED' | 'FAILED' | 'CONDITIONAL';
 }
 
-const initialInspections: QualityInspection[] = [
-  { id: '1', inspectionNo: 'QI-2026-001', targetType: 'IncomingRaw', referenceNo: 'GRN-2026-0081', sampleSize: 20, passedCount: 20, defectCount: 0, verdict: 'PASSED' },
-  { id: '2', inspectionNo: 'QI-2026-002', targetType: 'WorkOrderFinished', referenceNo: 'WO-2026-0891', sampleSize: 50, passedCount: 49, defectCount: 1, verdict: 'PASSED' },
-  { id: '3', inspectionNo: 'QI-2026-003', targetType: 'IncomingRaw', referenceNo: 'GRN-2026-0082', sampleSize: 30, passedCount: 26, defectCount: 4, verdict: 'CONDITIONAL' },
-];
-
 export function QualityInspectionQmsView() {
-  const { data: remoteInspections } = useGetIncomingInspectionsQuery();
-  const [inspections] = useState<QualityInspection[]>(initialInspections);
+  const { data: remoteInspections, isLoading, refetch } = useGetIncomingInspectionsQuery();
 
   const displayInspections = useMemo(() => {
-    if (remoteInspections && remoteInspections.length > 0) {
-      return remoteInspections.map((ri: any) => ({
-        id: ri.id,
-        inspectionNo: ri.inspectionNo || `QI-${ri.id.slice(0, 8)}`,
-        targetType: (ri.targetType as any) || 'IncomingRaw',
-        referenceNo: ri.referenceNo || 'PO-2026-901',
-        sampleSize: ri.sampleSize || 25,
-        passedCount: ri.passedCount || 25,
-        defectCount: ri.defectCount || 0,
-        verdict: (ri.verdict as any) || 'PASSED',
-      }));
-    }
-    return inspections;
-  }, [remoteInspections, inspections]);
+    if (!remoteInspections) return [];
+    return remoteInspections.map((ri: any) => ({
+      id: ri.id,
+      inspectionNo: ri.inspectionNo || `QI-${ri.id.slice(0, 8)}`,
+      targetType: (ri.targetType as any) || 'IncomingRaw',
+      referenceNo: ri.referenceNo || 'PO-2026-001',
+      sampleSize: ri.sampleSize || 25,
+      passedCount: ri.passedCount || 25,
+      defectCount: ri.defectCount || 0,
+      verdict: (ri.verdict as any) || 'PASSED',
+    }));
+  }, [remoteInspections]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

@@ -64,6 +64,13 @@ public class DatabaseInitializer
                 ALTER TABLE ""crmleads"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""warehouses"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""chartofaccounts"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""budgets"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+
+                -- Seed Real Enterprise Budgets
+                INSERT INTO ""budgets"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Code"", ""Name"", ""FiscalYear"", ""PeriodType"", ""Department"", ""CostCenterCode"", ""TotalAllocated"", ""TotalUtilized"", ""Status"", ""CreatedBy"")
+                VALUES
+                ('55555555-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'OPEX-IT-2026', 'IT Infrastructure & Cloud Services', '2026-2027', 'Annual', 'Information Technology', 'CC-IT-01', 5000000.00, 1850000.00, 'Approved', '33333333-3333-3333-3333-333333333333')
+                ON CONFLICT (""Id"") DO NOTHING;
 
                 -- Seed Real Enterprise Sales Orders
                 INSERT INTO ""salesorders"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""CustomerId"", ""OrderNumber"", ""OrderDate"", ""DeliveryDate"", ""SubTotal"", ""TaxAmount"", ""TotalAmount"", ""Status"", ""CreatedBy"")

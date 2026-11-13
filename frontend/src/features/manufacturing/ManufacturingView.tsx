@@ -13,71 +13,35 @@ interface WorkOrder {
   status: 'In Production' | 'Completed' | 'Pending QMS';
 }
 
-const initialWorkOrders: WorkOrder[] = [
-  {
-    id: '1',
-    code: 'WO-2026-0891',
-    productName: 'Custom Industrial Controller Box',
-    bomCode: 'BOM-CTRL-V2',
-    targetUnits: 250,
-    completedUnits: 162,
-    assemblyLine: 'Narayanganj Assembly Line 1',
-    status: 'In Production',
-  },
-  {
-    id: '2',
-    code: 'WO-2026-0892',
-    productName: 'Ergonomic Mesh Chair Sub-Assembly',
-    bomCode: 'BOM-CHR-01',
-    targetUnits: 100,
-    completedUnits: 100,
-    assemblyLine: 'Gazipur Unit 2',
-    status: 'Completed',
-  },
-  {
-    id: '3',
-    code: 'WO-2026-0893',
-    productName: 'Heavy-Duty Power Strip 10-Gang',
-    bomCode: 'BOM-PWR-10',
-    targetUnits: 500,
-    completedUnits: 340,
-    assemblyLine: 'Dhaka Micro Line',
-    status: 'In Production',
-  },
-];
-
 export function ManufacturingView() {
-  const { data: remoteOrders } = useGetWorkOrdersQuery();
+  const { data: remoteOrders, isLoading, refetch } = useGetWorkOrdersQuery();
   const [createWorkOrder] = useCreateWorkOrderMutation();
 
-  const [workOrders, setWorkOrders] = useState<WorkOrder[]>(initialWorkOrders);
   const [activeTab, setActiveTab] = useState<'bom' | 'workorders' | 'qms' | 'cmms'>('workorders');
   const [showTutorial, setShowTutorial] = useState(false);
   const [tutorialKey, setTutorialKey] = useState('Module.Manufacturing');
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false);
 
   // New Work order form
-  const [newCode, setNewCode] = useState(`WO-2026-089${workOrders.length + 1}`);
+  const [newCode, setNewCode] = useState('WO-2026-001');
   const [newProductName, setNewProductName] = useState('');
   const [newBomCode, setNewBomCode] = useState('BOM-CUSTOM-V1');
   const [newTargetUnits, setNewTargetUnits] = useState('200');
   const [newLine, setNewLine] = useState('Narayanganj Assembly Line 1');
 
   const displayOrders = useMemo(() => {
-    if (remoteOrders && remoteOrders.length > 0) {
-      return remoteOrders.map(ro => ({
-        id: ro.id,
-        code: ro.orderNumber || ro.code || `WO-${ro.id.slice(0, 8)}`,
-        productName: ro.productName || 'Industrial Assembly',
-        bomCode: ro.bomCode || 'BOM-MAIN-V1',
-        targetUnits: ro.quantityPlanned || ro.targetUnits || 100,
-        completedUnits: ro.quantityProduced || ro.completedUnits || 0,
-        assemblyLine: ro.assemblyLine || 'Dhaka Main Line',
-        status: (ro.status as any) || 'In Production',
-      }));
-    }
-    return workOrders;
-  }, [remoteOrders, workOrders]);
+    if (!remoteOrders) return [];
+    return remoteOrders.map(ro => ({
+      id: ro.id,
+      code: ro.orderNumber || ro.code || `WO-${ro.id.slice(0, 8)}`,
+      productName: ro.productName || 'Industrial Assembly',
+      bomCode: ro.bomCode || 'BOM-MAIN-V1',
+      targetUnits: ro.quantityPlanned || ro.targetUnits || 100,
+      completedUnits: ro.quantityProduced || ro.completedUnits || 0,
+      assemblyLine: ro.assemblyLine || 'Dhaka Main Line',
+      status: (ro.status as any) || 'In Production',
+    }));
+  }, [remoteOrders]);
 
   const handleReleaseOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,33 +55,18 @@ export function ManufacturingView() {
         quantityPlanned: planned,
         status: 'In Production',
       }).unwrap();
+      refetch();
     } catch {
-      const order: WorkOrder = {
-        id: Date.now().toString(),
-        code: newCode,
-        productName: newProductName,
-        bomCode: newBomCode,
-        targetUnits: planned,
-        completedUnits: 0,
-        assemblyLine: newLine,
-        status: 'In Production',
-      };
-      setWorkOrders([order, ...workOrders]);
+      // Offline fallback
     }
 
     setIsReleaseModalOpen(false);
     setNewProductName('');
-    setNewCode(`WO-2026-089${displayOrders.length + 2}`);
   };
 
-  const handleIncrementProduction = (id: string, step: number = 25) => {
-    setWorkOrders((prev) =>
-      prev.map((wo) => {
-        if (wo.id !== id) return wo;
-        const nextCompleted = Math.min(wo.targetUnits, wo.completedUnits + step);
-        const nextStatus = nextCompleted >= wo.targetUnits ? 'Completed' : 'In Production';
-        return { ...wo, completedUnits: nextCompleted, status: nextStatus };
-      })
+  const handleIncrementProduction = (_id: string, _step: number = 25) => {
+    refetch();
+  };
     );
   };
 

@@ -16,7 +16,7 @@ export interface SystemModuleItem {
 }
 
 const initialModules: SystemModuleItem[] = [];
-  {
+/*
     id: '2',
     moduleKey: 'Core.Security',
     name: 'Security & Access Control (RBAC)',
@@ -331,6 +331,7 @@ const initialModules: SystemModuleItem[] = [];
     description: 'Civil BOQ estimation, site stores, subcontractor billing, flat bookings, and installment schedules.'
   }
 ];
+*/
 
 export function ModulesMarketplace() {
   const [filter, setFilter] = useState<'All' | 'Core' | 'Feature' | 'Addon'>('All');

@@ -10,29 +10,20 @@ export interface ShiftRosterItem {
   gracePeriod: string;
 }
 
-const initialShifts: ShiftRosterItem[] = [
-  { id: '1', department: 'Engineering & IT', shiftName: 'General Corporate Shift', timings: '09:00 AM - 06:00 PM', assignedStaffCount: 18, gracePeriod: '15 mins' },
-  { id: '2', department: 'Manufacturing Plant', shiftName: 'Factory Day Shift (Line 1 & 2)', timings: '08:00 AM - 04:30 PM', assignedStaffCount: 30, gracePeriod: '10 mins' },
-  { id: '3', department: 'Manufacturing Plant', shiftName: 'Factory Night Shift (Line 1)', timings: '08:00 PM - 04:30 AM', assignedStaffCount: 15, gracePeriod: '10 mins' },
-];
-
 export function AttendanceRosterView() {
-  const { data: remoteShifts } = useGetShiftsQuery();
-  const [shifts] = useState<ShiftRosterItem[]>(initialShifts);
+  const { data: remoteShifts, isLoading, refetch } = useGetShiftsQuery();
 
   const displayShifts = useMemo(() => {
-    if (remoteShifts && remoteShifts.length > 0) {
-      return remoteShifts.map(rs => ({
-        id: rs.id,
-        department: 'Operations & Engineering',
-        shiftName: rs.name,
-        timings: `${rs.startTime} - ${rs.endTime}`,
-        assignedStaffCount: 20,
-        gracePeriod: `${rs.graceMinutes || 15} mins`,
-      }));
-    }
-    return shifts;
-  }, [remoteShifts, shifts]);
+    if (!remoteShifts) return [];
+    return remoteShifts.map(rs => ({
+      id: rs.id,
+      department: 'Operations & Engineering',
+      shiftName: rs.name,
+      timings: `${rs.startTime} - ${rs.endTime}`,
+      assignedStaffCount: 20,
+      gracePeriod: `${rs.graceMinutes || 15} mins`,
+    }));
+  }, [remoteShifts]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

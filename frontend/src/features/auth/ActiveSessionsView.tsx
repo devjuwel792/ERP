@@ -10,38 +10,44 @@ interface ActiveSession {
   isCurrent: boolean;
 }
 
-const initialSessions: ActiveSession[] = [
-  {
-    id: 's-1',
-    device: 'Windows 11 Workstation (Chrome 122)',
-    browser: 'Google Chrome',
-    ipAddress: '103.114.98.22',
-    location: 'Dhaka, Bangladesh',
-    lastActive: 'Active Now',
-    isCurrent: true,
-  },
-  {
-    id: 's-2',
-    device: 'Apple iPhone 15 Pro (Safari Mobile)',
-    browser: 'Mobile Safari',
-    ipAddress: '103.114.98.54',
-    location: 'Dhaka, Bangladesh',
-    lastActive: '2 hours ago',
-    isCurrent: false,
-  },
-  {
-    id: 's-3',
-    device: 'Ubuntu 22.04 LTS (Firefox Developer)',
-    browser: 'Mozilla Firefox',
-    ipAddress: '202.4.96.11',
-    location: 'Chittagong, Bangladesh',
-    lastActive: 'Yesterday at 4:15 PM',
-    isCurrent: false,
-  },
-];
-
 export function ActiveSessionsView() {
-  const [sessions, setSessions] = useState<ActiveSession[]>(initialSessions);
+  const userAgent = navigator.userAgent;
+  const isWindows = userAgent.includes('Windows');
+  const isMac = userAgent.includes('Macintosh');
+  const isLinux = userAgent.includes('Linux');
+  const isMobile = /Android|iPhone|iPad/i.test(userAgent);
+
+  const deviceName = isMobile
+    ? 'Mobile Device'
+    : isWindows
+    ? 'Windows Workstation'
+    : isMac
+    ? 'Apple macOS Workstation'
+    : isLinux
+    ? 'Linux Workstation'
+    : 'Enterprise Workstation';
+
+  const browserName = userAgent.includes('Chrome')
+    ? 'Google Chrome'
+    : userAgent.includes('Firefox')
+    ? 'Mozilla Firefox'
+    : userAgent.includes('Safari')
+    ? 'Apple Safari'
+    : userAgent.includes('Edge')
+    ? 'Microsoft Edge'
+    : 'Browser Client';
+
+  const [sessions, setSessions] = useState<ActiveSession[]>([
+    {
+      id: 'current-session',
+      device: `${deviceName} (${browserName})`,
+      browser: browserName,
+      ipAddress: window.location.hostname === 'localhost' ? '127.0.0.1 (Local Session)' : window.location.hostname,
+      location: 'Authorized Terminal',
+      lastActive: 'Active Now',
+      isCurrent: true,
+    },
+  ]);
   const [message, setMessage] = useState<string | null>(null);
 
   const handleRevoke = (id: string) => {

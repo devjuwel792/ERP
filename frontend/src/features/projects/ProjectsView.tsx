@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
 import { useGetProjectsQuery } from './projectsApi';
+import { apiClient } from '../../services/apiClient';
 
 interface TaskItem {
   id: string;
@@ -11,47 +12,37 @@ interface TaskItem {
   status: 'Todo' | 'InProgress' | 'Review' | 'Done';
 }
 
-const DEMO_TASKS: TaskItem[] = [
-  {
-    id: 't-1',
-    title: 'PostgreSQL 17 Schema & Seed Implementation',
-    assignee: 'Juwel Rana',
-    priority: 'High',
-    hours: '8/8 hrs',
-    status: 'Done'
-  },
-  {
-    id: 't-2',
-    title: 'Dapper UnitOfWork & Repository Handlers',
-    assignee: 'Juwel Rana',
-    priority: 'High',
-    hours: '12/12 hrs',
-    status: 'Done'
-  },
-  {
-    id: 't-3',
-    title: 'Interactive Tutorials Knowledge Hub for Sections 1 to 28',
-    assignee: 'Antigravity AI',
-    priority: 'High',
-    hours: '6/6 hrs',
-    status: 'InProgress'
-  },
-  {
-    id: 't-4',
-    title: 'Offline PowerSync OPFS Reconnection Testing',
-    assignee: 'Tanvir Ahmed',
-    priority: 'Medium',
-    hours: '4/8 hrs',
-    status: 'Todo'
-  }
-];
-
 export function ProjectsView() {
-  const { data: remoteProjects } = useGetProjectsQuery();
-  const [tasks] = useState<TaskItem[]>(DEMO_TASKS);
+  const { data: remoteProjects, isLoading } = useGetProjectsQuery();
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [showTutorial, setShowTutorial] = useState(false);
 
   const activeProject = remoteProjects && remoteProjects.length > 0 ? remoteProjects[0] : null;
+
+  useEffect(() => {
+    if (activeProject?.id) {
+      loadProjectTasks(activeProject.id);
+    }
+  }, [activeProject?.id]);
+
+  const loadProjectTasks = async (projectId: string) => {
+    try {
+      const data = await apiClient.get<any[]>(`/projects/${projectId}/tasks`);
+      if (Array.isArray(data)) {
+        const mapped: TaskItem[] = data.map((t) => ({
+          id: t.id,
+          title: t.title,
+          assignee: t.assignedTo || 'Lead Architect',
+          priority: (t.priority as any) || 'High',
+          hours: `${t.actualHours ?? 0}/${t.estimatedHours ?? 0} hrs`,
+          status: (t.status as any) || 'InProgress',
+        }));
+        setTasks(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load project tasks:', err);
+    }
+  };
 
   return (
     <div className="space-y-6">

@@ -13,18 +13,10 @@ export interface BudgetItem {
   status: 'Approved' | 'Draft' | 'UnderReview';
 }
 
-const initialBudgets: BudgetItem[] = [
-  { id: '1', code: 'BDG-2026-IT', name: 'Cloud Infrastructure & Hardware Refresh', fiscalYear: 'FY 2026-2027', department: 'Engineering & IT', allocatedAmount: 7500000, spentAmount: 4200000, remainingAmount: 3300000, status: 'Approved' },
-  { id: '2', code: 'BDG-2026-MKT', name: 'Omnichannel B2B Marketing & Expo', fiscalYear: 'FY 2026-2027', department: 'Commercial Sales', allocatedAmount: 3500000, spentAmount: 2800000, remainingAmount: 700000, status: 'Approved' },
-  { id: '3', code: 'BDG-2026-PLT', name: 'Plant Machinery Preventive Overhaul', fiscalYear: 'FY 2026-2027', department: 'Manufacturing', allocatedAmount: 12000000, spentAmount: 6400000, remainingAmount: 5600000, status: 'Approved' },
-  { id: '4', code: 'BDG-2026-HRM', name: 'Staff Training & Leadership Development', fiscalYear: 'FY 2026-2027', department: 'Human Resources', allocatedAmount: 1800000, spentAmount: 450000, remainingAmount: 1350000, status: 'UnderReview' },
-];
-
 export function BudgetCostManagementView() {
-  const { data: remoteBudgets } = useGetBudgetsQuery();
+  const { data: remoteBudgets, isLoading, refetch } = useGetBudgetsQuery();
   const [createBudget] = useCreateBudgetMutation();
 
-  const [budgets, setBudgets] = useState<BudgetItem[]>(initialBudgets);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -34,21 +26,23 @@ export function BudgetCostManagementView() {
   const [newAmount, setNewAmount] = useState('5000000');
 
   const displayList = useMemo(() => {
-    if (remoteBudgets && remoteBudgets.length > 0) {
-      return remoteBudgets.map(rb => ({
+    if (!remoteBudgets) return [];
+    return (remoteBudgets as any[]).map(rb => {
+      const allocated = Number(rb.totalAllocated ?? rb.allocatedAmount ?? 0);
+      const spent = Number(rb.totalUtilized ?? rb.spentAmount ?? 0);
+      return {
         id: rb.id,
-        code: `BDG-2026-${rb.id.slice(0, 4)}`,
-        name: rb.departmentName ? `${rb.departmentName} Operating Budget` : 'Corporate Operating Budget',
-        fiscalYear: `FY ${rb.fiscalYear}-${rb.fiscalYear + 1}`,
-        department: rb.departmentName || 'General Corporate',
-        allocatedAmount: rb.allocatedAmount || 0,
-        spentAmount: rb.spentAmount || 0,
-        remainingAmount: Math.max(0, (rb.allocatedAmount || 0) - (rb.spentAmount || 0)),
+        code: rb.code || `BDG-2026-${rb.id.slice(0, 4)}`,
+        name: rb.name || 'Corporate Operating Budget',
+        fiscalYear: rb.fiscalYear || 'FY 2026-2027',
+        department: rb.department || rb.departmentName || 'General Corporate',
+        allocatedAmount: allocated,
+        spentAmount: spent,
+        remainingAmount: Math.max(0, allocated - spent),
         status: (rb.status as any) || 'Approved',
-      }));
-    }
-    return budgets;
-  }, [remoteBudgets, budgets]);
+      };
+    });
+  }, [remoteBudgets]);
 
   const filtered = displayList.filter(
     (b) =>
