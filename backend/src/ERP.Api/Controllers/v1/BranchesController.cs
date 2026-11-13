@@ -39,8 +39,23 @@ public class BranchesController : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "Admin,SuperAdmin")]
-    public async Task<IActionResult> CreateBranch([FromBody] CreateBranchCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateBranch([FromBody] CreateBranchRequest req, [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = companyId ?? req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var command = new CreateBranchCommand(
+            targetTenantId,
+            targetCompanyId,
+            req.Code,
+            req.Name,
+            req.Address,
+            req.City,
+            req.Phone,
+            req.Email,
+            req.ManagerName,
+            req.IsHeadquarters ?? false,
+            req.BranchType ?? "RetailShowroom"
+        );
         var result = await _sender.Send(command, cancellationToken);
         if (result.IsFailure)
             return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
@@ -53,7 +68,19 @@ public class BranchesController : ControllerBase
     public async Task<IActionResult> UpdateBranch([FromRoute] Guid id, [FromBody] UpdateBranchRequest request, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var command = new UpdateBranchCommand(id, targetTenantId, request.Name, request.Address, request.City, request.Phone, request.IsActive);
+        var command = new UpdateBranchCommand(
+            id,
+            targetTenantId,
+            request.Name,
+            request.Address,
+            request.City,
+            request.Phone,
+            request.Email,
+            request.ManagerName,
+            request.IsHeadquarters,
+            request.BranchType,
+            request.IsActive
+        );
         var result = await _sender.Send(command, cancellationToken);
         if (result.IsFailure)
             return BadRequest(ApiResponse<bool>.Fail(result.Error!));
@@ -75,5 +102,28 @@ public class BranchesController : ControllerBase
     }
 }
 
-public record UpdateBranchRequest(string Name, string? Address, string? City, string? Phone, bool IsActive);
+public record CreateBranchRequest(
+    Guid? CompanyId,
+    string Code,
+    string Name,
+    string? Address,
+    string? City,
+    string? Phone,
+    string? Email,
+    string? ManagerName,
+    bool? IsHeadquarters,
+    string? BranchType
+);
+
+public record UpdateBranchRequest(
+    string Name,
+    string? Address,
+    string? City,
+    string? Phone,
+    string? Email = null,
+    string? ManagerName = null,
+    bool? IsHeadquarters = null,
+    string? BranchType = null,
+    bool IsActive = true
+);
 

@@ -89,46 +89,92 @@ public class PosController : ControllerBase
 
     // --- POS PHYSICAL COUNTERS ---
     [HttpGet("counters")]
-    public async Task<IActionResult> GetCounters([FromQuery] Guid? tenantId, [FromQuery] Guid? branchId)
+    public async Task<IActionResult> GetCounters([FromQuery] Guid? tenantId, [FromQuery] Guid? branchId, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        using var conn = _dbConnectionFactory.CreateConnection();
-        var sql = @"
-            SELECT c.""Id"", c.""TenantId"", c.""BranchId"", b.""Name"" AS ""BranchName"",
-                   c.""CounterName"", c.""CounterCode"", c.""TerminalId"", c.""IsActive"", c.""CreatedAt""
-            FROM ""poscounters"" c
-            LEFT JOIN ""branches"" b ON c.""BranchId"" = b.""Id""
-            WHERE c.""TenantId"" = @TenantId
-            ORDER BY c.""CounterName"" ASC";
+        var result = await _sender.Send(new GetPosCountersQuery(targetTenantId, branchId), cancellationToken);
+        return Ok(ApiResponse<IEnumerable<PosCounterDto>>.Ok(result.Value));
+    }
 
-        var list = await conn.QueryAsync<PosCounterDto>(sql, new { TenantId = targetTenantId });
-        return Ok(ApiResponse<IEnumerable<PosCounterDto>>.Ok(list));
+    [HttpGet("counters/{id:guid}")]
+    public async Task<IActionResult> GetCounterById([FromRoute] Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetPosCounterByIdQuery(id, targetTenantId), cancellationToken);
+        if (result.IsFailure)
+            return NotFound(ApiResponse<PosCounterDto>.Fail(result.Error!));
+
+        return Ok(ApiResponse<PosCounterDto>.Ok(result.Value));
     }
 
     [HttpPost("counters")]
-    [Authorize(Roles = "Admin,SuperAdmin,Cashier")]
-    public async Task<IActionResult> CreateCounter([FromBody] CreatePosCounterRequest req, [FromQuery] Guid? tenantId)
+    [Authorize(Roles = "Admin,SuperAdmin,BranchManager,Cashier")]
+    public async Task<IActionResult> CreateCounter([FromBody] CreatePosCounterRequest req, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         var targetBranchId = req.BranchId ?? Guid.Parse("22222222-2222-2222-2222-222222222222");
-        var newId = Guid.NewGuid();
-        using var conn = _dbConnectionFactory.CreateConnection();
 
-        var sql = @"
-            INSERT INTO ""poscounters"" (""Id"", ""TenantId"", ""BranchId"", ""CounterName"", ""CounterCode"", ""TerminalId"")
-            VALUES (@Id, @TenantId, @BranchId, @CounterName, @CounterCode, @TerminalId)";
-
-        await conn.ExecuteAsync(sql, new
-        {
-            Id = newId,
-            TenantId = targetTenantId,
-            BranchId = targetBranchId,
+        var cmd = new CreatePosCounterCommand(
+            targetTenantId,
+            targetBranchId,
             req.CounterName,
             req.CounterCode,
-            TerminalId = req.TerminalId ?? Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc")
-        });
+            req.PrinterName ?? "EPSON-TM-T82III",
+            req.DefaultPaymentMethod ?? "CASH",
+            req.Description
+        );
 
-        return Ok(ApiResponse<Guid>.Ok(newId, "POS Cash Counter created successfully."));
+        var result = await _sender.Send(cmd, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+
+        return Ok(ApiResponse<Guid>.Ok(result.Value, "POS Cash Counter created successfully."));
+    }
+
+    [HttpPut("counters/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,BranchManager,Cashier")]
+    public async Task<IActionResult> UpdateCounter([FromRoute] Guid id, [FromBody] UpdatePosCounterRequest req, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var cmd = new UpdatePosCounterCommand(
+            id,
+            targetTenantId,
+            req.CounterName,
+            req.PrinterName,
+            req.DefaultPaymentMethod,
+            req.Description,
+            req.IsActive
+        );
+
+        var result = await _sender.Send(cmd, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        return Ok(ApiResponse<bool>.Ok(true, "POS Cash Counter updated successfully."));
+    }
+
+    [HttpDelete("counters/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,BranchManager")]
+    public async Task<IActionResult> DeleteCounter([FromRoute] Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new DeletePosCounterCommand(id, targetTenantId), cancellationToken);
+        if (result.IsFailure)
+            return NotFound(ApiResponse<bool>.Fail(result.Error!));
+
+        return Ok(ApiResponse<bool>.Ok(true, "POS Counter deleted successfully."));
+    }
+
+    [HttpPatch("counters/{id:guid}/toggle-status")]
+    [Authorize(Roles = "Admin,SuperAdmin,BranchManager")]
+    public async Task<IActionResult> ToggleCounterStatus([FromRoute] Guid id, [FromBody] ToggleCounterStatusRequest req, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new TogglePosCounterStatusCommand(id, targetTenantId, req.IsActive), cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        return Ok(ApiResponse<bool>.Ok(true, $"POS Counter is now {(req.IsActive ? "ACTIVE" : "INACTIVE")}."));
     }
 
     // --- POS CASH MOVEMENTS (Cash In, Cash Out, Expense, Adjustment) ---
@@ -181,19 +227,6 @@ public class PosController : ControllerBase
     }
 }
 
-public class PosCounterDto
-{
-    public Guid Id { get; set; }
-    public Guid TenantId { get; set; }
-    public Guid BranchId { get; set; }
-    public string? BranchName { get; set; }
-    public string CounterName { get; set; } = string.Empty;
-    public string CounterCode { get; set; } = string.Empty;
-    public Guid? TerminalId { get; set; }
-    public bool IsActive { get; set; }
-    public DateTime CreatedAt { get; set; }
-}
-
 public class PosCashMovementDto
 {
     public Guid Id { get; set; }
@@ -207,9 +240,27 @@ public class PosCashMovementDto
     public DateTime CreatedAt { get; set; }
 }
 
-public record CreatePosCounterRequest(Guid? BranchId, string CounterName, string CounterCode, Guid? TerminalId);
-public record LogCashMovementRequest(Guid CounterId, Guid? ShiftId, string MovementType, decimal Amount, string? Reason, Guid? PerformedBy);
+public record CreatePosCounterRequest(
+    Guid? BranchId, 
+    string CounterName, 
+    string CounterCode, 
+    string? PrinterName = "EPSON-TM-T82III", 
+    string? DefaultPaymentMethod = "CASH", 
+    string? Description = null, 
+    Guid? TerminalId = null
+);
 
+public record UpdatePosCounterRequest(
+    string CounterName,
+    string? PrinterName = "EPSON-TM-T82III",
+    string? DefaultPaymentMethod = "CASH",
+    string? Description = null,
+    bool IsActive = true
+);
+
+public record ToggleCounterStatusRequest(bool IsActive);
+
+public record LogCashMovementRequest(Guid CounterId, Guid? ShiftId, string MovementType, decimal Amount, string? Reason, Guid? PerformedBy);
 
 public record StartShiftRequest(Guid TerminalId, decimal OpeningCash);
 public record ReconcileShiftRequest(Guid ShiftId, decimal ClosingCash);

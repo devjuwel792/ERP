@@ -17,6 +17,10 @@ export interface BranchItem {
   address?: string;
   city?: string;
   phone?: string;
+  email?: string;
+  managerName?: string;
+  isHeadquarters?: boolean;
+  branchType?: 'Headquarters' | 'RetailShowroom' | 'CorporateOffice' | 'RegionalHub' | 'DepotWarehouse' | 'FactoryPlant' | string;
   isActive: boolean;
 }
 
@@ -82,15 +86,47 @@ export const organizationApi = baseApi.injectEndpoints({
     }),
     createBranch: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
-      companyId: string;
+      companyId?: string;
       name: string;
       code: string;
       address?: string;
+      city?: string;
+      phone?: string;
+      email?: string;
+      managerName?: string;
+      isHeadquarters?: boolean;
+      branchType?: string;
     }>({
       query: (body) => ({
         url: '/branches',
         method: 'POST',
         body,
+      }),
+      invalidatesTags: ['Branch'],
+    }),
+    updateBranch: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      id: string;
+      name: string;
+      address?: string;
+      city?: string;
+      phone?: string;
+      email?: string;
+      managerName?: string;
+      isHeadquarters?: boolean;
+      branchType?: string;
+      isActive: boolean;
+    }>({
+      query: ({ id, ...body }) => ({
+        url: `/branches/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Branch'],
+    }),
+    deleteBranch: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/branches/${id}`,
+        method: 'DELETE',
       }),
       invalidatesTags: ['Branch'],
     }),
@@ -138,6 +174,8 @@ export const {
   useDeleteCompanyMutation,
   useGetBranchesQuery,
   useCreateBranchMutation,
+  useUpdateBranchMutation,
+  useDeleteBranchMutation,
   useGetDepartmentsQuery,
   useCreateDepartmentMutation,
   useGetOrgStructureTreeQuery,

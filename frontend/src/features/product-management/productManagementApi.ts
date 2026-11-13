@@ -494,7 +494,7 @@ export const productManagementApi = baseApi.injectEndpoints({
     createProductEnhanced: builder.mutation<{ id: string }, {
       code: string; sku: string; name: string; barcode?: string;
       description?: string; shortDescription?: string;
-      categoryId?: string; brandId?: string; unitId?: string;
+      categoryId?: string; brandId?: string; unitId?: string; branchId?: string;
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
@@ -512,7 +512,7 @@ export const productManagementApi = baseApi.injectEndpoints({
     updateProductEnhanced: builder.mutation<boolean, {
       id: string; name?: string; code?: string; sku?: string; barcode?: string;
       description?: string; shortDescription?: string;
-      categoryId?: string; brandId?: string; unitId?: string;
+      categoryId?: string; brandId?: string; unitId?: string; branchId?: string;
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;

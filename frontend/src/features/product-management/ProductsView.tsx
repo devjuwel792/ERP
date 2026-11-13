@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Plus, Pencil, Trash2, Search, X, Package, AlertCircle, CheckCircle,
-  Eye, Barcode, Tag, Layers, Scale, DollarSign, Sliders, Check, HelpCircle
+  Eye, Barcode, Tag, Layers, Scale, DollarSign, Sliders, Check, HelpCircle,
+  Building2, MapPin
 } from 'lucide-react';
+import { useAppSelector } from '../../app/hooks';
+import { useGetBranchesQuery } from '../organization/organizationApi';
 import {
   useGetProductsEnhancedQuery,
   useGetCategoriesDropdownQuery,
@@ -111,6 +114,13 @@ export function ProductsView() {
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductEnhancedMutation();
   const [deleteProduct, { isLoading: isDeleting }] = useDeleteProductEnhancedMutation();
   const [updateProductStatus] = useUpdateProductStatusMutation();
+
+  const currentBranchId = useAppSelector((state) => state.auth.currentBranchId);
+  const { data: branches = [] } = useGetBranchesQuery();
+  const currentBranch = useMemo(() => {
+    if (!currentBranchId || currentBranchId === 'all') return null;
+    return branches.find(b => b.id === currentBranchId) || null;
+  }, [branches, currentBranchId]);
 
   const productsList = useMemo(() => {
     if (data?.data && data.data.length > 0) {
@@ -228,12 +238,23 @@ export function ProductsView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Package className="text-blue-600 dark:text-blue-400" size={24} />
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Product Catalog & SKUs</h1>
-            <span className="ml-2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
+            <span className="bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
               {filteredProducts.length} Items
             </span>
+
+            {/* Active Branch Context Pill */}
+            {currentBranch ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <MapPin className="w-3 h-3 text-blue-600" /> Branch: {currentBranch.name} ({currentBranch.code})
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                <Building2 className="w-3 h-3 text-indigo-600" /> HQ Overview (All Branches)
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Master SKU inventory, pricing matrix, barcode assignments, stock thresholds, and multi-attribute variants

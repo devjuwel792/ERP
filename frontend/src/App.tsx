@@ -47,6 +47,7 @@ import { AttributesView } from './features/product-management/AttributesView';
 import { UnitsView } from './features/product-management/UnitsView';
 import { ProductsView } from './features/product-management/ProductsView';
 import { ProductCreateEditPage } from './features/product-management/ProductCreateEditPage';
+import { BranchPricingOverridesView } from './features/product-management/BranchPricingOverridesView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 import { AccountSettingsView } from './features/account/AccountSettingsView';
@@ -126,15 +127,12 @@ export function App() {
           <Route path="product-management/categories" element={<CategoriesManagementView />} />
           <Route path="product-management/attributes" element={<AttributesView />} />
           <Route path="product-management/units" element={<UnitsView />} />
-          <Route path="product-management/product-groups" element={<CatalogManagementView />} />
-          <Route path="product-management/tags" element={<CatalogManagementView />} />
-          <Route path="product-management/tax-rates" element={<CatalogManagementView />} />
+          <Route path="product-management/branch-pricing" element={<BranchPricingOverridesView />} />
+          <Route path="products/branch-pricing" element={<BranchPricingOverridesView />} />
+          <Route path="branch-pricing" element={<BranchPricingOverridesView />} />
           <Route path="brands" element={<BrandsView />} />
           <Route path="attributes" element={<AttributesView />} />
           <Route path="units" element={<UnitsView />} />
-          <Route path="product-groups" element={<CatalogManagementView />} />
-          <Route path="tags" element={<CatalogManagementView />} />
-          <Route path="tax-rates" element={<CatalogManagementView />} />
           <Route path="products-management" element={<ProductsView />} />
           <Route path="products-management/products" element={<ProductsView />} />
           <Route path="products-management/brands" element={<BrandsView />} />
@@ -328,6 +326,8 @@ export function App() {
           <Route path="saas" element={<SaasAndComplianceView />} />
           <Route path="subscription" element={<SaasAndComplianceView />} />
           <Route path="organization" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
+          <Route path="organization/companies" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
+          <Route path="organization/branches" element={<BranchListView />} />
           <Route path="org" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
           <Route path="org/companies" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
           <Route path="org/companies/create" element={<CompanyForm />} />

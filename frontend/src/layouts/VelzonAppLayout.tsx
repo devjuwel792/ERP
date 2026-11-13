@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useModules } from '../context/ModuleContext';
 import { SearchPalette } from '../components/common/SearchPalette';
 import { LanguageToggle } from '../components/common/LanguageToggle';
+import { BranchSwitcher } from '../components/common/BranchSwitcher';
 import { ThemeCustomizerDrawer } from '../components/velzon/ThemeCustomizerDrawer';
 import {
   LayoutDashboard,
@@ -95,13 +96,11 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         badgeClass: 'badge-soft-success',
         subItems: [
           { path: '/product-management/products', label: 'Products' },
+          { path: '/product-management/branch-pricing', label: 'Branch Pricing & Availability' },
           { path: '/product-management/brands', label: 'Brands' },
           { path: '/product-management/categories', label: 'Categories' },
           { path: '/product-management/attributes', label: 'Attributes' },
           { path: '/product-management/units', label: 'Units' },
-          { path: '/product-groups', label: 'Product Groups' },
-          { path: '/tags', label: 'Tags' },
-          { path: '/tax-rates', label: 'Tax Rates' },
         ],
       },
       {
@@ -203,7 +202,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         moduleKey: 'Feature.POS',
         subItems: [
           { path: '/pos', label: 'Cashier Terminal' },
-          { path: '/pos/counters', label: 'Cash Counters & Floats' },
+          { path: '/pos/counters', label: 'Billing Counters (HQ & Branch)' },
           { path: '/pos/shifts', label: 'Shifts & Z-Reports' },
           { path: '/ecommerce', label: 'Omnichannel Store' },
         ],
@@ -247,6 +246,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/security/users', label: 'Users & IAM Roles' },
           { path: '/security/roles', label: 'Roles & Permission Matrix' },
           { path: '/organization', label: 'Company Hierarchy' },
+          { path: '/organization/branches', label: 'Branches & HQ Governance' },
           { path: '/workflows', label: 'BPM & Approvals' },
           { path: '/governance', label: 'Risk & Compliance' },
           { path: '/modules', label: 'Modules Marketplace' },
@@ -672,8 +672,11 @@ export const VelzonAppLayout: React.FC = () => {
               </div>
             </div>
 
-            {/* Right: Actions (Language, Theme, Fullscreen, Notifications, User) */}
+            {/* Right: Actions (Branch Switcher, Language, Theme, Fullscreen, Notifications, User) */}
             <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* HQ Multi-Branch Governance Switcher */}
+              <BranchSwitcher />
+
               {/* Language Selector */}
               <LanguageToggle />
 

@@ -1,5 +1,33 @@
 import { baseApi } from '../../services/baseApi';
 
+export interface PosCounterItem {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  counterName: string;
+  counterCode: string;
+  terminalId?: string;
+  printerName: string;
+  defaultPaymentMethod: string;
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface PosCashMovementItem {
+  id: string;
+  tenantId: string;
+  counterId: string;
+  shiftId?: string;
+  movementType: 'cash_in' | 'cash_out' | 'expense' | 'adjustment';
+  amount: number;
+  reason?: string;
+  performedBy: string;
+  createdAt: string;
+}
+
 export interface PosSaleItem {
   id: string;
   receiptNumber: string;
@@ -19,6 +47,95 @@ export interface PosShiftItem {
 
 export const posApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    // --- COUNTERS (HQ & Branch) ---
+    getCounters: builder.query<PosCounterItem[], { branchId?: string } | void>({
+      query: (params) => ({
+        url: '/pos/counters',
+        params: params?.branchId ? { branchId: params.branchId } : {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['PosCounter'],
+    }),
+
+    getCounterById: builder.query<PosCounterItem, string>({
+      query: (id) => `/pos/counters/${id}`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: (_result, _error, id) => [{ type: 'PosCounter', id }],
+    }),
+
+    createCounter: builder.mutation<{ success: boolean; data: string; message: string }, {
+      branchId: string;
+      counterName: string;
+      counterCode: string;
+      printerName?: string;
+      defaultPaymentMethod?: string;
+      description?: string;
+      terminalId?: string;
+    }>({
+      query: (body) => ({
+        url: '/pos/counters',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['PosCounter'],
+    }),
+
+    updateCounter: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      id: string;
+      counterName: string;
+      printerName?: string;
+      defaultPaymentMethod?: string;
+      description?: string;
+      isActive: boolean;
+    }>({
+      query: ({ id, ...body }) => ({
+        url: `/pos/counters/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['PosCounter'],
+    }),
+
+    deleteCounter: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/pos/counters/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['PosCounter'],
+    }),
+
+    toggleCounterStatus: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/pos/counters/${id}/toggle-status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: ['PosCounter'],
+    }),
+
+    // --- CASH MOVEMENTS ---
+    getCashMovements: builder.query<PosCashMovementItem[], string>({
+      query: (counterId) => `/pos/counters/${counterId}/movements`,
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['PosMovement'],
+    }),
+
+    logCashMovement: builder.mutation<{ success: boolean; data: string; message: string }, {
+      counterId: string;
+      movementType: string;
+      amount: number;
+      reason?: string;
+      shiftId?: string;
+    }>({
+      query: (body) => ({
+        url: '/pos/counters/movements',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['PosMovement'],
+    }),
+
+    // --- SALES & SHIFTS ---
     getTodaySales: builder.query<PosSaleItem[], { tenantId?: string; branchId?: string } | void>({
       query: (params) => ({
         url: '/pos/register/today',
@@ -27,6 +144,7 @@ export const posApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['PosSale'],
     }),
+
     getTerminals: builder.query<any[], { tenantId?: string; branchId?: string } | void>({
       query: (params) => ({
         url: '/pos/terminals',
@@ -34,6 +152,7 @@ export const posApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: any) => response?.data || response || [],
     }),
+
     checkoutPosOrder: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
       branchId?: string;
@@ -48,6 +167,7 @@ export const posApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PosSale'],
     }),
+
     getPosShifts: builder.query<PosShiftItem[], { tenantId?: string; branchId?: string } | void>({
       query: (params) => ({
         url: '/pos/shifts',
@@ -55,6 +175,7 @@ export const posApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: any) => response?.data || response || [],
     }),
+
     startShift: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
       cashierId?: string;
@@ -66,6 +187,7 @@ export const posApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+
     reconcileShift: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       shiftId: string;
       closingCash: number;
@@ -80,6 +202,14 @@ export const posApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetCountersQuery,
+  useGetCounterByIdQuery,
+  useCreateCounterMutation,
+  useUpdateCounterMutation,
+  useDeleteCounterMutation,
+  useToggleCounterStatusMutation,
+  useGetCashMovementsQuery,
+  useLogCashMovementMutation,
   useGetTodaySalesQuery,
   useGetTerminalsQuery,
   useCheckoutPosOrderMutation,
@@ -87,4 +217,3 @@ export const {
   useStartShiftMutation,
   useReconcileShiftMutation,
 } = posApi;
-

@@ -5,9 +5,9 @@ import {
   ArrowLeft,
   Save,
   X,
+  Building2,
   Package,
   Layers,
-  Tag,
   DollarSign,
   Boxes,
   Percent,
@@ -23,6 +23,7 @@ import {
   TrendingUp,
   FileText,
   Calendar,
+  ExternalLink,
 } from 'lucide-react';
 import {
   useGetProductByIdEnhancedQuery,
@@ -33,6 +34,8 @@ import {
   useGetUnitsQuery,
   useGetAttributesQuery,
 } from './productManagementApi';
+import { useGetBranchesQuery } from '../organization/organizationApi';
+import { useAppSelector } from '../../app/hooks';
 
 // Fallback seed data in case editing an offline/demo product
 const SEED_FALLBACK_PRODUCTS: Record<string, any> = {
@@ -144,6 +147,9 @@ export function ProductCreateEditPage() {
     skip: !id,
   });
 
+  const currentBranchId = useAppSelector((state) => state.auth.currentBranchId);
+  const { data: branches = [] } = useGetBranchesQuery();
+
   const { data: categoriesData } = useGetCategoriesQuery({});
   const { data: brandsData } = useGetBrandsQuery({});
   const { data: unitsData } = useGetUnitsQuery({});
@@ -170,6 +176,7 @@ export function ProductCreateEditPage() {
     categoryId: '',
     brandId: '',
     unitId: '',
+    branchId: currentBranchId || '',
     purchasePrice: 0,
     salePrice: 0,
     standardCost: 0,
@@ -184,7 +191,6 @@ export function ProductCreateEditPage() {
     isActive: true,
     imageUrl: '',
     galleryUrls: '',
-    tags: 'enterprise, hardware, it-infrastructure',
   });
 
   // Selected Attributes for Variant Matrix
@@ -206,6 +212,7 @@ export function ProductCreateEditPage() {
           categoryId: src.categoryId || '',
           brandId: src.brandId || '',
           unitId: src.unitId || '',
+          branchId: (src as any).branchId || currentBranchId || '',
           purchasePrice: src.purchasePrice || 0,
           salePrice: src.salePrice || 0,
           standardCost: src.standardCost || 0,
@@ -220,7 +227,6 @@ export function ProductCreateEditPage() {
           isActive: src.isActive ?? true,
           imageUrl: src.imageUrl || 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=500&auto=format&fit=crop&q=80',
           galleryUrls: '',
-          tags: 'servers, networking, rackmount',
         });
         setAutoSlug(false);
       }
@@ -281,6 +287,7 @@ export function ProductCreateEditPage() {
           categoryId: formData.categoryId || undefined,
           brandId: formData.brandId || undefined,
           unitId: formData.unitId || undefined,
+          branchId: formData.branchId || undefined,
           purchasePrice: Number(formData.purchasePrice),
           salePrice: Number(formData.salePrice),
           standardCost: Number(formData.standardCost),
@@ -306,6 +313,7 @@ export function ProductCreateEditPage() {
           categoryId: formData.categoryId || undefined,
           brandId: formData.brandId || undefined,
           unitId: formData.unitId || undefined,
+          branchId: formData.branchId || undefined,
           purchasePrice: Number(formData.purchasePrice),
           salePrice: Number(formData.salePrice),
           standardCost: Number(formData.standardCost),
@@ -833,6 +841,30 @@ export function ProductCreateEditPage() {
                   </div>
                 </div>
               </div>
+
+              {/* BRANCH PRICING & REGIONAL OVERRIDES CALLOUT */}
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      Branch-Wise Pricing & Availability Overrides
+                    </h4>
+                    <p className="text-[11px] text-slate-500 max-w-md">
+                      Set custom pricing, local discounts, or mark stock out-of-stock for individual branches without altering this global HQ catalog master.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/product-management/branch-pricing"
+                  className="px-3.5 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <span>Branch Pricing Matrix</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
           )}
 
@@ -1089,6 +1121,33 @@ export function ProductCreateEditPage() {
             </div>
           </div>
 
+          {/* OPERATING BRANCH ALLOCATION (HQ Multi-Branch) */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-indigo-500" /> Branch Allocation
+              </span>
+              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                HQ Controlled
+              </span>
+            </div>
+            <select
+              value={formData.branchId}
+              onChange={(e) => setFormData({ ...formData, branchId: e.target.value })}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-slate-800 dark:text-slate-100"
+            >
+              <option value="">🏢 Global / All Branches (HQ Shared)</option>
+              {branches.map((b: any) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code}) {b.isHeadquarters ? '★ HQ' : ''}
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-slate-400">
+              Assigned branch controls stock location, valuation, and POS availability.
+            </p>
+          </div>
+
           {/* CATEGORY SELECTION */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-xs">
             <div className="flex items-center justify-between">
@@ -1186,34 +1245,6 @@ export function ProductCreateEditPage() {
                 </>
               )}
             </select>
-          </div>
-
-          {/* TAGS & KEYWORDS */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-xs">
-            <span className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
-              Search Keywords & Tags
-            </span>
-            <input
-              type="text"
-              value={formData.tags}
-              onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-              placeholder="Comma-separated tags (e.g. rack, server, enterprise)"
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-            />
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {formData.tags
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean)
-                .map((tag, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                  >
-                    #{tag}
-                  </span>
-                ))}
-            </div>
           </div>
         </div>
       </form>

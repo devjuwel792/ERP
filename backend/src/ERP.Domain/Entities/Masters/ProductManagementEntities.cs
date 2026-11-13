@@ -40,3 +40,27 @@ public class Unit : TenantEntity
     public string ConversionOperator { get; set; } = "*";
     public bool IsActive { get; set; } = true;
 }
+
+/// <summary>Branch Product Availability & Pricing Override</summary>
+public class BranchItem : BaseEntity
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid ProductId { get; set; }
+    public bool IsAvailable { get; set; } = true;
+    public decimal? CustomPrice { get; set; }
+    public decimal StockOnHand { get; set; } = 0;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Branch Variant Pricing Override</summary>
+public class BranchItemVariant : BaseEntity
+{
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid VariantId { get; set; }
+    public bool IsAvailable { get; set; } = true;
+    public decimal? CustomPrice { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+

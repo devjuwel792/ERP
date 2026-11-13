@@ -5,7 +5,7 @@ using MediatR;
 
 namespace ERP.Application.Features.Organizations;
 
-public record BranchDto
+public class BranchDto
 {
     public Guid Id { get; init; }
     public Guid CompanyId { get; init; }
@@ -14,6 +14,10 @@ public record BranchDto
     public string? Address { get; init; }
     public string? City { get; init; }
     public string? Phone { get; init; }
+    public string? Email { get; init; }
+    public string? ManagerName { get; init; }
+    public bool IsHeadquarters { get; init; }
+    public string BranchType { get; init; } = "Branch";
     public bool IsActive { get; init; }
 }
 
@@ -28,7 +32,11 @@ public record CreateBranchCommand(
     string Name,
     string? Address,
     string? City,
-    string? Phone
+    string? Phone,
+    string? Email = null,
+    string? ManagerName = null,
+    bool IsHeadquarters = false,
+    string BranchType = "RetailShowroom"
 ) : IRequest<Result<Guid>>;
 
 public record UpdateBranchCommand(
@@ -38,7 +46,11 @@ public record UpdateBranchCommand(
     string? Address,
     string? City,
     string? Phone,
-    bool IsActive
+    string? Email = null,
+    string? ManagerName = null,
+    bool? IsHeadquarters = null,
+    string? BranchType = null,
+    bool IsActive = true
 ) : IRequest<Result<bool>>;
 
 public record DeleteBranchCommand(
@@ -135,10 +147,11 @@ public class OrganizationHandlers :
     {
         using var conn = _db.CreateConnection();
         const string sql = @"
-            SELECT ""Id"", ""CompanyId"", ""Code"", ""Name"", ""Address"", ""City"", ""Phone"", ""IsActive""
+            SELECT ""Id"", ""CompanyId"", ""Code"", ""Name"", ""Address"", ""City"", ""Phone"", 
+                   ""Email"", ""ManagerName"", ""IsHeadquarters"", ""BranchType"", ""IsActive""
             FROM ""branches""
             WHERE ""TenantId"" = @TenantId AND (@CompanyId IS NULL OR ""CompanyId"" = @CompanyId) AND ""IsDeleted"" = FALSE
-            ORDER BY ""Code"" ASC";
+            ORDER BY ""IsHeadquarters"" DESC, ""Code"" ASC";
 
         var list = await conn.QueryAsync<BranchDto>(sql, new { request.TenantId, request.CompanyId });
         return Result<IEnumerable<BranchDto>>.Success(list);
@@ -148,7 +161,8 @@ public class OrganizationHandlers :
     {
         using var conn = _db.CreateConnection();
         const string sql = @"
-            SELECT ""Id"", ""CompanyId"", ""Code"", ""Name"", ""Address"", ""City"", ""Phone"", ""IsActive""
+            SELECT ""Id"", ""CompanyId"", ""Code"", ""Name"", ""Address"", ""City"", ""Phone"", 
+                   ""Email"", ""ManagerName"", ""IsHeadquarters"", ""BranchType"", ""IsActive""
             FROM ""branches""
             WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE";
 
@@ -166,10 +180,12 @@ public class OrganizationHandlers :
         const string sql = @"
             INSERT INTO ""branches"" (
                 ""Id"", ""TenantId"", ""CompanyId"", ""Code"", ""Name"", 
-                ""Address"", ""City"", ""Phone"", ""IsActive"", ""CreatedAt"", ""CreatedBy"", ""IsDeleted""
+                ""Address"", ""City"", ""Phone"", ""Email"", ""ManagerName"", ""IsHeadquarters"", ""BranchType"",
+                ""IsActive"", ""CreatedAt"", ""CreatedBy"", ""IsDeleted""
             ) VALUES (
                 @Id, @TenantId, @CompanyId, @Code, @Name, 
-                @Address, @City, @Phone, TRUE, CURRENT_TIMESTAMP, @TenantId, FALSE
+                @Address, @City, @Phone, @Email, @ManagerName, @IsHeadquarters, @BranchType,
+                TRUE, CURRENT_TIMESTAMP, @TenantId, FALSE
             )";
 
         await conn.ExecuteAsync(sql, new
@@ -181,7 +197,11 @@ public class OrganizationHandlers :
             request.Name,
             request.Address,
             request.City,
-            request.Phone
+            request.Phone,
+            request.Email,
+            request.ManagerName,
+            request.IsHeadquarters,
+            BranchType = string.IsNullOrWhiteSpace(request.BranchType) ? "RetailShowroom" : request.BranchType
         });
 
         return Result<Guid>.Success(id);
@@ -196,6 +216,10 @@ public class OrganizationHandlers :
                 ""Address"" = @Address,
                 ""City"" = @City,
                 ""Phone"" = @Phone,
+                ""Email"" = COALESCE(@Email, ""Email""),
+                ""ManagerName"" = COALESCE(@ManagerName, ""ManagerName""),
+                ""IsHeadquarters"" = COALESCE(@IsHeadquarters, ""IsHeadquarters""),
+                ""BranchType"" = COALESCE(@BranchType, ""BranchType""),
                 ""IsActive"" = @IsActive,
                 ""UpdatedAt"" = CURRENT_TIMESTAMP
             WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE";
@@ -208,6 +232,10 @@ public class OrganizationHandlers :
             request.Address,
             request.City,
             request.Phone,
+            request.Email,
+            request.ManagerName,
+            request.IsHeadquarters,
+            request.BranchType,
             request.IsActive
         });
 
