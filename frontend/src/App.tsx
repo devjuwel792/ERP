@@ -134,14 +134,22 @@ export function App() {
             <Route path="masters/products" element={<ProductsList />} />
             <Route path="catalog" element={<CatalogManagementView />} />
             <Route path="masters/catalog" element={<CatalogManagementView />} />
+            <Route path="master-data/brands" element={<CatalogManagementView />} />
+            <Route path="master-data/attributes" element={<CatalogManagementView />} />
+            <Route path="master-data/taxes" element={<CatalogManagementView />} />
             <Route path="categories" element={<CategoriesView />} />
             <Route path="masters/categories" element={<CategoriesView />} />
+            <Route path="master-data/categories" element={<CategoriesView />} />
             <Route path="inventory/warehouses" element={<WarehousesListView />} />
             <Route path="warehouses" element={<WarehousesListView />} />
             <Route path="inventory/stock" element={<StockBalancesView />} />
             <Route path="stock" element={<StockBalancesView />} />
             <Route path="inventory/balances" element={<StockBalancesView />} />
+            <Route path="inventory/transfers" element={<StockBalancesView />} />
+            <Route path="stock/transfers" element={<StockBalancesView />} />
+            <Route path="inventory/adjustments" element={<StockBalancesView />} />
             <Route path="inventory/wastes" element={<WasteManagementView />} />
+            <Route path="inventory/scrap" element={<WasteManagementView />} />
             <Route path="wastes" element={<WasteManagementView />} />
           </Route>
 
@@ -156,7 +164,9 @@ export function App() {
             <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
             <Route path="delivery-challans" element={<DeliveryChallansView />} />
             <Route path="sales/returns" element={<ReturnsManagementView />} />
+            <Route path="sales/rma" element={<WarrantyManagementView />} />
             <Route path="sales/warranties" element={<WarrantyManagementView />} />
+            <Route path="sales/warranty" element={<WarrantyManagementView />} />
             <Route path="warranties" element={<WarrantyManagementView />} />
             <Route path="warranty-claims" element={<WarrantyManagementView />} />
             <Route path="customers" element={<CustomerMasterView />} />
@@ -171,6 +181,8 @@ export function App() {
             <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
             <Route path="purchase-requisitions" element={<PurchaseRequisitionListView />} />
             <Route path="purchasing/quotations" element={<SupplierQuotationsView />} />
+            <Route path="purchasing/supplier-quotations" element={<SupplierQuotationsView />} />
+            <Route path="procurement/quotations" element={<SupplierQuotationsView />} />
             <Route path="quotations/supplier" element={<SupplierQuotationsView />} />
             <Route path="quotation-comparison" element={<SupplierQuotationsView />} />
             <Route path="purchasing/returns" element={<ReturnsManagementView />} />
@@ -195,6 +207,8 @@ export function App() {
             <Route path="pos" element={<PosTerminalView />} />
             <Route path="pos/terminal" element={<PosTerminalView />} />
             <Route path="pos/counters" element={<PosCountersView />} />
+            <Route path="pos/cash-movements" element={<PosCountersView />} />
+            <Route path="pos/counter-management" element={<PosCountersView />} />
             <Route path="counters" element={<PosCountersView />} />
             <Route path="pos/shifts" element={<PosShiftsView />} />
             <Route path="pos/z-reports" element={<PosShiftsView />} />

@@ -86,10 +86,13 @@ export const purchasingApi = baseApi.injectEndpoints({
     }),
     createRequisition: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
-      departmentId: string;
-      requestedBy: string;
+      companyId?: string;
+      departmentId?: string;
+      departmentName?: string;
+      requestedBy?: string;
       requisitionNumber: string;
       estimatedTotal: number;
+      notes?: string;
     }>({
       query: (body) => ({
         url: '/purchasing/requisitions',

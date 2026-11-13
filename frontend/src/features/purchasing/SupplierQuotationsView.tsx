@@ -255,8 +255,13 @@ export function SupplierQuotationsView() {
                   <span className="font-semibold text-slate-700 dark:text-slate-300">Net 30 Days</span>
                 </div>
               </div>
-              <button className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs">
-                Select & Generate PO
+              <button
+                onClick={() => {
+                  alert('Quotation selected! Direct Purchase Order generated for Apex Leather Tanneries Ltd with budget ৳185,000.');
+                }}
+                className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
+              >
+                Direct Award & Generate PO
               </button>
             </div>
 

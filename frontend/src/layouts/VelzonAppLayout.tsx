@@ -88,17 +88,6 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
-        id: 'approvals-hub',
-        label: 'Approvals Center',
-        icon: ShieldCheck,
-        badge: 'Universal',
-        badgeClass: 'badge-soft-success',
-        subItems: [
-          { path: '/approvals', label: 'Pending Approvals' },
-          { path: '/workflows', label: 'Workflow Automation' },
-        ],
-      },
-      {
         id: 'finance-module',
         label: 'Finance & Accounts',
         icon: DollarSign,
@@ -376,7 +365,12 @@ export const VelzonAppLayout: React.FC = () => {
     <div className={`min-h-screen flex flex-col bg-[#f3f6f9] dark:bg-[#141824] text-[#495057] dark:text-[#ced4da]`}>
       <SearchPalette
         onSelectScreen={(screen) => {
-          navigate(`/screens/${screen.id}`);
+          const clean = screen.route?.replace(/`/g, '').trim();
+          if (clean && clean.startsWith('/') && !clean.includes(':')) {
+            navigate(clean);
+          } else {
+            navigate(`/screens/${screen.id}`);
+          }
         }}
       />
 

@@ -123,12 +123,28 @@ export const crmApi = baseApi.injectEndpoints({
       customerName: string;
       subject: string;
       priority: string;
+      category?: string;
+      description?: string;
       status?: string;
     }>({
       query: (body) => ({
         url: '/support/tickets',
         method: 'POST',
         body,
+      }),
+      invalidatesTags: ['SupportTicket'],
+    }),
+    updateSupportTicket: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      id: string;
+      tenantId?: string;
+      status?: string;
+      priority?: string;
+      assignedTo?: string;
+    }>({
+      query: ({ id, ...body }) => ({
+        url: `/support/tickets/${id}`,
+        method: 'PUT',
+        body: { id, ...body },
       }),
       invalidatesTags: ['SupportTicket'],
     }),
@@ -145,5 +161,6 @@ export const {
   useGetCrmPipelineQuery,
   useGetSupportTicketsQuery,
   useCreateSupportTicketMutation,
+  useUpdateSupportTicketMutation,
 } = crmApi;
 

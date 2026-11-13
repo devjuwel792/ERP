@@ -12,11 +12,12 @@ import { RolePermissionMatrixView } from '../security/RolePermissionMatrixView';
 import { EcommerceStorefrontView } from '../ecommerce/EcommerceStorefrontView';
 import { ContractManagementView } from '../contracts/ContractManagementView';
 import { RiskComplianceView } from '../governance/RiskComplianceView';
-import { ProductsList, CategoriesView, CustomerMasterView, SupplierMasterView } from '../masters';
-import { PurchasingView, PurchaseRequisitionListView, RfqTenderView } from '../purchasing';
-import { SalesOrdersList, QuotationsListView, DeliveryChallansView } from '../sales';
-import { PosTerminalView, PosShiftsView } from '../pos';
+import { ProductsList, CategoriesView, CustomerMasterView, SupplierMasterView, CatalogManagementView } from '../masters';
+import { PurchasingView, PurchaseRequisitionListView, RfqTenderView, SupplierQuotationsView } from '../purchasing';
+import { SalesOrdersList, QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from '../sales';
+import { PosTerminalView, PosShiftsView, PosCountersView } from '../pos';
 import { WarehousesListView, StockBalancesView, LogisticsAndDmsView } from '../operations';
+import { WasteManagementView } from '../inventory';
 import { ManufacturingView, BillOfMaterialsListView, QualityInspectionQmsView } from '../manufacturing';
 import { ProjectsView, ProjectMilestonesView, TimesheetsApprovalView } from '../projects';
 import { HrmView, AttendanceRosterView, LeaveApplicationsView } from '../hrm';
@@ -166,7 +167,10 @@ export function IndividualScreenView() {
     if (cat === 14) return <FixedAssetsView />;
 
     // 15, 16, 17. Master Data screens (features/masters/)
-    if (cat === 15) {
+    if (cat === 15 || name.includes('brand') || name.includes('attribute') || name.includes('tax') || name.includes('variant') || route.includes('catalog')) {
+      if (name.includes('brand') || name.includes('attribute') || name.includes('tax') || name.includes('variant') || route.includes('catalog')) {
+        return <CatalogManagementView />;
+      }
       if (name.includes('category')) return <CategoriesView />;
       if (name.includes('customer')) return <CustomerMasterView />;
       if (name.includes('supplier') || name.includes('vendor')) return <SupplierMasterView />;
@@ -178,12 +182,21 @@ export function IndividualScreenView() {
       return <EcommerceStorefrontView />;
     }
 
-    // 18, 19, 26. Operations & Inventory WMS (features/operations/)
+    // 18, 19, 20, 21. Operations & Inventory WMS (features/operations/ & features/inventory/)
+    if (name.includes('waste') || name.includes('scrap') || route.includes('waste')) {
+      return <WasteManagementView />;
+    }
     if (cat === 18) return <WarehousesListView />;
     if (cat === 19 || cat === 20 || cat === 21) return <StockBalancesView />;
     if (cat === 26) return <LogisticsAndDmsView />;
 
     // 22, 23, 24. Purchasing & Procurement (features/purchasing/)
+    if (name.includes('return') && (name.includes('purchase') || route.includes('purchasing') || name.includes('debit note'))) {
+      return <ReturnsManagementView />;
+    }
+    if ((name.includes('quotation') || route.includes('quotation')) && (name.includes('supplier') || name.includes('vendor') || name.includes('bid') || name.includes('comparison') || route.includes('purchasing'))) {
+      return <SupplierQuotationsView />;
+    }
     if (cat === 22) {
       if (name.includes('rfq') || name.includes('tender')) return <RfqTenderView />;
       return <PurchaseRequisitionListView />;
@@ -191,12 +204,19 @@ export function IndividualScreenView() {
     if (cat === 23 || cat === 24) return <PurchasingView />;
 
     // 25, 26, 27. Sales & Distribution (features/sales/)
+    if (name.includes('warranty') || name.includes('rma') || route.includes('warrant')) {
+      return <WarrantyManagementView />;
+    }
+    if (name.includes('return') || route.includes('sales/returns') || name.includes('refund')) {
+      return <ReturnsManagementView />;
+    }
     if (cat === 25) return <QuotationsListView />;
     if (cat === 26) return <SalesOrdersList />;
     if (cat === 27) return <DeliveryChallansView />;
 
     // 28. POS (features/pos/)
-    if (cat === 28) {
+    if (cat === 28 || name.includes('pos') || route.includes('pos')) {
+      if (name.includes('counter') || name.includes('till') || name.includes('float') || route.includes('counter')) return <PosCountersView />;
       if (name.includes('shift') || name.includes('z-report')) return <PosShiftsView />;
       return <PosTerminalView />;
     }

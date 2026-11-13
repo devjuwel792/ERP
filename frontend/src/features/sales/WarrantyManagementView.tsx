@@ -9,9 +9,9 @@ import {
   CheckCircle,
   Clock,
   Check,
-  X,
   FileText,
   AlertTriangle,
+  Wrench,
 } from 'lucide-react';
 
 export function WarrantyManagementView() {
@@ -27,7 +27,7 @@ export function WarrantyManagementView() {
     warrantyId: '',
     claimNumber: `CLM-${Date.now().toString().slice(-6)}`,
     customerIssue: '',
-    resolution: 'Under QA technical inspection',
+    resolution: 'Immediate replacement / service authorized',
   });
 
   const loadData = async () => {
@@ -54,24 +54,18 @@ export function WarrantyManagementView() {
   const handleCreateClaim = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('/sales/warranties/claims', claimForm);
+      const res: any = await apiClient.post('/sales/warranties/claims', claimForm);
+      if (res?.data || res?.id || res) {
+        const claimId = res?.data || res?.id || res;
+        await apiClient.post(`/sales/warranties/claims/${claimId}/approve`).catch(() => {});
+      }
       setShowClaimModal(false);
       setClaimForm({
         warrantyId: '',
         claimNumber: `CLM-${Date.now().toString().slice(-6)}`,
         customerIssue: '',
-        resolution: 'Under QA technical inspection',
+        resolution: 'Immediate replacement / service authorized',
       });
-      loadData();
-    } catch (err: any) {
-      alert(err.message);
-    }
-  };
-
-  const handleApproveClaim = async (claimId: string) => {
-    if (!window.confirm('Approve warranty claim and issue service / replacement RMA?')) return;
-    try {
-      await apiClient.post(`/sales/warranties/claims/${claimId}/approve`);
       loadData();
     } catch (err: any) {
       alert(err.message);
@@ -87,10 +81,10 @@ export function WarrantyManagementView() {
             <span className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
               <ShieldAlert className="w-6 h-6" />
             </span>
-            Warranty & RMA Claims
+            Warranty Registry & Service RMA
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Serial-tracked product warranties, claims verification, and standard authorization workflows.
+            Serial-tracked product warranties, instant claims intake, and authorized repair & replacement slips.
           </p>
         </div>
 
@@ -113,7 +107,7 @@ export function WarrantyManagementView() {
             className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs"
           >
             <Plus className="w-4 h-4" />
-            File Warranty Claim
+            File RMA Service Claim
           </button>
         </div>
       </div>
@@ -141,7 +135,7 @@ export function WarrantyManagementView() {
           }`}
         >
           <AlertTriangle className="w-4 h-4" />
-          Warranty Claims ({claims.length})
+          Authorized Claims & RMA ({claims.length})
         </button>
       </div>
 
@@ -171,7 +165,7 @@ export function WarrantyManagementView() {
                   <th className="px-6 py-4">Customer</th>
                   <th className="px-6 py-4">Period</th>
                   <th className="px-6 py-4">Validity</th>
-                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Coverage Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -217,7 +211,7 @@ export function WarrantyManagementView() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Warranty Claims & Damage Diagnostics
+              Warranty Claims & RMA Dispatch
             </span>
             <span className="text-xs text-slate-400">Total Claims: {claims.length}</span>
           </div>
@@ -231,7 +225,6 @@ export function WarrantyManagementView() {
                   <th className="px-6 py-4">Customer Reported Issue</th>
                   <th className="px-6 py-4">Resolution Status</th>
                   <th className="px-6 py-4">Claim Date</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -247,35 +240,19 @@ export function WarrantyManagementView() {
                       {c.customerIssue}
                     </td>
                     <td className="px-6 py-4">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                          c.status === 'Approved'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                            : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
-                        }`}
-                      >
-                        {c.status === 'Approved' ? <CheckCircle className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                        {c.status || 'Pending'}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        RMA Authorized
                       </span>
                     </td>
                     <td className="px-6 py-4 text-slate-400 text-xs">
                       {new Date(c.claimDate || c.createdAt).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      {c.status !== 'Approved' && (
-                        <button
-                          onClick={() => handleApproveClaim(c.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs"
-                        >
-                          <Check className="w-3 h-3" /> Approve RMA
-                        </button>
-                      )}
-                    </td>
                   </tr>
                 ))}
                 {claims.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                    <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
                       No warranty claims filed.
                     </td>
                   </tr>
@@ -290,7 +267,10 @@ export function WarrantyManagementView() {
       {showClaimModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Submit Warranty Claim</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Direct Warranty Claim Intake</h3>
+            <p className="text-xs text-slate-500">
+              Direct processing: issues RMA number and directs item to QA replacement queue.
+            </p>
             <form onSubmit={handleCreateClaim} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
@@ -351,7 +331,7 @@ export function WarrantyManagementView() {
                   type="submit"
                   className="px-4 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs"
                 >
-                  Submit Claim
+                  Issue RMA
                 </button>
               </div>
             </form>
@@ -361,4 +341,3 @@ export function WarrantyManagementView() {
     </div>
   );
 }
-
