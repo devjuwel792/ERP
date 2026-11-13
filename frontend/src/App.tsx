@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { initPowerSync } from './powersync/PowerSyncClient';
-import { HorizonAppLayout } from './layouts/HorizonAppLayout';
+import { VelzonAppLayout } from './layouts/VelzonAppLayout';
 import { LoginView, ForgotPasswordView, TwoFactorAuthView, ActiveSessionsView, ProtectedRoute } from './features/auth';
 
 // Module views
@@ -76,7 +76,7 @@ export function App() {
 
       {/* --- PROTECTED ENTERPRISE SYSTEM ROUTES --- */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<HorizonAppLayout />}>
+        <Route path="/" element={<VelzonAppLayout />}>
           {/* Default redirect to Executive Dashboard */}
           <Route index element={<Navigate to="/dashboard" replace />} />
 

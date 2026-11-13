@@ -51,3 +51,4 @@ export const apiClient = {
     }),
   delete: <T = any>(endpoint: string) => apiRequest<T>(endpoint, { method: 'DELETE' }),
 };
+

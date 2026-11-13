@@ -75,22 +75,22 @@ export function CommonSystemFeaturesView() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white p-6 rounded-xl shadow-md border border-slate-800">
+      {/* Hero Banner - Velzon Material Standard */}
+      <div className="bg-[#405189] text-white p-5 rounded border border-[#364574] shadow-xs">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30">
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 text-white border border-white/20">
                 PROMPT 02 MASTER REGISTRY
               </span>
-              <span className="text-xs text-slate-300">
+              <span className="text-[12px] text-white/80">
                 A to Z Universal Core Platform Features
               </span>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+            <h2 className="text-[20px] font-semibold tracking-tight text-white flex items-center gap-2">
               <span>⚡</span> A to Z Universal Core System Features (All 36 Domains)
             </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
+            <p className="text-[12px] text-white/80 mt-1 max-w-2xl leading-relaxed">
               Exhaustive technical registry of universal platform capabilities powering every business module:
               Authentication, RBAC, WMS, Dapper ORM data persistence, PowerSync Local-First SQLite, audit logs,
               reusable component design systems, and production reliability.
@@ -98,31 +98,31 @@ export function CommonSystemFeaturesView() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="bg-slate-800/80 backdrop-blur-xs px-3.5 py-2 rounded-lg border border-slate-700 text-center">
-              <div className="text-xl font-extrabold text-blue-400">36 / 36</div>
-              <div className="text-[10px] text-slate-400 uppercase tracking-wider">Domains Active</div>
+            <div className="bg-white/10 px-3 py-1.5 rounded border border-white/15 text-center">
+              <div className="text-[18px] font-bold text-white">36 / 36</div>
+              <div className="text-[10px] text-white/70 uppercase tracking-wider">Domains Active</div>
             </div>
-            <div className="bg-slate-800/80 backdrop-blur-xs px-3.5 py-2 rounded-lg border border-slate-700 text-center">
-              <div className="text-xl font-extrabold text-emerald-400">{totalFeatures}</div>
-              <div className="text-[10px] text-slate-400 uppercase tracking-wider">Features Registered</div>
+            <div className="bg-white/10 px-3 py-1.5 rounded border border-white/15 text-center">
+              <div className="text-[18px] font-bold text-emerald-300">{totalFeatures}</div>
+              <div className="text-[10px] text-white/70 uppercase tracking-wider">Features Registered</div>
             </div>
           </div>
         </div>
 
         {/* Search input */}
-        <div className="mt-5 relative">
+        <div className="mt-4 relative">
           <input
             type="text"
             placeholder="Search across all 710+ core system features (e.g. 2FA, Dapper, TanStack, Audit, PowerSync, JWT)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-900/90 text-white placeholder-slate-400 text-sm px-4 py-2.5 pl-10 rounded-lg border border-slate-700 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
+            className="w-full bg-white/10 text-white placeholder-white/60 text-[13px] px-4 py-2 pl-9 rounded border border-white/20 focus:outline-none focus:bg-white/20 transition"
           />
-          <span className="absolute left-3.5 top-3 text-slate-400 text-sm">🔍</span>
+          <span className="absolute left-3 top-2.5 text-white/60 text-xs">🔍</span>
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-xs bg-slate-800 text-slate-400 hover:text-white px-2 py-0.5 rounded"
+              className="absolute right-3 top-2 text-[11px] bg-white/20 text-white hover:bg-white/30 px-2 py-0.5 rounded"
             >
               Clear
             </button>
