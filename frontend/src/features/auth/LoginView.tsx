@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { setCredentials } from '../../store/authSlice';
@@ -259,7 +259,7 @@ export function LoginView() {
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#f3f6f9] dark:bg-[#1a1d21] text-[#495057] dark:text-[#ced4da] font-roboto">
       {/* Top Banner decoration */}
-      <div className="h-44 bg-[#4b38b3] w-full flex items-center justify-center relative overflow-hidden">
+      <div className="h-44 bg-[#4eb529] w-full flex items-center justify-center relative overflow-hidden">
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
         <div className="text-center z-10 px-4">
           <h2 className="text-white text-xl sm:text-2xl font-semibold tracking-wide">
@@ -276,7 +276,7 @@ export function LoginView() {
         <div className="w-full max-w-md bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] shadow-xl p-6 sm:p-8 animate-in fade-in duration-200">
           {/* Logo & Header */}
           <div className="text-center mb-6">
-            <div className="w-11 h-11 rounded bg-[#4b38b3] text-white font-extrabold text-lg flex items-center justify-center mx-auto mb-3 shadow-sm ring-4 ring-[#4b38b3]/15">
+            <div className="w-11 h-11 rounded bg-[#4eb529] text-white font-extrabold text-lg flex items-center justify-center mx-auto mb-3 shadow-sm ring-4 ring-[#4eb529]/15">
               V
             </div>
             <h4 className="text-[17px] font-semibold text-[#495057] dark:text-[#ced4da] tracking-tight">
@@ -297,11 +297,11 @@ export function LoginView() {
               }}
               className={`flex-1 py-1.5 rounded transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 authMode === 'email'
-                  ? 'bg-white dark:bg-[#262a2f] text-[#4b38b3] dark:text-white font-semibold shadow-xs'
+                  ? 'bg-white dark:bg-[#262a2f] text-[#4eb529] dark:text-white font-semibold shadow-xs'
                   : 'text-[#878a99] hover:text-[#495057] dark:hover:text-[#ced4da]'
               }`}
             >
-              <span>âœ‰ï¸</span> Email / Username
+              <span>✉️</span> Email / Username
             </button>
             <button
               type="button"
@@ -311,18 +311,18 @@ export function LoginView() {
               }}
               className={`flex-1 py-1.5 rounded transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 authMode === 'phone'
-                  ? 'bg-white dark:bg-[#262a2f] text-[#4b38b3] dark:text-white font-semibold shadow-xs'
+                  ? 'bg-white dark:bg-[#262a2f] text-[#4eb529] dark:text-white font-semibold shadow-xs'
                   : 'text-[#878a99] hover:text-[#495057] dark:hover:text-[#ced4da]'
               }`}
             >
-              <span>ðŸ“±</span> Phone (OTP)
+              <span>📱</span> Phone (OTP)
             </button>
           </div>
 
           {/* Error Message Alert */}
           {errorMessage && (
             <div className="mb-4 p-2.5 rounded bg-[rgba(240,101,72,0.12)] border border-[rgba(240,101,72,0.25)] text-[#f06548] text-[12px] flex items-center gap-2">
-              <span>âš ï¸</span>
+              <span>⚠️</span>
               <span>{errorMessage}</span>
             </div>
           )}
@@ -330,7 +330,7 @@ export function LoginView() {
           {/* OTP Sent Info Alert */}
           {otpInfo && authMode === 'phone' && (
             <div className="mb-4 p-2.5 rounded bg-[rgba(69,203,133,0.12)] border border-[rgba(69,203,133,0.25)] text-[#45cb85] text-[12px] flex items-center gap-2">
-              <span>ðŸ“²</span>
+              <span>📲</span>
               <span>{otpInfo}</span>
             </div>
           )}
@@ -351,7 +351,7 @@ export function LoginView() {
                     placeholder="admin@erp.com or username"
                     className="form-control-vz pl-9"
                   />
-                  <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">ðŸ‘¤</span>
+                  <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">👤</span>
                 </div>
               </div>
 
@@ -362,7 +362,7 @@ export function LoginView() {
                   </label>
                   <NavLink
                     to="/forgot-password"
-                    className="text-[11px] text-[#4b38b3] dark:text-[#a89ce6] hover:underline"
+                    className="text-[11px] text-[#4eb529] dark:text-[#a89ce6] hover:underline"
                   >
                     Forgot password?
                   </NavLink>
@@ -373,16 +373,16 @@ export function LoginView() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                    placeholder="••••••••••••"
                     className="form-control-vz pl-9 pr-9"
                   />
-                  <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">ðŸ”’</span>
+                  <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">🔒</span>
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-2 text-[#878a99] hover:text-[#495057] dark:hover:text-white"
                   >
-                    {showPassword ? 'ðŸ‘ï¸' : 'ðŸ™ˆ'}
+                    {showPassword ? '👁️' : '🙈'}
                   </button>
                 </div>
               </div>
@@ -393,13 +393,13 @@ export function LoginView() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-[#e9ebec] text-[#4b38b3] focus:ring-[#4b38b3]"
+                    className="rounded border-[#e9ebec] text-[#4eb529] focus:ring-[#4eb529]"
                   />
                   <span>Remember me</span>
                 </label>
                 <NavLink
                   to="/2fa"
-                  className="text-[11px] text-[#878a99] hover:text-[#4b38b3] transition"
+                  className="text-[11px] text-[#878a99] hover:text-[#4eb529] transition"
                 >
                   Two-Factor (2FA)
                 </NavLink>
@@ -408,7 +408,7 @@ export function LoginView() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] text-white font-medium text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-10 rounded bg-[#4eb529] hover:bg-[#3d9221] text-white font-medium text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {isLoading ? (
                   <>
@@ -416,7 +416,7 @@ export function LoginView() {
                     <span>Authenticating...</span>
                   </>
                 ) : (
-                  <span>Sign In â†’</span>
+                  <span>Sign In →</span>
                 )}
               </button>
             </form>
@@ -439,13 +439,13 @@ export function LoginView() {
                       placeholder="+8801711000001"
                       className="form-control-vz pl-9"
                     />
-                    <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">ðŸ“±</span>
+                    <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">📱</span>
                   </div>
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={handleRequestOtp}
-                    className="h-[38px] px-3.5 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] text-[#4b38b3] dark:text-[#a89ce6] font-medium text-[12px] hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap"
+                    className="h-[38px] px-3.5 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] text-[#4eb529] dark:text-[#a89ce6] font-medium text-[12px] hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap"
                   >
                     {otpSent ? 'Resend' : 'Send OTP'}
                   </button>
@@ -488,7 +488,7 @@ export function LoginView() {
                         <span>Verifying OTP...</span>
                       </>
                     ) : (
-                      <span>Verify & Access Dashboard â†’</span>
+                      <span>Verify & Access Dashboard →</span>
                     )}
                   </button>
                 </form>
@@ -507,40 +507,40 @@ export function LoginView() {
               <button
                 type="button"
                 onClick={() => fillCredentials('admin')}
-                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4b38b3] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4eb529] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
                 title="Super Admin: admin@erp.com"
               >
-                <span>ðŸ‘‘</span>
+                <span>👑</span>
                 <span className="truncate">Super Admin</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => fillCredentials('enterprise')}
-                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4b38b3] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4eb529] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
                 title="Enterprise: admin@enterprise.erp"
               >
-                <span>ðŸ¢</span>
+                <span>🏢</span>
                 <span className="truncate">Enterprise Admin</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => fillCredentials('finance')}
-                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4b38b3] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4eb529] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
                 title="Finance: finance.manager@enterprise.erp"
               >
-                <span>ðŸ’°</span>
+                <span>💰</span>
                 <span className="truncate">Finance Manager</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => fillCredentials('sales')}
-                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4b38b3] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#4eb529] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
                 title="Sales: sales.director@enterprise.erp"
               >
-                <span>ðŸ“ˆ</span>
+                <span>📈</span>
                 <span className="truncate">Sales Director</span>
               </button>
             </div>
@@ -550,7 +550,7 @@ export function LoginView() {
               onClick={fillPhoneDemo}
               className="w-full mt-2 py-1.5 px-2 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] hover:border-[#45cb85] text-[#495057] dark:text-[#ced4da] text-[11px] font-medium transition cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>ðŸ“²</span>
+              <span>📲</span>
               <span>Fast Phone Login (+8801711000001, OTP: 123456)</span>
             </button>
           </div>
@@ -559,7 +559,7 @@ export function LoginView() {
 
       {/* Footer */}
       <footer className="text-center p-4 text-[12px] text-[#878a99]">
-        2026 Â© Velzon. Design & Develop by Themesbrand & Enterprise ERP Core.
+        2026 © Velzon. Design & Develop by Themesbrand & Enterprise ERP Core.
       </footer>
     </div>
   );

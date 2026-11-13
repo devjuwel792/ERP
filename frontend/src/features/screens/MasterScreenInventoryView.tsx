@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import screensData from './screensCatalogData.json';
 
@@ -13,47 +13,47 @@ export interface ScreenItem {
 }
 
 const CATEGORY_ICONS: Record<number, string> = {
-  1: 'ðŸ”',
-  2: 'ðŸš€',
-  3: 'ðŸ“Š',
-  4: 'ðŸ¢',
-  5: 'ðŸ‘¥',
-  6: 'ðŸ“¦',
-  7: 'ðŸ’°',
-  8: 'ðŸ“‰',
-  9: 'ðŸšš',
-  10: 'ðŸ“¦',
-  11: 'ðŸ­',
-  12: 'ðŸ“ˆ',
-  13: 'ðŸŽ¯',
-  14: 'ðŸ“£',
-  15: 'ðŸ›’',
-  16: 'ðŸŒ',
-  17: 'ðŸ‘”',
-  18: 'â±ï¸',
-  19: 'ðŸ’µ',
-  20: 'ðŸŽ“',
-  21: 'ðŸ“‘',
-  22: 'âš™ï¸',
-  23: 'ðŸ›¡ï¸',
-  24: 'ðŸ”§',
-  25: 'ðŸ’»',
-  26: 'ðŸš›',
-  27: 'ðŸŽ§',
-  28: 'âš–ï¸',
-  29: 'ðŸ“',
-  30: 'ðŸ“ˆ',
-  31: 'âš¡',
-  32: 'ðŸ’¬',
-  33: 'ðŸ””',
-  34: 'ðŸ“…',
-  35: 'ðŸ“‹',
-  36: 'ðŸ”Œ',
-  37: 'ðŸ¤–',
-  38: 'âš™ï¸',
-  39: 'ðŸ‘‘',
-  40: 'ðŸ“±',
-  41: 'ðŸ§©',
+  1: '🔐',
+  2: '🚀',
+  3: '📊',
+  4: '🏢',
+  5: '👥',
+  6: '📦',
+  7: '💰',
+  8: '📉',
+  9: '🚚',
+  10: '📦',
+  11: '🏭',
+  12: '📈',
+  13: '🎯',
+  14: '📣',
+  15: '🛒',
+  16: '🌐',
+  17: '👔',
+  18: '⏱️',
+  19: '💵',
+  20: '🎓',
+  21: '📑',
+  22: '⚙️',
+  23: '🛡️',
+  24: '🔧',
+  25: '💻',
+  26: '🚛',
+  27: '🎧',
+  28: '⚖️',
+  29: '📁',
+  30: '📈',
+  31: '⚡',
+  32: '💬',
+  33: '🔔',
+  34: '📅',
+  35: '📋',
+  36: '🔌',
+  37: '🤖',
+  38: '⚙️',
+  39: '👑',
+  40: '📱',
+  41: '🧩',
 };
 
 const screens = screensData as ScreenItem[];
@@ -98,7 +98,7 @@ export function MasterScreenInventoryView({
   return (
     <div className="space-y-6">
       {/* Top Banner / Hero - Velzon Material Standard */}
-      <div className="bg-[#4b38b3] text-white p-5 rounded border border-[#3a2c9e] shadow-xs">
+      <div className="bg-[#4eb529] text-white p-5 rounded border border-[#3d9221] shadow-xs">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -106,11 +106,11 @@ export function MasterScreenInventoryView({
                 PROMPT 06 MASTER CATALOG
               </span>
               <span className="text-[12px] text-white/80">
-                43 Categories â€¢ 1,250+ Screens (Web, Mobile & Desktop)
+                43 Categories • 1,250+ Screens (Web, Mobile & Desktop)
               </span>
             </div>
             <h2 className="text-[20px] font-semibold tracking-tight text-white flex items-center gap-2">
-              <span>ðŸ–¥ï¸</span> Master Screen Inventory & Routing Architecture
+              <span>🖥️</span> Master Screen Inventory & Routing Architecture
             </h2>
             <p className="text-[12px] text-white/80 mt-1 max-w-2xl leading-relaxed">
               Exhaustive inventory of every single enterprise screen across all business domains,
@@ -130,9 +130,9 @@ export function MasterScreenInventoryView({
             {onSelectTutorial && (
               <button
                 onClick={() => onSelectTutorial('core')}
-                className="px-3 py-2 bg-white text-[#4b38b3] hover:bg-white/90 rounded text-[12px] font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-2 bg-white text-[#4eb529] hover:bg-white/90 rounded text-[12px] font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
               >
-                <span>ðŸ“š</span> View SOP Tutorials
+                <span>📚</span> View SOP Tutorials
               </button>
             )}
           </div>
@@ -147,7 +147,7 @@ export function MasterScreenInventoryView({
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-white/10 text-white placeholder-white/60 text-[13px] px-4 py-2 pl-9 rounded border border-white/20 focus:outline-none focus:bg-white/20 transition"
           />
-          <span className="absolute left-3 top-2.5 text-white/60 text-xs">ðŸ”</span>
+          <span className="absolute left-3 top-2.5 text-white/60 text-xs">🔍</span>
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
@@ -163,7 +163,7 @@ export function MasterScreenInventoryView({
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <span>ðŸ·ï¸</span> Filter By Category ({categories.length} Inventory Domains)
+            <span>🏷️</span> Filter By Category ({categories.length} Inventory Domains)
           </h3>
           <span className="text-xs text-slate-400">
             Showing {filteredScreens.length} of {screens.length} screens
@@ -179,10 +179,10 @@ export function MasterScreenInventoryView({
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <span>ðŸŒŸ</span> All Domains ({screens.length})
+            <span>🌟</span> All Domains ({screens.length})
           </button>
           {categories.map((cat) => {
-            const icon = CATEGORY_ICONS[cat.catId] || 'ðŸ“„';
+            const icon = CATEGORY_ICONS[cat.catId] || '📄';
             return (
               <button
                 key={cat.catId}
@@ -213,7 +213,7 @@ export function MasterScreenInventoryView({
         <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div>
             <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <span>ðŸ“‹</span> Registered Screen Catalog
+              <span>📋</span> Registered Screen Catalog
               <span className="text-xs font-normal text-slate-500">
                 ({filteredScreens.length} screens matching criteria)
               </span>
@@ -239,7 +239,7 @@ export function MasterScreenInventoryView({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredScreens.map((s, idx) => {
-                const icon = CATEGORY_ICONS[s.catId] || 'ðŸ“„';
+                const icon = CATEGORY_ICONS[s.catId] || '📄';
                 return (
                   <tr key={s.id} className="hover:bg-indigo-50/40 transition">
                     <td className="p-3 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>
@@ -279,7 +279,7 @@ export function MasterScreenInventoryView({
                           className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold shadow-2xs transition cursor-pointer"
                           title="Open Dedicated Screen Page"
                         >
-                          Open â†’
+                          Open →
                         </button>
                       </div>
                     </td>
@@ -304,7 +304,7 @@ export function MasterScreenInventoryView({
           <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="p-4 bg-slate-900 text-white flex justify-between items-center">
               <div className="flex items-center gap-2">
-                <span className="text-xl">{CATEGORY_ICONS[activePreviewScreen.catId] || 'ðŸ“„'}</span>
+                <span className="text-xl">{CATEGORY_ICONS[activePreviewScreen.catId] || '📄'}</span>
                 <div>
                   <h4 className="font-bold text-sm text-white">{activePreviewScreen.name}</h4>
                   <p className="text-[11px] text-slate-400">{activePreviewScreen.category}</p>
@@ -314,7 +314,7 @@ export function MasterScreenInventoryView({
                 onClick={() => setActivePreviewScreen(null)}
                 className="text-slate-400 hover:text-white text-lg font-bold"
               >
-                âœ•
+                ✕
               </button>
             </div>
 
@@ -370,7 +370,7 @@ export function MasterScreenInventoryView({
                 }}
                 className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded text-xs transition cursor-pointer flex items-center gap-1.5"
               >
-                <span>ðŸš€</span> Launch Dedicated Screen Page â†’
+                <span>🚀</span> Launch Dedicated Screen Page →
               </button>
             </div>
           </div>

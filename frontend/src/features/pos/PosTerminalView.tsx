@@ -363,7 +363,7 @@ export function PosTerminalView() {
               <button
                 disabled={cart.length === 0}
                 onClick={() => handleCheckout('Card')}
-                className="py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs shadow-sm shadow-indigo-600/20 transition cursor-pointer"
+                className="py-2.5 bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-50 text-white font-bold rounded-xl text-xs shadow-sm shadow-indigo-600/20 transition cursor-pointer"
               >
                 💳 Card
               </button>

@@ -444,7 +444,7 @@ export function ProductCreateEditPage() {
               onClick={() => setActiveTab('general')}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'general'
-                  ? 'bg-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#4eb529] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -455,7 +455,7 @@ export function ProductCreateEditPage() {
               onClick={() => setActiveTab('inventory')}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'inventory'
-                  ? 'bg-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#4eb529] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -466,7 +466,7 @@ export function ProductCreateEditPage() {
               onClick={() => setActiveTab('pricing')}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'pricing'
-                  ? 'bg-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#4eb529] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -477,7 +477,7 @@ export function ProductCreateEditPage() {
               onClick={() => setActiveTab('attributes')}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'attributes'
-                  ? 'bg-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#4eb529] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -488,7 +488,7 @@ export function ProductCreateEditPage() {
               onClick={() => setActiveTab('media')}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'media'
-                  ? 'bg-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#4eb529] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -962,7 +962,7 @@ export function ProductCreateEditPage() {
                       </tr>
                       <tr>
                         <td className="px-3 py-2 flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#4eb529] inline-block"></span>
                           <span>Pacific Blue / 1TB</span>
                         </td>
                         <td className="px-3 py-2 font-mono text-indigo-600">

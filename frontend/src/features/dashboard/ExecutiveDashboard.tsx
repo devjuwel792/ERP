@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
 import { StatusBadge } from '../../components/velzon/StatusBadge';
 import { Button } from '../../components/velzon/Button';
@@ -69,11 +69,11 @@ export function ExecutiveDashboard() {
 
   // Top 5 Countries
   const salesByLocation = [
-    { country: 'Bangladesh (HQ & Domestic)', sales: 'à§³2,450,000', percentage: 78, change: '+12.5%' },
-    { country: 'United Arab Emirates', sales: 'à§³350,000', percentage: 11, change: '+8.4%' },
-    { country: 'United States', sales: 'à§³210,000', percentage: 7, change: '+4.2%' },
-    { country: 'United Kingdom', sales: 'à§³80,000', percentage: 3, change: '-1.2%' },
-    { country: 'Singapore', sales: 'à§³35,000', percentage: 1, change: '+2.8%' },
+    { country: 'Bangladesh (HQ & Domestic)', sales: '৳2,450,000', percentage: 78, change: '+12.5%' },
+    { country: 'United Arab Emirates', sales: '৳350,000', percentage: 11, change: '+8.4%' },
+    { country: 'United States', sales: '৳210,000', percentage: 7, change: '+4.2%' },
+    { country: 'United Kingdom', sales: '৳80,000', percentage: 3, change: '-1.2%' },
+    { country: 'Singapore', sales: '৳35,000', percentage: 1, change: '+2.8%' },
   ];
 
   // Best Selling Products
@@ -82,50 +82,50 @@ export function ExecutiveDashboard() {
       id: '1',
       name: 'Dell Latitude 5520 Core i7',
       sku: 'SKU-DELL-5520',
-      price: 'à§³135,000',
+      price: '৳135,000',
       orders: 142,
       stock: 48,
       status: 'In Stock',
-      amount: 'à§³19,170,000',
+      amount: '৳19,170,000',
     },
     {
       id: '2',
       name: 'High-back Ergonomic Mesh Chair',
       sku: 'SKU-ERGO-001',
-      price: 'à§³28,500',
+      price: '৳28,500',
       orders: 260,
       stock: 12,
       status: 'Low Stock',
-      amount: 'à§³7,410,000',
+      amount: '৳7,410,000',
     },
     {
       id: '3',
       name: 'Cisco Catalyst 24-Port Switch',
       sku: 'SKU-CS-24P',
-      price: 'à§³85,000',
+      price: '৳85,000',
       orders: 68,
       stock: 24,
       status: 'In Stock',
-      amount: 'à§³5,780,000',
+      amount: '৳5,780,000',
     },
     {
       id: '4',
       name: 'APC Smart-UPS 3000VA LCD',
       sku: 'SKU-APC-3KVA',
-      price: 'à§³115,000',
+      price: '৳115,000',
       orders: 45,
       stock: 9,
       status: 'In Stock',
-      amount: 'à§³5,175,000',
+      amount: '৳5,175,000',
     },
   ];
 
   // Top Sellers
   const topSellers = [
-    { name: 'Apex Technologies BD', category: 'Computing & IT', stock: 540, revenue: 'à§³14,250,000', rating: 4.9, avatar: 'A' },
-    { name: 'Global Dell Distribution', category: 'Servers & Storage', stock: 320, revenue: 'à§³9,800,000', rating: 4.8, avatar: 'G' },
-    { name: 'Meghna Logistics Fleet', category: 'Supply Chain', stock: 180, revenue: 'à§³6,150,000', rating: 4.7, avatar: 'M' },
-    { name: 'Office Interior Furnishings', category: 'Fixtures & Assets', stock: 95, revenue: 'à§³3,450,000', rating: 4.6, avatar: 'O' },
+    { name: 'Apex Technologies BD', category: 'Computing & IT', stock: 540, revenue: '৳14,250,000', rating: 4.9, avatar: 'A' },
+    { name: 'Global Dell Distribution', category: 'Servers & Storage', stock: 320, revenue: '৳9,800,000', rating: 4.8, avatar: 'G' },
+    { name: 'Meghna Logistics Fleet', category: 'Supply Chain', stock: 180, revenue: '৳6,150,000', rating: 4.7, avatar: 'M' },
+    { name: 'Office Interior Furnishings', category: 'Fixtures & Assets', stock: 95, revenue: '৳3,450,000', rating: 4.6, avatar: 'O' },
   ];
 
   // Recent Orders (Live Sales Order items)
@@ -134,7 +134,7 @@ export function ExecutiveDashboard() {
       orderId: '#SO-2026-001',
       customer: 'Apex Technologies Corp',
       product: 'Dell Latitude 5520 Core i7 (x10)',
-      amount: 'à§³1,350,000',
+      amount: '৳1,350,000',
       vendor: 'Direct Sales HQ',
       status: 'Paid',
       rating: 5,
@@ -143,7 +143,7 @@ export function ExecutiveDashboard() {
       orderId: '#SO-2026-002',
       customer: 'Meghna Logistics Ltd',
       product: 'High-back Ergonomic Mesh Chair (x25)',
-      amount: 'à§³712,500',
+      amount: '৳712,500',
       vendor: 'Commercial Division',
       status: 'Processing',
       rating: 4,
@@ -152,7 +152,7 @@ export function ExecutiveDashboard() {
       orderId: '#SO-2026-003',
       customer: 'Beximco Pharma IT',
       product: 'APC Smart-UPS 3000VA (x4)',
-      amount: 'à§³460,000',
+      amount: '৳460,000',
       vendor: 'Enterprise Direct',
       status: 'Shipped',
       rating: 5,
@@ -161,7 +161,7 @@ export function ExecutiveDashboard() {
       orderId: '#SO-2026-004',
       customer: 'Grameen Digital Lab',
       product: 'Cisco Catalyst 24-Port Switch (x2)',
-      amount: 'à§³170,000',
+      amount: '৳170,000',
       vendor: 'Commercial Division',
       status: 'Paid',
       rating: 4,
@@ -170,7 +170,7 @@ export function ExecutiveDashboard() {
       orderId: '#SO-2026-005',
       customer: 'Square Textiles Plant',
       product: 'Industrial Router Gateway (x1)',
-      amount: 'à§³85,000',
+      amount: '৳85,000',
       vendor: 'Direct Sales HQ',
       status: 'Cancelled',
       rating: 3,
@@ -192,7 +192,7 @@ export function ExecutiveDashboard() {
       user: 'Rahim Chowdhury',
       avatar: 'R',
       action: 'Qualified high-priority enterprise CRM lead',
-      target: 'Meghna Logistics Fleet (à§³1,500,000)',
+      target: 'Meghna Logistics Fleet (৳1,500,000)',
       time: '12 min ago',
       type: 'crm',
     },
@@ -200,7 +200,7 @@ export function ExecutiveDashboard() {
       user: 'Finance Manager',
       avatar: 'F',
       action: 'Posted balanced Journal Voucher',
-      target: 'JV-2026-0001 (à§³2,500,000)',
+      target: 'JV-2026-0001 (৳2,500,000)',
       time: '45 min ago',
       type: 'finance',
     },
@@ -233,7 +233,7 @@ export function ExecutiveDashboard() {
             <h4 className="text-[18px] sm:text-[20px] font-semibold text-[#495057] dark:text-[#ced4da] tracking-tight">
               Good Morning, Administrator!
             </h4>
-            <span className="text-xl">ðŸ‘‹</span>
+            <span className="text-xl">👋</span>
           </div>
           <p className="text-[12px] text-[#878a99] dark:text-[#6c757d] mt-0.5">
             Here's what's happening with your enterprise operations and financial metrics today.
@@ -244,7 +244,7 @@ export function ExecutiveDashboard() {
           {/* Date Range Selector */}
           <div className="relative">
             <div className="flex items-center gap-2 h-9 px-3 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[12px] text-[#495057] dark:text-[#ced4da]">
-              <span>ðŸ“…</span>
+              <span>📅</span>
               <span className="font-medium">{dateRange}</span>
             </div>
           </div>
@@ -252,7 +252,7 @@ export function ExecutiveDashboard() {
           <Button
             variant="primary"
             size="md"
-            icon={<span>âž•</span>}
+            icon={<span>➕</span>}
             onClick={() => alert('Quick Action modal: New Transaction or Entry')}
           >
             Add New Record
@@ -271,20 +271,20 @@ export function ExecutiveDashboard() {
               Total Earnings
             </span>
             <span className="w-8 h-8 rounded flex items-center justify-center bg-[rgba(69,203,133,0.12)] text-[#45cb85] text-sm">
-              ðŸ’µ
+              💵
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <h4 className="text-kpi-number text-[#495057] dark:text-[#ced4da]">
-              à§³{(metrics.totalRevenue / 1000000).toFixed(2)}M
+              ৳{(metrics.totalRevenue / 1000000).toFixed(2)}M
             </h4>
             <span className="badge-soft-success">
-              +16.24% â†‘
+              +16.24% ↑
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between text-[11px] text-[#878a99]">
-            <span>Net profit: à§³{(metrics.netProfit / 1000000).toFixed(2)}M</span>
-            <span className="text-[#4b38b3] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
+            <span>Net profit: ৳{(metrics.netProfit / 1000000).toFixed(2)}M</span>
+            <span className="text-[#4eb529] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
               View GL statement
             </span>
           </div>
@@ -297,7 +297,7 @@ export function ExecutiveDashboard() {
               Orders
             </span>
             <span className="w-8 h-8 rounded flex items-center justify-center bg-[rgba(41,156,219,0.12)] text-[#299cdb] text-sm">
-              ðŸ“¦
+              📦
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
@@ -305,12 +305,12 @@ export function ExecutiveDashboard() {
               {metrics.pendingSalesOrders + 140}
             </h4>
             <span className="badge-soft-danger">
-              -3.57% â†“
+              -3.57% ↓
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between text-[11px] text-[#878a99]">
             <span>{metrics.pendingSalesOrders} pending dispatch</span>
-            <span className="text-[#4b38b3] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
+            <span className="text-[#4eb529] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
               View all orders
             </span>
           </div>
@@ -323,7 +323,7 @@ export function ExecutiveDashboard() {
               Customers & Leads
             </span>
             <span className="w-8 h-8 rounded flex items-center justify-center bg-[rgba(255,190,11,0.12)] text-[#ffbe0b] text-sm">
-              ðŸ‘¥
+              👥
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
@@ -331,12 +331,12 @@ export function ExecutiveDashboard() {
               {metrics.activeCrmLeads + 28}
             </h4>
             <span className="badge-soft-success">
-              +29.08% â†‘
+              +29.08% ↑
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between text-[11px] text-[#878a99]">
             <span>{metrics.activeCrmLeads} hot deal in pipeline</span>
-            <span className="text-[#4b38b3] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
+            <span className="text-[#4eb529] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
               See details
             </span>
           </div>
@@ -348,21 +348,21 @@ export function ExecutiveDashboard() {
             <span className="text-[12px] font-medium text-[#878a99] uppercase tracking-wider">
               My Balance (Cash & Bank)
             </span>
-            <span className="w-8 h-8 rounded flex items-center justify-center bg-[rgba(75,56,179,0.12)] text-[#4b38b3] text-sm">
-              ðŸ¦
+            <span className="w-8 h-8 rounded flex items-center justify-center bg-[rgba(78,181,41,0.12)] text-[#4eb529] text-sm">
+              🏦
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <h4 className="text-kpi-number text-[#495057] dark:text-[#ced4da]">
-              à§³{((metrics.cashInHand + metrics.cashAtBank) / 1000000).toFixed(2)}M
+              ৳{((metrics.cashInHand + metrics.cashAtBank) / 1000000).toFixed(2)}M
             </h4>
             <span className="badge-soft-success">
-              +0.00% â€¢
+              +0.00% •
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between text-[11px] text-[#878a99]">
-            <span>Bank: à§³{(metrics.cashAtBank / 1000000).toFixed(2)}M</span>
-            <span className="text-[#4b38b3] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
+            <span>Bank: ৳{(metrics.cashAtBank / 1000000).toFixed(2)}M</span>
+            <span className="text-[#4eb529] dark:text-[#a89ce6] font-medium cursor-pointer hover:underline">
               Withdraw / Transfer
             </span>
           </div>
@@ -393,7 +393,7 @@ export function ExecutiveDashboard() {
                   onClick={() => setRevenuePeriod(period)}
                   className={`px-2.5 py-1 rounded font-medium capitalize transition cursor-pointer ${
                     revenuePeriod === period
-                      ? 'bg-[#4b38b3] text-white shadow-2xs'
+                      ? 'bg-[#4eb529] text-white shadow-2xs'
                       : 'text-[#878a99] hover:text-[#495057]'
                   }`}
                 >
@@ -415,18 +415,18 @@ export function ExecutiveDashboard() {
               <div>
                 <span className="text-[11px] text-[#878a99] block font-medium">Earnings</span>
                 <span className="text-[15px] font-bold text-[#45cb85] mt-0.5 block">
-                  à§³22.89M
+                  ৳22.89M
                 </span>
               </div>
               <div>
                 <span className="text-[11px] text-[#878a99] block font-medium">Refunds</span>
                 <span className="text-[15px] font-bold text-[#f06548] mt-0.5 block">
-                  à§³380K
+                  ৳380K
                 </span>
               </div>
               <div>
                 <span className="text-[11px] text-[#878a99] block font-medium">Conversion Ratio</span>
-                <span className="text-[15px] font-bold text-[#4b38b3] dark:text-[#a89ce6] mt-0.5 block">
+                <span className="text-[15px] font-bold text-[#4eb529] dark:text-[#a89ce6] mt-0.5 block">
                   18.92%
                 </span>
               </div>
@@ -437,8 +437,8 @@ export function ExecutiveDashboard() {
               <svg className="w-full h-full overflow-visible" viewBox="0 0 600 200" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="primaryAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#4b38b3" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#4b38b3" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="#4eb529" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#4eb529" stopOpacity="0.0" />
                   </linearGradient>
                   <linearGradient id="successAreaGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#45cb85" stopOpacity="0.25" />
@@ -460,7 +460,7 @@ export function ExecutiveDashboard() {
                 <path
                   d="M0,170 Q100,110 200,130 T400,60 T600,45"
                   fill="none"
-                  stroke="#4b38b3"
+                  stroke="#4eb529"
                   strokeWidth="2.5"
                 />
 
@@ -478,9 +478,9 @@ export function ExecutiveDashboard() {
                 />
 
                 {/* Data Points */}
-                <circle cx="200" cy="130" r="4" fill="#4b38b3" stroke="#ffffff" strokeWidth="2" />
-                <circle cx="400" cy="60" r="4" fill="#4b38b3" stroke="#ffffff" strokeWidth="2" />
-                <circle cx="600" cy="45" r="4" fill="#4b38b3" stroke="#ffffff" strokeWidth="2" />
+                <circle cx="200" cy="130" r="4" fill="#4eb529" stroke="#ffffff" strokeWidth="2" />
+                <circle cx="400" cy="60" r="4" fill="#4eb529" stroke="#ffffff" strokeWidth="2" />
+                <circle cx="600" cy="45" r="4" fill="#4eb529" stroke="#ffffff" strokeWidth="2" />
               </svg>
 
               <div className="flex justify-between text-[11px] text-[#878a99] mt-2 px-1">
@@ -514,16 +514,16 @@ export function ExecutiveDashboard() {
             </div>
             <button
               onClick={() => alert('Exporting regional sales distribution PDF...')}
-              className="text-[11px] text-[#4b38b3] dark:text-[#a89ce6] font-medium hover:underline flex items-center gap-1"
+              className="text-[11px] text-[#4eb529] dark:text-[#a89ce6] font-medium hover:underline flex items-center gap-1"
             >
-              <span>ðŸ“¥</span> Export Report
+              <span>📥</span> Export Report
             </button>
           </div>
 
           <div className="vz-card-body space-y-4">
             {/* Visual Vector Map Placeholder */}
             <div className="h-32 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-center text-center p-3 relative overflow-hidden">
-              <div className="text-[40px] opacity-20">ðŸ—ºï¸</div>
+              <div className="text-[40px] opacity-20">🗺️</div>
               <div className="absolute inset-0 flex flex-col items-center justify-center p-2">
                 <span className="text-[12px] font-semibold text-[#495057] dark:text-[#ced4da]">
                   Active Global Distribution
@@ -548,7 +548,7 @@ export function ExecutiveDashboard() {
                   </div>
                   <div className="w-full bg-[#f3f6f9] dark:bg-[#31363c] h-1.5 rounded-full overflow-hidden">
                     <div
-                      className="bg-[#4b38b3] h-full rounded-full transition-all duration-500"
+                      className="bg-[#4eb529] h-full rounded-full transition-all duration-500"
                       style={{ width: `${item.percentage}%` }}
                     />
                   </div>
@@ -595,7 +595,7 @@ export function ExecutiveDashboard() {
                     <td>
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded bg-[#f3f6f9] dark:bg-[#31363c] flex items-center justify-center text-sm shrink-0 border border-[#e9ebec] dark:border-[#2a2f34]">
-                          ðŸ’»
+                          💻
                         </div>
                         <div>
                           <span className="font-semibold text-[#495057] dark:text-[#ced4da] block truncate max-w-[200px]">
@@ -620,7 +620,7 @@ export function ExecutiveDashboard() {
                     <td>
                       <button
                         onClick={() => alert(`View details for ${p.name}`)}
-                        className="text-[11px] font-semibold text-[#4b38b3] dark:text-[#a89ce6] hover:underline"
+                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#a89ce6] hover:underline"
                       >
                         Details
                       </button>
@@ -641,7 +641,7 @@ export function ExecutiveDashboard() {
               </h5>
               <p className="text-[11px] text-[#878a99]">High-performing vendors & branches</p>
             </div>
-            <button className="text-[11px] text-[#4b38b3] dark:text-[#a89ce6] font-medium hover:underline">
+            <button className="text-[11px] text-[#4eb529] dark:text-[#a89ce6] font-medium hover:underline">
               View All
             </button>
           </div>
@@ -650,7 +650,7 @@ export function ExecutiveDashboard() {
             {topSellers.map((s, idx) => (
               <div key={idx} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[rgba(75,56,179,0.12)] text-[#4b38b3] dark:text-[#a89ce6] font-bold flex items-center justify-center text-xs shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[rgba(78,181,41,0.12)] text-[#4eb529] dark:text-[#a89ce6] font-bold flex items-center justify-center text-xs shrink-0">
                     {s.avatar}
                   </div>
                   <div>
@@ -658,7 +658,7 @@ export function ExecutiveDashboard() {
                       {s.name}
                     </span>
                     <span className="text-[11px] text-[#878a99]">
-                      {s.category} â€¢ {s.stock} SKUs
+                      {s.category} • {s.stock} SKUs
                     </span>
                   </div>
                 </div>
@@ -668,7 +668,7 @@ export function ExecutiveDashboard() {
                     {s.revenue}
                   </span>
                   <span className="text-[11px] text-amber-500 font-medium">
-                    â˜… {s.rating}
+                    ★ {s.rating}
                   </span>
                 </div>
               </div>
@@ -731,7 +731,7 @@ export function ExecutiveDashboard() {
             <tbody>
               {filteredOrders.map((o) => (
                 <tr key={o.orderId}>
-                  <td className="font-semibold text-[#4b38b3] dark:text-[#a89ce6] cursor-pointer hover:underline">
+                  <td className="font-semibold text-[#4eb529] dark:text-[#a89ce6] cursor-pointer hover:underline">
                     {o.orderId}
                   </td>
                   <td className="font-medium">{o.customer}</td>
@@ -754,13 +754,13 @@ export function ExecutiveDashboard() {
                     </StatusBadge>
                   </td>
                   <td className="text-amber-500 font-bold">
-                    {'â˜…'.repeat(o.rating)}
+                    {'★'.repeat(o.rating)}
                   </td>
                   <td>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => alert(`View Order: ${o.orderId}`)}
-                        className="text-[11px] font-semibold text-[#4b38b3] dark:text-[#a89ce6] hover:underline"
+                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#a89ce6] hover:underline"
                       >
                         View
                       </button>
@@ -792,7 +792,7 @@ export function ExecutiveDashboard() {
               </h5>
               <p className="text-[11px] text-[#878a99]">Real-time operational audit trail</p>
             </div>
-            <button className="text-[11px] text-[#4b38b3] dark:text-[#a89ce6] font-medium hover:underline">
+            <button className="text-[11px] text-[#4eb529] dark:text-[#a89ce6] font-medium hover:underline">
               All Logs
             </button>
           </div>
@@ -801,8 +801,8 @@ export function ExecutiveDashboard() {
             <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#e9ebec] dark:before:bg-[#2a2f34]">
               {recentActivities.map((act, idx) => (
                 <div key={idx} className="relative">
-                  <div className="absolute -left-6 top-1 w-4 h-4 rounded-full bg-white dark:bg-[#262a2f] border-2 border-[#4b38b3] flex items-center justify-center">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#4b38b3]"></span>
+                  <div className="absolute -left-6 top-1 w-4 h-4 rounded-full bg-white dark:bg-[#262a2f] border-2 border-[#4eb529] flex items-center justify-center">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#4eb529]"></span>
                   </div>
                   <div>
                     <div className="flex items-center justify-between text-[11px]">
@@ -841,7 +841,7 @@ export function ExecutiveDashboard() {
           <div className="vz-card-body space-y-4">
             {/* Donut representation */}
             <div className="flex items-center justify-center py-2">
-              <div className="w-32 h-32 rounded-full border-8 border-[#4b38b3] border-t-[#45cb85] border-r-[#ffbe0b] border-l-[#299cdb] flex items-center justify-center flex-col">
+              <div className="w-32 h-32 rounded-full border-8 border-[#4eb529] border-t-[#45cb85] border-r-[#ffbe0b] border-l-[#299cdb] flex items-center justify-center flex-col">
                 <span className="text-xl font-bold text-[#495057] dark:text-[#ced4da]">100%</span>
                 <span className="text-[10px] text-[#878a99]">Synchronized</span>
               </div>
@@ -850,7 +850,7 @@ export function ExecutiveDashboard() {
             <div className="space-y-2 text-[12px]">
               <div className="flex items-center justify-between p-2 rounded bg-[#f3f6f9] dark:bg-[#31363c]">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#4b38b3]"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#4eb529]"></span>
                   <span className="font-medium text-[#495057] dark:text-[#ced4da]">IT Equipment & Laptops</span>
                 </div>
                 <span className="font-bold text-[#495057] dark:text-[#ced4da]">45%</span>
@@ -890,7 +890,7 @@ export function ExecutiveDashboard() {
               <p className="text-[11px] text-[#878a99]">Overall enterprise client feedback</p>
             </div>
             <span className="badge-soft-success">
-              â˜… 4.8 / 5.0
+              ★ 4.8 / 5.0
             </span>
           </div>
 
@@ -924,7 +924,7 @@ export function ExecutiveDashboard() {
                   <span className="font-semibold text-[#495057] dark:text-[#ced4da]">
                     Meghna Logistics
                   </span>
-                  <span className="text-amber-500 font-bold">â˜…â˜…â˜…â˜…â˜…</span>
+                  <span className="text-amber-500 font-bold">★★★★★</span>
                 </div>
                 <p className="text-[#878a99] text-[11px]">
                   "Fast delivery challans and seamless automated billing integration."
@@ -936,7 +936,7 @@ export function ExecutiveDashboard() {
                   <span className="font-semibold text-[#495057] dark:text-[#ced4da]">
                     Apex Technologies
                   </span>
-                  <span className="text-amber-500 font-bold">â˜…â˜…â˜…â˜…â˜…</span>
+                  <span className="text-amber-500 font-bold">★★★★★</span>
                 </div>
                 <p className="text-[#878a99] text-[11px]">
                   "Accurate 3-way matching and reliable supplier procurement."

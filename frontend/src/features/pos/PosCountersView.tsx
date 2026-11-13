@@ -1006,7 +1006,7 @@ export function PosCountersView() {
                   <button
                     type="submit"
                     disabled={isLoggingMovement}
-                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2"
+                    className="w-full py-2 bg-[#4eb529] hover:bg-[#3d9221] text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2"
                   >
                     {isLoggingMovement ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                     <span>Record Cash Movement</span>

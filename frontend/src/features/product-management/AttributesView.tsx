@@ -225,7 +225,7 @@ export function AttributesView() {
           </button>
           <button
             onClick={openCreate}
-            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 bg-[#4eb529] hover:bg-[#3d9221] text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm cursor-pointer"
           >
             <Plus size={16} /> Add Attribute
           </button>
@@ -365,7 +365,7 @@ export function AttributesView() {
                 <button
                   type="button"
                   onClick={() => handleAddValue(attr.id)}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition cursor-pointer shrink-0 shadow-xs"
+                  className="px-3 py-1.5 bg-[#4eb529] hover:bg-[#3d9221] text-white text-xs font-bold rounded-xl transition cursor-pointer shrink-0 shadow-xs"
                 >
                   ＋ Add
                 </button>
@@ -438,7 +438,7 @@ export function AttributesView() {
                 <button
                   type="submit"
                   disabled={isCreating || isUpdating}
-                  className="flex-1 px-4 py-2.5 font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl transition cursor-pointer shadow"
+                  className="flex-1 px-4 py-2.5 font-bold bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-60 text-white rounded-xl transition cursor-pointer shadow"
                 >
                   {editingItem ? 'Update Attribute' : 'Save Attribute'}
                 </button>

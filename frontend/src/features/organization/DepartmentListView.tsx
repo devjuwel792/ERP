@@ -33,7 +33,7 @@ export function DepartmentListView() {
           </h3>
           <p className="text-xs text-slate-400">Departmental hierarchies, cost center allocation, and staffing limits</p>
         </div>
-        <button className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+        <button className="px-4 py-2 bg-[#4eb529] hover:bg-[#3d9221] text-white rounded-xl text-xs font-bold transition cursor-pointer">
           ＋ Add Department
         </button>
       </div>

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useModules } from '../../context/ModuleContext';
 import { AlertTriangle, ArrowLeft, Store, Shield } from 'lucide-react';
@@ -33,12 +33,12 @@ export const ModuleRouteGuard: React.FC<ModuleRouteGuardProps> = ({ moduleKey, c
           </h2>
 
           <p className="text-[13px] text-[#878a99] mt-2 leading-relaxed">
-            This functional ERP subsystem (<code className="font-mono text-[#4b38b3] font-semibold">{moduleKey}</code>) has been temporarily disabled or uninstalled by your enterprise administrator.
+            This functional ERP subsystem (<code className="font-mono text-[#4eb529] font-semibold">{moduleKey}</code>) has been temporarily disabled or uninstalled by your enterprise administrator.
           </p>
 
           <div className="mt-4 p-3 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] text-left text-[11px] text-[#878a99] space-y-1">
             <div className="flex items-center gap-1.5 font-semibold text-[#495057] dark:text-[#ced4da]">
-              <Shield className="w-3.5 h-3.5 text-[#4b38b3]" />
+              <Shield className="w-3.5 h-3.5 text-[#4eb529]" />
               Modular Governance Policy:
             </div>
             <p>Access to these screens and database endpoints is currently suspended. You can activate this feature at any time from the Modules Marketplace.</p>
@@ -47,7 +47,7 @@ export const ModuleRouteGuard: React.FC<ModuleRouteGuardProps> = ({ moduleKey, c
           <div className="mt-6 flex flex-col sm:flex-row items-center gap-2.5 justify-center">
             <NavLink
               to="/modules"
-              className="w-full sm:w-auto px-4 py-2 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] text-white text-[12px] font-semibold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2 rounded bg-[#4eb529] hover:bg-[#3d9221] text-white text-[12px] font-semibold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Store className="w-3.5 h-3.5" /> Modules Marketplace
             </NavLink>

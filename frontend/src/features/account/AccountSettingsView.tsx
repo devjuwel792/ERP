@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../app/store';
 import {
@@ -232,10 +232,10 @@ export const AccountSettingsView: React.FC = () => {
             <ChevronRight className="w-3.5 h-3.5" />
             <span>Identity & Access</span>
             <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-[#4b38b3] font-medium">Account Settings</span>
+            <span className="text-[#4eb529] font-medium">Account Settings</span>
           </div>
           <h1 className="text-xl font-bold text-[#495057] dark:text-white flex items-center gap-2">
-            <User className="w-6 h-6 text-[#4b38b3]" />
+            <User className="w-6 h-6 text-[#4eb529]" />
             User Account & Profile Management
           </h1>
           <p className="text-[13px] text-[#878a99] mt-0.5">
@@ -257,7 +257,7 @@ export const AccountSettingsView: React.FC = () => {
         <div className="bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] p-3 shadow-2xs space-y-1">
           {/* User Brief Mini Card */}
           <div className="p-3 mb-2 rounded bg-[#f3f6f9] dark:bg-[#31363c] flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-[#4b38b3] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs ring-2 ring-[#4b38b3]/20">
+            <div className="w-11 h-11 rounded-full bg-[#4eb529] text-white flex items-center justify-center font-bold text-base shrink-0 shadow-xs ring-2 ring-[#4eb529]/20">
               {profileData.firstName[0]}
               {profileData.lastName[0]}
             </div>
@@ -291,7 +291,7 @@ export const AccountSettingsView: React.FC = () => {
                 onClick={() => setActiveTab(tab.key as TabKey)}
                 className={`w-full text-left px-3 py-2.5 rounded transition flex items-center justify-between cursor-pointer ${
                   isActive
-                    ? 'bg-[#4b38b3] text-white font-semibold shadow-xs'
+                    ? 'bg-[#4eb529] text-white font-semibold shadow-xs'
                     : 'text-[#495057] dark:text-[#ced4da] hover:bg-[#f3f6f9] dark:hover:bg-[#31363c]'
                 }`}
               >
@@ -322,14 +322,14 @@ export const AccountSettingsView: React.FC = () => {
               <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="relative group">
-                    <div className="w-18 h-18 rounded-full bg-[#4b38b3] text-white flex items-center justify-center font-bold text-2xl shadow-sm ring-4 ring-[#4b38b3]/15">
+                    <div className="w-18 h-18 rounded-full bg-[#4eb529] text-white flex items-center justify-center font-bold text-2xl shadow-sm ring-4 ring-[#4eb529]/15">
                       {profileData.firstName[0]}
                       {profileData.lastName[0]}
                     </div>
                     <button
                       type="button"
                       title="Upload New Avatar"
-                      className="absolute bottom-0 right-0 p-1.5 rounded-full bg-white dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] text-[#4b38b3] shadow-sm hover:scale-105 transition"
+                      className="absolute bottom-0 right-0 p-1.5 rounded-full bg-white dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] text-[#4eb529] shadow-sm hover:scale-105 transition"
                     >
                       <Camera className="w-3.5 h-3.5" />
                     </button>
@@ -339,8 +339,8 @@ export const AccountSettingsView: React.FC = () => {
                       {profileData.displayName}
                     </h3>
                     <p className="text-[12px] text-[#878a99] flex items-center gap-1.5 mt-0.5">
-                      <Briefcase className="w-3.5 h-3.5 text-[#4b38b3]" />
-                      {profileData.designation} â€¢ {profileData.department}
+                      <Briefcase className="w-3.5 h-3.5 text-[#4eb529]" />
+                      {profileData.designation} • {profileData.department}
                     </p>
                     <div className="flex items-center gap-2 mt-1.5">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
@@ -356,7 +356,7 @@ export const AccountSettingsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSaveNotification('Profile information saved.')}
-                  className="px-4 py-2 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] text-white text-[13px] font-semibold transition flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                  className="px-4 py-2 rounded bg-[#4eb529] hover:bg-[#3d9221] text-white text-[13px] font-semibold transition flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                 >
                   <Check className="w-4 h-4" /> Save Profile
                 </button>
@@ -365,7 +365,7 @@ export const AccountSettingsView: React.FC = () => {
               {/* Personal Information Form */}
               <div className="p-5 space-y-4">
                 <h4 className="text-[14px] font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                  <User className="w-4 h-4 text-[#4b38b3]" />
+                  <User className="w-4 h-4 text-[#4eb529]" />
                   Personal Information
                 </h4>
 
@@ -378,7 +378,7 @@ export const AccountSettingsView: React.FC = () => {
                       type="text"
                       value={profileData.firstName}
                       onChange={(e) => setProfileData({ ...profileData, firstName: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
                   <div>
@@ -389,7 +389,7 @@ export const AccountSettingsView: React.FC = () => {
                       type="text"
                       value={profileData.lastName}
                       onChange={(e) => setProfileData({ ...profileData, lastName: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
 
@@ -401,7 +401,7 @@ export const AccountSettingsView: React.FC = () => {
                       type="text"
                       value={profileData.displayName}
                       onChange={(e) => setProfileData({ ...profileData, displayName: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
                   <div>
@@ -412,7 +412,7 @@ export const AccountSettingsView: React.FC = () => {
                       type="text"
                       value={profileData.location}
                       onChange={(e) => setProfileData({ ...profileData, location: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
 
@@ -426,7 +426,7 @@ export const AccountSettingsView: React.FC = () => {
                         type="email"
                         value={profileData.email}
                         onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
-                        className="w-full pl-9 pr-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                        className="w-full pl-9 pr-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                       />
                     </div>
                   </div>
@@ -440,7 +440,7 @@ export const AccountSettingsView: React.FC = () => {
                         type="tel"
                         value={profileData.phone}
                         onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                        className="w-full pl-9 pr-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                        className="w-full pl-9 pr-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                       />
                     </div>
                   </div>
@@ -454,7 +454,7 @@ export const AccountSettingsView: React.FC = () => {
                     rows={3}
                     value={profileData.bio}
                     onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
-                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                   />
                 </div>
               </div>
@@ -462,7 +462,7 @@ export const AccountSettingsView: React.FC = () => {
               {/* Corporate & Organizational Details (Read-only / Controlled) */}
               <div className="p-5 space-y-4 bg-[#fbfcfd] dark:bg-[#1f2535]">
                 <h4 className="text-[14px] font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-[#4b38b3]" />
+                  <Building2 className="w-4 h-4 text-[#4eb529]" />
                   Organizational Assignment & Hierarchy
                 </h4>
 
@@ -498,7 +498,7 @@ export const AccountSettingsView: React.FC = () => {
                 <div className="flex items-center justify-between pb-3 border-b border-[#e9ebec] dark:border-[#2a2f34]">
                   <div>
                     <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-[#4b38b3]" />
+                      <Lock className="w-4 h-4 text-[#4eb529]" />
                       Change Account Password
                     </h3>
                     <p className="text-[12px] text-[#878a99]">
@@ -514,10 +514,10 @@ export const AccountSettingsView: React.FC = () => {
                     </label>
                     <input
                       type="password"
-                      placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                      placeholder="••••••••••••"
                       value={passwordForm.currentPassword}
                       onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
                   <div>
@@ -529,7 +529,7 @@ export const AccountSettingsView: React.FC = () => {
                       placeholder="Enter new password"
                       value={passwordForm.newPassword}
                       onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
                   <div>
@@ -541,7 +541,7 @@ export const AccountSettingsView: React.FC = () => {
                       placeholder="Re-enter new password"
                       value={passwordForm.confirmPassword}
                       onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                      className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                     />
                   </div>
                 </div>
@@ -578,11 +578,11 @@ export const AccountSettingsView: React.FC = () => {
                       />
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#878a99]">
-                      <span className={hasMinLength ? 'text-emerald-600 font-bold' : ''}>âœ“ 8+ chars</span>
-                      <span className={hasUpper ? 'text-emerald-600 font-bold' : ''}>âœ“ 1 Uppercase</span>
-                      <span className={hasLower ? 'text-emerald-600 font-bold' : ''}>âœ“ 1 Lowercase</span>
-                      <span className={hasNumber ? 'text-emerald-600 font-bold' : ''}>âœ“ 1 Number</span>
-                      <span className={hasSpecial ? 'text-emerald-600 font-bold' : ''}>âœ“ 1 Symbol</span>
+                      <span className={hasMinLength ? 'text-emerald-600 font-bold' : ''}>✓ 8+ chars</span>
+                      <span className={hasUpper ? 'text-emerald-600 font-bold' : ''}>✓ 1 Uppercase</span>
+                      <span className={hasLower ? 'text-emerald-600 font-bold' : ''}>✓ 1 Lowercase</span>
+                      <span className={hasNumber ? 'text-emerald-600 font-bold' : ''}>✓ 1 Number</span>
+                      <span className={hasSpecial ? 'text-emerald-600 font-bold' : ''}>✓ 1 Symbol</span>
                     </div>
                   </div>
                 )}
@@ -593,7 +593,7 @@ export const AccountSettingsView: React.FC = () => {
                       type="checkbox"
                       checked={passwordForm.logoutOthers}
                       onChange={(e) => setPasswordForm({ ...passwordForm, logoutOthers: e.target.checked })}
-                      className="rounded border-[#e9ebec] text-[#4b38b3] focus:ring-[#4b38b3]"
+                      className="rounded border-[#e9ebec] text-[#4eb529] focus:ring-[#4eb529]"
                     />
                     Sign out of all other active sessions upon password reset
                   </label>
@@ -602,7 +602,7 @@ export const AccountSettingsView: React.FC = () => {
                     type="button"
                     disabled={!passwordForm.currentPassword || strengthScore < 3}
                     onClick={() => handleSaveNotification('Password updated successfully.')}
-                    className="px-4 py-2 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] disabled:opacity-50 text-white text-[13px] font-semibold transition cursor-pointer"
+                    className="px-4 py-2 rounded bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-50 text-white text-[13px] font-semibold transition cursor-pointer"
                   >
                     Update Password
                   </button>
@@ -654,13 +654,13 @@ export const AccountSettingsView: React.FC = () => {
                     <div className="p-4 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#fbfcfd] dark:bg-[#31363c] space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[13px] font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                          <QrCode className="w-4 h-4 text-[#4b38b3]" />
+                          <QrCode className="w-4 h-4 text-[#4eb529]" />
                           Authenticator App Linked
                         </span>
                         <button
                           type="button"
                           onClick={() => setShowQrModal(!showQrModal)}
-                          className="text-[11px] text-[#4b38b3] font-semibold hover:underline"
+                          className="text-[11px] text-[#4eb529] font-semibold hover:underline"
                         >
                           {showQrModal ? 'Hide QR Code' : 'View QR & Secret'}
                         </button>
@@ -677,7 +677,7 @@ export const AccountSettingsView: React.FC = () => {
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-[11px]">
-                            <span className="font-mono text-[#4b38b3] font-bold">JBSWY3DPEHPK3PXP</span>
+                            <span className="font-mono text-[#4eb529] font-bold">JBSWY3DPEHPK3PXP</span>
                             <button
                               type="button"
                               onClick={handleCopySecret}
@@ -700,7 +700,7 @@ export const AccountSettingsView: React.FC = () => {
                         <button
                           type="button"
                           onClick={handleDownloadBackupCodes}
-                          className="text-[11px] text-[#4b38b3] font-semibold flex items-center gap-1 hover:underline cursor-pointer"
+                          className="text-[11px] text-[#4eb529] font-semibold flex items-center gap-1 hover:underline cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" /> Download TXT
                         </button>
@@ -731,7 +731,7 @@ export const AccountSettingsView: React.FC = () => {
               <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                    <Laptop className="w-4 h-4 text-[#4b38b3]" />
+                    <Laptop className="w-4 h-4 text-[#4eb529]" />
                     Active Devices & Sign-in Sessions
                   </h3>
                   <p className="text-[12px] text-[#878a99]">
@@ -751,7 +751,7 @@ export const AccountSettingsView: React.FC = () => {
                 {sessions.map((sess) => (
                   <div key={sess.id} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded bg-[#f3f6f9] dark:bg-[#31363c] flex items-center justify-center text-[#4b38b3] shrink-0 border border-[#e9ebec] dark:border-[#2a2f34]">
+                      <div className="w-10 h-10 rounded bg-[#f3f6f9] dark:bg-[#31363c] flex items-center justify-center text-[#4eb529] shrink-0 border border-[#e9ebec] dark:border-[#2a2f34]">
                         {sess.type === 'desktop' ? (
                           <Laptop className="w-5 h-5" />
                         ) : (
@@ -771,9 +771,9 @@ export const AccountSettingsView: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-3 text-[11px] text-[#878a99] mt-0.5">
                           <span>IP: {sess.ip}</span>
-                          <span>â€¢</span>
+                          <span>•</span>
                           <span>{sess.location}</span>
-                          <span>â€¢</span>
+                          <span>•</span>
                           <span className={sess.isCurrent ? 'text-emerald-500 font-semibold' : ''}>
                             {sess.lastActive}
                           </span>
@@ -802,7 +802,7 @@ export const AccountSettingsView: React.FC = () => {
               <div className="flex items-center justify-between pb-3 border-b border-[#e9ebec] dark:border-[#2a2f34]">
                 <div>
                   <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#4b38b3]" />
+                    <Globe className="w-4 h-4 text-[#4eb529]" />
                     Regional Localization & System Preferences
                   </h3>
                   <p className="text-[12px] text-[#878a99]">
@@ -812,7 +812,7 @@ export const AccountSettingsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSaveNotification('Preferences saved successfully.')}
-                  className="px-4 py-2 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] text-white text-[13px] font-semibold transition cursor-pointer"
+                  className="px-4 py-2 rounded bg-[#4eb529] hover:bg-[#3d9221] text-white text-[13px] font-semibold transition cursor-pointer"
                 >
                   Save Preferences
                 </button>
@@ -826,12 +826,12 @@ export const AccountSettingsView: React.FC = () => {
                   <select
                     value={preferences.language}
                     onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
-                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                   >
                     <option value="en">English (US / Global Enterprise)</option>
-                    <option value="bn">à¦¬à¦¾à¦‚à¦²à¦¾ (Bangladesh Localization)</option>
-                    <option value="ar">Ø§Ù„Ø¹Ø±Ø¨ÙŠØ© (Arabic MENA)</option>
-                    <option value="es">EspaÃ±ol (Latin America)</option>
+                    <option value="bn">বাংলা (Bangladesh Localization)</option>
+                    <option value="ar">العربية (Arabic MENA)</option>
+                    <option value="es">Español (Latin America)</option>
                   </select>
                 </div>
 
@@ -842,7 +842,7 @@ export const AccountSettingsView: React.FC = () => {
                   <select
                     value={preferences.timezone}
                     onChange={(e) => setPreferences({ ...preferences, timezone: e.target.value })}
-                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                   >
                     <option value="Asia/Dhaka">(GMT+06:00) Asia/Dhaka (Bangladesh Standard)</option>
                     <option value="Asia/Dubai">(GMT+04:00) Asia/Dubai (Gulf Standard)</option>
@@ -858,7 +858,7 @@ export const AccountSettingsView: React.FC = () => {
                   <select
                     value={preferences.dateFormat}
                     onChange={(e) => setPreferences({ ...preferences, dateFormat: e.target.value })}
-                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                   >
                     <option value="DD/MM/YYYY">DD/MM/YYYY (e.g. 13/11/2026)</option>
                     <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601 e.g. 2026-11-13)</option>
@@ -873,12 +873,12 @@ export const AccountSettingsView: React.FC = () => {
                   <select
                     value={preferences.currency}
                     onChange={(e) => setPreferences({ ...preferences, currency: e.target.value })}
-                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
+                    className="w-full px-3 py-2 text-[13px] rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4eb529]"
                   >
-                    <option value="BDT">BDT (à§³ - Bangladeshi Taka)</option>
+                    <option value="BDT">BDT (৳ - Bangladeshi Taka)</option>
                     <option value="USD">USD ($ - United States Dollar)</option>
-                    <option value="EUR">EUR (â‚¬ - Euro)</option>
-                    <option value="GBP">GBP (Â£ - British Pound)</option>
+                    <option value="EUR">EUR (€ - Euro)</option>
+                    <option value="GBP">GBP (£ - British Pound)</option>
                   </select>
                 </div>
               </div>
@@ -891,7 +891,7 @@ export const AccountSettingsView: React.FC = () => {
               <div className="flex items-center justify-between pb-3 border-b border-[#e9ebec] dark:border-[#2a2f34]">
                 <div>
                   <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-[#4b38b3]" />
+                    <Bell className="w-4 h-4 text-[#4eb529]" />
                     Enterprise Notification Dispatch Matrix
                   </h3>
                   <p className="text-[12px] text-[#878a99]">
@@ -901,7 +901,7 @@ export const AccountSettingsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSaveNotification('Notification matrix updated.')}
-                  className="px-4 py-2 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] text-white text-[13px] font-semibold transition cursor-pointer"
+                  className="px-4 py-2 rounded bg-[#4eb529] hover:bg-[#3d9221] text-white text-[13px] font-semibold transition cursor-pointer"
                 >
                   Save Matrix
                 </button>
@@ -932,7 +932,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.securityInApp}
                           onChange={(e) => setNotifications({ ...notifications, securityInApp: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                       <td className="py-3 text-center">
@@ -940,7 +940,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.securityEmail}
                           onChange={(e) => setNotifications({ ...notifications, securityEmail: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                       <td className="py-3 text-center">
@@ -948,7 +948,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.securitySms}
                           onChange={(e) => setNotifications({ ...notifications, securitySms: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                     </tr>
@@ -966,7 +966,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.approvalsInApp}
                           onChange={(e) => setNotifications({ ...notifications, approvalsInApp: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                       <td className="py-3 text-center">
@@ -974,7 +974,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.approvalsEmail}
                           onChange={(e) => setNotifications({ ...notifications, approvalsEmail: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                       <td className="py-3 text-center">
@@ -982,7 +982,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.approvalsSms}
                           onChange={(e) => setNotifications({ ...notifications, approvalsSms: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                     </tr>
@@ -1000,7 +1000,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.ordersInApp}
                           onChange={(e) => setNotifications({ ...notifications, ordersInApp: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                       <td className="py-3 text-center">
@@ -1008,7 +1008,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.ordersEmail}
                           onChange={(e) => setNotifications({ ...notifications, ordersEmail: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                       <td className="py-3 text-center">
@@ -1016,7 +1016,7 @@ export const AccountSettingsView: React.FC = () => {
                           type="checkbox"
                           checked={notifications.ordersSms}
                           onChange={(e) => setNotifications({ ...notifications, ordersSms: e.target.checked })}
-                          className="rounded text-[#4b38b3]"
+                          className="rounded text-[#4eb529]"
                         />
                       </td>
                     </tr>
@@ -1031,7 +1031,7 @@ export const AccountSettingsView: React.FC = () => {
             <div className="bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] shadow-2xs p-5 space-y-5">
               <div className="pb-3 border-b border-[#e9ebec] dark:border-[#2a2f34]">
                 <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#4b38b3]" />
+                  <Layers className="w-4 h-4 text-[#4eb529]" />
                   Assigned RBAC Roles & System Permissions
                 </h3>
                 <p className="text-[12px] text-[#878a99]">
@@ -1042,7 +1042,7 @@ export const AccountSettingsView: React.FC = () => {
               <div className="p-4 rounded bg-[#f3f6f9] dark:bg-[#31363c] flex items-center justify-between">
                 <div>
                   <span className="text-[11px] text-[#878a99] block">Primary System Role</span>
-                  <span className="text-[15px] font-bold text-[#4b38b3] dark:text-[#a89ce6]">
+                  <span className="text-[15px] font-bold text-[#4eb529] dark:text-[#a89ce6]">
                     Super Admin / Enterprise Global Controller
                   </span>
                   <span className="text-[11px] text-[#878a99] block mt-0.5">
@@ -1078,12 +1078,12 @@ export const AccountSettingsView: React.FC = () => {
                     ].map((row) => (
                       <tr key={row.domain}>
                         <td className="py-2.5 font-semibold text-[#495057] dark:text-white">{row.domain}</td>
-                        <td className="py-2.5 text-center text-emerald-600 font-bold">âœ“</td>
-                        <td className="py-2.5 text-center text-emerald-600 font-bold">âœ“</td>
-                        <td className="py-2.5 text-center text-emerald-600 font-bold">âœ“</td>
-                        <td className="py-2.5 text-center text-emerald-600 font-bold">âœ“</td>
-                        <td className="py-2.5 text-center text-emerald-600 font-bold">âœ“</td>
-                        <td className="py-2.5 text-center text-emerald-600 font-bold">âœ“</td>
+                        <td className="py-2.5 text-center text-emerald-600 font-bold">✓</td>
+                        <td className="py-2.5 text-center text-emerald-600 font-bold">✓</td>
+                        <td className="py-2.5 text-center text-emerald-600 font-bold">✓</td>
+                        <td className="py-2.5 text-center text-emerald-600 font-bold">✓</td>
+                        <td className="py-2.5 text-center text-emerald-600 font-bold">✓</td>
+                        <td className="py-2.5 text-center text-emerald-600 font-bold">✓</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1099,7 +1099,7 @@ export const AccountSettingsView: React.FC = () => {
               <div className="bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] shadow-2xs p-5 space-y-4">
                 <div className="pb-3 border-b border-[#e9ebec] dark:border-[#2a2f34]">
                   <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4 text-[#4b38b3]" />
+                    <ExternalLink className="w-4 h-4 text-[#4eb529]" />
                     Connected Social & Enterprise SSO Providers
                   </h3>
                   <p className="text-[12px] text-[#878a99]">
@@ -1142,7 +1142,7 @@ export const AccountSettingsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleSaveNotification('Microsoft SSO linked.')}
-                      className="text-[11px] font-semibold px-2.5 py-1 rounded bg-[#f3f6f9] dark:bg-[#31363c] text-[#4b38b3] hover:bg-[#e9ebec]"
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded bg-[#f3f6f9] dark:bg-[#31363c] text-[#4eb529] hover:bg-[#e9ebec]"
                     >
                       Connect
                     </button>
@@ -1155,7 +1155,7 @@ export const AccountSettingsView: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e9ebec] dark:border-[#2a2f34]">
                   <div>
                     <h3 className="text-base font-bold text-[#495057] dark:text-white flex items-center gap-2">
-                      <Key className="w-4 h-4 text-[#4b38b3]" />
+                      <Key className="w-4 h-4 text-[#4eb529]" />
                       Personal Access Tokens (Developer API)
                     </h3>
                     <p className="text-[12px] text-[#878a99]">
@@ -1189,7 +1189,7 @@ export const AccountSettingsView: React.FC = () => {
                         setNewTokenName('');
                         handleSaveNotification('New access token created.');
                       }}
-                      className="px-3 py-1.5 rounded bg-[#4b38b3] hover:bg-[#3a2c9e] disabled:opacity-50 text-white text-[12px] font-semibold transition cursor-pointer"
+                      className="px-3 py-1.5 rounded bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-50 text-white text-[12px] font-semibold transition cursor-pointer"
                     >
                       Generate Token
                     </button>
@@ -1204,15 +1204,15 @@ export const AccountSettingsView: React.FC = () => {
                           <span className="text-[13px] font-bold text-[#495057] dark:text-white">
                             {tok.name}
                           </span>
-                          <span className="font-mono text-[11px] text-[#4b38b3] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/40">
+                          <span className="font-mono text-[11px] text-[#4eb529] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/40">
                             {tok.prefix}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 text-[11px] text-[#878a99] mt-0.5">
                           <span>Created: {tok.created}</span>
-                          <span>â€¢</span>
+                          <span>•</span>
                           <span>Last used: {tok.lastUsed}</span>
-                          <span>â€¢</span>
+                          <span>•</span>
                           <span>Scopes: {tok.scopes.join(', ')}</span>
                         </div>
                       </div>
@@ -1262,7 +1262,7 @@ export const AccountSettingsView: React.FC = () => {
                   onClick={handleExportDataJson}
                   className="px-3.5 py-2 rounded bg-gray-100 hover:bg-gray-200 dark:bg-[#31363c] dark:hover:bg-[#2a3248] text-[#495057] dark:text-white text-[12px] font-semibold transition flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                 >
-                  <Download className="w-4 h-4 text-[#4b38b3]" /> Export Account JSON
+                  <Download className="w-4 h-4 text-[#4eb529]" /> Export Account JSON
                 </button>
               </div>
 

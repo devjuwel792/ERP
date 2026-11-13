@@ -33,7 +33,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         return 'bg-[#f3f3f9] text-[#495057] dark:bg-[#31363c] dark:text-[#ced4da] border border-[#e9ebec] dark:border-[#2a2f34]';
       case 'primary':
       default:
-        return 'bg-[rgba(75,56,179,0.12)] text-[#4b38b3] dark:text-[#a89ce6] border border-[rgba(75,56,179,0.25)]';
+        return 'bg-[rgba(78,181,41,0.12)] text-[#4eb529] dark:text-[#a89ce6] border border-[rgba(78,181,41,0.25)]';
     }
   };
 

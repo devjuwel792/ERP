@@ -1,18 +1,29 @@
 @import "tailwindcss";
 
+/* ── Tailwind v4: Register brand font as --font-sans ── */
+@theme {
+  --font-sans: 'Poppins', 'Inter', 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
   :root {
-    /* Velzon Material Palette */
-    --vz-primary: #4b38b3;
-    --vz-primary-rgb: 75, 56, 179;
-    --vz-secondary: #3577f1;
-    --vz-secondary-rgb: 53, 119, 241;
-    --vz-success: #45cb85;
-    --vz-success-rgb: 69, 203, 133;
+    /* ── Brand Palette (reference: restaurant-management) ── */
+    --color-primary: #4eb529;
+    --color-primary-soft: rgba(78, 181, 41, 0.15);
+    --color-accent: #ff7c08;
+    --color-accent-soft: rgba(255, 124, 8, 0.15);
+
+    /* Velzon Semantic Tokens → mapped to brand */
+    --vz-primary: #4eb529;
+    --vz-primary-rgb: 78, 181, 41;
+    --vz-secondary: #ff7c08;
+    --vz-secondary-rgb: 255, 124, 8;
+    --vz-success: #0ab39c;
+    --vz-success-rgb: 10, 179, 156;
     --vz-info: #299cdb;
     --vz-info-rgb: 41, 156, 219;
-    --vz-warning: #ffbe0b;
-    --vz-warning-rgb: 255, 190, 11;
+    --vz-warning: #f7b84b;
+    --vz-warning-rgb: 247, 184, 75;
     --vz-danger: #f06548;
     --vz-danger-rgb: 240, 101, 72;
     --vz-light: #f3f6f9;
@@ -21,7 +32,7 @@
     --vz-dark-rgb: 33, 37, 41;
 
     /* Surfaces */
-    --vz-body-bg: #f2f2f7;
+    --vz-body-bg: #f3f3f9;
     --vz-card-bg: #ffffff;
     --vz-border-color: #e9ebec;
     --vz-text-primary: #495057;
@@ -31,21 +42,23 @@
     --vz-input-border-color: #ced4da;
 
     /* Layout */
-    --vz-border-radius: 0.25rem;
-    --vz-border-radius-lg: 0.3rem;
-    --vz-border-radius-sm: 0.2rem;
-    --vz-card-box-shadow: 0 3px 3px #38414a1a;
+    --vz-border-radius: 0.25rem;      /* 4px — flat design */
+    --vz-border-radius-lg: 0.25rem;   /* 4px — override lg too */
+    --vz-border-radius-sm: 0.25rem;   /* 4px — override sm too */
+    --vz-card-box-shadow: 0 1px 2px rgba(56, 65, 74, 0.05);
+    --vz-card-box-shadow-md: 0 3px 6px rgba(56, 65, 74, 0.08);
+    --vz-card-box-shadow-lg: 0 5px 10px rgba(56, 65, 74, 0.1);
     --vz-vertical-menu-width: 250px;
     --vz-vertical-menu-width-sm: 70px;
 
-    /* Sidebar (Material light) */
+    /* Sidebar */
     --vz-sidebar-bg: #ffffff;
     --vz-sidebar-text: #6d7080;
-    --vz-sidebar-hover: #4b38b3;
-    --vz-sidebar-active-color: #4b38b3;
-    --vz-sidebar-active-bg: #4b38b326;
+    --vz-sidebar-hover: #4eb529;
+    --vz-sidebar-active-color: #4eb529;
+    --vz-sidebar-active-bg: rgba(78, 181, 41, 0.1);
 
-    /* Topbar (Material) */
+    /* Topbar */
     --vz-topbar-bg: #ffffff;
     --vz-topbar-border: #e9ebec;
     --vz-topbar-search-bg: #f3f3f9;
@@ -56,17 +69,22 @@
     --vz-footer-bg: #ffffff;
   }
 
+  /* ── Dark Mode ── */
   .dark {
-    --vz-primary: #4b38b3;
-    --vz-primary-rgb: 75, 56, 179;
-    --vz-secondary: #3577f1;
-    --vz-secondary-rgb: 53, 119, 241;
-    --vz-success: #45cb85;
-    --vz-success-rgb: 69, 203, 133;
+    --color-primary: #4eb529;
+    --color-primary-soft: rgba(78, 181, 41, 0.15);
+    --color-accent: #ff7c08;
+
+    --vz-primary: #4eb529;
+    --vz-primary-rgb: 78, 181, 41;
+    --vz-secondary: #ff7c08;
+    --vz-secondary-rgb: 255, 124, 8;
+    --vz-success: #0ab39c;
+    --vz-success-rgb: 10, 179, 156;
     --vz-info: #299cdb;
     --vz-info-rgb: 41, 156, 219;
-    --vz-warning: #ffbe0b;
-    --vz-warning-rgb: 255, 190, 11;
+    --vz-warning: #f7b84b;
+    --vz-warning-rgb: 247, 184, 75;
     --vz-danger: #f06548;
     --vz-danger-rgb: 240, 101, 72;
     --vz-light: #212529;
@@ -83,19 +101,21 @@
     --vz-input-bg: #262a2f;
     --vz-input-border-color: #2a2f34;
 
-    --vz-card-box-shadow: 0 3px 3px #0000001a;
+    --vz-card-box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --vz-card-box-shadow-md: 0 3px 6px rgba(0, 0, 0, 0.25);
+    --vz-card-box-shadow-lg: 0 5px 10px rgba(0, 0, 0, 0.3);
     --vz-vertical-menu-width: 250px;
     --vz-vertical-menu-width-sm: 70px;
 
     --vz-sidebar-bg: #1c1c36;
-    --vz-sidebar-text: #ffffff80;
+    --vz-sidebar-text: rgba(255, 255, 255, 0.5);
     --vz-sidebar-hover: #ffffff;
     --vz-sidebar-active-color: #ffffff;
-    --vz-sidebar-active-bg: #ffffff26;
+    --vz-sidebar-active-bg: rgba(255, 255, 255, 0.15);
 
     --vz-topbar-bg: #262a2f;
     --vz-topbar-border: #2a2f34;
-    --vz-topbar-search-bg: #ffffff0d;
+    --vz-topbar-search-bg: rgba(255, 255, 255, 0.05);
     --vz-topbar-search-color: #ffffff;
     --vz-topbar-user-bg: #2f343a;
 
@@ -108,15 +128,72 @@
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Poppins', 'Inter', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: var(--vz-body-bg);
     color: var(--vz-text-primary);
-    font-size: 0.8125rem;
+    font-size: 0.8125rem; /* 13px */
     line-height: 1.5;
   }
 }
 
-/* Material Typography Scale */
+/* ═══════════════════════════════════════════════════════════════
+   GLOBAL RADIUS OVERRIDE — Flat 4px design (reference-matching)
+   Override Tailwind's large radius utilities to enforce flat UI.
+   Exception: rounded-full stays pill (status dots, avatars, scrollbars).
+   ═══════════════════════════════════════════════════════════════ */
+.rounded-sm,
+.rounded,
+.rounded-md,
+.rounded-lg,
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl {
+  border-radius: 4px !important;
+}
+
+/* Top/Bottom/Left/Right directional overrides */
+.rounded-t-sm, .rounded-t, .rounded-t-md, .rounded-t-lg, .rounded-t-xl, .rounded-t-2xl, .rounded-t-3xl { border-top-left-radius: 4px !important; border-top-right-radius: 4px !important; }
+.rounded-b-sm, .rounded-b, .rounded-b-md, .rounded-b-lg, .rounded-b-xl, .rounded-b-2xl, .rounded-b-3xl { border-bottom-left-radius: 4px !important; border-bottom-right-radius: 4px !important; }
+.rounded-l-sm, .rounded-l, .rounded-l-md, .rounded-l-lg, .rounded-l-xl, .rounded-l-2xl, .rounded-l-3xl { border-top-left-radius: 4px !important; border-bottom-left-radius: 4px !important; }
+.rounded-r-sm, .rounded-r, .rounded-r-md, .rounded-r-lg, .rounded-r-xl, .rounded-r-2xl, .rounded-r-3xl { border-top-right-radius: 4px !important; border-bottom-right-radius: 4px !important; }
+
+/* All native buttons and inputs → 4px flat */
+button,
+input,
+select,
+textarea,
+[role="button"],
+[role="combobox"] {
+  border-radius: 4px !important;
+}
+
+/* Form inputs global style */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+input[type="tel"],
+input[type="url"],
+input[type="date"],
+input[type="datetime-local"],
+select,
+textarea {
+  font-size: 13px;
+  border-radius: 4px !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--color-primary, #4eb529) !important;
+  box-shadow: 0 0 0 2px var(--color-primary-soft, rgba(78, 181, 41, 0.15)) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TYPOGRAPHY SCALE
+   ═══════════════════════════════════════════════════════════════ */
 .text-page-title {
   font-size: 20px;
   font-weight: 600;
@@ -153,10 +230,10 @@
 }
 
 .text-table-heading {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
 }
 
 .text-sidebar-menu {
@@ -165,8 +242,8 @@
 }
 
 .text-button {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .text-small-label {
@@ -186,11 +263,13 @@
   }
 }
 
-/* Velzon Material Card & Surface Styling */
+/* ═══════════════════════════════════════════════════════════════
+   VZ CARD — Flat 4px, reference shadow
+   ═══════════════════════════════════════════════════════════════ */
 .vz-card {
   background-color: var(--vz-card-bg);
   border: 1px solid var(--vz-border-color);
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px;
   box-shadow: var(--vz-card-box-shadow);
 }
 
@@ -202,19 +281,30 @@
   justify-content: space-between;
 }
 
+.vz-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vz-dark);
+}
+.dark .vz-card-title {
+  color: var(--vz-text-primary);
+}
+
 .vz-card-body {
   padding: 1.25rem;
 }
 
-/* Velzon Material Buttons */
+/* ═══════════════════════════════════════════════════════════════
+   BUTTONS — All 4px, reference-matched
+   ═══════════════════════════════════════════════════════════════ */
 .btn-vz-primary {
   background-color: var(--vz-primary);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -224,18 +314,18 @@
   border: 1px solid var(--vz-primary);
 }
 .btn-vz-primary:hover {
-  background-color: #3a2c9e;
-  border-color: #3a2c9e;
+  background-color: #3d9221;
+  border-color: #3d9221;
 }
 
 .btn-vz-secondary {
   background-color: var(--vz-card-bg);
   color: var(--vz-text-primary);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -251,11 +341,11 @@
 .btn-vz-success {
   background-color: var(--vz-success);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -265,17 +355,17 @@
   border: 1px solid var(--vz-success);
 }
 .btn-vz-success:hover {
-  background-color: #37a86f;
+  background-color: #089680;
 }
 
 .btn-vz-danger {
   background-color: var(--vz-danger);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -291,11 +381,11 @@
 .btn-vz-soft-primary {
   background-color: rgba(var(--vz-primary-rgb), 0.1);
   color: var(--vz-primary);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -311,11 +401,11 @@
 .btn-vz-soft-success {
   background-color: rgba(var(--vz-success-rgb), 0.1);
   color: var(--vz-success);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -331,11 +421,11 @@
 .btn-vz-soft-danger {
   background-color: rgba(var(--vz-danger-rgb), 0.1);
   color: var(--vz-danger);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   height: 36px;
   padding: 0 1rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -348,13 +438,15 @@
   color: #ffffff;
 }
 
-/* Velzon Material Form Control */
+/* ═══════════════════════════════════════════════════════════════
+   FORM CONTROLS
+   ═══════════════════════════════════════════════════════════════ */
 .form-control-vz {
   height: 38px;
   font-size: 13px;
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--vz-input-border-color);
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px !important;
   background-color: var(--vz-input-bg);
   color: var(--vz-text-primary);
   width: 100%;
@@ -362,18 +454,24 @@
 }
 .form-control-vz:focus {
   outline: none;
-  border-color: var(--vz-primary);
-  box-shadow: 0 0 0 0.15rem rgba(var(--vz-primary-rgb), 0.15);
+  border-color: var(--color-primary, #4eb529);
+  box-shadow: 0 0 0 2px var(--color-primary-soft, rgba(78, 181, 41, 0.15));
+}
+.form-control-vz::placeholder {
+  color: var(--vz-muted);
+  font-size: 13px;
 }
 
-/* Velzon Material Soft Badges */
+/* ═══════════════════════════════════════════════════════════════
+   BADGES — Flat 4px, reference colors
+   ═══════════════════════════════════════════════════════════════ */
 .badge-soft-success {
   background-color: rgba(var(--vz-success-rgb), 0.12);
   color: var(--vz-success);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -383,9 +481,9 @@
   background-color: rgba(var(--vz-primary-rgb), 0.12);
   color: var(--vz-primary);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -395,9 +493,9 @@
   background-color: rgba(var(--vz-danger-rgb), 0.12);
   color: var(--vz-danger);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -405,11 +503,11 @@
 
 .badge-soft-warning {
   background-color: rgba(var(--vz-warning-rgb), 0.12);
-  color: #c98f00;
+  color: #d4800a;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -419,15 +517,29 @@
   background-color: rgba(var(--vz-info-rgb), 0.12);
   color: var(--vz-info);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--vz-border-radius);
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-/* Velzon Material Table Styling */
+.badge-soft-secondary {
+  background-color: rgba(var(--vz-secondary-rgb), 0.12);
+  color: var(--vz-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TABLES — reference-matched: 11px uppercase header, flat borders
+   ═══════════════════════════════════════════════════════════════ */
 .table-vz {
   width: 100%;
   border-collapse: separate;
@@ -436,9 +548,10 @@
 .table-vz th {
   background-color: var(--vz-topbar-search-bg);
   color: var(--vz-text-secondary);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--vz-border-color);
   text-align: left;
@@ -455,24 +568,79 @@
   vertical-align: middle;
 }
 .table-vz tr:hover td {
-  background-color: rgba(var(--vz-primary-rgb), 0.02);
+  background-color: rgba(243, 243, 249, 0.6);
 }
 .dark .table-vz tr:hover td {
   background-color: rgba(255, 255, 255, 0.02);
 }
 
-/* Scrollbars */
+/* ═══════════════════════════════════════════════════════════════
+   SCROLLBARS — 6px pill (reference-matched)
+   ═══════════════════════════════════════════════════════════════ */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
-  border-radius: 4px;
+  border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
   background: #334155;
 }
+::-webkit-scrollbar-thumb:hover {
+  background: #adb5bd;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   GLOBAL BRAND COLOR OVERRIDE
+   Force all Tailwind blue/indigo/violet primaries → brand green.
+   This ensures legacy feature views using bg-blue-600 or
+   bg-indigo-600 automatically pick up the brand color without
+   requiring individual file edits.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Primary action buttons: blue → green */
+.bg-blue-600  { background-color: #4eb529 !important; }
+.bg-blue-700  { background-color: #3d9221 !important; }
+.hover\:bg-blue-700:hover { background-color: #3d9221 !important; }
+.bg-blue-500  { background-color: #4eb529 !important; }
+.hover\:bg-blue-600:hover { background-color: #3d9221 !important; }
+
+/* Indigo → green */
+.bg-indigo-600 { background-color: #4eb529 !important; }
+.bg-indigo-700 { background-color: #3d9221 !important; }
+.hover\:bg-indigo-700:hover { background-color: #3d9221 !important; }
+.bg-indigo-500 { background-color: #4eb529 !important; }
+.hover\:bg-indigo-600:hover { background-color: #3d9221 !important; }
+
+/* Violet → green */
+.bg-violet-600 { background-color: #4eb529 !important; }
+.bg-violet-700 { background-color: #3d9221 !important; }
+.hover\:bg-violet-700:hover { background-color: #3d9221 !important; }
+.hover\:bg-violet-600:hover { background-color: #3d9221 !important; }
+
+/* Text color overrides for brand consistency */
+.text-blue-600  { color: #4eb529 !important; }
+.text-indigo-600 { color: #4eb529 !important; }
+.text-blue-700  { color: #3d9221 !important; }
+.text-indigo-700 { color: #3d9221 !important; }
+
+/* Border overrides */
+.border-blue-600   { border-color: #4eb529 !important; }
+.border-indigo-600 { border-color: #4eb529 !important; }
+.focus\:ring-blue-500:focus  { --tw-ring-color: rgba(78,181,41,0.4) !important; }
+.focus\:ring-indigo-500:focus { --tw-ring-color: rgba(78,181,41,0.4) !important; }
+
+/* BranchSwitcher active pill */
+.bg-blue-50   { background-color: rgba(78,181,41,0.08) !important; }
+.bg-indigo-50 { background-color: rgba(78,181,41,0.08) !important; }
+.text-blue-800   { color: #2d6b18 !important; }
+.text-indigo-800 { color: #2d6b18 !important; }

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { NavLink } from 'react-router-dom';
 
 export interface BreadcrumbItem {
@@ -34,7 +34,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           <nav className="flex items-center gap-1.5 text-[12px] text-[#878a99] dark:text-[#6c757d]">
             <NavLink
               to="/dashboard"
-              className="hover:text-[#4b38b3] dark:hover:text-[#a89ce6] transition-colors"
+              className="hover:text-[#4eb529] dark:hover:text-[#a89ce6] transition-colors"
             >
               Velzon
             </NavLink>
@@ -44,7 +44,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 {item.path ? (
                   <NavLink
                     to={item.path}
-                    className="hover:text-[#4b38b3] dark:hover:text-[#a89ce6] transition-colors"
+                    className="hover:text-[#4eb529] dark:hover:text-[#a89ce6] transition-colors"
                   >
                     {item.label}
                   </NavLink>

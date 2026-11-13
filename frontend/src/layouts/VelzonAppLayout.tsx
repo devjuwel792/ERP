@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../app/store';
@@ -380,30 +380,30 @@ export const VelzonAppLayout: React.FC = () => {
       return 'bg-white dark:bg-[#1c1c36] text-[#495057] dark:text-[#ced4da] border-r border-[#e9ebec] dark:border-[#2a2f34]';
     }
     if (theme.sidebarColor === 'gradient') {
-      return 'bg-gradient-to-b from-[#4b38b3] via-[#3a2c9e] to-[#212529] text-white border-r border-transparent';
+      return 'bg-gradient-to-b from-[#4eb529] via-[#3d9221] to-[#212529] text-white border-r border-transparent';
     }
     // Velzon Material dark sidebar
-    return 'bg-[#4b38b3] dark:bg-[#1c1c36] text-white dark:text-[#ced4da] border-r border-[#3a2c9e] dark:border-[#2a2f34]';
+    return 'bg-[#4eb529] dark:bg-[#1c1c36] text-white dark:text-[#ced4da] border-r border-[#3d9221] dark:border-[#2a2f34]';
   };
 
   const isLightSidebar = theme.sidebarColor === 'light';
 
   const sidebarActiveCls = isLightSidebar
-    ? 'text-[#4b38b3] bg-[rgba(75,56,179,0.12)] font-semibold'
+    ? 'text-[#4eb529] bg-[rgba(78,181,41,0.12)] font-semibold'
     : 'text-white bg-white/15 font-semibold';
   const sidebarInactiveCls = isLightSidebar
-    ? 'text-[#6d7080] hover:text-[#4b38b3] hover:bg-[#f3f3f9]'
+    ? 'text-[#6d7080] hover:text-[#4eb529] hover:bg-[#f3f3f9]'
     : 'text-white/80 hover:text-white hover:bg-white/10';
   const sidebarSubActiveCls = isLightSidebar
-    ? 'text-[#4b38b3] font-semibold bg-[rgba(75,56,179,0.12)]'
+    ? 'text-[#4eb529] font-semibold bg-[rgba(78,181,41,0.12)]'
     : 'text-white font-semibold bg-white/20';
   const sidebarSubInactiveCls = isLightSidebar
-    ? 'text-[#7c7f90] hover:text-[#4b38b3] hover:bg-[#f3f3f9]'
+    ? 'text-[#7c7f90] hover:text-[#4eb529] hover:bg-[#f3f3f9]'
     : 'text-white/70 hover:text-white hover:bg-white/10';
   const sidebarGroupTitleCls = isLightSidebar ? 'text-[#919da9]' : 'text-white/50 dark:text-white/40';
   const sidebarSubmenuBorderCls = isLightSidebar ? 'border-[#e9ebec]' : 'border-white/10';
   const sidebarLogoMarkCls = isLightSidebar
-    ? 'bg-[rgba(75,56,179,0.1)] border-[rgba(75,56,179,0.2)] text-[#4b38b3]'
+    ? 'bg-[rgba(78,181,41,0.1)] border-[rgba(78,181,41,0.2)] text-[#4eb529]'
     : 'bg-white/10 dark:bg-white/10 border-white/20 text-white';
   const sidebarLogoTextCls = isLightSidebar ? 'text-[#495057]' : 'text-white';
   const sidebarFooterCls = isLightSidebar
@@ -495,7 +495,7 @@ export const VelzonAppLayout: React.FC = () => {
                                   {item.badge && (
                                     <span
                                       className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                                        item.badgeClass || (isLightSidebar ? 'bg-[rgba(75,56,179,0.12)] text-[#4b38b3]' : 'bg-white/20 text-white')
+                                        item.badgeClass || (isLightSidebar ? 'bg-[rgba(78,181,41,0.12)] text-[#4eb529]' : 'bg-white/20 text-white')
                                       }`}
                                     >
                                       {item.badge}
@@ -555,7 +555,7 @@ export const VelzonAppLayout: React.FC = () => {
                             {!isCollapsed && item.badge && (
                               <span
                                 className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                                  item.badgeClass || (isLightSidebar ? 'bg-[rgba(75,56,179,0.12)] text-[#4b38b3]' : 'bg-white/20 text-white')
+                                  item.badgeClass || (isLightSidebar ? 'bg-[rgba(78,181,41,0.12)] text-[#4eb529]' : 'bg-white/20 text-white')
                                 }`}
                               >
                                 {item.badge}
@@ -593,7 +593,7 @@ export const VelzonAppLayout: React.FC = () => {
               className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setIsMobileSidebarOpen(false)}
             />
-            <div className="relative w-64 bg-[#4b38b3] text-white flex flex-col h-full z-10 shadow-2xl">
+            <div className="relative w-64 bg-[#4eb529] text-white flex flex-col h-full z-10 shadow-2xl">
               <div className="h-[70px] flex items-center justify-between px-5 border-b border-white/10">
                 <span className="font-bold text-lg tracking-wide">VELZON ERP</span>
                 <button
@@ -601,7 +601,7 @@ export const VelzonAppLayout: React.FC = () => {
                   onClick={() => setIsMobileSidebarOpen(false)}
                   className="p-1 rounded text-white/70 hover:text-white"
                 >
-                  âœ•
+                  ✕
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[13px]">
@@ -684,7 +684,7 @@ export const VelzonAppLayout: React.FC = () => {
                     const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true });
                     window.dispatchEvent(event);
                   }}
-                  className="w-64 lg:w-80 h-9 bg-[#f3f6f9] dark:bg-[#31363c] text-[13px] text-[#878a99] pl-9 pr-3 rounded border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between cursor-pointer hover:border-[#4b38b3] transition"
+                  className="w-64 lg:w-80 h-9 bg-[#f3f6f9] dark:bg-[#31363c] text-[13px] text-[#878a99] pl-9 pr-3 rounded border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between cursor-pointer hover:border-[#4eb529] transition"
                 >
                   <span className="flex items-center gap-2">
                     <Search className="w-3.5 h-3.5 text-[#878a99]" /> Search anything...
@@ -742,7 +742,7 @@ export const VelzonAppLayout: React.FC = () => {
 
                 {isNotificationOpen && (
                   <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] rounded shadow-xl z-50 overflow-hidden animate-in fade-in duration-150">
-                    <div className="p-3 bg-[#4b38b3] text-white flex items-center justify-between">
+                    <div className="p-3 bg-[#4eb529] text-white flex items-center justify-between">
                       <span className="font-semibold text-[13px]">Notifications</span>
                       <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold">
                         3 New
@@ -790,9 +790,9 @@ export const VelzonAppLayout: React.FC = () => {
                     <div className="p-2 border-t border-[#e9ebec] dark:border-[#2a2f34] text-center bg-[#f3f6f9] dark:bg-[#31363c]">
                       <button
                         onClick={() => setIsNotificationOpen(false)}
-                        className="text-[11px] font-semibold text-[#4b38b3] dark:text-[#a89ce6] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#6dd44a] hover:underline cursor-pointer"
                       >
-                        View All Activity Logs â†’
+                        View All Activity Logs →
                       </button>
                     </div>
                   </div>
@@ -816,7 +816,7 @@ export const VelzonAppLayout: React.FC = () => {
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                   className="flex items-center gap-2 p-1.5 rounded hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] transition cursor-pointer"
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#4b38b3] text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs ring-2 ring-[#4b38b3]/20">
+                  <div className="w-8 h-8 rounded-full bg-[#4eb529] text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs ring-2 ring-[#4eb529]/20">
                     {user?.name?.[0] || 'A'}
                   </div>
                   <div className="text-left hidden lg:block leading-tight">
@@ -846,7 +846,7 @@ export const VelzonAppLayout: React.FC = () => {
                       onClick={() => setIsUserMenuOpen(false)}
                       className="flex items-center gap-2.5 px-4 py-2 hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] text-[#495057] dark:text-[#ced4da]"
                     >
-                      <User className="w-4 h-4 text-[#4b38b3]" /> My Account Settings
+                      <User className="w-4 h-4 text-[#4eb529]" /> My Account Settings
                     </NavLink>
                     <NavLink
                       to="/organization"
@@ -891,13 +891,13 @@ export const VelzonAppLayout: React.FC = () => {
           {/* FOOTER */}
           <footer className="h-14 bg-white dark:bg-[#262a2f] border-t border-[#e9ebec] dark:border-[#2a2f34] px-6 flex items-center justify-between text-[12px] text-[#878a99]">
             <div>
-              2026 Â© <span className="font-semibold text-[#495057] dark:text-[#ced4da]">Velzon ERP</span> â€” Enterprise Clean Architecture
+              2026 © <span className="font-semibold text-[#495057] dark:text-[#ced4da]">Velzon ERP</span> — Enterprise Clean Architecture
             </div>
             <div className="flex items-center gap-4">
-              <NavLink to="/roadmap" className="hover:text-[#4b38b3] transition">
+              <NavLink to="/roadmap" className="hover:text-[#4eb529] transition">
                 Phases Roadmap
               </NavLink>
-              <NavLink to="/screens" className="hover:text-[#4b38b3] transition">
+              <NavLink to="/screens" className="hover:text-[#4eb529] transition">
                 1,250+ Screens
               </NavLink>
               <span className="text-[#45cb85] font-semibold">v2.5.0-Prod</span>

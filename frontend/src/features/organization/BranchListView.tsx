@@ -380,7 +380,7 @@ export function BranchListView() {
 
             <button
               onClick={openCreateModal}
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-md shadow-indigo-600/30"
+              className="px-4 py-2.5 bg-[#4eb529] hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-md shadow-indigo-600/30"
             >
               <Plus className="w-4 h-4" /> Add New Branch
             </button>
@@ -458,7 +458,7 @@ export function BranchListView() {
               onClick={() => setTypeFilter('RetailShowroom')}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
                 typeFilter === 'RetailShowroom'
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-[#4eb529] text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
               }`}
             >
@@ -468,7 +468,7 @@ export function BranchListView() {
               onClick={() => setTypeFilter('CorporateOffice')}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
                 typeFilter === 'CorporateOffice'
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-[#4eb529] text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
               }`}
             >
@@ -540,7 +540,7 @@ export function BranchListView() {
                   </div>
 
                   {isCurrentActive && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-600 text-white shadow-xs">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#4eb529] text-white shadow-xs">
                       <Check className="w-3 h-3" /> Active Context
                     </span>
                   )}
@@ -587,7 +587,7 @@ export function BranchListView() {
                   onClick={() => handleSwitchBranch(b.id, b.name)}
                   className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                     isCurrentActive
-                      ? 'bg-blue-600 text-white shadow-xs'
+                      ? 'bg-[#4eb529] text-white shadow-xs'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600'
                   }`}
                 >
@@ -623,7 +623,7 @@ export function BranchListView() {
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/40">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#4eb529] text-white flex items-center justify-center">
                   <Building2 className="w-4 h-4" />
                 </div>
                 <div>
@@ -789,7 +789,7 @@ export function BranchListView() {
                 <button
                   type="submit"
                   disabled={isCreating || isUpdating}
-                  className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition shadow-md shadow-indigo-600/30 cursor-pointer"
+                  className="px-5 py-2 text-xs font-bold text-white bg-[#4eb529] hover:bg-indigo-500 rounded-lg transition shadow-md shadow-indigo-600/30 cursor-pointer"
                 >
                   {isCreating || isUpdating ? 'Saving...' : editingBranch ? 'Update Branch' : 'Register Branch'}
                 </button>
