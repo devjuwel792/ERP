@@ -26,7 +26,7 @@ export function ProductsList() {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const { data: apiProducts, isLoading: isApiLoading } = useGetProductsQuery({
+  const { data: apiProducts, isLoading: isApiLoading, refetch } = useGetProductsQuery({
     tenantId: '00000000-0000-0000-0000-000000000001',
     companyId: '00000000-0000-0000-0000-000000000001',
   });
@@ -88,7 +88,7 @@ export function ProductsList() {
       // Graceful offline fallback
     }
 
-    setProducts([newProd, ...products]);
+    refetch();
     setIsCreateModalOpen(false);
     setNewName('');
     setNewCode(`PRD-${Math.floor(100 + Math.random() * 900)}`);
@@ -111,15 +111,11 @@ export function ProductsList() {
           isActive: nextActive,
           updatedBy: '00000000-0000-0000-0000-000000000001',
         });
+        refetch();
       } catch {
         // Fallback
       }
     }
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id ? { ...p, status: p.status === 'Active' ? 'Discontinued' : 'Active' } : p
-      )
-    );
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -130,10 +126,10 @@ export function ProductsList() {
           tenantId: '00000000-0000-0000-0000-000000000001',
           deletedBy: '00000000-0000-0000-0000-000000000001',
         });
+        refetch();
       } catch {
         // Fallback
       }
-      setProducts((prev) => prev.filter((p) => p.id !== id));
     }
   };
 
@@ -275,7 +271,7 @@ export function ProductsList() {
             <span className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600">📦</span>
           </div>
           <div className="mt-2 text-xl font-black text-slate-900 dark:text-white">
-            {products.length} Products
+            {displayProducts.length} Products
           </div>
           <div className="mt-1 text-[11px] text-slate-500">Universal Master records</div>
         </div>

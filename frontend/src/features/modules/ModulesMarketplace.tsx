@@ -15,7 +15,7 @@ export interface SystemModuleItem {
   description: string;
 }
 
-const initialModules: SystemModuleItem[] = [];
+// Live modules from database
 /*
     id: '2',
     moduleKey: 'Core.Security',
@@ -393,7 +393,7 @@ export function ModulesMarketplace() {
       // Offline fallback
     }
 
-    setModules(prev => [...prev, newModule]);
+    refetch();
     setPackageName('');
     setPackageDesc('');
     setIsUploadModalOpen(false);
@@ -441,7 +441,7 @@ export function ModulesMarketplace() {
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            {cat === 'All' ? `All Modules (${modules.length})` : cat === 'Core' ? `Required Core (${modules.filter(m => m.category === 'Core').length})` : cat === 'Feature' ? `Features (${modules.filter(m => m.category === 'Feature').length})` : `Industry Add-ons (${modules.filter(m => m.category === 'Addon').length})`}
+            {cat === 'All' ? `All Modules (${displayModules.length})` : cat === 'Core' ? `Required Core (${displayModules.filter(m => m.category === 'Core').length})` : cat === 'Feature' ? `Features (${displayModules.filter(m => m.category === 'Feature').length})` : `Industry Add-ons (${displayModules.filter(m => m.category === 'Addon').length})`}
           </button>
         ))}
       </div>

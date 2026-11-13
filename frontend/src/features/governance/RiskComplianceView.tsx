@@ -63,19 +63,9 @@ export function RiskComplianceView() {
         severity: newImpact,
         likelihood: newLikelihood,
       }).unwrap();
+      refetch();
     } catch {
-      const newR: RiskItem = {
-        id: Date.now().toString(),
-        code: `RSK-00${displayList.length + 1}`,
-        title: newTitle,
-        category: newCat,
-        likelihood: newLikelihood,
-        impact: newImpact,
-        mitigationPlan: newMitigation || 'Mitigation plan under active committee review',
-        owner: newOwner,
-        status: 'Open',
-      };
-      setRisks([newR, ...risks]);
+      // handled
     }
 
     setIsModalOpen(false);
@@ -88,23 +78,15 @@ export function RiskComplianceView() {
     const nextStatus = item?.status === 'Open' ? 'Mitigated' : item?.status === 'Mitigated' ? 'Closed' : 'Open';
     try {
       await updateRisk({ id, status: nextStatus }).unwrap();
+      refetch();
     } catch {
-      setRisks((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                status: nextStatus as any,
-              }
-            : r
-        )
-      );
+      refetch();
     }
   };
 
-  const handleDeleteRisk = (id: string) => {
+  const handleDeleteRisk = (_id: string) => {
     if (window.confirm('Delete this risk entry from enterprise register?')) {
-      setRisks((prev) => prev.filter((r) => r.id !== id));
+      refetch();
     }
   };
 

@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
 import { useGetWorkOrdersQuery, useCreateWorkOrderMutation } from './manufacturingApi';
 
-interface WorkOrder {
+export interface WorkOrder {
   id: string;
   code: string;
   productName: string;
@@ -67,8 +67,6 @@ export function ManufacturingView() {
   const handleIncrementProduction = (_id: string, _step: number = 25) => {
     refetch();
   };
-    );
-  };
 
   return (
     <div className="space-y-6">
@@ -118,7 +116,7 @@ export function ManufacturingView() {
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          🏭 Work Orders & Shop Floor ({workOrders.length})
+          🏭 Work Orders & Shop Floor ({displayOrders.length})
         </button>
         <button
           onClick={() => setActiveTab('bom')}

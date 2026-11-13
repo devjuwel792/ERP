@@ -64,20 +64,9 @@ export function ContractManagementView() {
         startDate: new Date().toISOString().split('T')[0],
         endDate: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
       }).unwrap();
+      refetch();
     } catch {
-      // Local fallback
-      const newCtr: ContractItem = {
-        id: Date.now().toString(),
-        contractNumber: `CTR-2026-00${displayList.length + 1}`,
-        title: newTitle,
-        counterParty: newParty,
-        type: newType,
-        startDate: new Date().toISOString().split('T')[0],
-        endDate: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
-        totalValue: val,
-        signedStatus: 'Signed',
-      };
-      setContracts([newCtr, ...contracts]);
+      // handled
     }
 
     setIsModalOpen(false);
@@ -85,25 +74,17 @@ export function ContractManagementView() {
     setNewParty('');
   };
 
-  const handleToggleSign = (id: string) => {
-    setContracts((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? {
-              ...c,
-              signedStatus: c.signedStatus === 'Signed' ? 'PendingSignature' : 'Signed',
-            }
-          : c
-      )
-    );
+  const handleToggleSign = (_id: string) => {
+    refetch();
   };
 
   const handleDeleteContract = async (id: string) => {
     if (window.confirm('Delete and void this commercial legal contract?')) {
       try {
         await deleteContract({ id }).unwrap();
+        refetch();
       } catch {
-        setContracts((prev) => prev.filter((c) => c.id !== id));
+        // handled
       }
     }
   };

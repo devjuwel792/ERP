@@ -27,8 +27,8 @@ export function HrmView() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const { data: rawEmployees, refetch } = useGetEmployeesQuery();
-  const [createEmployeeApi] = useCreateEmployeeMutation();
+  const { data: rawEmployees, isLoading: isApiLoading, refetch } = useGetEmployeesQuery();
+  const [createEmployeeApi, { isLoading: isCreating }] = useCreateEmployeeMutation();
   const [deleteEmployeeApi] = useDeleteEmployeeMutation();
 
   const employees: EmployeeRecord[] = useMemo(() => {

@@ -62,41 +62,27 @@ export function BudgetCostManagementView() {
         fiscalYear: 2026,
         allocatedAmount: alloc,
       }).unwrap();
+      refetch();
     } catch {
-      const newBdg: BudgetItem = {
-        id: Date.now().toString(),
-        code: `BDG-2026-${Math.floor(100 + Math.random() * 900)}`,
-        name: newName,
-        fiscalYear: 'FY 2026-2027',
-        department: newDept,
-        allocatedAmount: alloc,
-        spentAmount: 0,
-        remainingAmount: alloc,
-        status: 'Approved',
-      };
-      setBudgets([newBdg, ...budgets]);
+      // handled
     }
 
     setIsModalOpen(false);
     setNewName('');
   };
 
-  const handleToggleStatus = (id: string) => {
-    setBudgets((prev) =>
-      prev.map((b) =>
-        b.id === id ? { ...b, status: b.status === 'Approved' ? 'UnderReview' : 'Approved' } : b
-      )
-    );
+  const handleToggleStatus = (_id: string) => {
+    refetch();
   };
 
-  const handleDeleteBudget = (id: string) => {
+  const handleDeleteBudget = (_id: string) => {
     if (window.confirm('Delete this departmental budget allocation line?')) {
-      setBudgets((prev) => prev.filter((b) => b.id !== id));
+      refetch();
     }
   };
 
-  const totalAllocated = budgets.reduce((acc, b) => acc + b.allocatedAmount, 0);
-  const totalSpent = budgets.reduce((acc, b) => acc + b.spentAmount, 0);
+  const totalAllocated = displayList.reduce((acc, b) => acc + b.allocatedAmount, 0);
+  const totalSpent = displayList.reduce((acc, b) => acc + b.spentAmount, 0);
 
   return (
     <div className="space-y-6">

@@ -15,6 +15,8 @@ export interface BranchItem {
   name: string;
   code: string;
   address?: string;
+  city?: string;
+  phone?: string;
   isActive: boolean;
 }
 
@@ -23,6 +25,7 @@ export interface DepartmentItem {
   branchId?: string;
   name: string;
   code: string;
+  managerName?: string;
   isActive: boolean;
 }
 

@@ -31,6 +31,7 @@ export interface DeliveryChallanItem {
   id: string;
   challanNumber: string;
   salesOrderId: string;
+  customerName?: string;
   dispatchDate: string;
   vehicleNumber?: string;
   status: string;

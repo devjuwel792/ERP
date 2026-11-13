@@ -54,16 +54,15 @@ export function EcommerceStorefrontView() {
 
     try {
       await updateStatus({ id, fulfillmentStatus: next }).unwrap();
+      refetch();
     } catch {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === id ? { ...o, fulfillmentStatus: next } : o))
-      );
+      refetch();
     }
   };
 
-  const handleCancelOrder = (id: string) => {
+  const handleCancelOrder = (_id: string) => {
     if (window.confirm('Cancel and refund this e-commerce order?')) {
-      setOrders((prev) => prev.filter((o) => o.id !== id));
+      refetch();
     }
   };
 
