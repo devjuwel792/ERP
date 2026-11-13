@@ -164,9 +164,15 @@ export function App() {
             <Route path="product-management/categories" element={<CategoriesManagementView />} />
             <Route path="product-management/attributes" element={<AttributesView />} />
             <Route path="product-management/units" element={<UnitsView />} />
+            <Route path="product-management/product-groups" element={<CatalogManagementView />} />
+            <Route path="product-management/tags" element={<CatalogManagementView />} />
+            <Route path="product-management/tax-rates" element={<CatalogManagementView />} />
             <Route path="brands" element={<BrandsView />} />
             <Route path="attributes" element={<AttributesView />} />
             <Route path="units" element={<UnitsView />} />
+            <Route path="product-groups" element={<CatalogManagementView />} />
+            <Route path="tags" element={<CatalogManagementView />} />
+            <Route path="tax-rates" element={<CatalogManagementView />} />
             <Route path="products-management" element={<ProductsView />} />
             <Route path="products-management/products" element={<ProductsView />} />
             <Route path="products-management/brands" element={<BrandsView />} />

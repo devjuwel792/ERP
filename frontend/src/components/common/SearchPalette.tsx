@@ -11,7 +11,55 @@ interface ScreenItem {
   description: string;
 }
 
-const allScreens = screensData as ScreenItem[];
+const productManagementScreens: ScreenItem[] = [
+  {
+    id: 99001,
+    catId: 99,
+    category: 'Product Management',
+    subCategory: 'Catalog',
+    name: 'Products & Catalog Matrix',
+    route: '/product-management/products',
+    description: 'Enterprise product catalog, SKU, stock levels, multi-currency pricing, and variants',
+  },
+  {
+    id: 99002,
+    catId: 99,
+    category: 'Product Management',
+    subCategory: 'Brands',
+    name: 'Brand Management',
+    route: '/product-management/brands',
+    description: 'Manufacturer and supplier brand registry with logos, slugs, and status control',
+  },
+  {
+    id: 99003,
+    catId: 99,
+    category: 'Product Management',
+    subCategory: 'Taxonomy',
+    name: 'Category Hierarchy',
+    route: '/product-management/categories',
+    description: 'Multi-level nested category trees, parent-child taxonomy, and image banners',
+  },
+  {
+    id: 99004,
+    catId: 99,
+    category: 'Product Management',
+    subCategory: 'Specifications',
+    name: 'Attributes & Color Swatches',
+    route: '/product-management/attributes',
+    description: 'Dynamic product attributes, color hex values, sizes, and variant options',
+  },
+  {
+    id: 99005,
+    catId: 99,
+    category: 'Product Management',
+    subCategory: 'Inventory UOM',
+    name: 'Units of Measure (UOM)',
+    route: '/product-management/units',
+    description: 'UOM conversion formulas (multiply/divide), base units, and packaging factors',
+  },
+];
+
+const allScreens = [...productManagementScreens, ...(screensData as ScreenItem[])];
 
 export function SearchPalette({
   onSelectScreen,

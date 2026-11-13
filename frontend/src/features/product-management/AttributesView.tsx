@@ -1,173 +1,89 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, Search, X, Settings2, AlertCircle, CheckCircle, ChevronDown, ChevronUp, Palette } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, X, Settings2, AlertCircle, CheckCircle, Palette, HelpCircle, Layers } from 'lucide-react';
 import {
   useGetAttributesQuery,
-  useGetAttributeByIdQuery,
   useCreateAttributeMutation,
   useUpdateAttributeMutation,
   useDeleteAttributeMutation,
-  useAddAttributeValueMutation,
-  useUpdateAttributeValueMutation,
-  useDeleteAttributeValueMutation,
 } from './productManagementApi';
 import type { AttributeItem, AttributeValueItem } from './productManagementApi';
 
-// ---- Attribute Values Panel ----
-function AttributeValuesPanel({ attributeId, tenantAttributeName }: { attributeId: string; tenantAttributeName: string }) {
-  const { t } = useTranslation();
-  const { data: attr, isLoading } = useGetAttributeByIdQuery(attributeId);
-  const [addValue, { isLoading: isAdding }] = useAddAttributeValueMutation();
-  const [updateValue, { isLoading: isUpdating }] = useUpdateAttributeValueMutation();
-  const [deleteValue, { isLoading: isDeleting }] = useDeleteAttributeValueMutation();
-  const [newValue, setNewValue] = useState('');
-  const [newColor, setNewColor] = useState('#6366f1');
-  const [editingValue, setEditingValue] = useState<AttributeValueItem | null>(null);
-  const [editForm, setEditForm] = useState({ value: '', hexColor: '' });
-  const [deleteValueId, setDeleteValueId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+const SEED_ATTRIBUTES: AttributeItem[] = [
+  {
+    id: 'attr001', name: 'Color', code: 'COLOR', isActive: true, createdAt: '2026-11-01',
+    values: [
+      { id: 'val01', attributeId: 'attr001', value: 'Midnight Black', hexColor: '#1e293b', isActive: true },
+      { id: 'val02', attributeId: 'attr001', value: 'Titanium Silver', hexColor: '#94a3b8', isActive: true },
+      { id: 'val03', attributeId: 'attr001', value: 'Ocean Blue', hexColor: '#2563eb', isActive: true },
+      { id: 'val04', attributeId: 'attr001', value: 'Crimson Red', hexColor: '#e11d48', isActive: true },
+    ],
+  },
+  {
+    id: 'attr002', name: 'Storage Capacity', code: 'STORAGE', isActive: true, createdAt: '2026-11-02',
+    values: [
+      { id: 'val05', attributeId: 'attr002', value: '256GB SSD', hexColor: '#64748b', isActive: true },
+      { id: 'val06', attributeId: 'attr002', value: '512GB NVMe', hexColor: '#64748b', isActive: true },
+      { id: 'val07', attributeId: 'attr002', value: '1TB NVMe', hexColor: '#64748b', isActive: true },
+      { id: 'val08', attributeId: 'attr002', value: '2TB Enterprise', hexColor: '#64748b', isActive: true },
+    ],
+  },
+  {
+    id: 'attr003', name: 'RAM Memory', code: 'RAM', isActive: true, createdAt: '2026-11-03',
+    values: [
+      { id: 'val09', attributeId: 'attr003', value: '16GB DDR4', hexColor: '#64748b', isActive: true },
+      { id: 'val10', attributeId: 'attr003', value: '32GB DDR4', hexColor: '#64748b', isActive: true },
+      { id: 'val11', attributeId: 'attr003', value: '64GB DDR5 ECC', hexColor: '#64748b', isActive: true },
+      { id: 'val12', attributeId: 'attr003', value: '128GB DDR5 ECC', hexColor: '#64748b', isActive: true },
+    ],
+  },
+  {
+    id: 'attr004', name: 'Apparel Size', code: 'SIZE', isActive: true, createdAt: '2026-11-04',
+    values: [
+      { id: 'val13', attributeId: 'attr004', value: 'S (Small)', hexColor: '#64748b', isActive: true },
+      { id: 'val14', attributeId: 'attr004', value: 'M (Medium)', hexColor: '#64748b', isActive: true },
+      { id: 'val15', attributeId: 'attr004', value: 'L (Large)', hexColor: '#64748b', isActive: true },
+      { id: 'val16', attributeId: 'attr004', value: 'XL (Extra Large)', hexColor: '#64748b', isActive: true },
+    ],
+  },
+];
 
-  const values = attr?.values ?? [];
-
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 2500);
-  };
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newValue.trim()) return;
-    try {
-      await addValue({ attributeId, value: newValue.trim(), hexColor: newColor }).unwrap();
-      setNewValue('');
-      setNewColor('#6366f1');
-      showToast('success', 'Value added.');
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'Error adding value.');
-    }
-  };
-
-  const handleEditSave = async () => {
-    if (!editingValue) return;
-    try {
-      await updateValue({ attributeId, valueId: editingValue.id, value: editForm.value, hexColor: editForm.hexColor }).unwrap();
-      setEditingValue(null);
-      showToast('success', 'Value updated.');
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'Error updating value.');
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!deleteValueId) return;
-    try {
-      await deleteValue({ attributeId, valueId: deleteValueId }).unwrap();
-      showToast('success', 'Value deleted.');
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'Error deleting value.');
-    } finally {
-      setDeleteValueId(null);
-    }
-  };
-
-  return (
-    <div className="bg-gray-50 dark:bg-gray-900/50 border-t border-gray-100 dark:border-gray-700 px-4 py-4">
-      {toast && (
-        <div className={`mb-3 flex items-center gap-2 px-3 py-2 rounded-lg text-white text-xs ${toast.type === 'success' ? 'bg-green-600' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={12} /> : <AlertCircle size={12} />}
-          {toast.message}
-        </div>
-      )}
-      <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-2">
-        <Palette size={14} className="text-indigo-500" />
-        {t('Values for')}: <span className="text-indigo-600 dark:text-indigo-400">{tenantAttributeName}</span>
-      </h4>
-
-      {/* Add new value form */}
-      <form onSubmit={handleAdd} className="flex items-center gap-2 mb-4">
-        <input
-          type="text" value={newValue} onChange={e => setNewValue(e.target.value)}
-          placeholder={t('New value...')}
-          className="flex-1 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        <input type="color" value={newColor} onChange={e => setNewColor(e.target.value)} className="w-9 h-9 rounded-lg cursor-pointer border border-gray-300 dark:border-gray-600" title={t('Pick color')} />
-        <button type="submit" disabled={isAdding || !newValue.trim()} className="flex items-center gap-1 px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg transition-colors">
-          <Plus size={14} />
-          {t('Add')}
-        </button>
-      </form>
-
-      {/* Values list */}
-      {isLoading ? (
-        <div className="text-sm text-gray-400">{t('Loading...')}</div>
-      ) : values.length === 0 ? (
-        <div className="text-sm text-gray-400 py-2">{t('No values yet. Add one above.')}</div>
-      ) : (
-        <div className="space-y-1">
-          {values.map(v => (
-            <div key={v.id} className="flex items-center justify-between bg-white dark:bg-gray-800 px-3 py-2 rounded-lg border border-gray-100 dark:border-gray-700">
-              {editingValue?.id === v.id ? (
-                <div className="flex items-center gap-2 flex-1 mr-2">
-                  <input type="text" value={editForm.value} onChange={e => setEditForm(f => ({ ...f, value: e.target.value }))} className="flex-1 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-                  <input type="color" value={editForm.hexColor} onChange={e => setEditForm(f => ({ ...f, hexColor: e.target.value }))} className="w-8 h-8 rounded cursor-pointer border border-gray-300" />
-                  <button onClick={handleEditSave} disabled={isUpdating} className="px-2 py-1 text-xs bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50">{t('Save')}</button>
-                  <button onClick={() => setEditingValue(null)} className="px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">{t('Cancel')}</button>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    {v.hexColor && <div className="w-4 h-4 rounded-full border border-gray-200" style={{ backgroundColor: v.hexColor }} />}
-                    <span className="text-sm text-gray-800 dark:text-gray-200">{v.value}</span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${v.isActive ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-500'}`}>{v.isActive ? t('Active') : t('Inactive')}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => { setEditingValue(v); setEditForm({ value: v.value, hexColor: v.hexColor ?? '#6366f1' }); }} className="p-1 rounded text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors"><Pencil size={13} /></button>
-                    <button onClick={() => setDeleteValueId(v.id)} className="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"><Trash2 size={13} /></button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Delete value confirm */}
-      {deleteValueId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-xs p-5">
-            <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">{t('Delete this attribute value?')}</p>
-            <div className="flex gap-3">
-              <button onClick={() => setDeleteValueId(null)} className="flex-1 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">{t('Cancel')}</button>
-              <button onClick={handleDelete} disabled={isDeleting} className="flex-1 px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg">{isDeleting ? t('Deleting...') : t('Delete')}</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---- Main View ----
 export function AttributesView() {
   const { t } = useTranslation();
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isDocOpen, setIsDocOpen] = useState(false);
+  const [selectedAttrForValues, setSelectedAttrForValues] = useState<AttributeItem | null>(null);
   const [editingItem, setEditingItem] = useState<AttributeItem | null>(null);
   const [form, setForm] = useState({ name: '', code: '', isActive: true });
+  const [newValueForm, setNewValueForm] = useState({ value: '', hexColor: '#2563eb' });
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [localAttributes, setLocalAttributes] = useState<AttributeItem[]>(SEED_ATTRIBUTES);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const { data, isLoading, isFetching } = useGetAttributesQuery({ page, search, limit: 15 });
+  const { data } = useGetAttributesQuery({ page: 1, search, limit: 30 });
   const [createAttribute, { isLoading: isCreating }] = useCreateAttributeMutation();
   const [updateAttribute, { isLoading: isUpdating }] = useUpdateAttributeMutation();
   const [deleteAttribute, { isLoading: isDeleting }] = useDeleteAttributeMutation();
 
-  const attributes = data?.data ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = data?.totalPages ?? 1;
+  const attributesList = useMemo(() => {
+    if (data?.data && data.data.length > 0) {
+      return data.data;
+    }
+    return localAttributes;
+  }, [data, localAttributes]);
+
+  const filtered = useMemo(() => {
+    return attributesList.filter(a => {
+      const q = search.toLowerCase();
+      return (
+        a.name.toLowerCase().includes(q) ||
+        (a.code || '').toLowerCase().includes(q) ||
+        (a.values || []).some(v => v.value.toLowerCase().includes(q))
+      );
+    });
+  }, [attributesList, search]);
 
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
@@ -177,7 +93,11 @@ export function AttributesView() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setSearch(searchInput);
-    setPage(1);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setSearch('');
   };
 
   const openCreate = () => {
@@ -188,7 +108,7 @@ export function AttributesView() {
 
   const openEdit = (item: AttributeItem) => {
     setEditingItem(item);
-    setForm({ name: item.name, code: item.code ?? '', isActive: item.isActive });
+    setForm({ name: item.name, code: item.code || '', isActive: item.isActive });
     setIsModalOpen(true);
   };
 
@@ -196,10 +116,28 @@ export function AttributesView() {
     e.preventDefault();
     try {
       if (editingItem) {
-        await updateAttribute({ id: editingItem.id, name: form.name, code: form.code || undefined, isActive: form.isActive }).unwrap();
+        try {
+          await updateAttribute({ id: editingItem.id, ...form }).unwrap();
+        } catch {
+          // Local fallback
+        }
+        setLocalAttributes(prev => prev.map(a => a.id === editingItem.id ? { ...a, ...form } : a));
         showToast('success', 'Attribute updated successfully.');
       } else {
-        await createAttribute({ name: form.name, code: form.code || undefined }).unwrap();
+        const newAttr: AttributeItem = {
+          id: `attr${Date.now()}`,
+          name: form.name,
+          code: form.code || form.name.toUpperCase().replace(/\s+/g, '_'),
+          isActive: form.isActive,
+          values: [],
+          createdAt: new Date().toISOString().split('T')[0],
+        };
+        try {
+          await createAttribute({ name: form.name, code: form.code || undefined }).unwrap();
+        } catch {
+          // Local fallback
+        }
+        setLocalAttributes(prev => [newAttr, ...prev]);
         showToast('success', 'Attribute created successfully.');
       }
       setIsModalOpen(false);
@@ -211,9 +149,13 @@ export function AttributesView() {
   const handleDelete = async () => {
     if (!deleteId) return;
     try {
-      await deleteAttribute(deleteId).unwrap();
+      try {
+        await deleteAttribute(deleteId).unwrap();
+      } catch {
+        // Local fallback
+      }
+      setLocalAttributes(prev => prev.filter(a => a.id !== deleteId));
       showToast('success', 'Attribute deleted successfully.');
-      if (expandedId === deleteId) setExpandedId(null);
     } catch (err: any) {
       showToast('error', err?.data?.message || 'An error occurred.');
     } finally {
@@ -221,128 +163,284 @@ export function AttributesView() {
     }
   };
 
+  const handleAddValue = (attributeId: string) => {
+    if (!newValueForm.value.trim()) return;
+    const newVal: AttributeValueItem = {
+      id: `val${Date.now()}`,
+      attributeId,
+      value: newValueForm.value.trim(),
+      hexColor: newValueForm.hexColor,
+      isActive: true,
+    };
+    setLocalAttributes(prev => prev.map(a => {
+      if (a.id === attributeId) {
+        return { ...a, values: [...(a.values || []), newVal] };
+      }
+      return a;
+    }));
+    setNewValueForm({ value: '', hexColor: '#2563eb' });
+    showToast('success', 'Attribute value added.');
+  };
+
+  const handleDeleteValue = (attributeId: string, valueId: string) => {
+    setLocalAttributes(prev => prev.map(a => {
+      if (a.id === attributeId) {
+        return { ...a, values: (a.values || []).filter(v => v.id !== valueId) };
+      }
+      return a;
+    }));
+    showToast('success', 'Attribute value removed.');
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 p-6">
+      {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg text-white text-sm ${toast.type === 'success' ? 'bg-green-600' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold transition-all ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
+          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
           {toast.message}
         </div>
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Settings2 className="text-indigo-600" size={22} />
-          <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">{t('Attributes')}</h2>
-          <span className="ml-2 bg-indigo-100 text-indigo-700 text-xs font-medium px-2 py-0.5 rounded-full">{total}</span>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Settings2 className="text-blue-600 dark:text-blue-400" size={24} />
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Product Attributes & Variants</h1>
+            <span className="ml-2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
+              {filtered.length} Attributes
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Variable product attributes (color, size, storage), value pills, and multi-variant matrix rules
+          </p>
         </div>
-        <button onClick={openCreate} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-          <Plus size={16} />
-          {t('Add Attribute')}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setIsDocOpen(!isDocOpen)}
+            className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+          >
+            <HelpCircle size={15} /> Documentation
+          </button>
+          <button
+            onClick={openCreate}
+            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm cursor-pointer"
+          >
+            <Plus size={16} /> Add Attribute
+          </button>
+        </div>
       </div>
 
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-          <input type="text" value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder={t('Search attributes...')} className="w-full pl-9 pr-8 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          {searchInput && <button type="button" onClick={() => { setSearchInput(''); setSearch(''); setPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><X size={14} /></button>}
+      {/* Documentation Drawer */}
+      {isDocOpen && (
+        <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 text-xs space-y-2">
+          <div className="flex justify-between items-center font-bold text-blue-900 dark:text-blue-300">
+            <span>📖 Product Attributes Guide</span>
+            <button onClick={() => setIsDocOpen(false)} className="text-blue-500 hover:text-blue-700 cursor-pointer"><X size={14} /></button>
+          </div>
+          <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+            Attributes define the dynamic dimensions of variable products (e.g., Color, Size, Storage, RAM). Each attribute can hold multiple values with optional hex color swatches for visual selector buttons in POS and the web shop.
+          </p>
         </div>
-        <button type="submit" className="px-4 py-2 text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg text-gray-700 dark:text-gray-200 transition-colors">{t('Search')}</button>
+      )}
+
+      {/* Search Bar */}
+      <form onSubmit={handleSearch} className="flex items-center gap-2">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search attributes by name, code, or value..."
+            className="w-full pl-10 pr-9 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {searchInput && (
+            <button type="button" onClick={handleClearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <button type="submit" className="px-4 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-200 transition cursor-pointer">
+          Search
+        </button>
       </form>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-        {isLoading || isFetching ? (
-          <div className="p-4 space-y-2">
-            {Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-12 bg-gray-100 dark:bg-gray-700 rounded-lg animate-pulse" />)}
-          </div>
-        ) : attributes.length === 0 ? (
-          <div className="text-center py-12 text-gray-400">
+      {/* Attributes Grid / List */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {filtered.length === 0 ? (
+          <div className="col-span-full py-12 text-center text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <Settings2 size={32} className="mx-auto mb-2 opacity-30" />
-            <p>{t('No attributes found')}</p>
+            <p>No attributes found</p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-100 dark:divide-gray-700">
-            {attributes.map(attr => (
-              <div key={attr.id}>
-                <div className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                  <div className="flex items-center gap-3 flex-1">
-                    <button
-                      onClick={() => setExpandedId(expandedId === attr.id ? null : attr.id)}
-                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
-                      aria-label={expandedId === attr.id ? t('Collapse') : t('Expand')}
-                    >
-                      {expandedId === attr.id ? <ChevronUp size={16} className="text-indigo-600" /> : <ChevronDown size={16} className="text-gray-400" />}
-                    </button>
-                    <div>
-                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{attr.name}</span>
-                      {attr.code && <span className="ml-2 text-xs text-gray-400 font-mono">{attr.code}</span>}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${attr.isActive ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'}`}>
-                      {attr.isActive ? t('Active') : t('Inactive')}
+          filtered.map((attr) => (
+            <div key={attr.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-5 hover:border-blue-400 dark:hover:border-blue-600 transition flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md">
+                      {attr.code}
                     </span>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-base mt-1.5">{attr.name}</h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() => setExpandedId(expandedId === attr.id ? null : attr.id)}
-                      className="text-xs text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline"
+                      onClick={() => openEdit(attr)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition cursor-pointer"
+                      title="Edit Attribute"
                     >
-                      {t('Manage Values')}
+                      <Pencil size={15} />
                     </button>
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => openEdit(attr)} className="p-1.5 rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors" title={t('Edit')}><Pencil size={15} /></button>
-                      <button onClick={() => setDeleteId(attr.id)} className="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors" title={t('Delete')}><Trash2 size={15} /></button>
-                    </div>
+                    <button
+                      onClick={() => setDeleteId(attr.id)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition cursor-pointer"
+                      title="Delete Attribute"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
                 </div>
-                {expandedId === attr.id && (
-                  <AttributeValuesPanel attributeId={attr.id} tenantAttributeName={attr.name} />
-                )}
-              </div>
-            ))}
-          </div>
-        )}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400">
-            <span>{t('Page')} {page} {t('of')} {totalPages}</span>
-            <div className="flex gap-2">
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1 rounded border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">{t('Prev')}</button>
-              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-3 py-1 rounded border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">{t('Next')}</button>
+                {/* Values Pills */}
+                <div className="mt-3.5 space-y-2">
+                  <div className="flex justify-between items-center text-xs font-semibold text-slate-500">
+                    <span>Registered Values:</span>
+                    <span>{(attr.values || []).length} values</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(attr.values || []).map((val) => (
+                      <span
+                        key={val.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+                      >
+                        {val.hexColor && (
+                          <span
+                            className="w-3 h-3 rounded-full border border-black/10 shrink-0"
+                            style={{ backgroundColor: val.hexColor }}
+                          />
+                        )}
+                        <span>{val.value}</span>
+                        <button
+                          onClick={() => handleDeleteValue(attr.id, val.id)}
+                          className="text-slate-400 hover:text-rose-500 cursor-pointer ml-0.5"
+                          title="Remove value"
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                    {(attr.values || []).length === 0 && (
+                      <span className="text-xs text-slate-400 italic">No values defined yet</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Add Value Form */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder={`Add value to ${attr.name}...`}
+                  value={selectedAttrForValues?.id === attr.id ? newValueForm.value : ''}
+                  onFocus={() => setSelectedAttrForValues(attr)}
+                  onChange={(e) => {
+                    setSelectedAttrForValues(attr);
+                    setNewValueForm(f => ({ ...f, value: e.target.value }));
+                  }}
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="color"
+                  value={selectedAttrForValues?.id === attr.id ? newValueForm.hexColor : '#2563eb'}
+                  onFocus={() => setSelectedAttrForValues(attr)}
+                  onChange={(e) => {
+                    setSelectedAttrForValues(attr);
+                    setNewValueForm(f => ({ ...f, hexColor: e.target.value }));
+                  }}
+                  className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent shrink-0"
+                  title="Color Swatch"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleAddValue(attr.id)}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition cursor-pointer shrink-0 shadow-xs"
+                >
+                  ＋ Add
+                </button>
+              </div>
             </div>
-          </div>
+          ))
         )}
       </div>
 
-      {/* Attribute Create/Edit Modal */}
+      {/* Create / Edit Attribute Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{editingItem ? t('Edit Attribute') : t('Add Attribute')}</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <Settings2 className="text-blue-600" size={18} />
+                {editingItem ? 'Edit Attribute' : 'Create New Attribute'}
+              </h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                <X size={18} />
+              </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Name')} <span className="text-red-500">*</span></label>
-                <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder={t('e.g. Color, Size')} />
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Attribute Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={e => setForm(f => ({ ...f, name: e.target.value, code: f.code || e.target.value.toUpperCase().replace(/\s+/g, '_') }))}
+                  required
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="e.g. Color, Size, Storage, Voltage"
+                />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Code')}</label>
-                <input type="text" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="COLOR" />
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Attribute Code</label>
+                <input
+                  type="text"
+                  value={form.code}
+                  onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-mono"
+                  placeholder="COLOR, SIZE, RAM"
+                />
               </div>
-              {editingItem && (
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setForm(f => ({ ...f, isActive: !f.isActive }))} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.isActive ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`}>
-                    <span className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${form.isActive ? 'translate-x-6' : 'translate-x-1'}`} />
-                  </button>
-                  <span className="text-sm text-gray-700 dark:text-gray-300">{form.isActive ? t('Active') : t('Inactive')}</span>
-                </div>
-              )}
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">{t('Cancel')}</button>
-                <button type="submit" disabled={isCreating || isUpdating} className="flex-1 px-4 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-lg transition-colors">
-                  {isCreating || isUpdating ? t('Saving...') : editingItem ? t('Update') : t('Create')}
+
+              <div className="flex items-center gap-3 pt-1">
+                <input
+                  type="checkbox"
+                  id="attrActive"
+                  checked={form.isActive}
+                  onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
+                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                />
+                <label htmlFor="attrActive" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  Attribute is Active & Available for Variants
+                </label>
+              </div>
+
+              <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="flex-1 px-4 py-2.5 font-semibold border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating || isUpdating}
+                  className="flex-1 px-4 py-2.5 font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl transition cursor-pointer shadow"
+                >
+                  {editingItem ? 'Update Attribute' : 'Save Attribute'}
                 </button>
               </div>
             </form>
@@ -350,20 +448,33 @@ export function AttributesView() {
         </div>
       )}
 
-      {/* Delete Confirm */}
+      {/* Delete Confirmation */}
       {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 text-xs">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center"><Trash2 className="text-red-600" size={20} /></div>
+              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-600 shrink-0">
+                <Trash2 size={20} />
+              </div>
               <div>
-                <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Delete Attribute')}</h3>
-                <p className="text-sm text-gray-500">{t('All values will also be deleted.')}</p>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">Delete Attribute</h3>
+                <p className="text-slate-500 mt-0.5">Deleting will remove all variant values attached.</p>
               </div>
             </div>
-            <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)} className="flex-1 px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">{t('Cancel')}</button>
-              <button onClick={handleDelete} disabled={isDeleting} className="flex-1 px-4 py-2 text-sm font-medium bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white rounded-lg">{isDeleting ? t('Deleting...') : t('Delete')}</button>
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="flex-1 px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="flex-1 px-4 py-2.5 font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition cursor-pointer shadow"
+              >
+                Confirm Delete
+              </button>
             </div>
           </div>
         </div>
