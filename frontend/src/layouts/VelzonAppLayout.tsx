@@ -9,12 +9,18 @@ import { LanguageToggle } from '../components/common/LanguageToggle';
 import { ThemeCustomizerDrawer } from '../components/velzon/ThemeCustomizerDrawer';
 import {
   LayoutDashboard,
-  Briefcase,
   DollarSign,
+  ShoppingCart,
+  ClipboardList,
+  Boxes,
+  Factory,
+  FolderKanban,
+  Truck,
+  Store,
   Users,
-  Monitor,
-  Map,
+  Headphones,
   Settings,
+  Monitor,
   Shield,
   Search,
   Maximize,
@@ -33,7 +39,6 @@ import {
   CreditCard,
   ShieldCheck,
   CheckCircle2,
-  UserCheck,
 } from 'lucide-react';
 
 interface SubmenuItem {
@@ -65,90 +70,137 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'dashboards',
         label: 'Dashboards',
         icon: LayoutDashboard,
-        path: '/dashboard',
         badge: 'Live',
         badgeClass: 'badge-soft-success',
         subItems: [
-          { path: '/dashboard', label: 'Analytics' },
-          { path: '/dashboard/finance', label: 'Finance' },
-          { path: '/dashboard/sales', label: 'Sales & CRM' },
+          { path: '/dashboard', label: 'Analytics Overview' },
+          { path: '/dashboard/executive', label: 'Executive Cockpit' },
+          { path: '/dashboard/finance', label: 'Finance Dashboard' },
+          { path: '/dashboard/sales', label: 'Sales & CRM Dashboard' },
           { path: '/dashboard/company', label: 'Company Overview' },
-          { path: '/dashboard/executive', label: 'Executive' },
         ],
       },
       {
-        id: 'apps',
-        label: 'Apps & Operations',
-        icon: Briefcase,
-        subItems: [
-          { path: '/sales', label: 'Sales Orders' },
-          { path: '/quotations', label: 'Quotations & Bids' },
-          { path: '/purchasing', label: 'Procurement (P2P)' },
-          { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
-          { path: '/products', label: 'Products & SKU Catalog' },
-          { path: '/warehouses', label: 'Warehouses & Stock' },
-          { path: '/operations', label: 'Logistics & TMS' },
-          { path: '/pos', label: 'Retail POS & Shifts' },
-          { path: '/ecommerce', label: 'Storefront' },
-          { path: '/manufacturing', label: 'Manufacturing & BOM' },
-          { path: '/projects', label: 'Projects & Timesheets' },
-        ],
-      },
-      {
-        id: 'finance-group',
+        id: 'finance-module',
         label: 'Finance & Accounts',
         icon: DollarSign,
+        badge: 'GL',
+        badgeClass: 'badge-soft-success',
         subItems: [
           { path: '/finance', label: 'Financial Statements' },
           { path: '/finance/coa', label: 'Chart of Accounts (COA)' },
           { path: '/finance/journals', label: 'Journal Vouchers (JV)' },
-          { path: '/finance/ap/bills', label: 'Accounts Payable Bills' },
+          { path: '/finance/ap/bills', label: 'AP Vendor Bills' },
           { path: '/budget', label: 'Budget & Cost Centers' },
           { path: '/fixedassets', label: 'Fixed Assets & Dep.' },
         ],
       },
       {
-        id: 'hrm-group',
+        id: 'sales-module',
+        label: 'Sales & Distribution',
+        icon: ShoppingCart,
+        badge: 'Orders',
+        badgeClass: 'badge-soft-primary',
+        subItems: [
+          { path: '/sales', label: 'Sales Orders' },
+          { path: '/quotations', label: 'Quotations & Bids' },
+          { path: '/delivery-challans', label: 'Delivery Challans' },
+          { path: '/customers', label: 'Customer Directory' },
+        ],
+      },
+      {
+        id: 'procurement-module',
+        label: 'Procurement (P2P)',
+        icon: ClipboardList,
+        subItems: [
+          { path: '/purchasing', label: 'Purchase Orders' },
+          { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
+          { path: '/rfqs', label: 'RFQs & Tenders' },
+          { path: '/suppliers', label: 'Suppliers & Vendors' },
+        ],
+      },
+      {
+        id: 'inventory-module',
+        label: 'Inventory & WMS',
+        icon: Boxes,
+        badge: 'Stock',
+        badgeClass: 'badge-soft-warning',
+        subItems: [
+          { path: '/products', label: 'Products & SKUs' },
+          { path: '/categories', label: 'Product Categories' },
+          { path: '/warehouses', label: 'Warehouses & Bins' },
+          { path: '/stock', label: 'Stock Valuation' },
+        ],
+      },
+      {
+        id: 'manufacturing-module',
+        label: 'Manufacturing & MRP',
+        icon: Factory,
+        subItems: [
+          { path: '/manufacturing', label: 'Work Orders' },
+          { path: '/bom', label: 'Bill of Materials (BOM)' },
+          { path: '/quality', label: 'Quality Control (QMS)' },
+        ],
+      },
+      {
+        id: 'projects-module',
+        label: 'Projects & Tasks',
+        icon: FolderKanban,
+        subItems: [
+          { path: '/projects', label: 'Projects Overview' },
+          { path: '/projects/milestones', label: 'Milestones Tracking' },
+          { path: '/timesheets', label: 'Timesheets Approval' },
+        ],
+      },
+      {
+        id: 'logistics-module',
+        label: 'Logistics & Fleet (TMS)',
+        icon: Truck,
+        subItems: [
+          { path: '/operations', label: 'Fleet & Tracking' },
+          { path: '/delivery-challans', label: 'Dispatch Challans' },
+        ],
+      },
+      {
+        id: 'pos-module',
+        label: 'Retail & POS',
+        icon: Store,
+        subItems: [
+          { path: '/pos', label: 'Cashier Terminal' },
+          { path: '/pos/shifts', label: 'Shifts & Z-Reports' },
+          { path: '/ecommerce', label: 'Omnichannel Store' },
+        ],
+      },
+      {
+        id: 'hrm-module',
         label: 'HRM & People',
         icon: Users,
-        path: '/hrm',
         badge: 'HR',
         badgeClass: 'badge-soft-info',
         subItems: [
           { path: '/hrm', label: 'Employees & Staff' },
           { path: '/attendance', label: 'Attendance & Roster' },
-          { path: '/leaves', label: 'Leave Management' },
+          { path: '/leaves', label: 'Leave Applications' },
           { path: '/collaboration', label: 'Notice & Calendar' },
+        ],
+      },
+      {
+        id: 'crm-module',
+        label: 'CRM & Helpdesk',
+        icon: Headphones,
+        subItems: [
           { path: '/crm', label: 'CRM Pipeline & Leads' },
           { path: '/support', label: 'Support Tickets' },
-          { path: '/contracts', label: 'Contracts & Legal' },
+          { path: '/contracts', label: 'Commercial Contracts' },
         ],
       },
     ],
   },
   {
-    title: 'PAGES & SYSTEM',
+    title: 'SYSTEM & ARCHITECTURE',
     items: [
       {
-        id: 'catalog',
-        label: 'Screen Catalog',
-        icon: Monitor,
-        path: '/screens',
-        badge: '1,250+',
-        badgeClass: 'badge-soft-primary',
-      },
-      {
-        id: 'roadmap-group',
-        label: 'Roadmap & Standards',
-        icon: Map,
-        subItems: [
-          { path: '/roadmap', label: 'Phases Roadmap 0-7' },
-          { path: '/common-system', label: 'Core System 36 Domains' },
-          { path: '/tutorials', label: 'Tutorials & SOP Hub' },
-        ],
-      },
-      {
-        id: 'system-admin',
+        id: 'system-module',
         label: 'System & Admin',
         icon: Settings,
         subItems: [
@@ -160,6 +212,19 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/governance', label: 'Risk & Compliance' },
           { path: '/modules', label: 'Modules Marketplace' },
           { path: '/saas', label: 'SaaS Administration' },
+        ],
+      },
+      {
+        id: 'architecture-module',
+        label: 'Documentation & Architecture',
+        icon: Monitor,
+        badge: '1,250+',
+        badgeClass: 'badge-soft-primary',
+        subItems: [
+          { path: '/screens', label: 'Master Screen Catalog' },
+          { path: '/roadmap', label: 'Phases 0-7 Roadmap' },
+          { path: '/common-system', label: '36 Domain Specifications' },
+          { path: '/tutorials', label: 'Tutorials & SOP Hub' },
         ],
       },
       {
@@ -182,10 +247,6 @@ export const VelzonAppLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     dashboards: true,
-    apps: false,
-    'finance-group': false,
-    'hrm-group': false,
-    'system-admin': false,
   });
 
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -199,20 +260,6 @@ export const VelzonAppLayout: React.FC = () => {
 
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setIsNotificationOpen(false);
-      }
-      if (userRef.current && !userRef.current.contains(e.target as Node)) {
-        setIsUserMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Auto-expand active submenus on route change
   useEffect(() => {
@@ -230,6 +277,20 @@ export const VelzonAppLayout: React.FC = () => {
       });
     });
   }, [location.pathname]);
+
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setIsNotificationOpen(false);
+      }
+      if (userRef.current && !userRef.current.contains(e.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleLogout = () => {
     dispatch(logOut());
@@ -307,11 +368,11 @@ export const VelzonAppLayout: React.FC = () => {
           <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-[13px]">
             {VELZON_NAV_GROUPS.map((group, groupIdx) => (
               <div key={groupIdx} className="space-y-1">
-                {!isCollapsed && (
+                {!isCollapsed && group.title ? (
                   <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/50 dark:text-white/40">
                     {group.title}
                   </div>
-                )}
+                ) : null}
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
                     const ItemIcon = item.icon;
@@ -458,9 +519,11 @@ export const VelzonAppLayout: React.FC = () => {
               <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[13px]">
                 {VELZON_NAV_GROUPS.map((group, idx) => (
                   <div key={idx} className="space-y-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-white/50 px-2">
-                      {group.title}
-                    </div>
+                    {group.title ? (
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-white/50 px-2">
+                        {group.title}
+                      </div>
+                    ) : null}
                     {group.items.map((item) => {
                       const MobileIcon = item.icon;
                       return (
