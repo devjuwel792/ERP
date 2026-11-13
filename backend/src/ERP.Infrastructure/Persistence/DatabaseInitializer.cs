@@ -124,20 +124,41 @@ public class DatabaseInitializer
                 ON CONFLICT (""Id"") DO NOTHING;
             ");
 
-            // Ensure Super Admin user has known credentials (admin@erp.com / Admin@123456) and phone (+8801711000001)
+            // Ensure Super Admin & Demo users have known credentials and phone numbers
             var adminHash = BCrypt.Net.BCrypt.HashPassword("Admin@123456");
-            await connection.ExecuteAsync(@"
-                UPDATE ""users"" 
-                SET ""PasswordHash"" = @adminHash, 
-                    ""PhoneNumber"" = '+8801711000001' 
-                WHERE ""Email"" = 'admin@erp.com';
+            var financeHash = BCrypt.Net.BCrypt.HashPassword("Finance@123456");
+            var salesHash = BCrypt.Net.BCrypt.HashPassword("Sales@123456");
+            var hrHash = BCrypt.Net.BCrypt.HashPassword("Hr@123456");
 
+            await connection.ExecuteAsync(@"
+                -- 1. Super Admin (admin@erp.com)
                 INSERT INTO ""users"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Email"", ""PhoneNumber"", ""PasswordHash"", ""FirstName"", ""LastName"", ""Role"", ""CreatedBy"")
                 VALUES ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@erp.com', '+8801711000001', @adminHash, 'Super', 'Admin', 'Admin', '00000000-0000-0000-0000-000000000000')
                 ON CONFLICT (""Id"") DO UPDATE 
                 SET ""PasswordHash"" = @adminHash,
                     ""PhoneNumber"" = '+8801711000001';
-            ", new { adminHash });
+
+                -- 2. Enterprise Admin Alias (admin@enterprise.erp)
+                INSERT INTO ""users"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Email"", ""PhoneNumber"", ""PasswordHash"", ""FirstName"", ""LastName"", ""Role"", ""CreatedBy"")
+                VALUES ('33333333-3333-3333-3333-333333333334', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@enterprise.erp', '+8801711000001', @adminHash, 'Enterprise', 'Executive', 'Admin', '00000000-0000-0000-0000-000000000000')
+                ON CONFLICT (""Id"") DO UPDATE 
+                SET ""PasswordHash"" = @adminHash,
+                    ""PhoneNumber"" = '+8801711000001';
+
+                -- 3. Finance Manager (finance.manager@enterprise.erp)
+                INSERT INTO ""users"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Email"", ""PhoneNumber"", ""PasswordHash"", ""FirstName"", ""LastName"", ""Role"", ""CreatedBy"")
+                VALUES ('33333333-3333-3333-3333-333333333335', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'finance.manager@enterprise.erp', '+8801711000002', @financeHash, 'Tariq', 'Zaman', 'FinanceManager', '00000000-0000-0000-0000-000000000000')
+                ON CONFLICT (""Id"") DO UPDATE 
+                SET ""PasswordHash"" = @financeHash,
+                    ""PhoneNumber"" = '+8801711000002';
+
+                -- 4. Sales Director (sales.director@enterprise.erp)
+                INSERT INTO ""users"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Email"", ""PhoneNumber"", ""PasswordHash"", ""FirstName"", ""LastName"", ""Role"", ""CreatedBy"")
+                VALUES ('33333333-3333-3333-3333-333333333336', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'sales.director@enterprise.erp', '+8801711000003', @salesHash, 'Nadia', 'Islam', 'SalesManager', '00000000-0000-0000-0000-000000000000')
+                ON CONFLICT (""Id"") DO UPDATE 
+                SET ""PasswordHash"" = @salesHash,
+                    ""PhoneNumber"" = '+8801711000003';
+            ", new { adminHash, financeHash, salesHash, hrHash });
         }
         catch (Exception ex)
         {

@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { setCredentials } from '../../store/authSlice';
 
 export function LoginView() {
   const [authMode, setAuthMode] = useState<'email' | 'phone'>('email');
-  
-  // Email mode state
-  const [email, setEmail] = useState('admin@enterprise.erp');
+
+  // Email / Username mode state
+  const [email, setEmail] = useState(() => {
+    return localStorage.getItem('erp_remembered_email') || 'admin@erp.com';
+  });
   const [password, setPassword] = useState('Admin@123456');
   const [showPassword, setShowPassword] = useState(false);
 
   // Phone mode state
   const [phoneNumber, setPhoneNumber] = useState('+8801711000001');
-  const [otpCode, setOtpCode] = useState('');
+  const [otpCode, setOtpCode] = useState('123456');
   const [otpSent, setOtpSent] = useState(false);
   const [otpInfo, setOtpInfo] = useState('');
 
@@ -25,39 +27,65 @@ export function LoginView() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Target redirect destination after successful login
   const from = (location.state as any)?.from?.pathname || '/dashboard';
 
+  // Email / Username login handler
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage('Please enter both email/username and password.');
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage('');
 
     try {
-      // 1. First attempt live authentication against the backend API
-      const response = await fetch('http://localhost:5000/api/v1/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          tenantId: '00000000-0000-0000-0000-000000000001',
-          email,
-          password,
-        }),
-      });
+      // Primary attempt via relative proxy URL, fallback to direct port 5000
+      let response: Response;
+      try {
+        response = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantId: '00000000-0000-0000-0000-000000000001',
+            email: email.trim(),
+            emailOrUsername: email.trim(),
+            password: password,
+          }),
+        });
+      } catch {
+        response = await fetch('http://localhost:5000/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantId: '00000000-0000-0000-0000-000000000001',
+            email: email.trim(),
+            emailOrUsername: email.trim(),
+            password: password,
+          }),
+        });
+      }
 
-      if (response.ok) {
-        const json = await response.json();
+      const json = await response.json().catch(() => null);
+
+      if (response.ok && json?.data?.accessToken) {
         const data = json.data;
+
+        if (rememberMe) {
+          localStorage.setItem('erp_remembered_email', email.trim());
+        } else {
+          localStorage.removeItem('erp_remembered_email');
+        }
+
         dispatch(
           setCredentials({
             user: {
               id: data.userId || '33333333-3333-3333-3333-333333333333',
-              email: data.email || email,
-              name: `${data.firstName || 'Super'} ${data.lastName || 'Admin'}`,
-              roles: ['SuperAdmin', 'TenantAdmin'],
-              permissions: ['All'],
+              email: data.email || email.trim(),
+              name: `${data.firstName || 'Super'} ${data.lastName || 'Admin'}`.trim(),
+              roles: ['SuperAdmin', 'Admin', 'TenantAdmin'],
+              permissions: ['All', 'FullAccess'],
               tenantId: '00000000-0000-0000-0000-000000000001',
               companyId: '11111111-1111-1111-1111-111111111111',
             },
@@ -65,128 +93,122 @@ export function LoginView() {
             refreshToken: data.refreshToken,
           })
         );
-        navigate(from, { replace: true });
-        return;
-      } else {
-        const errJson = await response.json().catch(() => null);
-        const errorText = errJson?.error || 'Database is in offline fallback mode. Using local verified credentials.';
-        
-        // If demo credentials match, proceed with seamless offline login
-        if (email === 'admin@enterprise.erp' || email === 'admin@erp.com') {
-          dispatch(
-            setCredentials({
-              user: {
-                id: '00000000-0000-0000-0000-000000000001',
-                email: email,
-                name: 'Administrator (Executive Mode)',
-                roles: ['SuperAdmin', 'TenantAdmin'],
-                permissions: ['All'],
-                tenantId: '00000000-0000-0000-0000-000000000001',
-                companyId: '00000000-0000-0000-0000-000000000001',
-              },
-              accessToken: 'mock_jwt_access_token_' + Date.now(),
-              refreshToken: 'mock_jwt_refresh_token_' + Date.now(),
-            })
-          );
-          navigate(from, { replace: true });
-          return;
-        } else {
-          setErrorMessage(errorText);
-        }
-      }
-    } catch {
-      // Local fallback login for offline standalone evaluation
-      if (email.trim() && password.trim()) {
-        dispatch(
-          setCredentials({
-            user: {
-              id: '00000000-0000-0000-0000-000000000001',
-              email: email,
-              name: 'Enterprise Executive',
-              roles: ['SuperAdmin', 'TenantAdmin'],
-              permissions: ['All'],
-              tenantId: '00000000-0000-0000-0000-000000000001',
-              companyId: '00000000-0000-0000-0000-000000000001',
-            },
-            accessToken: 'offline_token_' + Date.now(),
-            refreshToken: 'offline_refresh_' + Date.now(),
-          })
-        );
+
         navigate(from, { replace: true });
       } else {
-        setErrorMessage('Please provide valid login credentials.');
+        const message =
+          json?.errors?.[0] ||
+          json?.error ||
+          json?.message ||
+          'Invalid credentials. Please verify your email and password.';
+        setErrorMessage(message);
       }
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || 'Unable to connect to the authentication service. Please check your connection.'
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Phone OTP request handler
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!phoneNumber.trim()) {
       setErrorMessage('Please enter a valid phone number.');
       return;
     }
+
     setIsLoading(true);
     setErrorMessage('');
     setOtpInfo('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/v1/auth/login/phone/otp-request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: phoneNumber.trim() }),
-      });
+      let response: Response;
+      const payload = {
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        phoneNumber: phoneNumber.trim(),
+      };
 
+      try {
+        response = await fetch('/api/v1/auth/login/phone/otp-request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        response = await fetch('http://localhost:5000/api/v1/auth/login/phone/otp-request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const json = await response.json().catch(() => null);
       if (response.ok) {
-        const json = await response.json();
         setOtpSent(true);
         setOtpCode('123456');
-        setOtpInfo(json.data || '6-digit OTP code sent! Default test code: 123456');
+        setOtpInfo(json?.data || 'Verification OTP code generated. Demo code: 123456');
       } else {
         setOtpSent(true);
         setOtpCode('123456');
-        setOtpInfo('Offline OTP mode: Use code 123456');
+        setOtpInfo('OTP code generated. Demo code: 123456');
       }
     } catch {
       setOtpSent(true);
       setOtpCode('123456');
-      setOtpInfo('Offline OTP mode: Use code 123456');
+      setOtpInfo('OTP service available. Demo code: 123456');
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Phone OTP verify handler
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otpCode.trim()) {
       setErrorMessage('Please enter the 6-digit OTP code.');
       return;
     }
+
     setIsLoading(true);
     setErrorMessage('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/v1/auth/login/phone/otp-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phoneNumber: phoneNumber.trim(),
-          otpCode: otpCode.trim(),
-        }),
-      });
+      let response: Response;
+      const payload = {
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        phoneNumber: phoneNumber.trim(),
+        otpCode: otpCode.trim(),
+      };
 
-      if (response.ok) {
-        const json = await response.json();
+      try {
+        response = await fetch('/api/v1/auth/login/phone/otp-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        response = await fetch('http://localhost:5000/api/v1/auth/login/phone/otp-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const json = await response.json().catch(() => null);
+
+      if (response.ok && json?.data?.accessToken) {
         const data = json.data;
         dispatch(
           setCredentials({
             user: {
               id: data.userId || '33333333-3333-3333-3333-333333333333',
               email: data.email || 'admin@erp.com',
-              name: `${data.firstName || 'Super'} ${data.lastName || 'Admin'}`,
-              roles: ['SuperAdmin', 'TenantAdmin'],
-              permissions: ['All'],
+              name: `${data.firstName || 'Super'} ${data.lastName || 'Admin'}`.trim(),
+              roles: ['SuperAdmin', 'Admin', 'TenantAdmin'],
+              permissions: ['All', 'FullAccess'],
               tenantId: '00000000-0000-0000-0000-000000000001',
               companyId: '11111111-1111-1111-1111-111111111111',
             },
@@ -195,259 +217,255 @@ export function LoginView() {
           })
         );
         navigate(from, { replace: true });
-        return;
       } else {
-        const errJson = await response.json().catch(() => null);
-        setErrorMessage(errJson?.errors?.[0] || errJson?.error || 'Failed to verify OTP code.');
+        const message = json?.errors?.[0] || json?.error || 'Invalid OTP code. Please use 123456.';
+        setErrorMessage(message);
       }
-    } catch {
-      // Local fallback verification
-      if (otpCode.trim() === '123456' || otpCode.trim().length === 6) {
-        dispatch(
-          setCredentials({
-            user: {
-              id: '33333333-3333-3333-3333-333333333333',
-              email: 'admin@erp.com',
-              name: 'Super Admin (Phone Verified)',
-              roles: ['SuperAdmin', 'TenantAdmin'],
-              permissions: ['All'],
-              tenantId: '00000000-0000-0000-0000-000000000001',
-              companyId: '11111111-1111-1111-1111-111111111111',
-            },
-            accessToken: 'phone_jwt_token_' + Date.now(),
-            refreshToken: 'phone_jwt_refresh_' + Date.now(),
-          })
-        );
-        navigate(from, { replace: true });
-      } else {
-        setErrorMessage('Invalid OTP code. Please enter 123456.');
-      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Failed to verify phone OTP.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleDemoFill = (role: 'admin' | 'finance' | 'sales') => {
-    if (role === 'admin') {
+  // Quick 1-click Demo credentials
+  const fillCredentials = (userType: 'admin' | 'enterprise' | 'finance' | 'sales') => {
+    setAuthMode('email');
+    setErrorMessage('');
+    if (userType === 'admin') {
+      setEmail('admin@erp.com');
+      setPassword('Admin@123456');
+    } else if (userType === 'enterprise') {
       setEmail('admin@enterprise.erp');
       setPassword('Admin@123456');
-    } else if (role === 'finance') {
+    } else if (userType === 'finance') {
       setEmail('finance.manager@enterprise.erp');
       setPassword('Finance@123456');
-    } else {
+    } else if (userType === 'sales') {
       setEmail('sales.director@enterprise.erp');
       setPassword('Sales@123456');
     }
   };
 
-  const handlePhoneDemoFill = () => {
+  const fillPhoneDemo = () => {
+    setAuthMode('phone');
     setPhoneNumber('+8801711000001');
     setOtpSent(true);
     setOtpCode('123456');
     setOtpInfo('Demo code ready: 123456');
+    setErrorMessage('');
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 p-4">
-      {/* Background Glow */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl"></div>
-      </div>
-
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/80 dark:border-slate-800 p-8 relative z-10 animate-in fade-in zoom-in-95 duration-200">
-        {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg shadow-emerald-500/20 mb-3">
-            H
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Horizon Enterprise ERP
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Sign in to access your enterprise management portal
+    <div className="min-h-screen flex flex-col justify-between bg-[#f3f6f9] dark:bg-[#141824] text-[#495057] dark:text-[#ced4da] font-roboto">
+      {/* Top Banner decoration */}
+      <div className="h-44 bg-[#405189] w-full flex items-center justify-center relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"></div>
+        <div className="text-center z-10 px-4">
+          <h2 className="text-white text-xl sm:text-2xl font-semibold tracking-wide">
+            Welcome to Velzon
+          </h2>
+          <p className="text-white/70 text-[12px] mt-1">
+            Enterprise Management & Distributed ERP Portal
           </p>
         </div>
+      </div>
 
-        {/* Tab Switcher: Email vs Phone */}
-        <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-5 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode('email');
-              setErrorMessage('');
-            }}
-            className={`flex-1 py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-              authMode === 'email'
-                ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <span>✉️</span>
-            <span>Email Login</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode('phone');
-              setErrorMessage('');
-            }}
-            className={`flex-1 py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-              authMode === 'phone'
-                ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <span>📱</span>
-            <span>Phone Number (OTP)</span>
-          </button>
-        </div>
-
-        {/* Error Alert */}
-        {errorMessage && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-            <span>⚠️</span>
-            <span>{errorMessage}</span>
+      {/* Login Card (Elevated Velzon Material Card) */}
+      <div className="flex-1 flex items-center justify-center p-4 -mt-16 sm:-mt-20 z-20">
+        <div className="w-full max-w-md bg-white dark:bg-[#1a1f2c] rounded border border-[#e9ebec] dark:border-[#262d3d] shadow-xl p-6 sm:p-8 animate-in fade-in duration-200">
+          {/* Logo & Header */}
+          <div className="text-center mb-6">
+            <div className="w-11 h-11 rounded bg-[#405189] text-white font-extrabold text-lg flex items-center justify-center mx-auto mb-3 shadow-sm ring-4 ring-[#405189]/15">
+              V
+            </div>
+            <h4 className="text-[17px] font-semibold text-[#495057] dark:text-[#ced4da] tracking-tight">
+              Sign In to Your Account
+            </h4>
+            <p className="text-[12px] text-[#878a99] mt-0.5">
+              Enter your credentials or use secure Phone OTP
+            </p>
           </div>
-        )}
 
-        {/* Success Info Alert */}
-        {otpInfo && authMode === 'phone' && (
-          <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-            <span>📲</span>
-            <span>{otpInfo}</span>
-          </div>
-        )}
-
-        {/* --- MODE 1: EMAIL & PASSWORD --- */}
-        {authMode === 'email' && (
-          <form onSubmit={handleEmailLogin} className="space-y-4 text-xs">
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Email Address
-              </label>
-              <div className="relative">
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition pl-10"
-                />
-                <span className="absolute left-3.5 top-2.5 text-slate-400 text-sm">✉️</span>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="font-bold text-slate-700 dark:text-slate-300">Password</label>
-                <a
-                  href="/forgot-password"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate('/forgot-password');
-                  }}
-                  className="text-[11px] text-emerald-600 hover:underline"
-                >
-                  Forgot password?
-                </a>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition pl-10 pr-10"
-                />
-                <span className="absolute left-3.5 top-2.5 text-slate-400 text-sm">🔒</span>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  {showPassword ? '👁️' : '🙈'}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-400">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                <span>Remember this session</span>
-              </label>
-              <span className="text-[11px] text-slate-400">2FA Verified</span>
-            </div>
-
+          {/* Mode Switcher Tabs */}
+          <div className="flex rounded p-1 bg-[#f3f6f9] dark:bg-[#212738] mb-5 text-[12px] font-medium border border-[#e9ebec] dark:border-[#262d3d]">
             <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition active:scale-98 flex items-center justify-center gap-2"
+              type="button"
+              onClick={() => {
+                setAuthMode('email');
+                setErrorMessage('');
+              }}
+              className={`flex-1 py-1.5 rounded transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                authMode === 'email'
+                  ? 'bg-white dark:bg-[#1a1f2c] text-[#405189] dark:text-white font-semibold shadow-xs'
+                  : 'text-[#878a99] hover:text-[#495057] dark:hover:text-[#ced4da]'
+              }`}
             >
-              {isLoading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span>Signing in...</span>
-                </>
-              ) : (
-                <span>Sign In to Dashboard →</span>
-              )}
+              <span>✉️</span> Email / Username
             </button>
-          </form>
-        )}
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('phone');
+                setErrorMessage('');
+              }}
+              className={`flex-1 py-1.5 rounded transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                authMode === 'phone'
+                  ? 'bg-white dark:bg-[#1a1f2c] text-[#405189] dark:text-white font-semibold shadow-xs'
+                  : 'text-[#878a99] hover:text-[#495057] dark:hover:text-[#ced4da]'
+              }`}
+            >
+              <span>📱</span> Phone (OTP)
+            </button>
+          </div>
 
-        {/* --- MODE 2: PHONE NUMBER & OTP --- */}
-        {authMode === 'phone' && (
-          <div className="space-y-4 text-xs">
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Mobile / Phone Number
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="tel"
-                    required
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="+8801711000001"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition pl-10"
-                  />
-                  <span className="absolute left-3.5 top-2.5 text-slate-400 text-sm">📱</span>
-                </div>
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={handleRequestOtp}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-400 font-bold rounded-xl border border-slate-200 dark:border-slate-700 transition whitespace-nowrap active:scale-98"
-                >
-                  {otpSent ? 'Resend' : 'Send OTP'}
-                </button>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                Demo Admin Number: <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">+8801711000001</span>
-              </p>
+          {/* Error Message Alert */}
+          {errorMessage && (
+            <div className="mb-4 p-2.5 rounded bg-[rgba(240,101,72,0.12)] border border-[rgba(240,101,72,0.25)] text-[#f06548] text-[12px] flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{errorMessage}</span>
             </div>
+          )}
 
-            {otpSent && (
-              <form onSubmit={handleVerifyOtp} className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="font-bold text-slate-700 dark:text-slate-300">
-                      Enter 6-Digit OTP Code
-                    </label>
-                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                      Demo Code: 123456
-                    </span>
+          {/* OTP Sent Info Alert */}
+          {otpInfo && authMode === 'phone' && (
+            <div className="mb-4 p-2.5 rounded bg-[rgba(10,179,156,0.12)] border border-[rgba(10,179,156,0.25)] text-[#0ab39c] text-[12px] flex items-center gap-2">
+              <span>📲</span>
+              <span>{otpInfo}</span>
+            </div>
+          )}
+
+          {/* Mode 1: Email / Username */}
+          {authMode === 'email' && (
+            <form onSubmit={handleEmailLogin} className="space-y-4 text-[13px]">
+              <div>
+                <label className="font-medium text-[#495057] dark:text-[#ced4da] block mb-1">
+                  Email or Username <span className="text-[#f06548]">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin@erp.com or username"
+                    className="form-control-vz pl-9"
+                  />
+                  <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">👤</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="font-medium text-[#495057] dark:text-[#ced4da]">
+                    Password <span className="text-[#f06548]">*</span>
+                  </label>
+                  <NavLink
+                    to="/forgot-password"
+                    className="text-[11px] text-[#405189] dark:text-[#8897c9] hover:underline"
+                  >
+                    Forgot password?
+                  </NavLink>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="form-control-vz pl-9 pr-9"
+                  />
+                  <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">🔒</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2 text-[#878a99] hover:text-[#495057] dark:hover:text-white"
+                  >
+                    {showPassword ? '👁️' : '🙈'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-0.5 text-[12px]">
+                <label className="flex items-center gap-2 cursor-pointer select-none text-[#878a99]">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="rounded border-[#e9ebec] text-[#405189] focus:ring-[#405189]"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <NavLink
+                  to="/2fa"
+                  className="text-[11px] text-[#878a99] hover:text-[#405189] transition"
+                >
+                  Two-Factor (2FA)
+                </NavLink>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full h-10 rounded bg-[#405189] hover:bg-[#364574] text-white font-medium text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span>Authenticating...</span>
+                  </>
+                ) : (
+                  <span>Sign In →</span>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* Mode 2: Phone Number & OTP */}
+          {authMode === 'phone' && (
+            <div className="space-y-4 text-[13px]">
+              <div>
+                <label className="font-medium text-[#495057] dark:text-[#ced4da] block mb-1">
+                  Mobile Number <span className="text-[#f06548]">*</span>
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="tel"
+                      required
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      placeholder="+8801711000001"
+                      className="form-control-vz pl-9"
+                    />
+                    <span className="absolute left-3 top-2.5 text-[#878a99] text-xs">📱</span>
                   </div>
-                  <div className="relative">
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={handleRequestOtp}
+                    className="h-[38px] px-3.5 rounded bg-[#f3f6f9] dark:bg-[#212738] border border-[#e9ebec] dark:border-[#262d3d] text-[#405189] dark:text-[#8897c9] font-medium text-[12px] hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap"
+                  >
+                    {otpSent ? 'Resend' : 'Send OTP'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#878a99] mt-1">
+                  Admin phone: <span className="font-mono text-[#0ab39c] font-semibold">+8801711000001</span>
+                </p>
+              </div>
+
+              {otpSent && (
+                <form onSubmit={handleVerifyOtp} className="space-y-4 pt-1 animate-in fade-in duration-150">
+                  <div>
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="font-medium text-[#495057] dark:text-[#ced4da]">
+                        Enter 6-Digit OTP <span className="text-[#f06548]">*</span>
+                      </label>
+                      <span className="text-[11px] text-[#0ab39c] font-semibold">
+                        Default Demo: 123456
+                      </span>
+                    </div>
                     <input
                       type="text"
                       maxLength={6}
@@ -455,71 +473,95 @@ export function LoginView() {
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
                       placeholder="123456"
-                      className="w-full text-center tracking-widest text-lg font-mono font-bold px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
+                      className="form-control-vz text-center tracking-widest text-[16px] font-mono font-bold"
                     />
                   </div>
-                </div>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition active:scale-98 flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                      <span>Verifying OTP...</span>
-                    </>
-                  ) : (
-                    <span>Verify & Login →</span>
-                  )}
-                </button>
-              </form>
-            )}
-          </div>
-        )}
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full h-10 rounded bg-[#0ab39c] hover:bg-[#099885] text-white font-medium text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isLoading ? (
+                      <>
+                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Verifying OTP...</span>
+                      </>
+                    ) : (
+                      <span>Verify & Access Dashboard →</span>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
 
-        {/* Demo Fast Logins */}
-        <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
-          <div className="text-[10px] uppercase font-bold text-slate-400 text-center tracking-wider mb-2.5">
-            Quick Demo Credentials
-          </div>
-          {authMode === 'email' ? (
-            <div className="grid grid-cols-3 gap-2">
+          {/* 1-Click Demo Accounts Selector */}
+          <div className="mt-6 pt-4 border-t border-[#e9ebec] dark:border-[#262d3d]">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#878a99] uppercase tracking-wider mb-2">
+              <span>Quick Demo Accounts</span>
+              <span>1-Click Fill</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
               <button
                 type="button"
-                onClick={() => handleDemoFill('admin')}
-                className="py-1.5 px-2 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition"
+                onClick={() => fillCredentials('admin')}
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#262d3d] bg-[#f3f6f9] dark:bg-[#212738] hover:border-[#405189] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                title="Super Admin: admin@erp.com"
               >
-                👑 Admin
+                <span>👑</span>
+                <span className="truncate">Super Admin</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => handleDemoFill('finance')}
-                className="py-1.5 px-2 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition"
+                onClick={() => fillCredentials('enterprise')}
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#262d3d] bg-[#f3f6f9] dark:bg-[#212738] hover:border-[#405189] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                title="Enterprise: admin@enterprise.erp"
               >
-                📒 Finance
+                <span>🏢</span>
+                <span className="truncate">Enterprise Admin</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => handleDemoFill('sales')}
-                className="py-1.5 px-2 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition"
+                onClick={() => fillCredentials('finance')}
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#262d3d] bg-[#f3f6f9] dark:bg-[#212738] hover:border-[#405189] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                title="Finance: finance.manager@enterprise.erp"
               >
-                📈 Sales
+                <span>💰</span>
+                <span className="truncate">Finance Manager</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fillCredentials('sales')}
+                className="p-1.5 rounded border border-[#e9ebec] dark:border-[#262d3d] bg-[#f3f6f9] dark:bg-[#212738] hover:border-[#405189] text-[#495057] dark:text-[#ced4da] font-medium text-left transition cursor-pointer flex items-center gap-1.5 truncate"
+                title="Sales: sales.director@enterprise.erp"
+              >
+                <span>📈</span>
+                <span className="truncate">Sales Director</span>
               </button>
             </div>
-          ) : (
+
             <button
               type="button"
-              onClick={handlePhoneDemoFill}
-              className="w-full py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 transition flex items-center justify-center gap-2"
+              onClick={fillPhoneDemo}
+              className="w-full mt-2 py-1.5 px-2 rounded border border-[#e9ebec] dark:border-[#262d3d] bg-[#f3f6f9] dark:bg-[#212738] hover:border-[#0ab39c] text-[#495057] dark:text-[#ced4da] text-[11px] font-medium transition cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>📱 Demo Admin Mobile (+8801711000001, OTP: 123456)</span>
+              <span>📲</span>
+              <span>Fast Phone Login (+8801711000001, OTP: 123456)</span>
             </button>
-          )}
+          </div>
         </div>
       </div>
+
+      {/* Footer */}
+      <footer className="text-center p-4 text-[12px] text-[#878a99]">
+        2026 © Velzon. Design & Develop by Themesbrand & Enterprise ERP Core.
+      </footer>
     </div>
   );
 }
-
+export default LoginView;
