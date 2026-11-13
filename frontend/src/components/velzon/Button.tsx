@@ -42,9 +42,9 @@ export const Button: React.FC<ButtonProps> = ({
       case 'info':
         return 'bg-[#299cdb] text-white border border-[#299cdb] hover:bg-[#2385ba] active:bg-[#1e729f] shadow-xs';
       case 'soft-primary':
-        return 'bg-[rgba(78,181,41,0.1)] text-[#4eb529] dark:text-[#a89ce6] border border-transparent hover:bg-[#4eb529] hover:text-white active:bg-[#3d9221]';
+        return 'bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] text-[var(--color-primary,#4eb529)] border border-transparent hover:bg-[var(--color-primary,#4eb529)] hover:text-white active:bg-[var(--color-primary-hover,#3d9221)]';
       case 'soft-success':
-        return 'bg-[rgba(69,203,133,0.1)] text-[#37a86f] dark:text-[#45cb85] border border-transparent hover:bg-[#45cb85] hover:text-white active:bg-[#37a86f]';
+        return 'bg-[rgba(10,179,156,0.1)] text-[#0ab39c] border border-transparent hover:bg-[#0ab39c] hover:text-white active:bg-[#089680]';
       case 'soft-danger':
         return 'bg-[rgba(240,101,72,0.1)] text-[#f06548] border border-transparent hover:bg-[#f06548] hover:text-white active:bg-[#cc563d]';
       case 'soft-info':
@@ -53,7 +53,7 @@ export const Button: React.FC<ButtonProps> = ({
         return 'bg-transparent text-[#495057] dark:text-[#ced4da] border border-transparent hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] active:bg-[#e9ebec]';
       case 'primary':
       default:
-        return 'bg-[#4eb529] text-white border border-[#4eb529] hover:bg-[#3d9221] active:bg-[#332893] shadow-xs';
+        return 'bg-[var(--color-primary,#4eb529)] text-white border border-[var(--color-primary,#4eb529)] hover:bg-[var(--color-primary-hover,#3d9221)] active:bg-[var(--color-primary-hover,#3d9221)] shadow-xs';
     }
   };
 

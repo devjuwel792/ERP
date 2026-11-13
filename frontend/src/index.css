@@ -298,7 +298,7 @@ textarea:focus {
    BUTTONS — All 4px, reference-matched
    ═══════════════════════════════════════════════════════════════ */
 .btn-vz-primary {
-  background-color: var(--vz-primary);
+  background-color: var(--color-primary, #4eb529);
   color: #ffffff;
   font-size: 12px;
   font-weight: 600;
@@ -311,11 +311,11 @@ textarea:focus {
   gap: 0.5rem;
   transition: all 0.2s ease;
   cursor: pointer;
-  border: 1px solid var(--vz-primary);
+  border: 1px solid var(--color-primary, #4eb529);
 }
 .btn-vz-primary:hover {
-  background-color: #3d9221;
-  border-color: #3d9221;
+  background-color: var(--color-primary-hover, #3d9221);
+  border-color: var(--color-primary-hover, #3d9221);
 }
 
 .btn-vz-secondary {
@@ -600,47 +600,68 @@ textarea:focus {
 
 
 /* ═══════════════════════════════════════════════════════════════
-   GLOBAL BRAND COLOR OVERRIDE
-   Force all Tailwind blue/indigo/violet primaries → brand green.
+   GLOBAL BRAND COLOR OVERRIDE (DYNAMIC)
+   Force all Tailwind blue/indigo/violet primaries → active brand color.
    This ensures legacy feature views using bg-blue-600 or
-   bg-indigo-600 automatically pick up the brand color without
-   requiring individual file edits.
+   bg-indigo-600 dynamically pick up the selected brand color in real time.
    ═══════════════════════════════════════════════════════════════ */
 
-/* Primary action buttons: blue → green */
-.bg-blue-600  { background-color: #4eb529 !important; }
-.bg-blue-700  { background-color: #3d9221 !important; }
-.hover\:bg-blue-700:hover { background-color: #3d9221 !important; }
-.bg-blue-500  { background-color: #4eb529 !important; }
-.hover\:bg-blue-600:hover { background-color: #3d9221 !important; }
+/* Primary action buttons: blue/indigo/violet → dynamic brand primary */
+.bg-blue-600,
+.bg-indigo-600,
+.bg-violet-600,
+.bg-blue-500,
+.bg-indigo-500,
+.bg-\[\#4eb529\] {
+  background-color: var(--color-primary, #4eb529) !important;
+}
 
-/* Indigo → green */
-.bg-indigo-600 { background-color: #4eb529 !important; }
-.bg-indigo-700 { background-color: #3d9221 !important; }
-.hover\:bg-indigo-700:hover { background-color: #3d9221 !important; }
-.bg-indigo-500 { background-color: #4eb529 !important; }
-.hover\:bg-indigo-600:hover { background-color: #3d9221 !important; }
+.bg-blue-700,
+.bg-indigo-700,
+.bg-violet-700,
+.bg-\[\#3d9221\] {
+  background-color: var(--color-primary-hover, #3d9221) !important;
+}
 
-/* Violet → green */
-.bg-violet-600 { background-color: #4eb529 !important; }
-.bg-violet-700 { background-color: #3d9221 !important; }
-.hover\:bg-violet-700:hover { background-color: #3d9221 !important; }
-.hover\:bg-violet-600:hover { background-color: #3d9221 !important; }
+.hover\:bg-blue-700:hover,
+.hover\:bg-indigo-700:hover,
+.hover\:bg-violet-700:hover,
+.hover\:bg-blue-600:hover,
+.hover\:bg-indigo-600:hover,
+.hover\:bg-violet-600:hover,
+.hover\:bg-\[\#3d9221\]:hover {
+  background-color: var(--color-primary-hover, #3d9221) !important;
+}
 
-/* Text color overrides for brand consistency */
-.text-blue-600  { color: #4eb529 !important; }
-.text-indigo-600 { color: #4eb529 !important; }
-.text-blue-700  { color: #3d9221 !important; }
-.text-indigo-700 { color: #3d9221 !important; }
+/* Text color overrides for dynamic brand consistency */
+.text-blue-600,
+.text-indigo-600,
+.text-\[\#4eb529\] {
+  color: var(--color-primary, #4eb529) !important;
+}
+.text-blue-700,
+.text-indigo-700,
+.text-\[\#3d9221\] {
+  color: var(--color-primary-hover, #3d9221) !important;
+}
 
 /* Border overrides */
-.border-blue-600   { border-color: #4eb529 !important; }
-.border-indigo-600 { border-color: #4eb529 !important; }
-.focus\:ring-blue-500:focus  { --tw-ring-color: rgba(78,181,41,0.4) !important; }
-.focus\:ring-indigo-500:focus { --tw-ring-color: rgba(78,181,41,0.4) !important; }
+.border-blue-600,
+.border-indigo-600,
+.border-\[\#4eb529\] {
+  border-color: var(--color-primary, #4eb529) !important;
+}
+.focus\:ring-blue-500:focus,
+.focus\:ring-indigo-500:focus {
+  --tw-ring-color: var(--color-primary-soft, rgba(78,181,41,0.4)) !important;
+}
 
-/* BranchSwitcher active pill */
-.bg-blue-50   { background-color: rgba(78,181,41,0.08) !important; }
-.bg-indigo-50 { background-color: rgba(78,181,41,0.08) !important; }
-.text-blue-800   { color: #2d6b18 !important; }
-.text-indigo-800 { color: #2d6b18 !important; }
+/* BranchSwitcher and soft badge active pills */
+.bg-blue-50,
+.bg-indigo-50 {
+  background-color: var(--color-primary-soft, rgba(78,181,41,0.08)) !important;
+}
+.text-blue-800,
+.text-indigo-800 {
+  color: var(--color-primary, #4eb529) !important;
+}

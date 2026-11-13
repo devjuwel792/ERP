@@ -127,7 +127,6 @@ export const ThemeCustomizerDrawer: React.FC = () => {
                         className="w-9 h-9 rounded flex items-center justify-center transition-all ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#262a2f]"
                         style={{
                           backgroundColor: color.primary,
-                          ringColor: isActive ? color.primary : 'transparent',
                           border: isActive ? `2px solid ${color.primary}` : '2px solid transparent',
                           boxShadow: isActive ? `0 0 0 2px ${color.primary}` : 'none',
                         }}
