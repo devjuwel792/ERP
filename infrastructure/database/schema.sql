@@ -1297,3 +1297,356 @@ ON CONFLICT DO NOTHING;
 
 
 
+
+
+-- ==============================================================================
+-- Extended Enterprise Modules (Catalog, Variants, Counters, Quotations, Returns,
+-- Waste, Warranties, Standard Approvals & Role Actions)
+-- ==============================================================================
+
+-- 69. Brands Table
+CREATE TABLE IF NOT EXISTS "productbrands" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Name" VARCHAR(150) NOT NULL,
+    "Code" VARCHAR(50),
+    "Slug" VARCHAR(150),
+    "LogoUrl" TEXT,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- 70. Product Groups Table
+CREATE TABLE IF NOT EXISTS "productgroups" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Name" VARCHAR(150) NOT NULL,
+    "Code" VARCHAR(50),
+    "Slug" VARCHAR(150),
+    "Description" TEXT,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- 71. Product Tags Table
+CREATE TABLE IF NOT EXISTS "producttags" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Slug" VARCHAR(100),
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 72. Product Attributes Table (e.g. Size, Color, Material)
+CREATE TABLE IF NOT EXISTS "productattributes" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Code" VARCHAR(50),
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 73. Product Attribute Values Table (e.g. Red, Blue; S, M, L, XL)
+CREATE TABLE IF NOT EXISTS "productattributevalues" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "AttributeId" UUID NOT NULL REFERENCES "productattributes"("Id") ON DELETE CASCADE,
+    "Value" VARCHAR(100) NOT NULL,
+    "HexColor" VARCHAR(20),
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 74. Product Variants Table
+CREATE TABLE IF NOT EXISTS "productvariants" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ProductId" UUID NOT NULL REFERENCES "products"("Id") ON DELETE CASCADE,
+    "VariantName" VARCHAR(200) NOT NULL,
+    "Sku" VARCHAR(100) NOT NULL,
+    "Barcode" VARCHAR(100),
+    "Price" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "CostPrice" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "CurrentStock" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 75. Tax Rates Table
+CREATE TABLE IF NOT EXISTS "taxrates" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Rate" NUMERIC(5, 2) NOT NULL DEFAULT 0.00,
+    "TaxType" VARCHAR(20) NOT NULL DEFAULT 'percentage', -- 'percentage', 'fixed'
+    "IsInclusive" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 76. POS Cash Counters Table
+CREATE TABLE IF NOT EXISTS "poscounters" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "BranchId" UUID NOT NULL,
+    "CounterName" VARCHAR(100) NOT NULL,
+    "CounterCode" VARCHAR(50) NOT NULL,
+    "TerminalId" UUID,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 77. POS Cash Movements Table (Cash In, Cash Out, Expense, Adjustment)
+CREATE TABLE IF NOT EXISTS "countercashmovements" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CounterId" UUID NOT NULL REFERENCES "poscounters"("Id") ON DELETE CASCADE,
+    "ShiftId" UUID,
+    "MovementType" VARCHAR(30) NOT NULL, -- 'cash_in', 'cash_out', 'expense', 'adjustment'
+    "Amount" NUMERIC(18, 2) NOT NULL,
+    "Reason" TEXT,
+    "PerformedBy" UUID NOT NULL,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 78. Supplier Quotations Table
+CREATE TABLE IF NOT EXISTS "supplierquotations" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "QuotationNumber" VARCHAR(100) NOT NULL,
+    "RequisitionId" UUID,
+    "SupplierId" UUID NOT NULL REFERENCES "businesspartners"("Id") ON DELETE RESTRICT,
+    "QuotationDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ValidUntil" DATE,
+    "SubTotal" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "TaxAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "GrandTotal" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(30) NOT NULL DEFAULT 'Pending', -- 'Pending', 'Selected', 'Rejected'
+    "Notes" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "supplierquotationitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "QuotationId" UUID NOT NULL REFERENCES "supplierquotations"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL,
+    "Quantity" NUMERIC(18, 2) NOT NULL,
+    "UnitPrice" NUMERIC(18, 2) NOT NULL,
+    "TotalPrice" NUMERIC(18, 2) NOT NULL,
+    "Remarks" TEXT
+);
+
+-- 79. Purchase Returns Table
+CREATE TABLE IF NOT EXISTS "purchasereturns" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "ReturnNumber" VARCHAR(100) NOT NULL,
+    "PurchaseOrderId" UUID,
+    "SupplierId" UUID NOT NULL,
+    "ReturnDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ReturnType" VARCHAR(20) NOT NULL DEFAULT 'refund', -- 'refund', 'exchange'
+    "TotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(30) NOT NULL DEFAULT 'Draft', -- 'Draft', 'PendingApproval', 'Approved', 'Completed', 'Rejected'
+    "ApprovalStatus" VARCHAR(30) NOT NULL DEFAULT 'Draft',
+    "ApprovedBy" UUID,
+    "ApprovedAt" TIMESTAMPTZ,
+    "RejectionReason" TEXT,
+    "Notes" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "purchasereturnitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "ReturnId" UUID NOT NULL REFERENCES "purchasereturns"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL,
+    "Quantity" NUMERIC(18, 2) NOT NULL,
+    "UnitCost" NUMERIC(18, 2) NOT NULL,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL,
+    "Reason" TEXT
+);
+
+-- 80. Sales Returns Table
+CREATE TABLE IF NOT EXISTS "salereturns" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "ReturnNumber" VARCHAR(100) NOT NULL,
+    "SalesOrderId" UUID,
+    "CustomerId" UUID NOT NULL,
+    "ReturnDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ReturnType" VARCHAR(20) NOT NULL DEFAULT 'refund', -- 'refund', 'exchange'
+    "TotalRefund" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(30) NOT NULL DEFAULT 'Draft', -- 'Draft', 'PendingApproval', 'Approved', 'Completed', 'Rejected'
+    "ApprovalStatus" VARCHAR(30) NOT NULL DEFAULT 'Draft',
+    "ApprovedBy" UUID,
+    "ApprovedAt" TIMESTAMPTZ,
+    "RejectionReason" TEXT,
+    "Notes" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "salereturnitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "ReturnId" UUID NOT NULL REFERENCES "salereturns"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL,
+    "Quantity" NUMERIC(18, 2) NOT NULL,
+    "UnitPrice" NUMERIC(18, 2) NOT NULL,
+    "TotalRefund" NUMERIC(18, 2) NOT NULL,
+    "Reason" TEXT
+);
+
+-- 81. Waste Management Table (Damage / Scrap Loss)
+CREATE TABLE IF NOT EXISTS "wastes" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "WarehouseId" UUID NOT NULL,
+    "WasteNumber" VARCHAR(100) NOT NULL,
+    "WasteDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+    "Status" VARCHAR(30) NOT NULL DEFAULT 'Reported', -- 'Reported', 'PendingApproval', 'Approved', 'Processed', 'Cancelled'
+    "ApprovalStatus" VARCHAR(30) NOT NULL DEFAULT 'Reported',
+    "ApprovedBy" UUID,
+    "ApprovedAt" TIMESTAMPTZ,
+    "RejectionReason" TEXT,
+    "Notes" TEXT,
+    "ReportedBy" UUID NOT NULL,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "wasteitems" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "WasteId" UUID NOT NULL REFERENCES "wastes"("Id") ON DELETE CASCADE,
+    "ProductId" UUID NOT NULL,
+    "Quantity" NUMERIC(18, 2) NOT NULL,
+    "UnitCost" NUMERIC(18, 2) NOT NULL,
+    "TotalAmount" NUMERIC(18, 2) NOT NULL,
+    "Reason" TEXT
+);
+
+-- 82. Warranties & Claims
+CREATE TABLE IF NOT EXISTS "warranties" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "ProductId" UUID NOT NULL,
+    "SerialNumber" VARCHAR(100),
+    "CustomerId" UUID,
+    "PeriodMonths" INT NOT NULL DEFAULT 12,
+    "ValidStartDate" DATE NOT NULL,
+    "ValidEndDate" DATE NOT NULL,
+    "Status" VARCHAR(30) NOT NULL DEFAULT 'Active', -- 'Active', 'Claimed', 'Expired', 'Cancelled'
+    "Terms" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "warrantyclaims" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "WarrantyId" UUID NOT NULL REFERENCES "warranties"("Id") ON DELETE CASCADE,
+    "ClaimNumber" VARCHAR(100) NOT NULL,
+    "ClaimDate" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CustomerIssue" TEXT NOT NULL,
+    "Status" VARCHAR(30) NOT NULL DEFAULT 'Pending', -- 'Pending', 'Approved', 'Rejected', 'Resolved'
+    "ApprovalStatus" VARCHAR(30) NOT NULL DEFAULT 'Pending',
+    "ApprovedBy" UUID,
+    "ApprovedAt" TIMESTAMPTZ,
+    "RejectionReason" TEXT,
+    "Resolution" TEXT,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 83. Standard Document Approvals Audit History
+CREATE TABLE IF NOT EXISTS "documentapprovals" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "DocumentType" VARCHAR(50) NOT NULL, -- 'PurchaseRequisition', 'PurchaseOrder', 'StockTransfer', 'Waste', 'SaleReturn', 'PurchaseReturn', 'WarrantyClaim'
+    "DocumentId" UUID NOT NULL,
+    "DocumentNumber" VARCHAR(100) NOT NULL,
+    "Action" VARCHAR(30) NOT NULL, -- 'Submitted', 'Approved', 'Rejected', 'Recalled'
+    "ActionBy" UUID NOT NULL,
+    "ActionByName" VARCHAR(150),
+    "ActionAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "Comments" TEXT,
+    "PreviousStatus" VARCHAR(30),
+    "NewStatus" VARCHAR(30)
+);
+
+-- 84. Role Permissions Action Matrix (Granular 9 Flags)
+CREATE TABLE IF NOT EXISTS "rolepermissionsactions" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "RoleId" VARCHAR(50) NOT NULL,
+    "ModuleKey" VARCHAR(100) NOT NULL,
+    "IsRead" BOOLEAN NOT NULL DEFAULT TRUE,
+    "IsAdd" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsEdit" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsDelete" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsHardDelete" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsDetailsView" BOOLEAN NOT NULL DEFAULT TRUE,
+    "IsExport" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsImport" BOOLEAN NOT NULL DEFAULT FALSE,
+    "IsPrint" BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Demo Seed Records for Extended Modules
+INSERT INTO "taxrates" ("Id", "TenantId", "Name", "Rate", "TaxType", "IsInclusive")
+VALUES
+('t1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'Standard VAT 15%', 15.00, 'percentage', FALSE),
+('t2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', 'Retail VAT 5%', 5.00, 'percentage', TRUE),
+('t3333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', 'Zero Rate Export 0%', 0.00, 'percentage', FALSE)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "productbrands" ("Id", "TenantId", "CompanyId", "Name", "Code", "Slug")
+VALUES
+('b1111111-1111-1111-1111-222222222222', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Apex Premier', 'BR-APX', 'apex-premier'),
+('b2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Lotto Sport', 'BR-LTO', 'lotto-sport')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "productgroups" ("Id", "TenantId", "CompanyId", "Name", "Code", "Slug", "Description")
+VALUES
+('g1111111-1111-1111-1111-222222222222', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Finished Goods Apparel', 'GRP-APP', 'finished-apparel', 'Standard consumer apparel and footwear line')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "productattributes" ("Id", "TenantId", "Name", "Code")
+VALUES
+('a1111111-1111-1111-1111-333333333333', '00000000-0000-0000-0000-000000000001', 'Color', 'ATTR-COL'),
+('a2222222-2222-2222-2222-333333333333', '00000000-0000-0000-0000-000000000001', 'Size', 'ATTR-SIZ')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "productattributevalues" ("Id", "TenantId", "AttributeId", "Value", "HexColor")
+VALUES
+('v1111111-1111-1111-1111-444444444444', '00000000-0000-0000-0000-000000000001', 'a1111111-1111-1111-1111-333333333333', 'Midnight Black', '#000000'),
+('v2222222-2222-2222-2222-444444444444', '00000000-0000-0000-0000-000000000001', 'a1111111-1111-1111-1111-333333333333', 'Royal Navy', '#000080'),
+('v3333333-3333-3333-3333-444444444444', '00000000-0000-0000-0000-000000000001', 'a2222222-2222-2222-2222-333333333333', 'Large (L)', NULL),
+('v4444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000001', 'a2222222-2222-2222-2222-333333333333', 'Medium (M)', NULL)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "poscounters" ("Id", "TenantId", "BranchId", "CounterName", "CounterCode", "TerminalId")
+VALUES
+('c1111111-1111-1111-1111-555555555555', '00000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Checkout Counter #01 (Express)', 'CNT-01', 'cccccccc-cccc-cccc-cccc-cccccccccccc')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "wastes" ("Id", "TenantId", "CompanyId", "WarehouseId", "WasteNumber", "TotalAmount", "Status", "ApprovalStatus", "Notes", "ReportedBy")
+VALUES
+('w1111111-1111-1111-1111-666666666666', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '44444444-4444-4444-4444-444444444444', 'WST-2026-001', 3450.00, 'PendingApproval', 'PendingApproval', 'Damaged during central warehouse handling', '00000000-0000-0000-0000-000000000000')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "warranties" ("Id", "TenantId", "ProductId", "SerialNumber", "PeriodMonths", "ValidStartDate", "ValidEndDate", "Status", "Terms")
+VALUES
+('war11111-1111-1111-1111-777777777777', '00000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'SN-2026-APX-001', 12, '2026-01-01', '2027-01-01', 'Active', '1 Year Standard Manufacturer Parts & Labor Warranty')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO "warrantyclaims" ("Id", "TenantId", "WarrantyId", "ClaimNumber", "CustomerIssue", "Status", "ApprovalStatus", "Resolution")
+VALUES
+('clm11111-1111-1111-1111-888888888888', '00000000-0000-0000-0000-000000000001', 'war11111-1111-1111-1111-777777777777', 'CLM-2026-001', 'Sole separation after 3 weeks of normal use', 'Pending', 'Pending', 'Inspection scheduled by QA specialist')
+ON CONFLICT DO NOTHING;

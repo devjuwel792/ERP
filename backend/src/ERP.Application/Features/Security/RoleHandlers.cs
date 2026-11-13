@@ -36,6 +36,11 @@ public record ModulePermissionDto
     public bool CanUpdate { get; set; }
     public bool CanDelete { get; set; }
     public bool CanApprove { get; set; }
+    public bool CanHardDelete { get; set; }
+    public bool CanExport { get; set; }
+    public bool CanImport { get; set; }
+    public bool CanPrint { get; set; }
+    public bool CanDetailsView { get; set; }
 }
 
 public record GetRolePermissionsQuery(string RoleName, Guid TenantId) : IRequest<Result<RolePermissionMatrixDto>>;

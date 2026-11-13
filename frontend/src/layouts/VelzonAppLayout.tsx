@@ -40,6 +40,11 @@ import {
   CreditCard,
   ShieldCheck,
   CheckCircle2,
+  RotateCcw,
+  FileSpreadsheet,
+  Layers,
+  Trash2,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface SubmenuItem {
@@ -83,6 +88,17 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
+        id: 'approvals-hub',
+        label: 'Approvals Center',
+        icon: ShieldCheck,
+        badge: 'Universal',
+        badgeClass: 'badge-soft-success',
+        subItems: [
+          { path: '/approvals', label: 'Pending Approvals' },
+          { path: '/workflows', label: 'Workflow Automation' },
+        ],
+      },
+      {
         id: 'finance-module',
         label: 'Finance & Accounts',
         icon: DollarSign,
@@ -109,6 +125,8 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/sales', label: 'Sales Orders' },
           { path: '/quotations', label: 'Quotations & Bids' },
           { path: '/delivery-challans', label: 'Delivery Challans' },
+          { path: '/sales/returns', label: 'Sales Returns & Exchanges' },
+          { path: '/sales/warranties', label: 'Warranties & RMA Claims' },
           { path: '/customers', label: 'Customer Directory' },
         ],
       },
@@ -120,7 +138,9 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         subItems: [
           { path: '/purchasing', label: 'Purchase Orders' },
           { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
+          { path: '/purchasing/quotations', label: 'Supplier Quotations & Bids' },
           { path: '/rfqs', label: 'RFQs & Tenders' },
+          { path: '/purchasing/returns', label: 'Purchase Returns (Debit Note)' },
           { path: '/suppliers', label: 'Suppliers & Vendors' },
         ],
       },
@@ -133,9 +153,11 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         moduleKey: 'Feature.Inventory',
         subItems: [
           { path: '/products', label: 'Products & SKUs' },
+          { path: '/catalog', label: 'Catalog Master (Brands/VAT/Attrs)' },
           { path: '/categories', label: 'Product Categories' },
           { path: '/warehouses', label: 'Warehouses & Bins' },
-          { path: '/stock', label: 'Stock Valuation' },
+          { path: '/stock', label: 'Stock Valuation & Batches' },
+          { path: '/inventory/wastes', label: 'Waste & Scrap Loss' },
         ],
       },
       {
@@ -177,6 +199,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         moduleKey: 'Feature.POS',
         subItems: [
           { path: '/pos', label: 'Cashier Terminal' },
+          { path: '/pos/counters', label: 'Cash Counters & Floats' },
           { path: '/pos/shifts', label: 'Shifts & Z-Reports' },
           { path: '/ecommerce', label: 'Omnichannel Store' },
         ],

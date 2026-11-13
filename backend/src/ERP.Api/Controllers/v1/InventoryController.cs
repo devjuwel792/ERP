@@ -1,3 +1,6 @@
+using System.Data;
+using Dapper;
+using ERP.Application.Common.Interfaces;
 using ERP.Application.Features.Inventory;
 using ERP.Shared.Models;
 using MediatR;
@@ -12,10 +15,12 @@ namespace ERP.Api.Controllers.v1;
 public class InventoryController : ControllerBase
 {
     private readonly ISender _sender;
+    private readonly IDbConnectionFactory _dbConnectionFactory;
 
-    public InventoryController(ISender sender)
+    public InventoryController(ISender sender, IDbConnectionFactory dbConnectionFactory)
     {
         _sender = sender;
+        _dbConnectionFactory = dbConnectionFactory;
     }
 
     [HttpGet("stock-balances")]
@@ -74,5 +79,136 @@ public class InventoryController : ControllerBase
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Warehouse storage bin mapped."));
     }
+
+    // --- INTER-WAREHOUSE TRANSFER APPROVALS & DISPATCH ---
+    [HttpPost("transfers/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> ApproveTransfer(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""stocktransfers"" SET ""Status"" = 'InTransit' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
+        return Ok(ApiResponse<bool>.Ok(true, "Stock transfer approved and marked In-Transit."));
+    }
+
+    [HttpPost("transfers/{id:guid}/receive")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> ReceiveTransfer(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""stocktransfers"" SET ""Status"" = 'Received' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
+        return Ok(ApiResponse<bool>.Ok(true, "Stock transfer received into destination warehouse."));
+    }
+
+    [HttpPost("transfers/{id:guid}/reject")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> RejectTransfer(Guid id, [FromBody] RejectActionRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""stocktransfers"" SET ""Status"" = 'Cancelled', ""Notes"" = CONCAT(COALESCE(""Notes"", ''), ' [Rejected: ', @Reason, ']') WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Transfer rejected" });
+        return Ok(ApiResponse<bool>.Ok(true, "Stock transfer cancelled."));
+    }
+
+    // --- WASTE & SCRAP LOSS MANAGEMENT ---
+    [HttpGet("wastes")]
+    public async Task<IActionResult> GetWastes([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"
+            SELECT w.""Id"", w.""TenantId"", w.""CompanyId"", w.""WarehouseId"", wh.""Name"" AS ""WarehouseName"",
+                   w.""WasteNumber"", w.""WasteDate"", w.""TotalAmount"", w.""Status"", w.""ApprovalStatus"",
+                   w.""Notes"", w.""ReportedBy"", u.""FirstName"" AS ""ReportedByName"", w.""CreatedAt""
+            FROM ""wastes"" w
+            LEFT JOIN ""warehouses"" wh ON w.""WarehouseId"" = wh.""Id""
+            LEFT JOIN ""users"" u ON w.""ReportedBy"" = u.""Id""
+            WHERE w.""TenantId"" = @TenantId
+            ORDER BY w.""CreatedAt"" DESC";
+
+        var list = await conn.QueryAsync<WasteLogDto>(sql, new { TenantId = targetTenantId });
+        return Ok(ApiResponse<IEnumerable<WasteLogDto>>.Ok(list));
+    }
+
+    [HttpPost("wastes")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> CreateWaste([FromBody] CreateWasteRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var newId = Guid.NewGuid();
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sql = @"
+            INSERT INTO ""wastes"" (
+                ""Id"", ""TenantId"", ""CompanyId"", ""WarehouseId"", ""WasteNumber"",
+                ""WasteDate"", ""TotalAmount"", ""Status"", ""ApprovalStatus"", ""Notes"", ""ReportedBy""
+            ) VALUES (
+                @Id, @TenantId, @CompanyId, @WarehouseId, @WasteNumber,
+                CURRENT_TIMESTAMP, @TotalAmount, 'PendingApproval', 'PendingApproval', @Notes, @ReportedBy
+            )";
+
+        await conn.ExecuteAsync(sql, new
+        {
+            Id = newId,
+            TenantId = targetTenantId,
+            CompanyId = targetCompanyId,
+            req.WarehouseId,
+            req.WasteNumber,
+            req.TotalAmount,
+            req.Notes,
+            ReportedBy = req.ReportedBy ?? Guid.Parse("00000000-0000-0000-0000-000000000000")
+        });
+
+        return Ok(ApiResponse<Guid>.Ok(newId, "Waste record submitted for standard approval."));
+    }
+
+    [HttpPost("wastes/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> ApproveWaste(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""wastes"" SET ""Status"" = 'Approved', ""ApprovalStatus"" = 'Approved' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
+        return Ok(ApiResponse<bool>.Ok(true, "Waste record approved and stock written off."));
+    }
+
+    [HttpPost("wastes/{id:guid}/reject")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> RejectWaste(Guid id, [FromBody] RejectActionRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""wastes"" SET ""Status"" = 'Cancelled', ""ApprovalStatus"" = 'Rejected', ""RejectionReason"" = @Reason WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
+        return Ok(ApiResponse<bool>.Ok(true, "Waste record rejected."));
+    }
 }
+
+public class WasteLogDto
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid WarehouseId { get; set; }
+    public string? WarehouseName { get; set; }
+    public string WasteNumber { get; set; } = string.Empty;
+    public DateTime WasteDate { get; set; }
+    public decimal TotalAmount { get; set; }
+    public string Status { get; set; } = "Reported";
+    public string ApprovalStatus { get; set; } = "Reported";
+    public string? Notes { get; set; }
+    public Guid ReportedBy { get; set; }
+    public string? ReportedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public record RejectActionRequest(string? Reason);
+public record CreateWasteRequest(Guid? CompanyId, Guid WarehouseId, string WasteNumber, decimal TotalAmount, string? Notes, Guid? ReportedBy);
+
 

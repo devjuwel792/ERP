@@ -4,16 +4,30 @@ import { apiClient } from '../../services/apiClient';
 export interface PermissionRow {
   module: string;
   category: string;
-  create: boolean;
   read: boolean;
+  create: boolean;
   update: boolean;
   delete: boolean;
+  hardDelete: boolean;
+  detailsView: boolean;
+  export: boolean;
+  import: boolean;
+  print: boolean;
   approve: boolean;
 }
 
 export function RolePermissionMatrixView() {
-  const [roles, setRoles] = useState<string[]>(['FinanceManager', 'SuperAdmin', 'Admin', 'SalesManager', 'WarehouseManager', 'ProductionManager', 'HRDirector', 'Cashier']);
-  const [selectedRole, setSelectedRole] = useState('FinanceManager');
+  const [roles, setRoles] = useState<string[]>([
+    'SuperAdmin',
+    'Admin',
+    'FinanceManager',
+    'PurchaseManager',
+    'SalesManager',
+    'WarehouseManager',
+    'ProductionManager',
+    'Cashier',
+  ]);
+  const [selectedRole, setSelectedRole] = useState('Admin');
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -32,7 +46,7 @@ export function RolePermissionMatrixView() {
     try {
       const data = await apiClient.get<any[]>('/security/roles');
       if (Array.isArray(data) && data.length > 0) {
-        setRoles(data.map(r => r.roleName));
+        setRoles(data.map((r) => r.roleName));
       }
     } catch (err) {
       console.error('Failed to load roles:', err);
@@ -48,10 +62,15 @@ export function RolePermissionMatrixView() {
         const mapped: PermissionRow[] = permList.map((p: any) => ({
           module: p.moduleName || p.moduleKey || 'Module',
           category: (p.moduleKey || '').split('.')[0] || 'Core',
+          read: p.canRead !== undefined ? !!p.canRead : true,
           create: !!p.canCreate,
-          read: !!p.canRead,
           update: !!p.canUpdate,
           delete: !!p.canDelete,
+          hardDelete: !!p.canHardDelete,
+          detailsView: p.canDetailsView !== undefined ? !!p.canDetailsView : true,
+          export: !!p.canExport,
+          import: !!p.canImport,
+          print: p.canPrint !== undefined ? !!p.canPrint : true,
           approve: !!p.canApprove,
         }));
         setPermissions(mapped);
@@ -63,7 +82,7 @@ export function RolePermissionMatrixView() {
     }
   };
 
-  const togglePermission = (index: number, key: 'create' | 'read' | 'update' | 'delete' | 'approve') => {
+  const togglePermission = (index: number, key: keyof PermissionRow) => {
     setPermissions((prev) =>
       prev.map((row, i) => (i === index ? { ...row, [key]: !row[key] } : row))
     );
@@ -72,12 +91,17 @@ export function RolePermissionMatrixView() {
   const handleSave = async () => {
     try {
       await apiClient.put(`/security/roles/${selectedRole}/permissions`, {
-        permissions: permissions.map(p => ({
+        permissions: permissions.map((p) => ({
           moduleKey: p.module,
-          canCreate: p.create,
           canRead: p.read,
+          canCreate: p.create,
           canUpdate: p.update,
           canDelete: p.delete,
+          canHardDelete: p.hardDelete,
+          canDetailsView: p.detailsView,
+          canExport: p.export,
+          canImport: p.import,
+          canPrint: p.print,
           canApprove: p.approve,
         })),
       });
@@ -94,21 +118,21 @@ export function RolePermissionMatrixView() {
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>🛡️</span> Granular Role Permission Matrix (CRUD+A)
+              <span>🛡️</span> Granular Role Permission Action Matrix (9-Action Controls)
             </h3>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              Field-Level Security
+              Enterprise RBAC
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
-            Configure action authorization across business modules for security roles
+            Configure Read, Create, Edit, Soft Delete, Hard Delete, Details, Export, Import, Print & Approve per role.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {savedNotice && (
             <span className="text-xs font-bold text-emerald-600 animate-in fade-in">
-              ✓ Saved to Redis & DB
+              ✓ Saved to Policy Matrix
             </span>
           )}
           <button
@@ -145,11 +169,16 @@ export function RolePermissionMatrixView() {
             <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold">
               <th className="py-2.5 px-3">Module Domain</th>
               <th className="py-2.5 px-3">Category</th>
-              <th className="py-2.5 px-3 text-center">Create</th>
-              <th className="py-2.5 px-3 text-center">Read</th>
-              <th className="py-2.5 px-3 text-center">Update</th>
-              <th className="py-2.5 px-3 text-center">Delete</th>
-              <th className="py-2.5 px-3 text-center">Approve</th>
+              <th className="py-2.5 px-2 text-center">Read</th>
+              <th className="py-2.5 px-2 text-center">Add</th>
+              <th className="py-2.5 px-2 text-center">Edit</th>
+              <th className="py-2.5 px-2 text-center">Delete</th>
+              <th className="py-2.5 px-2 text-center">Hard Del</th>
+              <th className="py-2.5 px-2 text-center">Details</th>
+              <th className="py-2.5 px-2 text-center">Export</th>
+              <th className="py-2.5 px-2 text-center">Import</th>
+              <th className="py-2.5 px-2 text-center">Print</th>
+              <th className="py-2.5 px-2 text-center">Approve</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -157,8 +186,21 @@ export function RolePermissionMatrixView() {
               <tr key={p.module} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                 <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">{p.module}</td>
                 <td className="py-3 px-3 text-slate-400 font-semibold">{p.category}</td>
-                {(['create', 'read', 'update', 'delete', 'approve'] as const).map((action) => (
-                  <td key={action} className="py-3 px-3 text-center">
+                {(
+                  [
+                    'read',
+                    'create',
+                    'update',
+                    'delete',
+                    'hardDelete',
+                    'detailsView',
+                    'export',
+                    'import',
+                    'print',
+                    'approve',
+                  ] as const
+                ).map((action) => (
+                  <td key={action} className="py-3 px-2 text-center">
                     <input
                       type="checkbox"
                       checked={p[action]}
@@ -175,4 +217,3 @@ export function RolePermissionMatrixView() {
     </div>
   );
 }
-

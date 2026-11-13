@@ -16,7 +16,7 @@ import { ManufacturingView } from './features/manufacturing/ManufacturingView';
 import { ProjectsView } from './features/projects/ProjectsView';
 import { LogisticsAndDmsView } from './features/operations/LogisticsAndDmsView';
 import { AnalyticsAndBiView } from './features/analytics/AnalyticsAndBiView';
-import { WorkflowAndBpmView } from './features/workflows/WorkflowAndBpmView';
+import { WorkflowAndBpmView, ApprovalsCenterView } from './features/workflows';
 import { SaasAndComplianceView } from './features/saas/SaasAndComplianceView';
 import { CollaborationAndCalendarView } from './features/collaboration/CollaborationAndCalendarView';
 import { CrmPipelineView } from './features/crm/CrmPipelineView';
@@ -27,12 +27,13 @@ import { RolePermissionMatrixView } from './features/security/RolePermissionMatr
 import { EcommerceStorefrontView } from './features/ecommerce/EcommerceStorefrontView';
 import { ContractManagementView } from './features/contracts/ContractManagementView';
 import { RiskComplianceView } from './features/governance/RiskComplianceView';
-import { CategoriesView, CustomerMasterView, SupplierMasterView } from './features/masters';
+import { CategoriesView, CustomerMasterView, SupplierMasterView, CatalogManagementView } from './features/masters';
 import { CompanyForm, CompanyListView, BranchListView, DepartmentListView } from './features/organization';
-import { PurchaseRequisitionListView, RfqTenderView } from './features/purchasing';
-import { QuotationsListView, DeliveryChallansView } from './features/sales';
+import { PurchaseRequisitionListView, RfqTenderView, SupplierQuotationsView } from './features/purchasing';
+import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
 import { WarehousesListView, StockBalancesView } from './features/operations';
-import { PosTerminalView, PosShiftsView } from './features/pos';
+import { PosTerminalView, PosShiftsView, PosCountersView } from './features/pos';
+import { WasteManagementView } from './features/inventory';
 import { BillOfMaterialsListView, QualityInspectionQmsView } from './features/manufacturing';
 import { ProjectMilestonesView, TimesheetsApprovalView } from './features/projects';
 import { AttendanceRosterView, LeaveApplicationsView } from './features/hrm';
@@ -131,6 +132,8 @@ export function App() {
           <Route element={<ModuleRouteGuard moduleKey="Feature.Inventory"><Outlet /></ModuleRouteGuard>}>
             <Route path="products" element={<ProductsList />} />
             <Route path="masters/products" element={<ProductsList />} />
+            <Route path="catalog" element={<CatalogManagementView />} />
+            <Route path="masters/catalog" element={<CatalogManagementView />} />
             <Route path="categories" element={<CategoriesView />} />
             <Route path="masters/categories" element={<CategoriesView />} />
             <Route path="inventory/warehouses" element={<WarehousesListView />} />
@@ -138,6 +141,8 @@ export function App() {
             <Route path="inventory/stock" element={<StockBalancesView />} />
             <Route path="stock" element={<StockBalancesView />} />
             <Route path="inventory/balances" element={<StockBalancesView />} />
+            <Route path="inventory/wastes" element={<WasteManagementView />} />
+            <Route path="wastes" element={<WasteManagementView />} />
           </Route>
 
           {/* Sales & Distribution */}
@@ -150,6 +155,10 @@ export function App() {
             <Route path="sales/challans" element={<DeliveryChallansView />} />
             <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
             <Route path="delivery-challans" element={<DeliveryChallansView />} />
+            <Route path="sales/returns" element={<ReturnsManagementView />} />
+            <Route path="sales/warranties" element={<WarrantyManagementView />} />
+            <Route path="warranties" element={<WarrantyManagementView />} />
+            <Route path="warranty-claims" element={<WarrantyManagementView />} />
             <Route path="customers" element={<CustomerMasterView />} />
             <Route path="masters/customers" element={<CustomerMasterView />} />
           </Route>
@@ -161,6 +170,11 @@ export function App() {
             <Route path="purchase-orders" element={<PurchasingView />} />
             <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
             <Route path="purchase-requisitions" element={<PurchaseRequisitionListView />} />
+            <Route path="purchasing/quotations" element={<SupplierQuotationsView />} />
+            <Route path="quotations/supplier" element={<SupplierQuotationsView />} />
+            <Route path="quotation-comparison" element={<SupplierQuotationsView />} />
+            <Route path="purchasing/returns" element={<ReturnsManagementView />} />
+            <Route path="purchase-returns" element={<ReturnsManagementView />} />
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />
             <Route path="purchasing/tenders" element={<RfqTenderView />} />
             <Route path="rfqs" element={<RfqTenderView />} />
@@ -180,6 +194,8 @@ export function App() {
           <Route element={<ModuleRouteGuard moduleKey="Feature.POS"><Outlet /></ModuleRouteGuard>}>
             <Route path="pos" element={<PosTerminalView />} />
             <Route path="pos/terminal" element={<PosTerminalView />} />
+            <Route path="pos/counters" element={<PosCountersView />} />
+            <Route path="counters" element={<PosCountersView />} />
             <Route path="pos/shifts" element={<PosShiftsView />} />
             <Route path="pos/z-reports" element={<PosShiftsView />} />
             <Route path="ecommerce" element={<EcommerceStorefrontView />} />
@@ -228,10 +244,12 @@ export function App() {
             <Route path="legal" element={<ContractManagementView />} />
           </Route>
 
-          {/* Workflows, Analytics, Collaboration & Legal */}
+          {/* Workflows, Approvals, Analytics, Collaboration & Legal */}
+          <Route path="approvals" element={<ApprovalsCenterView />} />
+          <Route path="approvals/pending" element={<ApprovalsCenterView />} />
+          <Route path="approvals/history" element={<ApprovalsCenterView />} />
           <Route path="workflows" element={<WorkflowAndBpmView />} />
           <Route path="bpm" element={<WorkflowAndBpmView />} />
-          <Route path="approvals" element={<WorkflowAndBpmView />} />
           <Route path="analytics" element={<AnalyticsAndBiView />} />
           <Route path="bi" element={<AnalyticsAndBiView />} />
           <Route path="reports" element={<AnalyticsAndBiView />} />
