@@ -498,7 +498,7 @@ export const productManagementApi = baseApi.injectEndpoints({
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
-      lowStockThreshold?: number; quantity?: number;
+      lowStockThreshold?: number; quantity?: number; isActive?: boolean;
     }>({
       query: (body) => ({
         url: '/product-management/products',

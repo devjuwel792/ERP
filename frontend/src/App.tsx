@@ -46,6 +46,7 @@ import { CategoriesManagementView } from './features/product-management/Categori
 import { AttributesView } from './features/product-management/AttributesView';
 import { UnitsView } from './features/product-management/UnitsView';
 import { ProductsView } from './features/product-management/ProductsView';
+import { ProductCreateEditPage } from './features/product-management/ProductCreateEditPage';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 import { AccountSettingsView } from './features/account/AccountSettingsView';
@@ -112,6 +113,35 @@ export function App() {
           <Route path="account/settings" element={<AccountSettingsView />} />
           <Route path="settings/account" element={<AccountSettingsView />} />
 
+          {/* Product Management Module (Product / Brand / Category / Attribute / Unit CRUD & Create/Edit Pages) */}
+          <Route path="product-management" element={<ProductsView />} />
+          <Route path="product-management/products" element={<ProductsView />} />
+          <Route path="product-management/products/create" element={<ProductCreateEditPage />} />
+          <Route path="product-management/products/:id/edit" element={<ProductCreateEditPage />} />
+          <Route path="products" element={<ProductsView />} />
+          <Route path="products/create" element={<ProductCreateEditPage />} />
+          <Route path="products/:id/edit" element={<ProductCreateEditPage />} />
+          <Route path="products/:id" element={<ProductCreateEditPage />} />
+          <Route path="product-management/brands" element={<BrandsView />} />
+          <Route path="product-management/categories" element={<CategoriesManagementView />} />
+          <Route path="product-management/attributes" element={<AttributesView />} />
+          <Route path="product-management/units" element={<UnitsView />} />
+          <Route path="product-management/product-groups" element={<CatalogManagementView />} />
+          <Route path="product-management/tags" element={<CatalogManagementView />} />
+          <Route path="product-management/tax-rates" element={<CatalogManagementView />} />
+          <Route path="brands" element={<BrandsView />} />
+          <Route path="attributes" element={<AttributesView />} />
+          <Route path="units" element={<UnitsView />} />
+          <Route path="product-groups" element={<CatalogManagementView />} />
+          <Route path="tags" element={<CatalogManagementView />} />
+          <Route path="tax-rates" element={<CatalogManagementView />} />
+          <Route path="products-management" element={<ProductsView />} />
+          <Route path="products-management/products" element={<ProductsView />} />
+          <Route path="products-management/brands" element={<BrandsView />} />
+          <Route path="products-management/categories" element={<CategoriesManagementView />} />
+          <Route path="products-management/attributes" element={<AttributesView />} />
+          <Route path="products-management/units" element={<UnitsView />} />
+
           {/* Finance & General Ledger Routes */}
           <Route element={<ModuleRouteGuard moduleKey="Core.Finance"><Outlet /></ModuleRouteGuard>}>
             <Route path="finance" element={<FinancialReportsView />} />
@@ -135,7 +165,7 @@ export function App() {
 
           {/* Master Catalogs & Inventory WMS */}
           <Route element={<ModuleRouteGuard moduleKey="Feature.Inventory"><Outlet /></ModuleRouteGuard>}>
-            <Route path="products" element={<ProductsList />} />
+            <Route path="inventory/products" element={<ProductsList />} />
             <Route path="masters/products" element={<ProductsList />} />
             <Route path="catalog" element={<CatalogManagementView />} />
             <Route path="masters/catalog" element={<CatalogManagementView />} />
@@ -156,29 +186,6 @@ export function App() {
             <Route path="inventory/wastes" element={<WasteManagementView />} />
             <Route path="inventory/scrap" element={<WasteManagementView />} />
             <Route path="wastes" element={<WasteManagementView />} />
-
-            {/* Product Management Module (Product / Brand / Category / Attribute / Unit CRUD) */}
-            <Route path="product-management" element={<ProductsView />} />
-            <Route path="product-management/products" element={<ProductsView />} />
-            <Route path="product-management/brands" element={<BrandsView />} />
-            <Route path="product-management/categories" element={<CategoriesManagementView />} />
-            <Route path="product-management/attributes" element={<AttributesView />} />
-            <Route path="product-management/units" element={<UnitsView />} />
-            <Route path="product-management/product-groups" element={<CatalogManagementView />} />
-            <Route path="product-management/tags" element={<CatalogManagementView />} />
-            <Route path="product-management/tax-rates" element={<CatalogManagementView />} />
-            <Route path="brands" element={<BrandsView />} />
-            <Route path="attributes" element={<AttributesView />} />
-            <Route path="units" element={<UnitsView />} />
-            <Route path="product-groups" element={<CatalogManagementView />} />
-            <Route path="tags" element={<CatalogManagementView />} />
-            <Route path="tax-rates" element={<CatalogManagementView />} />
-            <Route path="products-management" element={<ProductsView />} />
-            <Route path="products-management/products" element={<ProductsView />} />
-            <Route path="products-management/brands" element={<BrandsView />} />
-            <Route path="products-management/categories" element={<CategoriesManagementView />} />
-            <Route path="products-management/attributes" element={<AttributesView />} />
-            <Route path="products-management/units" element={<UnitsView />} />
           </Route>
 
           {/* Sales & Distribution */}
