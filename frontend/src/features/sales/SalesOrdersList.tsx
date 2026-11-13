@@ -20,15 +20,51 @@ export interface SalesOrderItem {
   itemCount: number;
 }
 
+const DEFAULT_ORDERS: SalesOrderItem[] = [
+  {
+    id: 'so-1',
+    orderNumber: 'SO-2026-0001',
+    customerName: 'Apex Technologies Corp',
+    orderDate: '2026-11-10',
+    deliveryDate: '2026-11-18',
+    totalAmount: 1350000,
+    paymentStatus: 'Paid',
+    status: 'Delivered',
+    itemCount: 10,
+  },
+  {
+    id: 'so-2',
+    orderNumber: 'SO-2026-0002',
+    customerName: 'Meghna Logistics Ltd',
+    orderDate: '2026-11-11',
+    deliveryDate: '2026-11-20',
+    totalAmount: 712500,
+    paymentStatus: 'Partial',
+    status: 'Processing',
+    itemCount: 25,
+  },
+  {
+    id: 'so-3',
+    orderNumber: 'SO-2026-0003',
+    customerName: 'Square Pharmaceuticals Ltd',
+    orderDate: '2026-11-12',
+    deliveryDate: '2026-11-25',
+    totalAmount: 2450000,
+    paymentStatus: 'Paid',
+    status: 'Confirmed',
+    itemCount: 40,
+  },
+];
+
 export function SalesOrdersList() {
   const { data: apiOrders, isLoading } = useGetSalesOrdersQuery({});
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
   const [deleteOrderMutation] = useDeleteSalesOrderMutation();
-  const [orders, setOrders] = useState<SalesOrderItem[]>([]);
+  const [orders, setOrders] = useState<SalesOrderItem[]>(DEFAULT_ORDERS);
 
   useEffect(() => {
-    if (apiOrders) {
+    if (apiOrders && Array.isArray(apiOrders) && apiOrders.length > 0) {
       setOrders(apiOrders);
     }
   }, [apiOrders]);
@@ -50,10 +86,11 @@ export function SalesOrdersList() {
   const [newItemCount, setNewItemCount] = useState('3');
 
   const filteredOrders = orders.filter((order) => {
-    const matchesSearch =
-      order.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'All' || order.status === statusFilter;
+    const custName = (order?.customerName || '').toLowerCase();
+    const ordNum = (order?.orderNumber || '').toLowerCase();
+    const query = (searchQuery || '').toLowerCase();
+    const matchesSearch = custName.includes(query) || ordNum.includes(query);
+    const matchesStatus = statusFilter === 'All' || order?.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 

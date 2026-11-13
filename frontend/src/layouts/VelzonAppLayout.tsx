@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../app/store';
@@ -286,29 +286,39 @@ export const VelzonAppLayout: React.FC = () => {
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
-  // Filter out any disabled feature modules from sidebar
-  const visibleNavGroups = VELZON_NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => {
-      if (!item.moduleKey) return true;
-      return isModuleEnabled(item.moduleKey);
-    }),
-  })).filter((group) => group.items.length > 0);
+  // Filter out any disabled feature modules from sidebar (memoized to prevent render loops)
+  const visibleNavGroups = useMemo(() => {
+    return VELZON_NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (!item.moduleKey) return true;
+        return isModuleEnabled(item.moduleKey);
+      }),
+    })).filter((group) => group.items.length > 0);
+  }, [isModuleEnabled]);
 
-  // Auto-expand active submenus on route change
+  // Auto-expand active submenus on route change without triggering infinite update loops
   useEffect(() => {
-    visibleNavGroups.forEach((group) => {
-      group.items.forEach((item) => {
-        if (
-          item.subItems?.some(
-            (sub) =>
-              location.pathname === sub.path ||
-              (sub.path !== '/' && location.pathname.startsWith(sub.path + '/'))
-          )
-        ) {
-          setOpenSubmenus((prev) => ({ ...prev, [item.id]: true }));
-        }
+    setOpenSubmenus((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      visibleNavGroups.forEach((group) => {
+        group.items.forEach((item) => {
+          if (
+            item.subItems?.some(
+              (sub) =>
+                location.pathname === sub.path ||
+                (sub.path !== '/' && location.pathname.startsWith(sub.path + '/'))
+            )
+          ) {
+            if (!next[item.id]) {
+              next[item.id] = true;
+              changed = true;
+            }
+          }
+        });
       });
+      return changed ? next : prev;
     });
   }, [location.pathname, visibleNavGroups]);
 

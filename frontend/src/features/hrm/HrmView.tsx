@@ -60,11 +60,12 @@ export function HrmView() {
   };
 
   const filteredEmployees = employees.filter((emp) => {
+    const q = (searchQuery || '').toLowerCase();
     const matchesSearch =
-      emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      emp.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      emp.designation.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesDept = departmentFilter === 'All' || emp.department === departmentFilter;
+      (emp?.name || '').toLowerCase().includes(q) ||
+      (emp?.code || '').toLowerCase().includes(q) ||
+      (emp?.designation || '').toLowerCase().includes(q);
+    const matchesDept = departmentFilter === 'All' || emp?.department === departmentFilter;
     return matchesSearch && matchesDept;
   });
 

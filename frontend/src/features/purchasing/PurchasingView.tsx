@@ -66,14 +66,15 @@ export function PurchasingView() {
   };
 
   const filteredPOs = displayOrders.filter((po) => {
+    const q = (searchQuery || '').toLowerCase();
     const matchesSearch =
-      po.poNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      po.supplierName.toLowerCase().includes(searchQuery.toLowerCase());
+      (po?.poNumber || '').toLowerCase().includes(q) ||
+      (po?.supplierName || '').toLowerCase().includes(q);
     const matchesStatus =
       statusFilter === 'All' ||
-      (statusFilter === 'Matched' && po.matchStatus === 'Matched') ||
-      (statusFilter === 'QuantityDiscrepancy' && po.matchStatus === 'QuantityDiscrepancy') ||
-      (statusFilter === 'PendingGRN' && po.matchStatus === 'PendingGRN');
+      (statusFilter === 'Matched' && po?.matchStatus === 'Matched') ||
+      (statusFilter === 'QuantityDiscrepancy' && po?.matchStatus === 'QuantityDiscrepancy') ||
+      (statusFilter === 'PendingGRN' && po?.matchStatus === 'PendingGRN');
     return matchesSearch && matchesStatus;
   });
 

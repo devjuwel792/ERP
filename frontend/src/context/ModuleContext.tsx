@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 export interface ModuleState {
   key: string;
@@ -206,12 +206,12 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [modules]);
 
-  const isModuleEnabled = (key: string): boolean => {
+  const isModuleEnabled = useCallback((key: string): boolean => {
     // If no key or not a managed feature, allow by default
     if (!key) return true;
     const found = modules.find((m) => m.key.toLowerCase() === key.toLowerCase());
     return found ? (found.isInstalled && found.isEnabled) : true;
-  };
+  }, [modules]);
 
   const toggleModule = (key: string) => {
     setModules((prev) =>

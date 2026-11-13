@@ -92,11 +92,12 @@ export function ProductsList() {
   ]);
 
   const filteredProducts = displayProducts.filter((p) => {
+    const q = (searchQuery || '').toLowerCase();
     const matchesSearch =
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
+      (p?.name || '').toLowerCase().includes(q) ||
+      (p?.code || '').toLowerCase().includes(q) ||
+      (p?.sku || '').toLowerCase().includes(q);
+    const matchesCategory = selectedCategory === 'All' || p?.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
