@@ -186,9 +186,11 @@ export function IndividualScreenView() {
     if (name.includes('waste') || name.includes('scrap') || route.includes('waste')) {
       return <WasteManagementView />;
     }
+    if (name.includes('fleet') || name.includes('logistics') || name.includes('consignment') || name.includes('trip sheet') || name.includes('dms') || name.includes('document vault') || route.includes('logistics') || route.includes('fleet')) {
+      return <LogisticsAndDmsView />;
+    }
     if (cat === 18) return <WarehousesListView />;
     if (cat === 19 || cat === 20 || cat === 21) return <StockBalancesView />;
-    if (cat === 26) return <LogisticsAndDmsView />;
 
     // 22, 23, 24. Purchasing & Procurement (features/purchasing/)
     if (name.includes('return') && (name.includes('purchase') || route.includes('purchasing') || name.includes('debit note'))) {
@@ -223,7 +225,7 @@ export function IndividualScreenView() {
 
     // 30, 31, 32, 33. HRM & People (features/hrm/)
     if (cat === 30) return <HrmView />;
-    if (cat === 31) return <AttendanceRosterView />;
+    if (cat === 31 && !name.includes('workflow')) return <AttendanceRosterView />;
     if (cat === 32) return <LeaveApplicationsView />;
     if (cat === 33) return <HrmView />;
 
@@ -236,36 +238,36 @@ export function IndividualScreenView() {
     if (cat === 39) return <ManufacturingView />;
 
     // 40. Projects & Timesheets (features/projects/)
-    if (cat === 40) {
+    if (cat === 40 || name.includes('project') || name.includes('timesheet') || name.includes('wbs') || name.includes('milestone')) {
       if (name.includes('milestone')) return <ProjectMilestonesView />;
       if (name.includes('timesheet')) return <TimesheetsApprovalView />;
       return <ProjectsView />;
     }
 
     // 42, 43. CRM & Support Tickets (features/crm/)
-    if (cat === 42) return <CrmPipelineView />;
-    if (cat === 43) return <SupportTicketsListView />;
+    if (cat === 42 || name.includes('lead') || name.includes('opportunity') || name.includes('pipeline') || route.includes('crm')) return <CrmPipelineView />;
+    if (cat === 43 || name.includes('ticket') || name.includes('helpdesk') || name.includes('support')) return <SupportTicketsListView />;
 
     // 31. Workflow BPM (features/workflows/)
-    if (cat === 31 || name.includes('workflow') || name.includes('approval')) return <WorkflowAndBpmView />;
+    if (name.includes('workflow') || name.includes('approval') || name.includes('bpm')) return <WorkflowAndBpmView />;
 
     // 30. Analytics & BI (features/analytics/)
-    if (cat === 30 || name.includes('analytics') || name.includes('bi')) return <AnalyticsAndBiView />;
+    if (name.includes('analytics') || name.includes('bi ') || name.includes('dashboard')) return <AnalyticsAndBiView />;
 
     // 28. Contract & Legal Management (features/contracts/)
-    if (cat === 28 || name.includes('contract') || name.includes('legal')) return <ContractManagementView />;
+    if (name.includes('contract') || name.includes('agreement') || name.includes('legal')) return <ContractManagementView />;
 
     // 35. Risk, Audit & Compliance (features/governance/)
     if (cat === 35 || name.includes('risk') || name.includes('compliance') || name.includes('audit')) return <RiskComplianceView />;
 
     // 41. Dynamic Modules & Plugins (features/modules/)
-    if (cat === 41 || name.includes('module') || name.includes('plugin')) return <ModulesMarketplace />;
+    if (cat === 41 || name.includes('module') || name.includes('plugin') || name.includes('marketplace')) return <ModulesMarketplace />;
 
     // 39. SaaS Super Admin (features/saas/)
-    if (cat === 39 || name.includes('saas') || name.includes('tenant')) return <SaasAndComplianceView />;
+    if (name.includes('saas') || name.includes('tenant') || name.includes('subscription')) return <SaasAndComplianceView />;
 
-    // 32, 34. Collaboration & Calendar (features/collaboration/)
-    if (cat === 32 || cat === 34 || name.includes('calendar') || name.includes('chat') || name.includes('dms')) return <CollaborationAndCalendarView />;
+    // Collaboration & Notice Board & Calendar (features/collaboration/)
+    if (name.includes('calendar') || name.includes('chat') || name.includes('notice') || name.includes('bulletin') || name.includes('meeting room') || route.includes('calendar') || route.includes('collaboration')) return <CollaborationAndCalendarView />;
 
     // Default Fallback
     return <SalesOrdersList />;
