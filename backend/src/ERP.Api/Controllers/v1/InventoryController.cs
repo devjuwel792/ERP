@@ -75,3 +75,4 @@ public class InventoryController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Warehouse storage bin mapped."));
     }
 }
+

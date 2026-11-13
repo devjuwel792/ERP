@@ -76,3 +76,4 @@ public class BranchesController : ControllerBase
 }
 
 public record UpdateBranchRequest(string Name, string? Address, string? City, string? Phone, bool IsActive);
+

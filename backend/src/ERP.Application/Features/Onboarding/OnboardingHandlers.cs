@@ -53,3 +53,4 @@ public class OnboardingHandlers :
         return await Task.FromResult(Result<bool>.Success(true));
     }
 }
+

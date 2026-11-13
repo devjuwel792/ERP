@@ -52,3 +52,4 @@ public class QmsController : ControllerBase
         return Ok(ApiResponse<object>.Ok(tickets));
     }
 }
+

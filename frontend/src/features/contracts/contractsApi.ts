@@ -80,3 +80,4 @@ export const {
   useUpdateContractMutation,
   useDeleteContractMutation,
 } = contractsApi;
+

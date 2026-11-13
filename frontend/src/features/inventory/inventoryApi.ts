@@ -149,3 +149,4 @@ export const {
   useCreateStockAdjustmentMutation,
   useGetWarehouseBinsQuery,
 } = inventoryApi;
+

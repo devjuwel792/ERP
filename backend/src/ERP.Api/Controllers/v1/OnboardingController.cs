@@ -91,3 +91,4 @@ public class OnboardingController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "ERP Onboarding finalized. Workspace unlocked."));
     }
 }
+

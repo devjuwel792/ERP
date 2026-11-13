@@ -51,3 +51,4 @@ public class OrganizationController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Designation title and salary scale created."));
     }
 }
+

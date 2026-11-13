@@ -296,3 +296,4 @@ public class MasterDataHandlers :
         return Result<Guid>.Success(id);
     }
 }
+

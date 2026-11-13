@@ -84,3 +84,4 @@ public class CustomersController : ControllerBase
 
 public record CreateCustomerRequest(Guid? CompanyId, string Code, string Name, string? Email, string? Phone, string? Address, string? TaxNumber, decimal CreditLimit);
 public record UpdateCustomerRequest(string Name, string? Email, string? Phone, string? Address, decimal CreditLimit, bool IsActive);
+

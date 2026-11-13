@@ -47,3 +47,4 @@ export const {
   useGetExecutiveKpisQuery,
   useGetWidgetCatalogQuery,
 } = dashboardApi;
+

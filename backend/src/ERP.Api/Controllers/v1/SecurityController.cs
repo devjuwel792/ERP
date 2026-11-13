@@ -62,3 +62,4 @@ public class SecurityController : ControllerBase
 }
 
 public record CreateSecurityRoleRequest(string RoleName, string Description);
+

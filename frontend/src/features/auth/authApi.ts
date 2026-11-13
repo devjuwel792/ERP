@@ -98,3 +98,4 @@ export const {
   useGetActiveSessionsQuery,
   useGetLoginHistoryQuery,
 } = authApi;
+

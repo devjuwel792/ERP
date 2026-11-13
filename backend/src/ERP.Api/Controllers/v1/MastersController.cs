@@ -61,3 +61,4 @@ public class MastersController : ControllerBase
 }
 
 public record CreateCategoryRequest(Guid? CompanyId, string Code, string Name, Guid? ParentId);
+

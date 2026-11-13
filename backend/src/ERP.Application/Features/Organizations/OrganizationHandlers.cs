@@ -372,3 +372,4 @@ public class OrganizationHandlers :
         return Result<IEnumerable<OrgStructureNode>>.Success(nodes);
     }
 }
+

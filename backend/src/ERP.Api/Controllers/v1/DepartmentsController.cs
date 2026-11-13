@@ -76,3 +76,4 @@ public class DepartmentsController : ControllerBase
 }
 
 public record UpdateDepartmentRequest(string Name, string? ManagerName);
+
