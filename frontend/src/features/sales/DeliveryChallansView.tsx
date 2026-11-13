@@ -190,7 +190,7 @@ export function DeliveryChallansView() {
                   </td>
                 </tr>
               ) : filtered.map(ch => {
-                const pod = POD_STYLES[ch.podStatus];
+                const pod = POD_STYLES[ch.podStatus] || POD_STYLES.Pending;
                 return (
                   <tr key={ch.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{ch.challanNo}</td>

@@ -189,7 +189,7 @@ export function QuotationsListView() {
                   </td>
                 </tr>
               ) : filtered.map(q => {
-                const cfg = STATUS_CONFIG[q.status];
+                const cfg = STATUS_CONFIG[q.status] || STATUS_CONFIG.Draft;
                 return (
                   <tr key={q.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{q.quotationNo}</td>

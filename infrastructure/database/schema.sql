@@ -1650,3 +1650,105 @@ INSERT INTO "warrantyclaims" ("Id", "TenantId", "WarrantyId", "ClaimNumber", "Cu
 VALUES
 ('clm11111-1111-1111-1111-888888888888', '00000000-0000-0000-0000-000000000001', 'war11111-1111-1111-1111-777777777777', 'CLM-2026-001', 'Sole separation after 3 weeks of normal use', 'Pending', 'Pending', 'Inspection scheduled by QA specialist')
 ON CONFLICT DO NOTHING;
+
+
+
+-- ==============================================================================
+-- PRODUCT MANAGEMENT MODULE TABLES
+-- ==============================================================================
+
+-- Product Brands
+CREATE TABLE IF NOT EXISTS "productbrands" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Code" VARCHAR(50),
+    "Slug" VARCHAR(100),
+    "LogoUrl" TEXT,
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_productbrands_tenant_name" ON "productbrands" ("TenantId", "CompanyId", lower("Name")) WHERE ("IsDeleted" = FALSE);
+
+-- Product Attributes
+CREATE TABLE IF NOT EXISTS "productattributes" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Code" VARCHAR(50),
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_productattributes_tenant_name" ON "productattributes" ("TenantId", "CompanyId", lower("Name")) WHERE ("IsDeleted" = FALSE);
+
+-- Product Attribute Values
+CREATE TABLE IF NOT EXISTS "productattributevalues" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "AttributeId" UUID NOT NULL REFERENCES "productattributes"("Id") ON DELETE CASCADE,
+    "Value" VARCHAR(100) NOT NULL,
+    "HexColor" VARCHAR(10),
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+
+-- Units (with conversion support)
+CREATE TABLE IF NOT EXISTS "units" (
+    "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "TenantId" UUID NOT NULL,
+    "CompanyId" UUID NOT NULL,
+    "Name" VARCHAR(100) NOT NULL,
+    "Symbol" VARCHAR(20) NOT NULL,
+    "BaseUnitId" UUID REFERENCES "units"("Id") ON DELETE SET NULL,
+    "ConversionFactor" NUMERIC(18, 6) NOT NULL DEFAULT 1.0,
+    "ConversionOperator" VARCHAR(1) NOT NULL DEFAULT '*',
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "CreatedBy" UUID NOT NULL,
+    "UpdatedAt" TIMESTAMPTZ,
+    "UpdatedBy" UUID,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+    "DeletedAt" TIMESTAMPTZ,
+    "DeletedBy" UUID
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_units_tenant_name" ON "units" ("TenantId", "CompanyId", lower("Name")) WHERE ("IsDeleted" = FALSE);
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_units_tenant_symbol" ON "units" ("TenantId", "CompanyId", lower("Symbol")) WHERE ("IsDeleted" = FALSE);
+
+-- Enhanced Product Categories (add extra columns if not present)
+ALTER TABLE "productcategories" ADD COLUMN IF NOT EXISTS "Slug" VARCHAR(200);
+ALTER TABLE "productcategories" ADD COLUMN IF NOT EXISTS "Description" TEXT;
+ALTER TABLE "productcategories" ADD COLUMN IF NOT EXISTS "ImageUrl" TEXT;
+ALTER TABLE "productcategories" ADD COLUMN IF NOT EXISTS "BranchId" UUID;
+ALTER TABLE "productcategories" ADD COLUMN IF NOT EXISTS "BrandId" UUID;
+
+-- Enhanced Products table (add Product Management fields)
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "BranchId" UUID;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "BrandId" UUID REFERENCES "productbrands"("Id") ON DELETE SET NULL;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "Slug" VARCHAR(255);
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "ShortDescription" TEXT;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "PublishStatus" VARCHAR(20) NOT NULL DEFAULT 'publish';
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "ManageStock" BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "SoldIndividually" BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "LowStockThreshold" NUMERIC(12,2) NOT NULL DEFAULT 1;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "Quantity" NUMERIC(12,2) NOT NULL DEFAULT 0;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "UnitId" UUID REFERENCES "units"("Id") ON DELETE SET NULL;

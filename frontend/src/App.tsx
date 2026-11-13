@@ -41,6 +41,11 @@ import { SupportTicketsListView } from './features/crm';
 import { TutorialsHub } from './features/tutorials/TutorialsHub';
 import { MasterScreenInventoryView } from './features/screens/MasterScreenInventoryView';
 import { IndividualScreenView } from './features/screens/IndividualScreenView';
+import { BrandsView } from './features/product-management/BrandsView';
+import { CategoriesManagementView } from './features/product-management/CategoriesManagementView';
+import { AttributesView } from './features/product-management/AttributesView';
+import { UnitsView } from './features/product-management/UnitsView';
+import { ProductsView } from './features/product-management/ProductsView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 import { AccountSettingsView } from './features/account/AccountSettingsView';
@@ -151,6 +156,23 @@ export function App() {
             <Route path="inventory/wastes" element={<WasteManagementView />} />
             <Route path="inventory/scrap" element={<WasteManagementView />} />
             <Route path="wastes" element={<WasteManagementView />} />
+
+            {/* Product Management Module (Product / Brand / Category / Attribute / Unit CRUD) */}
+            <Route path="product-management" element={<ProductsView />} />
+            <Route path="product-management/products" element={<ProductsView />} />
+            <Route path="product-management/brands" element={<BrandsView />} />
+            <Route path="product-management/categories" element={<CategoriesManagementView />} />
+            <Route path="product-management/attributes" element={<AttributesView />} />
+            <Route path="product-management/units" element={<UnitsView />} />
+            <Route path="brands" element={<BrandsView />} />
+            <Route path="attributes" element={<AttributesView />} />
+            <Route path="units" element={<UnitsView />} />
+            <Route path="products-management" element={<ProductsView />} />
+            <Route path="products-management/products" element={<ProductsView />} />
+            <Route path="products-management/brands" element={<BrandsView />} />
+            <Route path="products-management/categories" element={<CategoriesManagementView />} />
+            <Route path="products-management/attributes" element={<AttributesView />} />
+            <Route path="products-management/units" element={<UnitsView />} />
           </Route>
 
           {/* Sales & Distribution */}

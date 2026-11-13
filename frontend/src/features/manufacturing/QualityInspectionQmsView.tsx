@@ -226,7 +226,7 @@ export function QualityInspectionQmsView() {
                   </td>
                 </tr>
               ) : filtered.map(i => {
-                const v = VERDICT_STYLES[i.verdict];
+                const v = VERDICT_STYLES[i.verdict] || VERDICT_STYLES.PASSED;
                 return (
                   <tr key={i.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{i.inspectionNo}</td>

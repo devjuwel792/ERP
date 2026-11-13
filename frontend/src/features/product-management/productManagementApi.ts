@@ -1,0 +1,586 @@
+import { baseApi } from '../../services/baseApi';
+
+// ============================================================
+// TYPES
+// ============================================================
+
+export interface BrandItem {
+  id: string;
+  name: string;
+  code?: string;
+  slug?: string;
+  logoUrl?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CategoryItem {
+  id: string;
+  name: string;
+  code?: string;
+  slug?: string;
+  parentId?: string;
+  parentName?: string;
+  description?: string;
+  imageUrl?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AttributeValueItem {
+  id: string;
+  attributeId: string;
+  value: string;
+  hexColor?: string;
+  isActive: boolean;
+}
+
+export interface AttributeItem {
+  id: string;
+  name: string;
+  code?: string;
+  isActive: boolean;
+  values?: AttributeValueItem[];
+  createdAt: string;
+}
+
+export interface UnitItem {
+  id: string;
+  name: string;
+  symbol: string;
+  baseUnitId?: string;
+  baseUnitName?: string;
+  conversionFactor: number;
+  conversionOperator: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ProductEnhancedItem {
+  id: string;
+  code: string;
+  sku: string;
+  barcode?: string;
+  name: string;
+  description?: string;
+  shortDescription?: string;
+  slug?: string;
+  categoryId?: string;
+  categoryName?: string;
+  brandId?: string;
+  brandName?: string;
+  unitId?: string;
+  unitSymbol?: string;
+  purchasePrice: number;
+  salePrice: number;
+  standardCost: number;
+  minStock: number;
+  maxStock: number;
+  reorderPoint: number;
+  publishStatus: string;
+  manageStock: boolean;
+  soldIndividually: boolean;
+  lowStockThreshold: number;
+  quantity: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface DropdownItem {
+  id: string;
+  name: string;
+}
+
+export interface BrandDropdownItem extends DropdownItem {
+  logoUrl?: string;
+}
+
+export interface CategoryDropdownItem extends DropdownItem {
+  parentId?: string;
+}
+
+export interface UnitDropdownItem extends DropdownItem {
+  symbol: string;
+}
+
+export interface PagedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+export interface PaginationParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  tenantId?: string;
+  companyId?: string;
+}
+
+// ============================================================
+// API
+// ============================================================
+
+export const productManagementApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+
+    // ----------------------------
+    // BRANDS
+    // ----------------------------
+    getBrands: builder.query<PagedResponse<BrandItem>, PaginationParams | void>({
+      query: (params) => ({
+        url: '/product-management/brands',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => ({
+        data: response?.data?.data || response?.data || [],
+        total: response?.data?.total ?? 0,
+        page: response?.data?.page ?? 1,
+        limit: response?.data?.limit ?? 20,
+        totalPages: response?.data?.totalPages ?? 1,
+        hasNext: response?.data?.hasNext ?? false,
+        hasPrev: response?.data?.hasPrev ?? false,
+      }),
+      providesTags: ['Brand'],
+    }),
+
+    getBrandsDropdown: builder.query<BrandDropdownItem[], void>({
+      query: () => ({ url: '/product-management/brands/dropdown' }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['Brand'],
+    }),
+
+    getBrandById: builder.query<BrandItem, string>({
+      query: (id) => ({ url: `/product-management/brands/${id}` }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['Brand'],
+    }),
+
+    createBrand: builder.mutation<{ id: string }, { name: string; code?: string; logoUrl?: string }>({
+      query: (body) => ({
+        url: '/product-management/brands',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => ({ id: response?.data }),
+      invalidatesTags: ['Brand'],
+    }),
+
+    updateBrand: builder.mutation<boolean, { id: string; name?: string; code?: string; logoUrl?: string; isActive?: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `/product-management/brands/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Brand'],
+    }),
+
+    deleteBrand: builder.mutation<boolean, string>({
+      query: (id) => ({
+        url: `/product-management/brands/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Brand'],
+    }),
+
+    updateBrandStatus: builder.mutation<boolean, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/product-management/brands/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: ['Brand'],
+    }),
+
+    // ----------------------------
+    // CATEGORIES
+    // ----------------------------
+    getCategories: builder.query<PagedResponse<CategoryItem>, PaginationParams | void>({
+      query: (params) => ({
+        url: '/product-management/categories',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => ({
+        data: response?.data?.data || response?.data || [],
+        total: response?.data?.total ?? 0,
+        page: response?.data?.page ?? 1,
+        limit: response?.data?.limit ?? 20,
+        totalPages: response?.data?.totalPages ?? 1,
+        hasNext: response?.data?.hasNext ?? false,
+        hasPrev: response?.data?.hasPrev ?? false,
+      }),
+      providesTags: ['ProductCategory'],
+    }),
+
+    getCategoriesDropdown: builder.query<CategoryDropdownItem[], void>({
+      query: () => ({ url: '/product-management/categories/dropdown' }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['ProductCategory'],
+    }),
+
+    getCategoryById: builder.query<CategoryItem, string>({
+      query: (id) => ({ url: `/product-management/categories/${id}` }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['ProductCategory'],
+    }),
+
+    createCategory: builder.mutation<{ id: string }, { name: string; code?: string; description?: string; imageUrl?: string; parentId?: string }>({
+      query: (body) => ({
+        url: '/product-management/categories',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => ({ id: response?.data }),
+      invalidatesTags: ['ProductCategory'],
+    }),
+
+    updateCategory: builder.mutation<boolean, { id: string; name?: string; code?: string; description?: string; imageUrl?: string; parentId?: string; isActive?: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `/product-management/categories/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['ProductCategory'],
+    }),
+
+    deleteCategory: builder.mutation<boolean, string>({
+      query: (id) => ({
+        url: `/product-management/categories/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['ProductCategory'],
+    }),
+
+    // ----------------------------
+    // ATTRIBUTES
+    // ----------------------------
+    getAttributes: builder.query<PagedResponse<AttributeItem>, PaginationParams | void>({
+      query: (params) => ({
+        url: '/product-management/attributes',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => ({
+        data: response?.data?.data || response?.data || [],
+        total: response?.data?.total ?? 0,
+        page: response?.data?.page ?? 1,
+        limit: response?.data?.limit ?? 20,
+        totalPages: response?.data?.totalPages ?? 1,
+        hasNext: response?.data?.hasNext ?? false,
+        hasPrev: response?.data?.hasPrev ?? false,
+      }),
+      providesTags: ['ProductAttribute'],
+    }),
+
+    getAttributesDropdown: builder.query<DropdownItem[], void>({
+      query: () => ({ url: '/product-management/attributes/dropdown' }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['ProductAttribute'],
+    }),
+
+    getAttributeById: builder.query<AttributeItem, string>({
+      query: (id) => ({ url: `/product-management/attributes/${id}` }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['ProductAttribute', 'AttributeValue'],
+    }),
+
+    createAttribute: builder.mutation<{ id: string }, { name: string; code?: string }>({
+      query: (body) => ({
+        url: '/product-management/attributes',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => ({ id: response?.data }),
+      invalidatesTags: ['ProductAttribute'],
+    }),
+
+    updateAttribute: builder.mutation<boolean, { id: string; name?: string; code?: string; isActive?: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `/product-management/attributes/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['ProductAttribute'],
+    }),
+
+    deleteAttribute: builder.mutation<boolean, string>({
+      query: (id) => ({
+        url: `/product-management/attributes/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['ProductAttribute'],
+    }),
+
+    updateAttributeStatus: builder.mutation<boolean, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/product-management/attributes/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: ['ProductAttribute'],
+    }),
+
+    getAttributeValues: builder.query<AttributeValueItem[], string>({
+      query: (attributeId) => ({ url: `/product-management/attributes/${attributeId}/values` }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['ProductAttribute', 'AttributeValue'],
+    }),
+
+    addAttributeValue: builder.mutation<{ id: string }, { attributeId: string; value: string; hexColor?: string }>({
+      query: ({ attributeId, ...body }) => ({
+        url: `/product-management/attributes/${attributeId}/values`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => ({ id: response?.data }),
+      invalidatesTags: ['ProductAttribute', 'AttributeValue'],
+    }),
+
+    updateAttributeValue: builder.mutation<boolean, { attributeId: string; valueId: string; value?: string; hexColor?: string; isActive?: boolean }>({
+      query: ({ attributeId, valueId, ...body }) => ({
+        url: `/product-management/attributes/${attributeId}/values/${valueId}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['ProductAttribute', 'AttributeValue'],
+    }),
+
+    deleteAttributeValue: builder.mutation<boolean, { attributeId: string; valueId: string }>({
+      query: ({ attributeId, valueId }) => ({
+        url: `/product-management/attributes/${attributeId}/values/${valueId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['ProductAttribute', 'AttributeValue'],
+    }),
+
+    // ----------------------------
+    // UNITS
+    // ----------------------------
+    getUnits: builder.query<PagedResponse<UnitItem>, PaginationParams | void>({
+      query: (params) => ({
+        url: '/product-management/units',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => ({
+        data: response?.data?.data || response?.data || [],
+        total: response?.data?.total ?? 0,
+        page: response?.data?.page ?? 1,
+        limit: response?.data?.limit ?? 20,
+        totalPages: response?.data?.totalPages ?? 1,
+        hasNext: response?.data?.hasNext ?? false,
+        hasPrev: response?.data?.hasPrev ?? false,
+      }),
+      providesTags: ['Unit'],
+    }),
+
+    getUnitsDropdown: builder.query<UnitDropdownItem[], void>({
+      query: () => ({ url: '/product-management/units/dropdown' }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['Unit'],
+    }),
+
+    getUnitById: builder.query<UnitItem, string>({
+      query: (id) => ({ url: `/product-management/units/${id}` }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['Unit'],
+    }),
+
+    createUnit: builder.mutation<{ id: string }, { name: string; symbol: string; baseUnitId?: string; conversionFactor?: number; conversionOperator?: string }>({
+      query: (body) => ({
+        url: '/product-management/units',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => ({ id: response?.data }),
+      invalidatesTags: ['Unit'],
+    }),
+
+    updateUnit: builder.mutation<boolean, { id: string; name?: string; symbol?: string; baseUnitId?: string; conversionFactor?: number; conversionOperator?: string; isActive?: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `/product-management/units/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Unit'],
+    }),
+
+    deleteUnit: builder.mutation<boolean, string>({
+      query: (id) => ({
+        url: `/product-management/units/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Unit'],
+    }),
+
+    updateUnitStatus: builder.mutation<boolean, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/product-management/units/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: ['Unit'],
+    }),
+
+    // ----------------------------
+    // PRODUCTS (ENHANCED)
+    // ----------------------------
+    getProductsEnhanced: builder.query<PagedResponse<ProductEnhancedItem>, (PaginationParams & { status?: string }) | void>({
+      query: (params) => ({
+        url: '/product-management/products',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => ({
+        data: response?.data?.data || response?.data || [],
+        total: response?.data?.total ?? 0,
+        page: response?.data?.page ?? 1,
+        limit: response?.data?.limit ?? 20,
+        totalPages: response?.data?.totalPages ?? 1,
+        hasNext: response?.data?.hasNext ?? false,
+        hasPrev: response?.data?.hasPrev ?? false,
+      }),
+      providesTags: ['Product'],
+    }),
+
+    getProductByIdEnhanced: builder.query<ProductEnhancedItem, string>({
+      query: (id) => ({ url: `/product-management/products/${id}` }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['Product'],
+    }),
+
+    getProductsDropdown: builder.query<DropdownItem[], void>({
+      query: () => ({ url: '/product-management/products/dropdown' }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['Product'],
+    }),
+
+    getProductByBarcode: builder.query<ProductEnhancedItem, string>({
+      query: (barcode) => ({ url: `/product-management/products/barcode/${barcode}` }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['Product'],
+    }),
+
+    updateProductStatus: builder.mutation<boolean, { id: string; publishStatus: string }>({
+      query: ({ id, publishStatus }) => ({
+        url: `/product-management/products/${id}/status`,
+        method: 'PATCH',
+        body: { publishStatus },
+      }),
+      invalidatesTags: ['Product'],
+    }),
+
+    createBulkProducts: builder.mutation<{ id: string }[], {
+      products: Array<{
+        code: string; sku: string; name: string; barcode?: string;
+        description?: string; shortDescription?: string;
+        categoryId?: string; brandId?: string; unitId?: string;
+        purchasePrice: number; salePrice: number; standardCost: number;
+        minStock: number; maxStock: number; reorderPoint: number;
+        publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
+        lowStockThreshold?: number; quantity?: number;
+      }>;
+    }>({
+      query: (body) => ({
+        url: '/product-management/products/bulk',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => (response?.data || []).map((id: string) => ({ id })),
+      invalidatesTags: ['Product'],
+    }),
+
+    createProductEnhanced: builder.mutation<{ id: string }, {
+      code: string; sku: string; name: string; barcode?: string;
+      description?: string; shortDescription?: string;
+      categoryId?: string; brandId?: string; unitId?: string;
+      purchasePrice?: number; salePrice?: number; standardCost?: number;
+      minStock?: number; maxStock?: number; reorderPoint?: number;
+      publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
+      lowStockThreshold?: number; quantity?: number;
+    }>({
+      query: (body) => ({
+        url: '/product-management/products',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => ({ id: response?.data }),
+      invalidatesTags: ['Product'],
+    }),
+
+    updateProductEnhanced: builder.mutation<boolean, {
+      id: string; name?: string; code?: string; sku?: string; barcode?: string;
+      description?: string; shortDescription?: string;
+      categoryId?: string; brandId?: string; unitId?: string;
+      purchasePrice?: number; salePrice?: number; standardCost?: number;
+      minStock?: number; maxStock?: number; reorderPoint?: number;
+      publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
+      lowStockThreshold?: number; quantity?: number; isActive?: boolean;
+    }>({
+      query: ({ id, ...body }) => ({
+        url: `/product-management/products/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Product'],
+    }),
+
+    deleteProductEnhanced: builder.mutation<boolean, string>({
+      query: (id) => ({
+        url: `/product-management/products/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Product'],
+    }),
+  }),
+  overrideExisting: false,
+});
+
+export const {
+  // Brands
+  useGetBrandsQuery,
+  useGetBrandsDropdownQuery,
+  useGetBrandByIdQuery,
+  useCreateBrandMutation,
+  useUpdateBrandMutation,
+  useDeleteBrandMutation,
+  useUpdateBrandStatusMutation,
+  // Categories
+  useGetCategoriesQuery,
+  useGetCategoriesDropdownQuery,
+  useGetCategoryByIdQuery,
+  useCreateCategoryMutation,
+  useUpdateCategoryMutation,
+  useDeleteCategoryMutation,
+  // Attributes
+  useGetAttributesQuery,
+  useGetAttributesDropdownQuery,
+  useGetAttributeByIdQuery,
+  useCreateAttributeMutation,
+  useUpdateAttributeMutation,
+  useDeleteAttributeMutation,
+  useUpdateAttributeStatusMutation,
+  useGetAttributeValuesQuery,
+  useAddAttributeValueMutation,
+  useUpdateAttributeValueMutation,
+  useDeleteAttributeValueMutation,
+  // Units
+  useGetUnitsQuery,
+  useGetUnitsDropdownQuery,
+  useGetUnitByIdQuery,
+  useCreateUnitMutation,
+  useUpdateUnitMutation,
+  useDeleteUnitMutation,
+  useUpdateUnitStatusMutation,
+  // Products
+  useGetProductsEnhancedQuery,
+  useGetProductByIdEnhancedQuery,
+  useGetProductsDropdownQuery,
+  useGetProductByBarcodeQuery,
+  useUpdateProductStatusMutation,
+  useCreateBulkProductsMutation,
+  useCreateProductEnhancedMutation,
+  useUpdateProductEnhancedMutation,
+  useDeleteProductEnhancedMutation,
+} = productManagementApi;

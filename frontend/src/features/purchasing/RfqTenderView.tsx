@@ -218,7 +218,7 @@ export function RfqTenderView() {
                     {r.estimatedValue.toLocaleString()}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${STATUS_STYLES[r.status]}`}>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${STATUS_STYLES[r.status] || STATUS_STYLES.Open}`}>
                       {r.status}
                     </span>
                   </td>
