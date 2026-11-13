@@ -27,6 +27,8 @@ export interface SupportTicketItem {
   customerName: string;
   subject: string;
   priority: string;
+  category?: string;
+  description?: string;
   status: string;
   createdAt: string;
 }
