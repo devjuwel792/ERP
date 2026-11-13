@@ -56,6 +56,9 @@ public class DatabaseInitializer
                 ALTER TABLE ""employees"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""employees"" ADD COLUMN IF NOT EXISTS ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE;
                 ALTER TABLE ""fixedassets"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""fixedassets"" ADD COLUMN IF NOT EXISTS ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+                ALTER TABLE ""fixedassets"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
+                ALTER TABLE ""fixedassets"" ADD COLUMN IF NOT EXISTS ""CreatedBy"" UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000';
                 ALTER TABLE ""projects"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""projecttasks"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""crmleads"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
@@ -85,6 +88,32 @@ public class DatabaseInitializer
                 INSERT INTO ""crmleads"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Name"", ""CompanyName"", ""Email"", ""Phone"", ""Source"", ""Status"", ""EstimatedValue"", ""CreatedBy"")
                 VALUES 
                 ('99998888-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'Rahim Chowdhury', 'Meghna Logistics Ltd', 'rahim@meghnagroup.com', '+8801911223344', 'Website Referral', 'Qualified', 1500000.00, '33333333-3333-3333-3333-333333333333')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Warehouses
+                INSERT INTO ""warehouses"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Code"", ""Name"", ""Address"", ""IsActive"", ""CreatedBy"")
+                VALUES
+                ('99999999-9999-9999-9999-999999999991', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'WH-CENTRAL', 'Central Logistics Depot', 'Tejgaon I/A, Dhaka', TRUE, '33333333-3333-3333-3333-333333333333'),
+                ('99999999-9999-9999-9999-999999999992', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'WH-PORT', 'Chittagong Port Terminal Warehouse', 'Agrabad C/A, Chittagong', TRUE, '33333333-3333-3333-3333-333333333333')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Fixed Assets
+                INSERT INTO ""fixedassets"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""AssetTag"", ""Name"", ""PurchaseDate"", ""PurchaseCost"", ""SalvageValue"", ""UsefulLifeMonths"", ""DepreciationMethod"", ""AccumulatedDepreciation"", ""BookValue"", ""AssetAccountId"", ""DepreciationExpenseAccountId"", ""AccumulatedDepreciationAccountId"", ""Status"")
+                VALUES
+                ('77777777-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'FA-VAN-01', 'Toyota HiAce Logistics Van (White)', CURRENT_DATE - 365, 2400000.00, 400000.00, 60, 'StraightLine', 400000.00, 2000000.00, '44444444-4444-4444-4444-444444444446', '44444444-4444-4444-4444-444444444448', '44444444-4444-4444-4444-444444444446', 'Active'),
+                ('77777777-1111-2222-3333-444444444442', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'FA-SRV-02', 'Dell PowerEdge R750 Enterprise Server', CURRENT_DATE - 180, 1200000.00, 200000.00, 36, 'StraightLine', 200000.00, 1000000.00, '44444444-4444-4444-4444-444444444446', '44444444-4444-4444-4444-444444444448', '44444444-4444-4444-4444-444444444446', 'Active')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real General Ledger Journal Vouchers
+                INSERT INTO ""journalentries"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""EntryNumber"", ""EntryDate"", ""Reference"", ""Description"", ""IsPosted"", ""PostedAt"", ""CreatedBy"")
+                VALUES
+                ('66666666-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'JV-2026-0001', CURRENT_DATE, 'REF-OPENING-01', 'Initial Capital Investment & Bank Deposit', TRUE, CURRENT_TIMESTAMP, '33333333-3333-3333-3333-333333333333')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                INSERT INTO ""journallines"" (""Id"", ""JournalEntryId"", ""AccountId"", ""Debit"", ""Credit"", ""Memo"")
+                VALUES
+                ('66666666-1111-2222-3333-555555555551', '66666666-1111-2222-3333-444444444441', '44444444-4444-4444-4444-444444444442', 2500000.00, 0.00, 'Bank Account Debit Deposit'),
+                ('66666666-1111-2222-3333-555555555552', '66666666-1111-2222-3333-444444444441', '44444444-4444-4444-4444-444444444445', 0.00, 2500000.00, 'Share Capital Credit')
                 ON CONFLICT (""Id"") DO NOTHING;
             ");
 

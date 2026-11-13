@@ -246,7 +246,9 @@ public class FinanceCrudHandlers :
                    COALESCE(SUM(jl.""Debit""), 0) as ""TotalAmount""
             FROM ""journalentries"" je
             LEFT JOIN ""journallines"" jl ON je.""Id"" = jl.""JournalEntryId""
-            WHERE je.""TenantId"" = @TenantId AND je.""CompanyId"" = @CompanyId AND je.""IsDeleted"" = FALSE
+            WHERE je.""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR je.""CompanyId"" = @CompanyId)
+              AND je.""IsDeleted"" = FALSE
             GROUP BY je.""Id"", je.""EntryNumber"", je.""EntryDate"", je.""Reference"", je.""Description"", je.""IsPosted"", je.""PostedAt""
             ORDER BY je.""EntryDate"" DESC";
 
@@ -379,7 +381,8 @@ public class FinanceCrudHandlers :
             SELECT * FROM ""fixedassets""
             WHERE ""TenantId"" = @TenantId 
               AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
-            ORDER BY ""CreatedAt"" DESC";
+              AND ""IsDeleted"" = FALSE
+            ORDER BY ""PurchaseDate"" DESC";
         var assets = await conn.QueryAsync<FixedAsset>(sql, new { request.TenantId, request.CompanyId });
         return Result<IEnumerable<FixedAsset>>.Success(assets);
     }
@@ -478,7 +481,9 @@ public class FinanceCrudHandlers :
             FROM ""journalentries"" je
             JOIN ""journallines"" jl ON je.""Id"" = jl.""JournalEntryId""
             JOIN ""chartofaccounts"" coa ON jl.""AccountId"" = coa.""Id""
-            WHERE je.""TenantId"" = @TenantId AND je.""CompanyId"" = @CompanyId AND je.""IsDeleted"" = FALSE
+            WHERE je.""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR je.""CompanyId"" = @CompanyId)
+              AND je.""IsDeleted"" = FALSE
             ORDER BY je.""EntryDate"" DESC";
 
         var list = await conn.QueryAsync<GeneralLedgerEntryDto>(sql, new { request.TenantId, request.CompanyId });

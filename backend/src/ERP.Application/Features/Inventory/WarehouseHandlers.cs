@@ -140,7 +140,9 @@ public class WarehouseHandlers :
         const string sql = @"
             SELECT ""Id"", ""CompanyId"", ""BranchId"", ""Code"", ""Name"", ""Address"", ""IsActive""
             FROM ""warehouses""
-            WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId
+            WHERE ""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
+              AND ""IsDeleted"" = FALSE
             ORDER BY ""Code"" ASC";
 
         var list = await conn.QueryAsync<WarehouseDto>(sql, new { request.TenantId, request.CompanyId });

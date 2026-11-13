@@ -1,53 +1,54 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiClient } from '../../services/apiClient';
 
 export interface AccountNode {
+  id?: string;
   code: string;
   name: string;
-  type: 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'Expense';
+  type: string;
   balance: number;
   level: number;
-  children?: AccountNode[];
+  isActive?: boolean;
 }
 
-const initialCOA: AccountNode[] = [
-  {
-    code: '1000',
-    name: 'CURRENT ASSETS',
-    type: 'Asset',
-    balance: 14250000,
-    level: 1,
-    children: [
-      { code: '1010', name: 'Cash in Hand (Corporate Vault)', type: 'Asset', balance: 450000, level: 2 },
-      { code: '1020', name: 'Standard Chartered Bank - Operational A/C', type: 'Asset', balance: 8200000, level: 2 },
-      { code: '1030', name: 'Eastern Bank Ltd - Export Collection A/C', type: 'Asset', balance: 5600000, level: 2 },
-    ]
-  },
-  {
-    code: '2000',
-    name: 'CURRENT LIABILITIES',
-    type: 'Liability',
-    balance: 4850000,
-    level: 1,
-    children: [
-      { code: '2010', name: 'Trade Accounts Payable (Vendors)', type: 'Liability', balance: 3950000, level: 2 },
-      { code: '2020', name: 'Withholding Tax & VAT Payable (TDS)', type: 'Liability', balance: 900000, level: 2 },
-    ]
-  },
-  {
-    code: '4000',
-    name: 'OPERATING REVENUES',
-    type: 'Revenue',
-    balance: 28400000,
-    level: 1,
-    children: [
-      { code: '4010', name: 'Commercial Sales - Domestic', type: 'Revenue', balance: 21200000, level: 2 },
-      { code: '4020', name: 'Direct Institutional Export Revenue', type: 'Revenue', balance: 7200000, level: 2 },
-    ]
-  },
-];
+const typeMap: Record<number, string> = {
+  1: 'Asset',
+  2: 'Liability',
+  3: 'Equity',
+  4: 'Revenue',
+  5: 'Expense',
+};
 
 export function ChartOfAccountsView() {
-  const [coaData] = useState<AccountNode[]>(initialCOA);
+  const [coaData, setCoaData] = useState<AccountNode[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadCOA();
+  }, []);
+
+  const loadCOA = async () => {
+    setIsLoading(true);
+    try {
+      const data = await apiClient.get<any[]>('/finance/coa');
+      if (Array.isArray(data)) {
+        const mapped = data.map((item) => ({
+          id: item.id,
+          code: item.code,
+          name: item.name,
+          type: typeof item.type === 'number' ? (typeMap[item.type] || 'Asset') : (item.type || 'Asset'),
+          balance: Number(item.currentBalance ?? item.balance ?? 0),
+          level: item.parentId ? 2 : 1,
+          isActive: item.isActive,
+        }));
+        setCoaData(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load chart of accounts:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
@@ -56,50 +57,45 @@ export function ChartOfAccountsView() {
           <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <span>📒</span> Chart of Accounts (COA) Architecture
           </h3>
-          <p className="text-xs text-slate-400">Double-entry General Ledger account classifications and hierarchies</p>
+          <p className="text-xs text-slate-400">Double-entry General Ledger account classifications and hierarchies from PostgreSQL</p>
         </div>
-        <button
-          onClick={() => alert('New ledger account creation dialog')}
-          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-emerald-600/20 transition cursor-pointer"
-        >
-          ＋ New Ledger Account
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-semibold">
+            {coaData.length} Accounts
+          </span>
+          <button
+            onClick={() => loadCOA()}
+            className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition cursor-pointer"
+          >
+            ↻ Refresh
+          </button>
+        </div>
       </div>
 
-      <div className="space-y-4 text-xs">
-        {coaData.map((node) => (
-          <div key={node.code} className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 font-bold flex justify-between items-center text-slate-900 dark:text-white">
-              <span className="flex items-center gap-2">
-                <span className="font-mono text-emerald-600 dark:text-emerald-400">{node.code}</span>
-                <span>{node.name}</span>
-                <span className="text-[10px] px-2 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                  {node.type}
+      {isLoading ? (
+        <div className="py-8 text-center text-xs text-slate-400">Loading Chart of Accounts...</div>
+      ) : coaData.length === 0 ? (
+        <div className="py-8 text-center text-xs text-slate-400">No ledger accounts found.</div>
+      ) : (
+        <div className="space-y-3 text-xs">
+          {coaData.map((node) => (
+            <div key={node.code} className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 font-bold flex justify-between items-center text-slate-900 dark:text-white">
+                <span className="flex items-center gap-2">
+                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{node.code}</span>
+                  <span>{node.name}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                    {node.type}
+                  </span>
                 </span>
-              </span>
-              <span className="font-mono text-slate-800 dark:text-slate-200">
-                ৳ {node.balance.toLocaleString()}
-              </span>
-            </div>
-
-            {node.children && (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                {node.children.map((child) => (
-                  <div key={child.code} className="py-2.5 px-6 flex justify-between items-center hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                    <span className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <span className="font-mono text-slate-400">{child.code}</span>
-                      <span>{child.name}</span>
-                    </span>
-                    <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                      ৳ {child.balance.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
+                <span className="font-mono text-slate-800 dark:text-slate-200 font-bold">
+                  ৳ {node.balance.toLocaleString()}
+                </span>
               </div>
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

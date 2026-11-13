@@ -99,7 +99,9 @@ public class CrmHandlers :
         const string sql = @"
             SELECT ""Id"", ""Name"", ""CompanyName"", ""Email"", ""Phone"", ""Source"", ""Status"", ""EstimatedValue""
             FROM ""crmleads""
-            WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId
+            WHERE ""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
+              AND ""IsDeleted"" = FALSE
             ORDER BY ""CreatedAt"" DESC;";
 
         var list = await connection.QueryAsync<CrmLeadDto>(sql, new { request.TenantId, request.CompanyId });

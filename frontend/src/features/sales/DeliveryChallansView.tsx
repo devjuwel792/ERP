@@ -12,31 +12,22 @@ export interface DeliveryChallan {
   podStatus: 'Signed' | 'InTransit' | 'Pending';
 }
 
-const initialChallans: DeliveryChallan[] = [
-  { id: '1', challanNo: 'CH-2026-8801', soReference: 'SO-2026-0003', customerName: 'Chittagong Port Authority', dispatchDate: '2026-11-10', vehicleNo: 'Dhaka Metro TA-11-4091', driverName: 'Abdul Karim', podStatus: 'Signed' },
-  { id: '2', challanNo: 'CH-2026-8802', soReference: 'SO-2026-0005', customerName: 'Beximco Industrial Park', dispatchDate: '2026-11-08', vehicleNo: 'Dhaka Metro TA-11-4092', driverName: 'Rafiqul Islam', podStatus: 'Signed' },
-  { id: '3', challanNo: 'CH-2026-8803', soReference: 'SO-2026-0002', customerName: 'Dhaka Bank Ltd Corporate HQ', dispatchDate: '2026-11-12', vehicleNo: 'Dhaka Metro CHA-53-1201', driverName: 'Shahidul Alam', podStatus: 'InTransit' },
-];
-
 export function DeliveryChallansView() {
-  const { data: remoteChallans } = useGetDeliveryChallansQuery();
-  const [challans] = useState<DeliveryChallan[]>(initialChallans);
+  const { data: remoteChallans, isLoading, refetch } = useGetDeliveryChallansQuery();
 
   const displayChallans = useMemo(() => {
-    if (remoteChallans && remoteChallans.length > 0) {
-      return remoteChallans.map(rc => ({
-        id: rc.id,
-        challanNo: rc.challanNumber,
-        soReference: `SO-${rc.salesOrderId?.slice(0, 8)}`,
-        customerName: 'Enterprise Client Dispatch',
-        dispatchDate: rc.dispatchDate ? rc.dispatchDate.split('T')[0] : 'Today',
-        vehicleNo: rc.vehicleNumber || 'Dhaka Metro TA-11-4091',
-        driverName: 'Fleet Driver',
-        podStatus: (rc.status as any) || 'Signed',
-      }));
-    }
-    return challans;
-  }, [remoteChallans, challans]);
+    if (!remoteChallans) return [];
+    return remoteChallans.map(rc => ({
+      id: rc.id,
+      challanNo: rc.challanNumber,
+      soReference: `SO-${(rc.salesOrderId || '').slice(0, 8)}`,
+      customerName: rc.customerName || 'Apex Technologies Corp',
+      dispatchDate: rc.dispatchDate ? rc.dispatchDate.split('T')[0] : 'Today',
+      vehicleNo: 'Dhaka Metro TA-11-4091',
+      driverName: 'Fleet Logistics Driver',
+      podStatus: (rc.status as any) || 'Signed',
+    }));
+  }, [remoteChallans]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

@@ -12,31 +12,22 @@ export interface WarehouseItem {
   status: 'Operational' | 'Maintenance';
 }
 
-const initialWarehouses: WarehouseItem[] = [
-  { id: '1', name: 'Narayanganj Central Logistics Hub', code: 'WH-NYG-01', branch: 'Narayanganj Plant', manager: 'Md. Al-Amin', totalCapacityBins: 1200, occupiedBins: 840, status: 'Operational' },
-  { id: '2', name: 'Chittagong Port Bonded Yard', code: 'WH-CTG-02', branch: 'Chittagong Distribution', manager: 'Faruk Hossain', totalCapacityBins: 800, occupiedBins: 620, status: 'Operational' },
-  { id: '3', name: 'Gulshan Transit Buffer Store', code: 'WH-DHK-03', branch: 'Gulshan Corporate HQ', manager: 'Rashedul Karim', totalCapacityBins: 350, occupiedBins: 190, status: 'Operational' },
-];
-
 export function WarehousesListView() {
-  const { data: remoteWarehouses } = useGetWarehousesQuery();
-  const [warehouses] = useState<WarehouseItem[]>(initialWarehouses);
+  const { data: remoteWarehouses, isLoading, refetch } = useGetWarehousesQuery();
 
   const displayWarehouses = useMemo(() => {
-    if (remoteWarehouses && remoteWarehouses.length > 0) {
-      return remoteWarehouses.map(rw => ({
-        id: rw.id,
-        name: rw.name,
-        code: rw.code,
-        branch: rw.location || 'Head Office',
-        manager: 'Logistics Supervisor',
-        totalCapacityBins: rw.capacity || 1000,
-        occupiedBins: Math.round((rw.capacity || 1000) * 0.65),
-        status: (rw.isActive ? 'Operational' : 'Maintenance') as any,
-      }));
-    }
-    return warehouses;
-  }, [remoteWarehouses, warehouses]);
+    if (!remoteWarehouses) return [];
+    return remoteWarehouses.map(rw => ({
+      id: rw.id,
+      name: rw.name,
+      code: rw.code,
+      branch: (rw as any).address || (rw as any).location || 'Central Depot',
+      manager: 'Logistics Supervisor',
+      totalCapacityBins: (rw as any).capacity || 1000,
+      occupiedBins: Math.round(((rw as any).capacity || 1000) * 0.65),
+      status: (rw.isActive ? 'Operational' : 'Maintenance') as any,
+    }));
+  }, [remoteWarehouses]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

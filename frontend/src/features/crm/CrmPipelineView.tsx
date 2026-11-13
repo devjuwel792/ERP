@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { apiClient } from '../../services/apiClient';
 
 interface LeadCard {
   id: string;
@@ -9,22 +10,55 @@ interface LeadCard {
   stage: 'New' | 'Contacted' | 'Qualified' | 'Proposal' | 'Won';
 }
 
-const initialLeads: LeadCard[] = [
-  { id: '1', name: 'Tanvir Ahmed', company: 'Beximco Digital Labs', value: 750000, stage: 'New' },
-  { id: '2', name: 'Nusrat Jahan', company: 'Square Textiles Group', value: 1200000, stage: 'Contacted' },
-  { id: '3', name: 'Mahbubur Rahman', company: 'Grameen IT Infrastructure', value: 2400000, stage: 'Qualified' },
-  { id: '4', name: 'Ayesha Siddiqua', company: 'Apex Footwear Enterprise', value: 850000, stage: 'Proposal' },
-  { id: '5', name: 'Kazi Farhad', company: 'Akij Logistics Ltd', value: 1600000, stage: 'Won' }
-];
-
 const stages = ['New', 'Contacted', 'Qualified', 'Proposal', 'Won'] as const;
 
 export function CrmPipelineView() {
-  const [leads, setLeads] = useState<LeadCard[]>(initialLeads);
+  const [leads, setLeads] = useState<LeadCard[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
 
-  const moveLead = (id: string, nextStage: typeof stages[number]) => {
+  useEffect(() => {
+    loadLeads();
+  }, []);
+
+  const loadLeads = async () => {
+    setIsLoading(true);
+    try {
+      const data = await apiClient.get<any[]>('/crm/leads');
+      if (Array.isArray(data)) {
+        const mapped: LeadCard[] = data.map((item) => {
+          let stage: LeadCard['stage'] = 'New';
+          const st = (item.status || '').toLowerCase();
+          if (st.includes('contact')) stage = 'Contacted';
+          else if (st.includes('qualif')) stage = 'Qualified';
+          else if (st.includes('propos')) stage = 'Proposal';
+          else if (st.includes('won')) stage = 'Won';
+          else stage = 'New';
+
+          return {
+            id: item.id,
+            name: item.name,
+            company: item.companyName || item.company || 'Enterprise Client',
+            value: Number(item.estimatedValue ?? 0),
+            stage,
+          };
+        });
+        setLeads(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load CRM leads:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const moveLead = async (id: string, nextStage: typeof stages[number]) => {
     setLeads(prev => prev.map(l => l.id === id ? { ...l, stage: nextStage } : l));
+    try {
+      await apiClient.put(`/crm/leads/${id}`, { status: nextStage });
+    } catch (err) {
+      console.error('Failed to update lead status:', err);
+    }
   };
 
   const totalPipelineValue = leads.reduce((sum, l) => sum + l.value, 0);

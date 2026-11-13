@@ -11,30 +11,21 @@ export interface QuotationItem {
   status: 'Sent' | 'Accepted' | 'ConvertedToSO' | 'Expired';
 }
 
-const initialQuotations: QuotationItem[] = [
-  { id: '1', quotationNo: 'QT-2026-101', customerName: 'Apex Technologies Corp', date: '2026-11-10', validUntil: '2026-11-25', amount: 485000, status: 'Accepted' },
-  { id: '2', quotationNo: 'QT-2026-102', customerName: 'Dhaka Bank Ltd Corporate HQ', date: '2026-11-11', validUntil: '2026-11-26', amount: 1250000, status: 'Sent' },
-  { id: '3', quotationNo: 'QT-2026-103', customerName: 'Beximco Industrial Park', date: '2026-11-05', validUntil: '2026-11-15', amount: 890000, status: 'ConvertedToSO' },
-];
-
 export function QuotationsListView() {
-  const { data: remoteQuotes } = useGetQuotationsQuery();
-  const [quotations] = useState<QuotationItem[]>(initialQuotations);
+  const { data: remoteQuotes, isLoading, refetch } = useGetQuotationsQuery();
 
   const displayQuotes = useMemo(() => {
-    if (remoteQuotes && remoteQuotes.length > 0) {
-      return remoteQuotes.map(rq => ({
-        id: rq.id,
-        quotationNo: rq.quotationNumber || `QT-${rq.id.slice(0, 6)}`,
-        customerName: rq.customerName || 'Valued Enterprise Client',
-        date: '2026-11-10',
-        validUntil: rq.validUntil ? rq.validUntil.split('T')[0] : '2026-12-31',
-        amount: rq.totalAmount || 0,
-        status: (rq.status as any) || 'Sent',
-      }));
-    }
-    return quotations;
-  }, [remoteQuotes, quotations]);
+    if (!remoteQuotes) return [];
+    return remoteQuotes.map(rq => ({
+      id: rq.id,
+      quotationNo: rq.quotationNumber || `QT-${rq.id.slice(0, 6)}`,
+      customerName: rq.customerName || 'Valued Enterprise Client',
+      date: '2026-11-10',
+      validUntil: rq.validUntil ? rq.validUntil.split('T')[0] : '2026-12-31',
+      amount: Number(rq.totalAmount) || 0,
+      status: (rq.status as any) || 'Sent',
+    }));
+  }, [remoteQuotes]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

@@ -15,21 +15,7 @@ export interface SystemModuleItem {
   description: string;
 }
 
-const initialModules: SystemModuleItem[] = [
-  // Required Core Modules
-  {
-    id: '1',
-    moduleKey: 'Core.Organization',
-    name: 'Organization & Governance',
-    category: 'Core',
-    isRequired: true,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '🏢',
-    description: 'Multi-tenant, multi-company, multi-branch, and currency governance.'
-  },
+const initialModules: SystemModuleItem[] = [];
   {
     id: '2',
     moduleKey: 'Core.Security',
@@ -347,20 +333,17 @@ const initialModules: SystemModuleItem[] = [
 ];
 
 export function ModulesMarketplace() {
-  const [modules, setModules] = useState<SystemModuleItem[]>(initialModules);
   const [filter, setFilter] = useState<'All' | 'Core' | 'Feature' | 'Addon'>('All');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [packageName, setPackageName] = useState('');
   const [packageCategory, setPackageCategory] = useState('Addon');
   const [packageDesc, setPackageDesc] = useState('');
 
-  const { data: apiModules, isLoading: isApiLoading } = useGetModulesQuery();
+  const { data: apiModules, isLoading: isApiLoading, refetch } = useGetModulesQuery();
   const [toggleModuleApi] = useToggleModuleMutation();
   const [uploadBundleApi, { isLoading: isUploading }] = useUploadModuleBundleMutation();
 
-  const displayModules = apiModules && apiModules.length > 0
-    ? [...apiModules, ...modules.filter(m => !apiModules.some(am => am.moduleKey === m.moduleKey))]
-    : modules;
+  const displayModules: SystemModuleItem[] = apiModules || [];
 
   const toggleModule = async (id: string) => {
     const target = displayModules.find(m => m.id === id);
@@ -370,18 +353,10 @@ export function ModulesMarketplace() {
     const nextState = !target.isEnabled;
     try {
       await toggleModuleApi({ moduleKey: target.moduleKey, isEnabled: nextState }).unwrap();
-    } catch {
-      // Offline fallback
+      refetch();
+    } catch (err) {
+      console.error('Failed to toggle module:', err);
     }
-
-    setModules(prev =>
-      prev.map(m => {
-        if (m.id === id || m.moduleKey === target.moduleKey) {
-          return { ...m, isEnabled: nextState };
-        }
-        return m;
-      })
-    );
   };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {

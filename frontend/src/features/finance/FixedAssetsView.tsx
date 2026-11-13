@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { apiClient } from '../../services/apiClient';
 
 interface AssetRegisterItem {
   id: string;
@@ -13,17 +14,49 @@ interface AssetRegisterItem {
   monthlyDep: number;
 }
 
-const sampleAssets: AssetRegisterItem[] = [
-  { id: '1', tag: 'FA-VAN-01', name: 'Toyota HiAce Logistics Van (White)', cost: 2400000, usefulLifeMonths: 60, method: 'Straight-Line', accumulated: 440000, bookValue: 1960000, monthlyDep: 40000 },
-  { id: '2', tag: 'FA-SRV-02', name: 'Dell PowerEdge R750 Rack Server', cost: 1200000, usefulLifeMonths: 36, method: 'Straight-Line', accumulated: 300000, bookValue: 900000, monthlyDep: 33333 },
-  { id: '3', tag: 'FA-GEN-03', name: 'Perkins 100KVA Diesel Backup Generator', cost: 1800000, usefulLifeMonths: 120, method: 'Straight-Line', accumulated: 150000, bookValue: 1650000, monthlyDep: 15000 }
-];
-
 export function FixedAssetsView() {
-  const [assets] = useState<AssetRegisterItem[]>(sampleAssets);
+  const [assets, setAssets] = useState<AssetRegisterItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [lastPostedVoucher, setLastPostedVoucher] = useState<string | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
+
+  useEffect(() => {
+    loadAssets();
+  }, []);
+
+  const loadAssets = async () => {
+    setIsLoading(true);
+    try {
+      const data = await apiClient.get<any[]>('/finance/fixed-assets');
+      if (Array.isArray(data)) {
+        const mapped: AssetRegisterItem[] = data.map((a) => {
+          const cost = Number(a.purchaseCost ?? 0);
+          const accumulated = Number(a.accumulatedDepreciation ?? 0);
+          const bookValue = Number(a.bookValue ?? cost - accumulated);
+          const months = Number(a.usefulLifeMonths ?? 60) || 60;
+          const monthlyDep = Math.round(cost / months);
+
+          return {
+            id: a.id,
+            tag: a.assetTag || 'FA-001',
+            name: a.name,
+            cost,
+            usefulLifeMonths: months,
+            method: a.depreciationMethod || 'Straight-Line',
+            accumulated,
+            bookValue,
+            monthlyDep,
+          };
+        });
+        setAssets(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load fixed assets:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleRunDepreciation = () => {
     setIsProcessing(true);
