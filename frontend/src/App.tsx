@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, Outlet } from 'react-router-dom';
 import { initPowerSync } from './powersync/PowerSyncClient';
 import { VelzonAppLayout } from './layouts/VelzonAppLayout';
+import { ModuleRouteGuard } from './components/common/ModuleRouteGuard';
 import { LoginView, ForgotPasswordView, TwoFactorAuthView, ActiveSessionsView, ProtectedRoute } from './features/auth';
 
 // Module views
@@ -106,102 +107,126 @@ export function App() {
           <Route path="settings/account" element={<AccountSettingsView />} />
 
           {/* Finance & General Ledger Routes */}
-          <Route path="finance" element={<FinancialReportsView />} />
-          <Route path="finance/reports" element={<FinancialReportsView />} />
-          <Route path="finance/financial-reports" element={<FinancialReportsView />} />
-          <Route path="finance/coa" element={<ChartOfAccountsView />} />
-          <Route path="finance/chart-of-accounts" element={<ChartOfAccountsView />} />
-          <Route path="finance/journals" element={<JournalVoucherListView />} />
-          <Route path="finance/journal-vouchers" element={<JournalVoucherListView />} />
-          <Route path="finance/journal-entries" element={<JournalVoucherListView />} />
-          <Route path="finance/ap/bills" element={<AccountsPayableBillView />} />
-          <Route path="finance/ap" element={<AccountsPayableBillView />} />
-          <Route path="finance/bills" element={<AccountsPayableBillView />} />
-          <Route path="finance/fixed-assets" element={<FixedAssetsView />} />
-          <Route path="fixedassets" element={<FixedAssetsView />} />
-          <Route path="assets" element={<FixedAssetsView />} />
-          <Route path="budget" element={<BudgetCostManagementView />} />
-          <Route path="finance/budget" element={<BudgetCostManagementView />} />
-          <Route path="finance/cost-centers" element={<BudgetCostManagementView />} />
+          <Route element={<ModuleRouteGuard moduleKey="Core.Finance"><Outlet /></ModuleRouteGuard>}>
+            <Route path="finance" element={<FinancialReportsView />} />
+            <Route path="finance/reports" element={<FinancialReportsView />} />
+            <Route path="finance/financial-reports" element={<FinancialReportsView />} />
+            <Route path="finance/coa" element={<ChartOfAccountsView />} />
+            <Route path="finance/chart-of-accounts" element={<ChartOfAccountsView />} />
+            <Route path="finance/journals" element={<JournalVoucherListView />} />
+            <Route path="finance/journal-vouchers" element={<JournalVoucherListView />} />
+            <Route path="finance/journal-entries" element={<JournalVoucherListView />} />
+            <Route path="finance/ap/bills" element={<AccountsPayableBillView />} />
+            <Route path="finance/ap" element={<AccountsPayableBillView />} />
+            <Route path="finance/bills" element={<AccountsPayableBillView />} />
+            <Route path="finance/fixed-assets" element={<FixedAssetsView />} />
+            <Route path="fixedassets" element={<FixedAssetsView />} />
+            <Route path="assets" element={<FixedAssetsView />} />
+            <Route path="budget" element={<BudgetCostManagementView />} />
+            <Route path="finance/budget" element={<BudgetCostManagementView />} />
+            <Route path="finance/cost-centers" element={<BudgetCostManagementView />} />
+          </Route>
 
-          {/* Master Catalogs */}
-          <Route path="products" element={<ProductsList />} />
-          <Route path="masters/products" element={<ProductsList />} />
-          <Route path="categories" element={<CategoriesView />} />
-          <Route path="masters/categories" element={<CategoriesView />} />
-          <Route path="customers" element={<CustomerMasterView />} />
-          <Route path="masters/customers" element={<CustomerMasterView />} />
-          <Route path="suppliers" element={<SupplierMasterView />} />
-          <Route path="masters/suppliers" element={<SupplierMasterView />} />
-          <Route path="vendors" element={<SupplierMasterView />} />
+          {/* Master Catalogs & Inventory WMS */}
+          <Route element={<ModuleRouteGuard moduleKey="Feature.Inventory"><Outlet /></ModuleRouteGuard>}>
+            <Route path="products" element={<ProductsList />} />
+            <Route path="masters/products" element={<ProductsList />} />
+            <Route path="categories" element={<CategoriesView />} />
+            <Route path="masters/categories" element={<CategoriesView />} />
+            <Route path="inventory/warehouses" element={<WarehousesListView />} />
+            <Route path="warehouses" element={<WarehousesListView />} />
+            <Route path="inventory/stock" element={<StockBalancesView />} />
+            <Route path="stock" element={<StockBalancesView />} />
+            <Route path="inventory/balances" element={<StockBalancesView />} />
+          </Route>
 
           {/* Sales & Distribution */}
-          <Route path="sales" element={<SalesOrdersList />} />
-          <Route path="sales/orders" element={<SalesOrdersList />} />
-          <Route path="sales/sales-orders" element={<SalesOrdersList />} />
-          <Route path="quotations" element={<QuotationsListView />} />
-          <Route path="sales/quotations" element={<QuotationsListView />} />
-          <Route path="sales/challans" element={<DeliveryChallansView />} />
-          <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
-          <Route path="delivery-challans" element={<DeliveryChallansView />} />
+          <Route element={<ModuleRouteGuard moduleKey="Feature.Sales"><Outlet /></ModuleRouteGuard>}>
+            <Route path="sales" element={<SalesOrdersList />} />
+            <Route path="sales/orders" element={<SalesOrdersList />} />
+            <Route path="sales/sales-orders" element={<SalesOrdersList />} />
+            <Route path="quotations" element={<QuotationsListView />} />
+            <Route path="sales/quotations" element={<QuotationsListView />} />
+            <Route path="sales/challans" element={<DeliveryChallansView />} />
+            <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
+            <Route path="delivery-challans" element={<DeliveryChallansView />} />
+            <Route path="customers" element={<CustomerMasterView />} />
+            <Route path="masters/customers" element={<CustomerMasterView />} />
+          </Route>
 
           {/* Procurement & Purchasing */}
-          <Route path="purchasing" element={<PurchasingView />} />
-          <Route path="purchasing/orders" element={<PurchasingView />} />
-          <Route path="purchase-orders" element={<PurchasingView />} />
-          <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
-          <Route path="purchase-requisitions" element={<PurchaseRequisitionListView />} />
-          <Route path="purchasing/rfqs" element={<RfqTenderView />} />
-          <Route path="purchasing/tenders" element={<RfqTenderView />} />
-          <Route path="rfqs" element={<RfqTenderView />} />
+          <Route element={<ModuleRouteGuard moduleKey="Feature.Procurement"><Outlet /></ModuleRouteGuard>}>
+            <Route path="purchasing" element={<PurchasingView />} />
+            <Route path="purchasing/orders" element={<PurchasingView />} />
+            <Route path="purchase-orders" element={<PurchasingView />} />
+            <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
+            <Route path="purchase-requisitions" element={<PurchaseRequisitionListView />} />
+            <Route path="purchasing/rfqs" element={<RfqTenderView />} />
+            <Route path="purchasing/tenders" element={<RfqTenderView />} />
+            <Route path="rfqs" element={<RfqTenderView />} />
+            <Route path="suppliers" element={<SupplierMasterView />} />
+            <Route path="masters/suppliers" element={<SupplierMasterView />} />
+            <Route path="vendors" element={<SupplierMasterView />} />
+          </Route>
 
-          {/* Operations, Inventory & WMS */}
-          <Route path="operations" element={<LogisticsAndDmsView />} />
-          <Route path="logistics" element={<LogisticsAndDmsView />} />
-          <Route path="fleet" element={<LogisticsAndDmsView />} />
-          <Route path="inventory/warehouses" element={<WarehousesListView />} />
-          <Route path="warehouses" element={<WarehousesListView />} />
-          <Route path="inventory/stock" element={<StockBalancesView />} />
-          <Route path="stock" element={<StockBalancesView />} />
-          <Route path="inventory/balances" element={<StockBalancesView />} />
+          {/* Operations & Logistics TMS */}
+          <Route element={<ModuleRouteGuard moduleKey="Feature.Logistics"><Outlet /></ModuleRouteGuard>}>
+            <Route path="operations" element={<LogisticsAndDmsView />} />
+            <Route path="logistics" element={<LogisticsAndDmsView />} />
+            <Route path="fleet" element={<LogisticsAndDmsView />} />
+          </Route>
 
           {/* POS & E-Commerce */}
-          <Route path="pos" element={<PosTerminalView />} />
-          <Route path="pos/terminal" element={<PosTerminalView />} />
-          <Route path="pos/shifts" element={<PosShiftsView />} />
-          <Route path="pos/z-reports" element={<PosShiftsView />} />
-          <Route path="ecommerce" element={<EcommerceStorefrontView />} />
-          <Route path="ecommerce/storefront" element={<EcommerceStorefrontView />} />
+          <Route element={<ModuleRouteGuard moduleKey="Feature.POS"><Outlet /></ModuleRouteGuard>}>
+            <Route path="pos" element={<PosTerminalView />} />
+            <Route path="pos/terminal" element={<PosTerminalView />} />
+            <Route path="pos/shifts" element={<PosShiftsView />} />
+            <Route path="pos/z-reports" element={<PosShiftsView />} />
+            <Route path="ecommerce" element={<EcommerceStorefrontView />} />
+            <Route path="ecommerce/storefront" element={<EcommerceStorefrontView />} />
+          </Route>
 
-          {/* Manufacturing, QMS & Projects */}
-          <Route path="manufacturing" element={<ManufacturingView />} />
-          <Route path="manufacturing/orders" element={<ManufacturingView />} />
-          <Route path="manufacturing/bom" element={<BillOfMaterialsListView />} />
-          <Route path="bom" element={<BillOfMaterialsListView />} />
-          <Route path="manufacturing/qms" element={<QualityInspectionQmsView />} />
-          <Route path="manufacturing/quality" element={<QualityInspectionQmsView />} />
-          <Route path="quality" element={<QualityInspectionQmsView />} />
-          <Route path="projects" element={<ProjectsView />} />
-          <Route path="projects/milestones" element={<ProjectMilestonesView />} />
-          <Route path="projects/timesheets" element={<TimesheetsApprovalView />} />
-          <Route path="timesheets" element={<TimesheetsApprovalView />} />
+          {/* Manufacturing & QMS */}
+          <Route element={<ModuleRouteGuard moduleKey="Feature.Manufacturing"><Outlet /></ModuleRouteGuard>}>
+            <Route path="manufacturing" element={<ManufacturingView />} />
+            <Route path="manufacturing/orders" element={<ManufacturingView />} />
+            <Route path="manufacturing/bom" element={<BillOfMaterialsListView />} />
+            <Route path="bom" element={<BillOfMaterialsListView />} />
+            <Route path="manufacturing/qms" element={<QualityInspectionQmsView />} />
+            <Route path="manufacturing/quality" element={<QualityInspectionQmsView />} />
+            <Route path="quality" element={<QualityInspectionQmsView />} />
+          </Route>
+
+          {/* Projects & Timesheets */}
+          <Route element={<ModuleRouteGuard moduleKey="Feature.Projects"><Outlet /></ModuleRouteGuard>}>
+            <Route path="projects" element={<ProjectsView />} />
+            <Route path="projects/milestones" element={<ProjectMilestonesView />} />
+            <Route path="projects/timesheets" element={<TimesheetsApprovalView />} />
+            <Route path="timesheets" element={<TimesheetsApprovalView />} />
+          </Route>
 
           {/* Human Resources Management (HRM) */}
-          <Route path="hrm" element={<HrmView />} />
-          <Route path="hrm/employees" element={<HrmView />} />
-          <Route path="employees" element={<HrmView />} />
-          <Route path="hrm/attendance" element={<AttendanceRosterView />} />
-          <Route path="attendance" element={<AttendanceRosterView />} />
-          <Route path="hrm/leaves" element={<LeaveApplicationsView />} />
-          <Route path="leaves" element={<LeaveApplicationsView />} />
+          <Route element={<ModuleRouteGuard moduleKey="Feature.HRM"><Outlet /></ModuleRouteGuard>}>
+            <Route path="hrm" element={<HrmView />} />
+            <Route path="hrm/employees" element={<HrmView />} />
+            <Route path="employees" element={<HrmView />} />
+            <Route path="hrm/attendance" element={<AttendanceRosterView />} />
+            <Route path="attendance" element={<AttendanceRosterView />} />
+            <Route path="hrm/leaves" element={<LeaveApplicationsView />} />
+            <Route path="leaves" element={<LeaveApplicationsView />} />
+          </Route>
 
           {/* CRM & Customer Support */}
-          <Route path="crm" element={<CrmPipelineView />} />
-          <Route path="crm/pipeline" element={<CrmPipelineView />} />
-          <Route path="crm/leads" element={<CrmPipelineView />} />
-          <Route path="crm/tickets" element={<SupportTicketsListView />} />
-          <Route path="support" element={<SupportTicketsListView />} />
-          <Route path="tickets" element={<SupportTicketsListView />} />
+          <Route element={<ModuleRouteGuard moduleKey="Feature.CRM"><Outlet /></ModuleRouteGuard>}>
+            <Route path="crm" element={<CrmPipelineView />} />
+            <Route path="crm/pipeline" element={<CrmPipelineView />} />
+            <Route path="crm/leads" element={<CrmPipelineView />} />
+            <Route path="crm/tickets" element={<SupportTicketsListView />} />
+            <Route path="support" element={<SupportTicketsListView />} />
+            <Route path="tickets" element={<SupportTicketsListView />} />
+            <Route path="contracts" element={<ContractManagementView />} />
+            <Route path="legal" element={<ContractManagementView />} />
+          </Route>
 
           {/* Workflows, Analytics, Collaboration & Legal */}
           <Route path="workflows" element={<WorkflowAndBpmView />} />

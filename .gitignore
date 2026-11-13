@@ -101,3 +101,4 @@ logs/
 temp/
 tmp/
 .gemini/
+/reference_project

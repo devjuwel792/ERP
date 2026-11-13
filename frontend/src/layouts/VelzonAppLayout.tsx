@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../app/store';
 import { logOut } from '../store/authSlice';
 import { useTheme } from '../context/ThemeContext';
+import { useModules } from '../context/ModuleContext';
 import { SearchPalette } from '../components/common/SearchPalette';
 import { LanguageToggle } from '../components/common/LanguageToggle';
 import { ThemeCustomizerDrawer } from '../components/velzon/ThemeCustomizerDrawer';
@@ -54,6 +55,7 @@ interface NavItem {
   path?: string;
   badge?: string;
   badgeClass?: string;
+  moduleKey?: string;
   subItems?: SubmenuItem[];
 }
 
@@ -86,6 +88,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: DollarSign,
         badge: 'GL',
         badgeClass: 'badge-soft-success',
+        moduleKey: 'Core.Finance',
         subItems: [
           { path: '/finance', label: 'Financial Statements' },
           { path: '/finance/coa', label: 'Chart of Accounts (COA)' },
@@ -101,6 +104,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: ShoppingCart,
         badge: 'Orders',
         badgeClass: 'badge-soft-primary',
+        moduleKey: 'Feature.Sales',
         subItems: [
           { path: '/sales', label: 'Sales Orders' },
           { path: '/quotations', label: 'Quotations & Bids' },
@@ -112,6 +116,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'procurement-module',
         label: 'Procurement (P2P)',
         icon: ClipboardList,
+        moduleKey: 'Feature.Procurement',
         subItems: [
           { path: '/purchasing', label: 'Purchase Orders' },
           { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
@@ -125,6 +130,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: Boxes,
         badge: 'Stock',
         badgeClass: 'badge-soft-warning',
+        moduleKey: 'Feature.Inventory',
         subItems: [
           { path: '/products', label: 'Products & SKUs' },
           { path: '/categories', label: 'Product Categories' },
@@ -136,6 +142,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'manufacturing-module',
         label: 'Manufacturing & MRP',
         icon: Factory,
+        moduleKey: 'Feature.Manufacturing',
         subItems: [
           { path: '/manufacturing', label: 'Work Orders' },
           { path: '/bom', label: 'Bill of Materials (BOM)' },
@@ -146,6 +153,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'projects-module',
         label: 'Projects & Tasks',
         icon: FolderKanban,
+        moduleKey: 'Feature.Projects',
         subItems: [
           { path: '/projects', label: 'Projects Overview' },
           { path: '/projects/milestones', label: 'Milestones Tracking' },
@@ -156,6 +164,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'logistics-module',
         label: 'Logistics & Fleet (TMS)',
         icon: Truck,
+        moduleKey: 'Feature.Logistics',
         subItems: [
           { path: '/operations', label: 'Fleet & Tracking' },
           { path: '/delivery-challans', label: 'Dispatch Challans' },
@@ -165,6 +174,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'pos-module',
         label: 'Retail & POS',
         icon: Store,
+        moduleKey: 'Feature.POS',
         subItems: [
           { path: '/pos', label: 'Cashier Terminal' },
           { path: '/pos/shifts', label: 'Shifts & Z-Reports' },
@@ -177,6 +187,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: Users,
         badge: 'HR',
         badgeClass: 'badge-soft-info',
+        moduleKey: 'Feature.HRM',
         subItems: [
           { path: '/hrm', label: 'Employees & Staff' },
           { path: '/attendance', label: 'Attendance & Roster' },
@@ -188,6 +199,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         id: 'crm-module',
         label: 'CRM & Helpdesk',
         icon: Headphones,
+        moduleKey: 'Feature.CRM',
         subItems: [
           { path: '/crm', label: 'CRM Pipeline & Leads' },
           { path: '/support', label: 'Support Tickets' },
@@ -244,6 +256,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
 
 export const VelzonAppLayout: React.FC = () => {
   const { theme, toggleThemeMode, toggleSidebarSize, setIsCustomizerOpen } = useTheme();
+  const { isModuleEnabled } = useModules();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     dashboards: true,
@@ -261,9 +274,18 @@ export const VelzonAppLayout: React.FC = () => {
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
+  // Filter out any disabled feature modules from sidebar
+  const visibleNavGroups = VELZON_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => {
+      if (!item.moduleKey) return true;
+      return isModuleEnabled(item.moduleKey);
+    }),
+  })).filter((group) => group.items.length > 0);
+
   // Auto-expand active submenus on route change
   useEffect(() => {
-    VELZON_NAV_GROUPS.forEach((group) => {
+    visibleNavGroups.forEach((group) => {
       group.items.forEach((item) => {
         if (
           item.subItems?.some(
@@ -276,7 +298,7 @@ export const VelzonAppLayout: React.FC = () => {
         }
       });
     });
-  }, [location.pathname]);
+  }, [location.pathname, visibleNavGroups]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -366,7 +388,7 @@ export const VelzonAppLayout: React.FC = () => {
 
           {/* Navigation Links */}
           <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-[13px]">
-            {VELZON_NAV_GROUPS.map((group, groupIdx) => (
+            {visibleNavGroups.map((group, groupIdx) => (
               <div key={groupIdx} className="space-y-1">
                 {!isCollapsed && group.title ? (
                   <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/50 dark:text-white/40">
@@ -517,7 +539,7 @@ export const VelzonAppLayout: React.FC = () => {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[13px]">
-                {VELZON_NAV_GROUPS.map((group, idx) => (
+                {visibleNavGroups.map((group, idx) => (
                   <div key={idx} className="space-y-1">
                     {group.title ? (
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-white/50 px-2">

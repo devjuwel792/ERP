@@ -1,8 +1,31 @@
-import { useState } from 'react';
-import { useGetModulesQuery, useToggleModuleMutation, useUploadModuleBundleMutation } from './modulesApi';
+import React, { useState } from 'react';
+import { useModules } from '../../context/ModuleContext';
+import { useToggleModuleMutation, useUploadModuleBundleMutation } from './modulesApi';
+import {
+  Puzzle,
+  Package,
+  Upload,
+  Download,
+  XCircle,
+  Lock,
+  Trash2,
+  CheckCircle2,
+  Store,
+  Boxes,
+  Factory,
+  FolderKanban,
+  Truck,
+  Users,
+  Headphones,
+  DollarSign,
+  ShoppingCart,
+  ClipboardList,
+  AlertTriangle,
+  Layers,
+} from 'lucide-react';
 
 export interface SystemModuleItem {
-  id: string;
+  id?: string;
   moduleKey: string;
   name: string;
   category: 'Core' | 'Feature' | 'Addon';
@@ -10,353 +33,73 @@ export interface SystemModuleItem {
   isInstalled: boolean;
   isEnabled: boolean;
   version: string;
-  author: string;
-  icon: string;
+  author?: string;
+  icon?: string;
   description: string;
 }
 
-// Live modules from database
-/*
-    id: '2',
-    moduleKey: 'Core.Security',
-    name: 'Security & Access Control (RBAC)',
-    category: 'Core',
-    isRequired: true,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '🛡️',
-    description: 'User authentication, roles, granular permissions, and audit logging.'
-  },
-  {
-    id: '3',
-    moduleKey: 'Core.Finance',
-    name: 'Financial Accounting & General Ledger',
-    category: 'Core',
-    isRequired: true,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '📒',
-    description: 'Double-entry general ledger, Chart of Accounts, and trial balances.'
-  },
-  {
-    id: '4',
-    moduleKey: 'Core.MasterData',
-    name: 'Universal Master Data Catalog',
-    category: 'Core',
-    isRequired: true,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '🗄️',
-    description: 'Canonical item master, customers, suppliers, UOM, and tax rates.'
-  },
-  // Feature Modules
-  {
-    id: '5',
-    moduleKey: 'Module.Inventory',
-    name: 'Inventory & Warehouse Management (WMS)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '📦',
-    description: 'Multi-warehouse stock valuation, lot/serial tracking, and bin locations.'
-  },
-  {
-    id: '6',
-    moduleKey: 'Module.Purchasing',
-    name: 'Procurement & Purchase Management (P2P)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '🛒',
-    description: 'Requisitions, RFQs, purchase orders, 3-way matching, and supplier bills.'
-  },
-  {
-    id: '7',
-    moduleKey: 'Module.Sales',
-    name: 'Sales & Order Management (O2C)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '📈',
-    description: 'Quotations, sales orders, dispatch challans, and customer invoicing.'
-  },
-  {
-    id: '8',
-    moduleKey: 'Module.HRM',
-    name: 'Human Resource Management & Payroll',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '👥',
-    description: 'Employee lifecycle, attendance, biometrics, salary sheets, and leaves.'
-  },
-  {
-    id: '9',
-    moduleKey: 'Module.CRM',
-    name: 'Customer Relationship Management (CRM)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '🎯',
-    description: 'Lead qualification, pipeline Kanban, opportunities, and customer 360.'
-  },
-  {
-    id: '10',
-    moduleKey: 'Module.POS',
-    name: 'Retail Point of Sale (POS)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Core Team',
-    icon: '💳',
-    description: 'Counter shift checkout, thermal receipt printing, and barcode scanner.'
-  },
-  {
-    id: '101',
-    moduleKey: 'Module.Attendance',
-    name: 'Attendance & Workforce Shifts (Sec 16)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Workforce Team',
-    icon: '⏰',
-    description: 'Biometric sync, mobile GPS geofencing, shift rosters, and leave approvals.'
-  },
-  {
-    id: '102',
-    moduleKey: 'Module.Payroll',
-    name: 'Payroll & Tax Deductions (Sec 17)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Finance Team',
-    icon: '💵',
-    description: 'Salary structures, tax TDS, deductions, bank advice, and digital payslips.'
-  },
-  {
-    id: '103',
-    moduleKey: 'Module.Manufacturing',
-    name: 'Manufacturing & Production MRP (Sec 21)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Plant Team',
-    icon: '⚙️',
-    description: 'Multi-level BOM, Work Orders, shop floor execution, and production costing.'
-  },
-  {
-    id: '104',
-    moduleKey: 'Module.QMS',
-    name: 'Quality Management System QMS (Sec 22)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Quality Team',
-    icon: '✅',
-    description: 'Incoming, in-process, and final inspection, AQL sampling, and CAPA resolution.'
-  },
-  {
-    id: '105',
-    moduleKey: 'Module.Maintenance',
-    name: 'Equipment Maintenance CMMS (Sec 23)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Engineering Team',
-    icon: '🔧',
-    description: 'Preventive/breakdown maintenance, work orders, MTBF/MTTR tracking.'
-  },
-  {
-    id: '106',
-    moduleKey: 'Module.Project',
-    name: 'Project & Task Management (Sec 20)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise PMO Team',
-    icon: '📊',
-    description: 'Interactive Gantt charts, Kanban tasks, timesheets, and project accounting.'
-  },
-  {
-    id: '107',
-    moduleKey: 'Module.Logistics',
-    name: 'Logistics, Fleet & Telematics (Sec 25)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Supply Chain',
-    icon: '🚛',
-    description: 'Vehicle telematics, driver rosters, multi-stop delivery routes, and tracking.'
-  },
-  {
-    id: '108',
-    moduleKey: 'Module.Helpdesk',
-    name: 'Customer Support & SLA Ticketing (Sec 26)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Customer Care',
-    icon: '🛟',
-    description: 'SLA ticket routing, multi-channel intake, knowledge base, and CSAT ratings.'
-  },
-  {
-    id: '109',
-    moduleKey: 'Module.Contracts',
-    name: 'Contract & Legal Agreements (Sec 27)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Legal Team',
-    icon: '📜',
-    description: 'Contract lifecycles, milestone deliverables, renewals, and e-signatures.'
-  },
-  {
-    id: '110',
-    moduleKey: 'Module.DMS',
-    name: 'Document Management System DMS (Sec 28)',
-    category: 'Feature',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.0.0',
-    author: 'Enterprise Records Team',
-    icon: '📁',
-    description: 'Central repository, version control, OCR tags, and tamper-evident audit logs.'
-  },
-  // Industry Add-on Modules
-  {
-    id: '11',
-    moduleKey: 'Addon.Restaurant',
-    name: 'Restaurant, Cafe & Hospitality Pack',
-    category: 'Addon',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.2.0',
-    author: 'Food Hospitality Lab',
-    icon: '🍽️',
-    description: 'Visual table layout, Kitchen Order Ticket (KOT), KDS display, recipe ingredient costing, and waste logging.'
-  },
-  {
-    id: '12',
-    moduleKey: 'Addon.School',
-    name: 'School & Education Management Pack',
-    category: 'Addon',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: true,
-    version: '1.1.0',
-    author: 'EduTech Systems',
-    icon: '🎓',
-    description: 'Student admissions (SIS), class routines, gate attendance SMS, exams, grading, and automated student fee collection.'
-  },
-  {
-    id: '13',
-    moduleKey: 'Addon.Healthcare',
-    name: 'Hospital, Clinic & Healthcare Pack',
-    category: 'Addon',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: false,
-    version: '1.0.5',
-    author: 'HealthNet Solutions',
-    icon: '🏥',
-    description: 'Doctor appointments (OPD), bed allocation (IPD), EMR records, and lab specimen testing.'
-  },
-  {
-    id: '14',
-    moduleKey: 'Addon.Garments',
-    name: 'RMG Garments & Apparel Manufacturing Pack',
-    category: 'Addon',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: false,
-    version: '2.0.0',
-    author: 'Apparel Flow BD',
-    icon: '🧵',
-    description: 'Style tech packs, fabric consumption, cutting bundles, sewing line balancing, and export LCs.'
-  },
-  {
-    id: '15',
-    moduleKey: 'Addon.RealEstate',
-    name: 'Real Estate & Construction Pack',
-    category: 'Addon',
-    isRequired: false,
-    isInstalled: true,
-    isEnabled: false,
-    version: '1.0.0',
-    author: 'Civil ERP Systems',
-    icon: '🏗️',
-    description: 'Civil BOQ estimation, site stores, subcontractor billing, flat bookings, and installment schedules.'
-  }
-];
-*/
-
 export function ModulesMarketplace() {
+  const {
+    modules,
+    toggleModule: toggleContextModule,
+    installModule,
+    uninstallModule,
+    removeModule,
+    installAddon,
+  } = useModules();
   const [filter, setFilter] = useState<'All' | 'Core' | 'Feature' | 'Addon'>('All');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [packageName, setPackageName] = useState('');
-  const [packageCategory, setPackageCategory] = useState('Addon');
+  const [packageCategory, setPackageCategory] = useState<'Feature' | 'Addon'>('Addon');
   const [packageDesc, setPackageDesc] = useState('');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const { data: apiModules, isLoading: isApiLoading, refetch } = useGetModulesQuery();
   const [toggleModuleApi] = useToggleModuleMutation();
   const [uploadBundleApi, { isLoading: isUploading }] = useUploadModuleBundleMutation();
 
-  const displayModules: SystemModuleItem[] = apiModules || [];
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
 
-  const toggleModule = async (id: string) => {
-    const target = displayModules.find(m => m.id === id);
-    if (!target) return;
-    if (target.isRequired) return; // Cannot disable required modules
+  const handleToggle = async (moduleKey: string, isRequired: boolean) => {
+    if (isRequired) return;
 
-    const nextState = !target.isEnabled;
+    // Toggle in React context & localStorage immediately
+    toggleContextModule(moduleKey);
+
+    const mod = modules.find((m) => m.key.toLowerCase() === moduleKey.toLowerCase());
+    const nextState = !mod?.isEnabled;
+
     try {
-      await toggleModuleApi({ moduleKey: target.moduleKey, isEnabled: nextState }).unwrap();
-      refetch();
-    } catch (err) {
-      console.error('Failed to toggle module:', err);
+      await toggleModuleApi({ moduleKey, isEnabled: nextState }).unwrap();
+    } catch {
+      // Offline fallback
+    }
+
+    showToast(
+      nextState
+        ? `Module '${moduleKey}' enabled. Active in sidebar & routes.`
+        : `Module '${moduleKey}' disabled. Hidden from sidebar & routes.`
+    );
+  };
+
+  const handleInstall = (moduleKey: string, name: string) => {
+    installModule(moduleKey);
+    showToast(`Module '${name}' (${moduleKey}) installed and enabled.`);
+  };
+
+  const handleUninstall = (moduleKey: string, name: string) => {
+    if (window.confirm(`Are you sure you want to uninstall '${name}' (${moduleKey})?`)) {
+      uninstallModule(moduleKey);
+      showToast(`Module '${name}' uninstalled. It can be re-installed at any time.`);
+    }
+  };
+
+  const handleRemove = (moduleKey: string, name: string) => {
+    if (window.confirm(`Are you sure you want to purge and remove '${name}' (${moduleKey}) from catalog?`)) {
+      removeModule(moduleKey);
+      showToast(`Module '${name}' purged and removed from catalog.`);
     }
   };
 
@@ -364,143 +107,250 @@ export function ModulesMarketplace() {
     e.preventDefault();
     if (!packageName.trim()) return;
 
-    const isFeature = packageCategory === 'Feature';
-    const prefix = isFeature ? 'Module.' : 'Addon.';
-    const defaultIcon = isFeature ? '📦' : '🧩';
+    const prefix = packageCategory === 'Feature' ? 'Feature.' : 'Addon.';
+    const key = `${prefix}${packageName.replace(/[^A-Za-z0-9]/g, '')}`;
 
-    const newModule: SystemModuleItem = {
-      id: Date.now().toString(),
-      moduleKey: `${prefix}${packageName.replace(/\s+/g, '')}`,
+    installAddon({
+      key,
       name: packageName,
-      category: isFeature ? 'Feature' : 'Addon',
+      category: packageCategory,
+      isEnabled: true,
       isRequired: false,
       isInstalled: true,
-      isEnabled: true,
       version: '1.0.0',
-      author: 'Uploaded Package',
-      icon: defaultIcon,
-      description: packageDesc || `Custom uploaded ${isFeature ? 'feature module' : 'industry add-on'} with dynamic schemas and permissions.`
-    };
+      icon: packageCategory === 'Feature' ? 'Package' : 'Puzzle',
+      description: packageDesc || `Custom uploaded ${packageCategory.toLowerCase()} module bundle.`,
+    });
 
     const formData = new FormData();
     formData.append('name', packageName);
-    formData.append('moduleKey', newModule.moduleKey);
-    formData.append('category', newModule.category);
+    formData.append('moduleKey', key);
+    formData.append('category', packageCategory);
 
     try {
       await uploadBundleApi(formData).unwrap();
     } catch {
-      // Offline fallback
+      // Local fallback
     }
 
-    refetch();
+    showToast(`Package '${packageName}' installed and mounted successfully.`);
     setPackageName('');
     setPackageDesc('');
     setIsUploadModalOpen(false);
   };
 
-  const filteredModules = displayModules.filter(m => {
+  const getModuleIcon = (iconName: string) => {
+    switch (iconName) {
+      case 'DollarSign':
+        return <DollarSign className="w-5 h-5 text-emerald-600" />;
+      case 'ShoppingCart':
+        return <ShoppingCart className="w-5 h-5 text-blue-600" />;
+      case 'ClipboardList':
+        return <ClipboardList className="w-5 h-5 text-indigo-600" />;
+      case 'Boxes':
+        return <Boxes className="w-5 h-5 text-amber-600" />;
+      case 'Factory':
+        return <Factory className="w-5 h-5 text-purple-600" />;
+      case 'FolderKanban':
+        return <FolderKanban className="w-5 h-5 text-cyan-600" />;
+      case 'Truck':
+        return <Truck className="w-5 h-5 text-orange-600" />;
+      case 'Store':
+        return <Store className="w-5 h-5 text-rose-600" />;
+      case 'Users':
+        return <Users className="w-5 h-5 text-teal-600" />;
+      case 'Headphones':
+        return <Headphones className="w-5 h-5 text-violet-600" />;
+      default:
+        return <Puzzle className="w-5 h-5 text-[#405189]" />;
+    }
+  };
+
+  const filteredModules = modules.filter((m) => {
     if (filter === 'All') return true;
     return m.category === filter;
   });
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      {/* Top Banner & Header */}
+      <div className="bg-white dark:bg-[#1a1f2c] p-6 rounded-lg border border-[#e9ebec] dark:border-[#262d3d] shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <span>🧩</span> Modules & Dynamic Add-on Marketplace
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              isApiLoading ? 'bg-amber-100 text-amber-700 animate-pulse' : 'bg-emerald-100 text-emerald-700'
-            }`}>
-              {isApiLoading ? 'Connecting API...' : 'Live Synced'}
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-bold text-[#495057] dark:text-white flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#405189]" />
+              Modular Architecture & Addon Marketplace
+            </h2>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              Live Governance
             </span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Pluggable modular architecture: Core required modules, standard enterprise features, and dynamic uploadable industry add-ons.
+          </div>
+          <p className="text-[13px] text-[#878a99] mt-1">
+            Toggle enterprise feature modules on/off or upload pluggable vertical industry add-ons (.zip). Disabled modules are instantly hidden from the sidebar and blocked on routes.
           </p>
         </div>
+
         <button
           onClick={() => setIsUploadModalOpen(true)}
-          className="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-md shadow-xs hover:bg-blue-700 transition flex items-center gap-2"
+          className="px-4 py-2 bg-[#405189] hover:bg-[#364473] text-white text-[12px] font-semibold rounded shadow-xs transition flex items-center gap-2 cursor-pointer self-start md:self-auto shrink-0"
         >
-          <span>⬆️</span> Upload Add-on Package (.zip)
+          <Upload className="w-4 h-4" /> Upload Add-on Package (.zip)
         </button>
       </div>
 
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          {toastMessage}
+        </div>
+      )}
+
       {/* Filter Tabs */}
-      <div className="flex gap-2 border-b border-slate-200 pb-2">
-        {(['All', 'Core', 'Feature', 'Addon'] as const).map(cat => (
+      <div className="flex flex-wrap gap-2 border-b border-[#e9ebec] dark:border-[#262d3d] pb-2 text-[12px]">
+        {(['All', 'Core', 'Feature', 'Addon'] as const).map((cat) => (
           <button
             key={cat}
             onClick={() => setFilter(cat)}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+            className={`px-3 py-1.5 rounded text-[12px] font-semibold transition cursor-pointer ${
               filter === cat
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#405189] text-white shadow-xs'
+                : 'text-[#495057] dark:text-[#ced4da] hover:bg-[#f3f6f9] dark:hover:bg-[#212738]'
             }`}
           >
-            {cat === 'All' ? `All Modules (${displayModules.length})` : cat === 'Core' ? `Required Core (${displayModules.filter(m => m.category === 'Core').length})` : cat === 'Feature' ? `Features (${displayModules.filter(m => m.category === 'Feature').length})` : `Industry Add-ons (${displayModules.filter(m => m.category === 'Addon').length})`}
+            {cat === 'All'
+              ? `All Modules (${modules.length})`
+              : cat === 'Core'
+              ? `Locked Core (${modules.filter((m) => m.category === 'Core').length})`
+              : cat === 'Feature'
+              ? `Feature Modules (${modules.filter((m) => m.category === 'Feature').length})`
+              : `Industry Add-ons (${modules.filter((m) => m.category === 'Addon').length})`}
           </button>
         ))}
       </div>
 
-      {/* Modules Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {filteredModules.map(m => (
+      {/* Modules Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filteredModules.map((m) => (
           <div
-            key={m.id}
-            className={`bg-white rounded-lg border p-4 shadow-xs flex flex-col justify-between transition ${
-              m.isEnabled ? 'border-slate-200' : 'border-slate-200 opacity-60 bg-slate-50'
+            key={m.key}
+            className={`bg-white dark:bg-[#1a1f2c] rounded-lg border p-5 shadow-2xs flex flex-col justify-between transition ${
+              m.isEnabled
+                ? 'border-[#e9ebec] dark:border-[#262d3d]'
+                : 'border-dashed border-gray-300 dark:border-gray-800 opacity-60 bg-gray-50/50 dark:bg-[#161a25]'
             }`}
           >
             <div>
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-2xl">{m.icon}</span>
+              <div className="flex justify-between items-start mb-3">
+                <div className="w-10 h-10 rounded bg-[#f3f6f9] dark:bg-[#212738] flex items-center justify-center border border-[#e9ebec] dark:border-[#262d3d]">
+                  {getModuleIcon(m.icon)}
+                </div>
                 <div>
                   {m.isRequired ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 uppercase tracking-wider">
-                      Required Core
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 uppercase tracking-wider">
+                      Locked Core
                     </span>
                   ) : m.category === 'Addon' ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 uppercase tracking-wider">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 uppercase tracking-wider">
                       Industry Add-on
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 uppercase tracking-wider">
-                      Feature Module
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 uppercase tracking-wider">
+                      Enterprise Feature
                     </span>
                   )}
                 </div>
               </div>
 
-              <h3 className="font-bold text-sm text-slate-900">{m.name}</h3>
-              <div className="text-[11px] font-mono text-slate-400 mb-2">{m.moduleKey}</div>
-              <p className="text-xs text-slate-600 line-clamp-3 mb-4">{m.description}</p>
+              <h3 className="font-bold text-[14px] text-[#495057] dark:text-white">{m.name}</h3>
+              <div className="text-[11px] font-mono text-[#878a99] mt-0.5 mb-2">{m.key}</div>
+              <p className="text-[12px] text-[#878a99] line-clamp-3 mb-4 leading-relaxed">
+                {m.description}
+              </p>
             </div>
 
-            <div className="border-t border-slate-100 pt-3 flex items-center justify-between">
-              <div className="text-[11px] text-slate-400">
-                <span>v{m.version}</span> • <span>{m.author}</span>
+            <div className="border-t border-[#e9ebec] dark:border-[#262d3d] pt-3 flex items-center justify-between">
+              <div className="text-[11px] text-[#878a99]">
+                <span>v{m.version}</span>
+                {!m.isInstalled ? (
+                  <span className="ml-2 text-rose-500 font-semibold">• Not Installed</span>
+                ) : !m.isEnabled ? (
+                  <span className="ml-2 text-amber-500 font-semibold">• Disabled</span>
+                ) : (
+                  <span className="ml-2 text-emerald-600 font-semibold">• Active</span>
+                )}
               </div>
 
-              {m.isRequired ? (
-                <span className="text-xs font-semibold text-slate-400 cursor-not-allowed" title="Core module cannot be disabled">
-                  🔒 Locked (Required)
-                </span>
-              ) : (
-                <button
-                  onClick={() => toggleModule(m.id)}
-                  className={`px-3 py-1 text-xs font-semibold rounded transition ${
-                    m.isEnabled
-                      ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                      : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                  }`}
-                >
-                  {m.isEnabled ? '✓ Active' : 'Enable'}
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {m.isRequired ? (
+                  <span
+                    className="px-2.5 py-1 text-[11px] font-semibold text-[#878a99] bg-[#f3f6f9] dark:bg-[#212738] rounded flex items-center gap-1 cursor-not-allowed"
+                    title="Core enterprise modules are required for operation"
+                  >
+                    <Lock className="w-3.5 h-3.5" /> Locked Core
+                  </span>
+                ) : !m.isInstalled ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleInstall(m.key, m.name)}
+                      className="px-3 py-1 text-[11px] font-semibold bg-[#405189] hover:bg-[#364473] text-white rounded transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                      title="Install this module"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Install
+                    </button>
+                    {m.category === 'Addon' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(m.key, m.name)}
+                        className="p-1.5 rounded text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                        title="Purge & Remove Package"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(m.key, m.isRequired)}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded transition cursor-pointer flex items-center gap-1 ${
+                        m.isEnabled
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 hover:bg-emerald-200'
+                          : 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300 hover:bg-gray-300'
+                      }`}
+                      title={m.isEnabled ? 'Disable module' : 'Enable module'}
+                    >
+                      {m.isEnabled ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Active
+                        </>
+                      ) : (
+                        'Disabled'
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUninstall(m.key, m.name)}
+                      className="px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded border border-rose-200 dark:border-rose-900/50 transition cursor-pointer flex items-center gap-1"
+                      title="Uninstall module"
+                    >
+                      <XCircle className="w-3.5 h-3.5" /> Uninstall
+                    </button>
+                    {m.category === 'Addon' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(m.key, m.name)}
+                        className="p-1.5 rounded text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                        title="Purge & Remove from catalog"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -508,112 +358,136 @@ export function ModulesMarketplace() {
 
       {/* Upload Add-on Modal */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 border border-slate-200 space-y-4">
-            <div className="flex justify-between items-center border-b pb-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#1a1f2c] rounded-lg shadow-2xl max-w-md w-full p-6 border border-[#e9ebec] dark:border-[#262d3d] space-y-4 animate-in fade-in">
+            <div className="flex justify-between items-center border-b border-[#e9ebec] dark:border-[#262d3d] pb-3">
               <div>
-                <h3 className="font-bold text-base text-slate-900">Upload & Install Module Package</h3>
-                <p className="text-[11px] text-slate-500">Upload either a Feature Module (e.g. HRM) or an Industry Add-on (e.g. Restaurant, School)</p>
+                <h3 className="font-bold text-base text-[#495057] dark:text-white flex items-center gap-2">
+                  <Upload className="w-4 h-4 text-[#405189]" />
+                  Upload & Install Module Package
+                </h3>
+                <p className="text-[11px] text-[#878a99]">
+                  Deploy a dynamic feature module or vertical industry add-on archive.
+                </p>
               </div>
               <button
                 onClick={() => setIsUploadModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 font-bold"
+                className="text-[#878a99] hover:text-[#495057] dark:hover:text-white font-bold"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleUploadSubmit} className="space-y-3">
+            <form onSubmit={handleUploadSubmit} className="space-y-3.5 text-[12px]">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Module Package Archive (.zip / .erp-module / .erp-addon)</label>
-                <div className="border-2 border-dashed border-slate-300 rounded-lg p-5 text-center hover:border-blue-500 cursor-pointer bg-slate-50">
-                  <span className="text-2xl block mb-1">📦</span>
-                  <span className="text-xs text-slate-600 font-medium">Click to select or drag and drop package archive</span>
-                  <span className="text-[10px] text-slate-400 block mt-1">Accepts module.manifest.json or addon.manifest.json with backend DLLs & SQL scripts</span>
+                <label className="block font-semibold text-[#495057] dark:text-[#ced4da] mb-1">
+                  Package Archive (.zip / .erp-addon)
+                </label>
+                <div className="border-2 border-dashed border-[#e9ebec] dark:border-[#262d3d] rounded-lg p-5 text-center hover:border-[#405189] cursor-pointer bg-[#fbfcfd] dark:bg-[#212738]">
+                  <Package className="w-7 h-7 text-[#405189] mx-auto mb-1.5" />
+                  <span className="text-[12px] text-[#495057] dark:text-[#ced4da] font-medium block">
+                    Click to select or drag and drop package archive
+                  </span>
+                  <span className="text-[10px] text-[#878a99] block mt-0.5">
+                    Includes manifest.json with UI views, dynamic routes & SQL migrations
+                  </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Target Module Type</label>
+                <label className="block font-semibold text-[#495057] dark:text-[#ced4da] mb-1">
+                  Target Module Category
+                </label>
                 <select
                   value={packageCategory}
-                  onChange={e => setPackageCategory(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                  onChange={(e) => setPackageCategory(e.target.value as 'Feature' | 'Addon')}
+                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#262d3d] rounded bg-[#f3f6f9] dark:bg-[#212738] text-[#495057] dark:text-white focus:outline-none focus:border-[#405189]"
                 >
-                  <option value="Feature">Standard Feature Module (e.g. HRM, Manufacturing, Logistics, DMS)</option>
-                  <option value="Addon">Industry-Specific Add-on (e.g. Restaurant, School, Hospital, Garments)</option>
+                  <option value="Feature">Standard Feature Module (e.g. HRM, Manufacturing, Logistics)</option>
+                  <option value="Addon">Vertical Industry Add-on (e.g. Restaurant, Healthcare, Garments)</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Module Name</label>
+                <label className="block font-semibold text-[#495057] dark:text-[#ced4da] mb-1">
+                  Package Name
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder={packageCategory === 'Feature' ? 'e.g., HRM & Payroll Advanced' : 'e.g., School Management Pro or Restaurant KOT'}
+                  placeholder={packageCategory === 'Feature' ? 'e.g. Advanced Quality Assurance' : 'e.g. Restaurant Kitchen Display (KDS)'}
                   value={packageName}
-                  onChange={e => setPackageName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                  onChange={(e) => setPackageName(e.target.value)}
+                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#262d3d] rounded bg-[#f3f6f9] dark:bg-[#212738] text-[#495057] dark:text-white focus:outline-none focus:border-[#405189]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Quick Presets</label>
+                <label className="block font-semibold text-[#495057] dark:text-[#ced4da] mb-1">
+                  One-Click Presets
+                </label>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => { setPackageCategory('Feature'); setPackageName('HRM & Advanced Payroll'); setPackageDesc('Employee records, biometrics, salary sheets, and leaves'); }}
-                    className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border"
+                    onClick={() => {
+                      setPackageCategory('Addon');
+                      setPackageName('Restaurant Table & KDS Pro');
+                      setPackageDesc('Floor plan visualizer, kitchen order tickets, and waitstaff order terminal.');
+                    }}
+                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200 dark:bg-purple-950/40 dark:border-purple-800 dark:text-purple-300"
                   >
-                    + HRM & Payroll (Feature)
+                    + Restaurant KDS
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setPackageCategory('Feature'); setPackageName('Manufacturing & MRP'); setPackageDesc('Multi-level BOM, Work Orders, MRP routing'); }}
-                    className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border"
+                    onClick={() => {
+                      setPackageCategory('Addon');
+                      setPackageName('Garments RMG Production Pack');
+                      setPackageDesc('Style tech packs, cutting bundles, sewing line balancing, and export LCs.');
+                    }}
+                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200 dark:bg-purple-950/40 dark:border-purple-800 dark:text-purple-300"
                   >
-                    + Manufacturing (Feature)
+                    + Garments RMG
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setPackageCategory('Addon'); setPackageName('Restaurant & KDS Pro'); setPackageDesc('Table visualizer, Kitchen Order Tickets, and recipe costing'); }}
-                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200"
+                    onClick={() => {
+                      setPackageCategory('Addon');
+                      setPackageName('School & Academic SIS');
+                      setPackageDesc('Student admission, class routines, grade book, and fee collection.');
+                    }}
+                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200 dark:bg-purple-950/40 dark:border-purple-800 dark:text-purple-300"
                   >
-                    + Restaurant (Add-on)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setPackageCategory('Addon'); setPackageName('School & Education SIS'); setPackageDesc('Student admission, class routines, exams, and fee collection'); }}
-                    className="px-2 py-0.5 text-[10px] bg-purple-50 hover:bg-purple-100 text-purple-700 rounded border border-purple-200"
-                  >
-                    + School (Add-on)
+                    + School SIS
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+                <label className="block font-semibold text-[#495057] dark:text-[#ced4da] mb-1">
+                  Description
+                </label>
                 <textarea
                   rows={2}
-                  placeholder="Summary of capabilities and database migrations included"
+                  placeholder="Summary of capabilities and included schemas"
                   value={packageDesc}
-                  onChange={e => setPackageDesc(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                  onChange={(e) => setPackageDesc(e.target.value)}
+                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#262d3d] rounded bg-[#f3f6f9] dark:bg-[#212738] text-[#495057] dark:text-white focus:outline-none focus:border-[#405189]"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#e9ebec] dark:border-[#262d3d]">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded"
+                  className="px-3 py-1.5 text-[12px] font-semibold text-[#878a99] hover:bg-[#f3f6f9] dark:hover:bg-[#212738] rounded cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isUploading}
-                  className="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded cursor-pointer"
+                  className="px-4 py-1.5 text-[12px] font-semibold bg-[#405189] hover:bg-[#364473] disabled:opacity-50 text-white rounded cursor-pointer"
                 >
                   {isUploading ? 'Installing...' : 'Install Package'}
                 </button>
@@ -625,4 +499,3 @@ export function ModulesMarketplace() {
     </div>
   );
 }
-
