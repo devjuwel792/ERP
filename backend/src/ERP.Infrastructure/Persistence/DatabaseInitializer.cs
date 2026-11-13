@@ -50,13 +50,19 @@ public class DatabaseInitializer
                 _logger.LogInformation("Database connection verified. Core tables already initialized.");
             }
 
-            // Ensure Super Admin user has known credentials (admin@erp.com / Admin@123456)
+            // Ensure Super Admin user has known credentials (admin@erp.com / Admin@123456) and phone (+8801711000001)
             var adminHash = BCrypt.Net.BCrypt.HashPassword("Admin@123456");
             await connection.ExecuteAsync(@"
-                UPDATE ""users"" SET ""PasswordHash"" = @adminHash WHERE ""Email"" = 'admin@erp.com';
-                INSERT INTO ""users"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Email"", ""PasswordHash"", ""FirstName"", ""LastName"", ""Role"", ""CreatedBy"")
-                VALUES ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@erp.com', @adminHash, 'Super', 'Admin', 'Admin', '00000000-0000-0000-0000-000000000000')
-                ON CONFLICT (""Id"") DO UPDATE SET ""PasswordHash"" = @adminHash;
+                UPDATE ""users"" 
+                SET ""PasswordHash"" = @adminHash, 
+                    ""PhoneNumber"" = '+8801711000001' 
+                WHERE ""Email"" = 'admin@erp.com';
+
+                INSERT INTO ""users"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Email"", ""PhoneNumber"", ""PasswordHash"", ""FirstName"", ""LastName"", ""Role"", ""CreatedBy"")
+                VALUES ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@erp.com', '+8801711000001', @adminHash, 'Super', 'Admin', 'Admin', '00000000-0000-0000-0000-000000000000')
+                ON CONFLICT (""Id"") DO UPDATE 
+                SET ""PasswordHash"" = @adminHash,
+                    ""PhoneNumber"" = '+8801711000001';
             ", new { adminHash });
         }
         catch (Exception ex)

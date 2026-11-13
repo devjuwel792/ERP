@@ -1092,9 +1092,9 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- Seed Demo SuperAdmin User (Password: Admin@123456)
-INSERT INTO "users" ("Id", "TenantId", "CompanyId", "BranchId", "Email", "PasswordHash", "FirstName", "LastName", "Role", "CreatedBy")
+INSERT INTO "users" ("Id", "TenantId", "CompanyId", "BranchId", "Email", "PhoneNumber", "PasswordHash", "FirstName", "LastName", "Role", "CreatedBy")
 VALUES 
-('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@erp.com', '$2a$11$w8N8h7N00u8b6O34346h3eezL9eO3h5G56p0aR2h6eU8gP4/7zM4S', 'Super', 'Admin', 'Admin', '00000000-0000-0000-0000-000000000000')
+('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'admin@erp.com', '+8801711000001', '$2a$11$w8N8h7N00u8b6O34346h3eezL9eO3h5G56p0aR2h6eU8gP4/7zM4S', 'Super', 'Admin', 'Admin', '00000000-0000-0000-0000-000000000000')
 ON CONFLICT DO NOTHING;
 
 -- Seed Standard Chart of Accounts
