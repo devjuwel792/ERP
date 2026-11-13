@@ -36,7 +36,7 @@ export function EcommerceStorefrontView() {
   }, [remoteOrders]);
 
   const filtered = displayList.filter((o) => {
-    const matchesSearch = o.orderNumber.toLowerCase().includes(search.toLowerCase()) || o.customerName.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = (o.orderNumber || '').toLowerCase().includes(search.toLowerCase()) || (o.customerName || '').toLowerCase().includes(search.toLowerCase());
     const matchesChannel = selectedChannel === 'All' || o.channel === selectedChannel;
     return matchesSearch && matchesChannel;
   });
