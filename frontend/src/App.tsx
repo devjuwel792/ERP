@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { initPowerSync } from './powersync/PowerSyncClient';
 import { HorizonAppLayout } from './layouts/HorizonAppLayout';
-import { LoginView } from './features/auth/LoginView';
-import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { LoginView, ForgotPasswordView, TwoFactorAuthView, ActiveSessionsView, ProtectedRoute } from './features/auth';
 
 // Module views
 import { ExecutiveDashboard } from './features/dashboard/ExecutiveDashboard';
@@ -59,17 +58,38 @@ export function App() {
 
   return (
     <Routes>
-      {/* Public Login Route */}
+      {/* --- PUBLIC AUTHENTICATION & ACCESS ROUTES --- */}
       <Route path="/login" element={<LoginView />} />
+      <Route path="/auth/login" element={<LoginView />} />
+      <Route path="/auth/login/email" element={<LoginView />} />
+      <Route path="/auth/login/phone" element={<LoginView />} />
 
-      {/* Protected Routes Guard */}
+      <Route path="/forgot-password" element={<ForgotPasswordView />} />
+      <Route path="/auth/forgot-password" element={<ForgotPasswordView />} />
+      <Route path="/reset-password" element={<ForgotPasswordView />} />
+      <Route path="/auth/reset-password" element={<ForgotPasswordView />} />
+
+      <Route path="/2fa" element={<TwoFactorAuthView />} />
+      <Route path="/auth/2fa" element={<TwoFactorAuthView />} />
+      <Route path="/auth/verify-otp" element={<TwoFactorAuthView />} />
+      <Route path="/verify-otp" element={<TwoFactorAuthView />} />
+
+      {/* --- PROTECTED ENTERPRISE SYSTEM ROUTES --- */}
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<HorizonAppLayout />}>
-          {/* Default route redirect to dashboard */}
+          {/* Default redirect to Executive Dashboard */}
           <Route index element={<Navigate to="/dashboard" replace />} />
 
-          {/* Main Menu Routes */}
+          {/* Dashboards & Overview */}
           <Route path="dashboard" element={<ExecutiveDashboard />} />
+          <Route path="dashboard/executive" element={<ExecutiveDashboard />} />
+          <Route path="dashboard/company" element={<ExecutiveDashboard />} />
+          <Route path="dashboard/branch" element={<ExecutiveDashboard />} />
+          <Route path="dashboard/department" element={<ExecutiveDashboard />} />
+          <Route path="dashboard/finance" element={<ExecutiveDashboard />} />
+          <Route path="dashboard/sales" element={<ExecutiveDashboard />} />
+
+          {/* Screen Inventory, Roadmap & Tutorials */}
           <Route
             path="screens"
             element={<MasterScreenInventoryView onSelectTutorial={() => navigate('/tutorials')} />}
@@ -77,80 +97,150 @@ export function App() {
           <Route path="screens/:screenId" element={<IndividualScreenView />} />
           <Route path="roadmap" element={<ExecutionRoadmapView />} />
           <Route path="common-system" element={<CommonSystemFeaturesView />} />
+          <Route path="tutorials" element={<TutorialsHub />} />
 
-          {/* Finance & Cost Center Routes */}
+          {/* Finance & General Ledger Routes */}
           <Route path="finance" element={<FinancialReportsView />} />
+          <Route path="finance/reports" element={<FinancialReportsView />} />
+          <Route path="finance/financial-reports" element={<FinancialReportsView />} />
           <Route path="finance/coa" element={<ChartOfAccountsView />} />
+          <Route path="finance/chart-of-accounts" element={<ChartOfAccountsView />} />
           <Route path="finance/journals" element={<JournalVoucherListView />} />
+          <Route path="finance/journal-vouchers" element={<JournalVoucherListView />} />
+          <Route path="finance/journal-entries" element={<JournalVoucherListView />} />
           <Route path="finance/ap/bills" element={<AccountsPayableBillView />} />
+          <Route path="finance/ap" element={<AccountsPayableBillView />} />
+          <Route path="finance/bills" element={<AccountsPayableBillView />} />
           <Route path="finance/fixed-assets" element={<FixedAssetsView />} />
           <Route path="fixedassets" element={<FixedAssetsView />} />
+          <Route path="assets" element={<FixedAssetsView />} />
           <Route path="budget" element={<BudgetCostManagementView />} />
+          <Route path="finance/budget" element={<BudgetCostManagementView />} />
+          <Route path="finance/cost-centers" element={<BudgetCostManagementView />} />
 
-          {/* Master Catalog Routes */}
+          {/* Master Catalogs */}
           <Route path="products" element={<ProductsList />} />
           <Route path="masters/products" element={<ProductsList />} />
+          <Route path="categories" element={<CategoriesView />} />
           <Route path="masters/categories" element={<CategoriesView />} />
+          <Route path="customers" element={<CustomerMasterView />} />
           <Route path="masters/customers" element={<CustomerMasterView />} />
+          <Route path="suppliers" element={<SupplierMasterView />} />
           <Route path="masters/suppliers" element={<SupplierMasterView />} />
+          <Route path="vendors" element={<SupplierMasterView />} />
 
-          {/* Operations & Supply Chain Routes */}
+          {/* Sales & Distribution */}
           <Route path="sales" element={<SalesOrdersList />} />
           <Route path="sales/orders" element={<SalesOrdersList />} />
+          <Route path="sales/sales-orders" element={<SalesOrdersList />} />
+          <Route path="quotations" element={<QuotationsListView />} />
           <Route path="sales/quotations" element={<QuotationsListView />} />
           <Route path="sales/challans" element={<DeliveryChallansView />} />
+          <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
+          <Route path="delivery-challans" element={<DeliveryChallansView />} />
+
+          {/* Procurement & Purchasing */}
           <Route path="purchasing" element={<PurchasingView />} />
+          <Route path="purchasing/orders" element={<PurchasingView />} />
+          <Route path="purchase-orders" element={<PurchasingView />} />
           <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
+          <Route path="purchase-requisitions" element={<PurchaseRequisitionListView />} />
           <Route path="purchasing/rfqs" element={<RfqTenderView />} />
+          <Route path="purchasing/tenders" element={<RfqTenderView />} />
+          <Route path="rfqs" element={<RfqTenderView />} />
+
+          {/* Operations, Inventory & WMS */}
           <Route path="operations" element={<LogisticsAndDmsView />} />
+          <Route path="logistics" element={<LogisticsAndDmsView />} />
+          <Route path="fleet" element={<LogisticsAndDmsView />} />
           <Route path="inventory/warehouses" element={<WarehousesListView />} />
+          <Route path="warehouses" element={<WarehousesListView />} />
           <Route path="inventory/stock" element={<StockBalancesView />} />
+          <Route path="stock" element={<StockBalancesView />} />
+          <Route path="inventory/balances" element={<StockBalancesView />} />
+
+          {/* POS & E-Commerce */}
           <Route path="pos" element={<PosTerminalView />} />
           <Route path="pos/terminal" element={<PosTerminalView />} />
           <Route path="pos/shifts" element={<PosShiftsView />} />
+          <Route path="pos/z-reports" element={<PosShiftsView />} />
           <Route path="ecommerce" element={<EcommerceStorefrontView />} />
+          <Route path="ecommerce/storefront" element={<EcommerceStorefrontView />} />
 
-          {/* Manufacturing, Projects & Control */}
+          {/* Manufacturing, QMS & Projects */}
           <Route path="manufacturing" element={<ManufacturingView />} />
+          <Route path="manufacturing/orders" element={<ManufacturingView />} />
           <Route path="manufacturing/bom" element={<BillOfMaterialsListView />} />
+          <Route path="bom" element={<BillOfMaterialsListView />} />
           <Route path="manufacturing/qms" element={<QualityInspectionQmsView />} />
+          <Route path="manufacturing/quality" element={<QualityInspectionQmsView />} />
+          <Route path="quality" element={<QualityInspectionQmsView />} />
           <Route path="projects" element={<ProjectsView />} />
           <Route path="projects/milestones" element={<ProjectMilestonesView />} />
           <Route path="projects/timesheets" element={<TimesheetsApprovalView />} />
+          <Route path="timesheets" element={<TimesheetsApprovalView />} />
 
-          {/* People & Management */}
+          {/* Human Resources Management (HRM) */}
           <Route path="hrm" element={<HrmView />} />
           <Route path="hrm/employees" element={<HrmView />} />
+          <Route path="employees" element={<HrmView />} />
           <Route path="hrm/attendance" element={<AttendanceRosterView />} />
+          <Route path="attendance" element={<AttendanceRosterView />} />
           <Route path="hrm/leaves" element={<LeaveApplicationsView />} />
+          <Route path="leaves" element={<LeaveApplicationsView />} />
+
+          {/* CRM & Customer Support */}
           <Route path="crm" element={<CrmPipelineView />} />
           <Route path="crm/pipeline" element={<CrmPipelineView />} />
+          <Route path="crm/leads" element={<CrmPipelineView />} />
           <Route path="crm/tickets" element={<SupportTicketsListView />} />
+          <Route path="support" element={<SupportTicketsListView />} />
+          <Route path="tickets" element={<SupportTicketsListView />} />
+
+          {/* Workflows, Analytics, Collaboration & Legal */}
           <Route path="workflows" element={<WorkflowAndBpmView />} />
+          <Route path="bpm" element={<WorkflowAndBpmView />} />
+          <Route path="approvals" element={<WorkflowAndBpmView />} />
           <Route path="analytics" element={<AnalyticsAndBiView />} />
+          <Route path="bi" element={<AnalyticsAndBiView />} />
+          <Route path="reports" element={<AnalyticsAndBiView />} />
           <Route path="collaboration" element={<CollaborationAndCalendarView />} />
-
-          {/* Legal, Governance & Security */}
+          <Route path="calendar" element={<CollaborationAndCalendarView />} />
           <Route path="contracts" element={<ContractManagementView />} />
+          <Route path="legal" element={<ContractManagementView />} />
           <Route path="governance" element={<RiskComplianceView />} />
-          <Route path="security/users" element={<UserListView />} />
-          <Route path="security/roles" element={<RolePermissionMatrixView />} />
-          <Route path="admin/users" element={<UserListView />} />
-          <Route path="admin/roles" element={<RolePermissionMatrixView />} />
+          <Route path="compliance" element={<RiskComplianceView />} />
+          <Route path="risk" element={<RiskComplianceView />} />
+          <Route path="audit" element={<RiskComplianceView />} />
 
-          {/* Platform, SaaS & Governance */}
+          {/* Security, Users, Roles & Active Sessions */}
+          <Route path="security/users" element={<UserListView />} />
+          <Route path="admin/users" element={<UserListView />} />
+          <Route path="users" element={<UserListView />} />
+          <Route path="security/roles" element={<RolePermissionMatrixView />} />
+          <Route path="admin/roles" element={<RolePermissionMatrixView />} />
+          <Route path="roles" element={<RolePermissionMatrixView />} />
+          <Route path="profile/sessions" element={<ActiveSessionsView />} />
+          <Route path="sessions" element={<ActiveSessionsView />} />
+          <Route path="profile/login-history" element={<ActiveSessionsView />} />
+
+          {/* Platform, SaaS & Organization */}
           <Route path="modules" element={<ModulesMarketplace />} />
+          <Route path="marketplace" element={<ModulesMarketplace />} />
           <Route path="saas" element={<SaasAndComplianceView />} />
+          <Route path="subscription" element={<SaasAndComplianceView />} />
           <Route path="organization" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
           <Route path="org" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
           <Route path="org/companies" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
           <Route path="org/companies/create" element={<CompanyForm />} />
+          <Route path="org/company-create" element={<CompanyForm />} />
           <Route path="org/branches" element={<BranchListView />} />
+          <Route path="branches" element={<BranchListView />} />
           <Route path="org/departments" element={<DepartmentListView />} />
-          <Route path="tutorials" element={<TutorialsHub />} />
+          <Route path="departments" element={<DepartmentListView />} />
 
-          {/* Fallback Catch-all -> Dashboard */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          {/* Universal Screen Route Resolver: Matches any path from the 1,250+ screen inventory */}
+          <Route path="*" element={<IndividualScreenView />} />
         </Route>
       </Route>
     </Routes>

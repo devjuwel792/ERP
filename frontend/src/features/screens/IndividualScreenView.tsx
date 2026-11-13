@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useParams, useNavigate, NavLink } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, NavLink } from 'react-router-dom';
 import screensData from './screensCatalogData.json';
 
 // Feature-specific screen components imported directly from their respective feature folders:
@@ -85,13 +85,37 @@ const screens = screensData as ScreenItem[];
 
 export function IndividualScreenView() {
   const { screenId } = useParams<{ screenId: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  // Find selected screen or default to screen 1
+  // Find selected screen by screenId or by matching URL route
   const currentScreen = useMemo(() => {
-    const idNum = parseInt(screenId || '1');
-    return screens.find((s) => s.id === idNum) || screens[0];
-  }, [screenId]);
+    if (screenId) {
+      const idNum = parseInt(screenId);
+      if (!isNaN(idNum)) {
+        const found = screens.find((s) => s.id === idNum);
+        if (found) return found;
+      }
+    }
+
+    const currentPath = location.pathname.toLowerCase().replace(/\/$/, '') || '/dashboard';
+
+    // 1. Exact route match
+    let match = screens.find((s) => {
+      const r = s.route.replace(/`/g, '').trim().toLowerCase().replace(/\/$/, '');
+      return r === currentPath;
+    });
+
+    // 2. Prefix match (e.g. nested subpaths)
+    if (!match && currentPath !== '' && currentPath !== '/') {
+      match = screens.find((s) => {
+        const r = s.route.replace(/`/g, '').trim().toLowerCase().replace(/\/$/, '');
+        return r && r !== '/' && (currentPath.startsWith(r) || r.startsWith(currentPath));
+      });
+    }
+
+    return match || screens[0];
+  }, [screenId, location.pathname]);
 
   const [viewMode, setViewMode] = useState<'LIVE_UI' | 'API_CONTRACT'>('LIVE_UI');
   const [toastMessage, setToastMessage] = useState<string | null>(null);

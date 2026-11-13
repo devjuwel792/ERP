@@ -78,8 +78,15 @@ export function TwoFactorAuthView() {
             {isLoading ? 'Verifying Code...' : 'Verify & Continue →'}
           </button>
 
-          <div className="text-[11px] text-slate-400">
-            Lost your device? <a href="#support" className="text-emerald-600 hover:underline">Contact System Administrator</a>
+          <div className="text-[11px] text-slate-400 space-y-1">
+            <div>
+              Lost your device? <a href="#support" className="text-emerald-600 hover:underline">Contact System Administrator</a>
+            </div>
+            <div>
+              <a href="/login" onClick={(e) => { e.preventDefault(); navigate('/login'); }} className="text-slate-500 hover:text-slate-800 dark:hover:text-white hover:underline">
+                ← Return to Sign In
+              </a>
+            </div>
           </div>
         </form>
       </div>

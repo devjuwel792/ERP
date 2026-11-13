@@ -343,10 +343,10 @@ export function LoginView() {
               <div className="flex justify-between items-center mb-1">
                 <label className="font-bold text-slate-700 dark:text-slate-300">Password</label>
                 <a
-                  href="#forgot"
+                  href="/forgot-password"
                   onClick={(e) => {
                     e.preventDefault();
-                    alert('Please contact system administrator to reset your credentials.');
+                    navigate('/forgot-password');
                   }}
                   className="text-[11px] text-emerald-600 hover:underline"
                 >
