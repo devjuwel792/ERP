@@ -25,11 +25,23 @@ internal static class SlugHelper
 // BRAND DTOs & HANDLERS
 // ============================================================
 
-public record BrandDto(
-    Guid Id, string Name, string? Code, string? Slug, string? LogoUrl, bool IsActive,
-    DateTimeOffset CreatedAt);
+public class BrandDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Code { get; init; }
+    public string? Slug { get; init; }
+    public string? LogoUrl { get; init; }
+    public bool IsActive { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
 
-public record BrandDropdownDto(Guid Id, string Name, string? LogoUrl);
+public class BrandDropdownDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? LogoUrl { get; init; }
+}
 
 public record GetBrandsQuery(
     Guid TenantId, Guid CompanyId,
@@ -218,11 +230,26 @@ public class DeleteBrandCommandHandler : IRequestHandler<DeleteBrandCommand, Res
 // CATEGORY DTOs & HANDLERS
 // ============================================================
 
-public record CategoryDto(
-    Guid Id, string Name, string? Code, string? Slug, string? Description, string? ImageUrl,
-    Guid? ParentId, string? ParentName, bool IsActive, DateTimeOffset CreatedAt);
+public class CategoryDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Code { get; init; }
+    public string? Slug { get; init; }
+    public string? Description { get; init; }
+    public string? ImageUrl { get; init; }
+    public Guid? ParentId { get; init; }
+    public string? ParentName { get; init; }
+    public bool IsActive { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
 
-public record CategoryDropdownDto(Guid Id, string Name, Guid? ParentId);
+public class CategoryDropdownDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public Guid? ParentId { get; init; }
+}
 
 public record GetCategoriesQuery(
     Guid TenantId, Guid CompanyId,
@@ -394,14 +421,30 @@ public class DeleteCategoryCommandHandler : IRequestHandler<DeleteCategoryComman
 // ATTRIBUTE DTOs & HANDLERS
 // ============================================================
 
-public record AttributeValueDto(Guid Id, Guid AttributeId, string Value, string? HexColor, bool IsActive);
-
-public record AttributeDto(Guid Id, string Name, string? Code, bool IsActive, DateTimeOffset CreatedAt)
+public class AttributeValueDto
 {
-    public List<AttributeValueDto> Values { get; init; } = new();
+    public Guid Id { get; init; }
+    public Guid AttributeId { get; init; }
+    public string Value { get; init; } = "";
+    public string? HexColor { get; init; }
+    public bool IsActive { get; init; }
 }
 
-public record AttributeDropdownDto(Guid Id, string Name);
+public class AttributeDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Code { get; init; }
+    public bool IsActive { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public List<AttributeValueDto> Values { get; set; } = new();
+}
+
+public class AttributeDropdownDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+}
 
 public record GetAttributesQuery(
     Guid TenantId, Guid CompanyId,
@@ -480,7 +523,8 @@ public class GetAttributeByIdQueryHandler : IRequestHandler<GetAttributeByIdQuer
               ORDER BY ""Value"" ASC",
             new { AttrId = attr.Id });
 
-        return Result<AttributeDto?>.Success(attr with { Values = values.ToList() });
+        attr.Values.AddRange(values);
+        return Result<AttributeDto?>.Success(attr);
     }
 }
 
@@ -659,11 +703,25 @@ public class DeleteAttributeValueCommandHandler : IRequestHandler<DeleteAttribut
 // UNIT DTOs & HANDLERS
 // ============================================================
 
-public record UnitDto(
-    Guid Id, string Name, string Symbol, Guid? BaseUnitId, string? BaseUnitName,
-    decimal ConversionFactor, string ConversionOperator, bool IsActive, DateTimeOffset CreatedAt);
+public class UnitDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Symbol { get; init; } = "";
+    public Guid? BaseUnitId { get; init; }
+    public string? BaseUnitName { get; init; }
+    public decimal ConversionFactor { get; init; }
+    public string ConversionOperator { get; init; } = "*";
+    public bool IsActive { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+}
 
-public record UnitDropdownDto(Guid Id, string Name, string Symbol);
+public class UnitDropdownDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Symbol { get; init; } = "";
+}
 
 public record GetUnitsQuery(
     Guid TenantId, Guid CompanyId,
@@ -850,7 +908,7 @@ public class DeleteUnitCommandHandler : IRequestHandler<DeleteUnitCommand, Resul
 // ENHANCED PRODUCT DTOs & HANDLERS
 // ============================================================
 
-public record ProductEnhancedDto
+public class ProductEnhancedDto
 {
     public Guid Id { get; init; }
     public string Code { get; init; } = string.Empty;
@@ -1094,7 +1152,13 @@ public class UpdateProductStatusCommandHandler : IRequestHandler<UpdateProductSt
     }
 }
 
-public record ProductDropdownDto(Guid Id, string Name, string? Sku, string? UnitSymbol);
+public class ProductDropdownDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Sku { get; init; }
+    public string? UnitSymbol { get; init; }
+}
 
 public record GetProductsDropdownQuery(Guid TenantId, Guid CompanyId) : IRequest<Result<IReadOnlyList<ProductDropdownDto>>>;
 
