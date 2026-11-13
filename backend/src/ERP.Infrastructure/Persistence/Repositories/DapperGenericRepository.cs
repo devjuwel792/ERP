@@ -21,9 +21,16 @@ public class DapperGenericRepository<T> : IRepository<T> where T : BaseEntity
 
     private string GetTableName()
     {
-        var name = typeof(T).Name.ToLower();
-        if (name.EndsWith("y")) return name[..^1] + "ies";
-        return name + "s";
+        var type = typeof(T);
+        if (type.Name == "ApplicationUser") return "\"users\"";
+
+        var tableAttr = type.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.Schema.TableAttribute), true)
+            .FirstOrDefault() as System.ComponentModel.DataAnnotations.Schema.TableAttribute;
+        if (tableAttr != null) return $"\"{tableAttr.Name}\"";
+
+        var name = type.Name.ToLower();
+        if (name.EndsWith("y")) return $"\"{name[..^1]}ies\"";
+        return $"\"{name}s\"";
     }
 
     public async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

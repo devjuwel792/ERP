@@ -4,6 +4,32 @@ using ERP.Application;
 using ERP.Infrastructure;
 using Serilog;
 
+// Load environment variables from .env file if available
+var currentDir = new DirectoryInfo(Directory.GetCurrentDirectory());
+while (currentDir != null)
+{
+    var envFile = Path.Combine(currentDir.FullName, ".env");
+    if (File.Exists(envFile))
+    {
+        foreach (var line in File.ReadAllLines(envFile))
+        {
+            var trimmed = line.Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith("#") || !trimmed.Contains('='))
+                continue;
+
+            var parts = trimmed.Split('=', 2);
+            var key = parts[0].Trim();
+            var val = parts[1].Trim().Trim('"', '\'');
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+            {
+                Environment.SetEnvironmentVariable(key, val);
+            }
+        }
+        break;
+    }
+    currentDir = currentDir.Parent;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Configure Serilog
@@ -48,5 +74,11 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<NotificationHub>("/hubs/notifications");
+
+using (var scope = app.Services.CreateScope())
+{
+    var initializer = scope.ServiceProvider.GetRequiredService<ERP.Infrastructure.Persistence.DatabaseInitializer>();
+    await initializer.InitializeAsync();
+}
 
 app.Run();

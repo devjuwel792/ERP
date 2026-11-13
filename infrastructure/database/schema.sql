@@ -1247,22 +1247,22 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO "projects" ("Id", "TenantId", "CompanyId", "Code", "Name", "StartDate", "EndDate", "Budget", "ActualCost", "Status")
 VALUES
-('p1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PRJ-2026-01', 'ERP Cloud Enterprise Architecture & Automation', '2026-01-01', '2026-12-31', 2500000.00, 850000.00, 'Active')
+('71111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'PRJ-2026-01', 'ERP Cloud Enterprise Architecture & Automation', '2026-01-01', '2026-12-31', 2500000.00, 850000.00, 'Active')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO "projecttasks" ("Id", "TenantId", "ProjectId", "Title", "AssignedTo", "Priority", "EstimatedHours", "ActualHours", "Status", "DueDate")
 VALUES
-('t1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'p1111111-1111-1111-1111-111111111111', 'Deploy Dapper Clean Architecture and PowerSync Local-First', 'Juwel Rana', 'High', 80, 75, 'Done', '2026-03-31')
+('81111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', '71111111-1111-1111-1111-111111111111', 'Deploy Dapper Clean Architecture and PowerSync Local-First', 'Juwel Rana', 'High', 80, 75, 'Done', '2026-03-31')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO "fleetvehicles" ("Id", "TenantId", "RegistrationNumber", "Model", "CapacityTons", "DriverName", "DriverPhone", "FuelType", "Status")
 VALUES
-('v1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'Dhaka Metro-TA 11-4521', 'Tata Prima 2528 Heavy Hauler', 10.0, 'Abdul Karim', '+8801819000002', 'Diesel', 'Available')
+('91111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'Dhaka Metro-TA 11-4521', 'Tata Prima 2528 Heavy Hauler', 10.0, 'Abdul Karim', '+8801819000002', 'Diesel', 'Available')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO "supporttickets" ("Id", "TenantId", "TicketNumber", "Subject", "CustomerName", "CustomerEmail", "Priority", "Channel", "AssignedTo", "Status")
 VALUES
-('s1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'TICK-1042', 'Integration verification of offline PowerSync POS terminal', 'Apex Footwear Ltd', 'support@apex.com', 'High', 'Email', 'Enterprise Support Team', 'Open')
+('61111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'TICK-1042', 'Integration verification of offline PowerSync POS terminal', 'Apex Footwear Ltd', 'support@apex.com', 'High', 'Email', 'Enterprise Support Team', 'Open')
 ON CONFLICT DO NOTHING;
 
 -- Seed Part 3 Demo Records (SaaS, Workflows, Compliance & AI)

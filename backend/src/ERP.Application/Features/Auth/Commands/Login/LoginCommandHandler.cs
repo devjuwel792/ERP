@@ -21,9 +21,13 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, Result<AuthResp
 
     public async Task<Result<AuthResponseDto>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
+        var targetTenantId = request.TenantId == Guid.Empty 
+            ? Guid.Parse("00000000-0000-0000-0000-000000000001") 
+            : request.TenantId;
+
         var userRepo = _uow.Repository<ApplicationUser>();
 
-        var users = await userRepo.FindAsync(u => u.TenantId == request.TenantId && u.Email == request.Email, cancellationToken);
+        var users = await userRepo.FindAsync(u => u.TenantId == targetTenantId && u.Email == request.Email, cancellationToken);
         var user = users.FirstOrDefault();
 
         if (user == null || !_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))

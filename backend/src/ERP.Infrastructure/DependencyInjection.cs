@@ -58,6 +58,9 @@ public static class DependencyInjection
         services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisCacheService>());
         services.AddSingleton<IDistributedLockService>(sp => sp.GetRequiredService<RedisCacheService>());
 
+        // Database Initializer
+        services.AddScoped<DatabaseInitializer>();
+
         // Current User & Audit Services
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
