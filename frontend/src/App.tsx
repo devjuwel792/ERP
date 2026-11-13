@@ -41,6 +41,7 @@ import { MasterScreenInventoryView } from './features/screens/MasterScreenInvent
 import { IndividualScreenView } from './features/screens/IndividualScreenView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
+import { AccountSettingsView } from './features/account/AccountSettingsView';
 
 export function App() {
   const navigate = useNavigate();
@@ -98,6 +99,11 @@ export function App() {
           <Route path="roadmap" element={<ExecutionRoadmapView />} />
           <Route path="common-system" element={<CommonSystemFeaturesView />} />
           <Route path="tutorials" element={<TutorialsHub />} />
+
+          {/* User Account & Security Settings */}
+          <Route path="profile" element={<AccountSettingsView />} />
+          <Route path="account/settings" element={<AccountSettingsView />} />
+          <Route path="settings/account" element={<AccountSettingsView />} />
 
           {/* Finance & General Ledger Routes */}
           <Route path="finance" element={<FinancialReportsView />} />

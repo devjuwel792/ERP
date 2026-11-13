@@ -7,6 +7,34 @@ import { useTheme } from '../context/ThemeContext';
 import { SearchPalette } from '../components/common/SearchPalette';
 import { LanguageToggle } from '../components/common/LanguageToggle';
 import { ThemeCustomizerDrawer } from '../components/velzon/ThemeCustomizerDrawer';
+import {
+  LayoutDashboard,
+  Briefcase,
+  DollarSign,
+  Users,
+  Monitor,
+  Map,
+  Settings,
+  Shield,
+  Search,
+  Maximize,
+  Minimize,
+  Sun,
+  Moon,
+  Bell,
+  User,
+  LogOut,
+  ChevronDown,
+  ChevronRight,
+  Menu,
+  Building2,
+  Paintbrush,
+  Package,
+  CreditCard,
+  ShieldCheck,
+  CheckCircle2,
+  UserCheck,
+} from 'lucide-react';
 
 interface SubmenuItem {
   path: string;
@@ -14,17 +42,19 @@ interface SubmenuItem {
   badge?: string;
 }
 
+interface NavItem {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  path?: string;
+  badge?: string;
+  badgeClass?: string;
+  subItems?: SubmenuItem[];
+}
+
 interface NavGroup {
   title: string;
-  items: {
-    id: string;
-    label: string;
-    icon: string;
-    path?: string;
-    badge?: string;
-    badgeClass?: string;
-    subItems?: SubmenuItem[];
-  }[];
+  items: NavItem[];
 }
 
 const VELZON_NAV_GROUPS: NavGroup[] = [
@@ -34,7 +64,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
       {
         id: 'dashboards',
         label: 'Dashboards',
-        icon: '📊',
+        icon: LayoutDashboard,
         path: '/dashboard',
         badge: 'Live',
         badgeClass: 'badge-soft-success',
@@ -49,40 +79,49 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
       {
         id: 'apps',
         label: 'Apps & Operations',
-        icon: '💼',
+        icon: Briefcase,
         subItems: [
-          { path: '/sales', label: 'Sales & Delivery' },
+          { path: '/sales', label: 'Sales Orders' },
+          { path: '/quotations', label: 'Quotations & Bids' },
           { path: '/purchasing', label: 'Procurement (P2P)' },
-          { path: '/products', label: 'Master Catalog & SKUs' },
-          { path: '/operations', label: 'Fleet & Logistics (TMS)' },
-          { path: '/pos', label: 'Retail Point of Sale' },
-          { path: '/ecommerce', label: 'Omnichannel Store' },
-          { path: '/manufacturing', label: 'Manufacturing & MRP' },
-          { path: '/projects', label: 'Projects & Tasks' },
+          { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
+          { path: '/products', label: 'Products & SKU Catalog' },
+          { path: '/warehouses', label: 'Warehouses & Stock' },
+          { path: '/operations', label: 'Logistics & TMS' },
+          { path: '/pos', label: 'Retail POS & Shifts' },
+          { path: '/ecommerce', label: 'Storefront' },
+          { path: '/manufacturing', label: 'Manufacturing & BOM' },
+          { path: '/projects', label: 'Projects & Timesheets' },
         ],
       },
       {
         id: 'finance-group',
         label: 'Finance & Accounts',
-        icon: '💰',
+        icon: DollarSign,
         subItems: [
-          { path: '/finance', label: 'General Ledger & COA' },
-          { path: '/budget', label: 'Budget & Cost Control' },
+          { path: '/finance', label: 'Financial Statements' },
+          { path: '/finance/coa', label: 'Chart of Accounts (COA)' },
+          { path: '/finance/journals', label: 'Journal Vouchers (JV)' },
+          { path: '/finance/ap/bills', label: 'Accounts Payable Bills' },
+          { path: '/budget', label: 'Budget & Cost Centers' },
           { path: '/fixedassets', label: 'Fixed Assets & Dep.' },
         ],
       },
       {
         id: 'hrm-group',
         label: 'HRM & People',
-        icon: '👥',
+        icon: Users,
         path: '/hrm',
         badge: 'HR',
         badgeClass: 'badge-soft-info',
         subItems: [
-          { path: '/hrm', label: 'Employees & ATS' },
+          { path: '/hrm', label: 'Employees & Staff' },
+          { path: '/attendance', label: 'Attendance & Roster' },
+          { path: '/leaves', label: 'Leave Management' },
           { path: '/collaboration', label: 'Notice & Calendar' },
-          { path: '/crm', label: 'CRM & Customer Leads' },
-          { path: '/contracts', label: 'Commercial Contracts' },
+          { path: '/crm', label: 'CRM Pipeline & Leads' },
+          { path: '/support', label: 'Support Tickets' },
+          { path: '/contracts', label: 'Contracts & Legal' },
         ],
       },
     ],
@@ -93,7 +132,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
       {
         id: 'catalog',
         label: 'Screen Catalog',
-        icon: '🖥️',
+        icon: Monitor,
         path: '/screens',
         badge: '1,250+',
         badgeClass: 'badge-soft-primary',
@@ -101,7 +140,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
       {
         id: 'roadmap-group',
         label: 'Roadmap & Standards',
-        icon: '🗺️',
+        icon: Map,
         subItems: [
           { path: '/roadmap', label: 'Phases Roadmap 0-7' },
           { path: '/common-system', label: 'Core System 36 Domains' },
@@ -111,20 +150,22 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
       {
         id: 'system-admin',
         label: 'System & Admin',
-        icon: '⚙️',
+        icon: Settings,
         subItems: [
+          { path: '/profile', label: 'My Account Settings' },
           { path: '/security/users', label: 'Users & IAM Roles' },
+          { path: '/security/roles', label: 'Roles & Permission Matrix' },
           { path: '/organization', label: 'Company Hierarchy' },
           { path: '/workflows', label: 'BPM & Approvals' },
           { path: '/governance', label: 'Risk & Compliance' },
           { path: '/modules', label: 'Modules Marketplace' },
-          { path: '/saas', label: 'SaaS Super Admin' },
+          { path: '/saas', label: 'SaaS Administration' },
         ],
       },
       {
         id: 'authentication',
         label: 'Authentication',
-        icon: '🔐',
+        icon: Shield,
         subItems: [
           { path: '/login', label: 'Sign In' },
           { path: '/forgot-password', label: 'Password Reset' },
@@ -144,6 +185,7 @@ export const VelzonAppLayout: React.FC = () => {
     apps: false,
     'finance-group': false,
     'hrm-group': false,
+    'system-admin': false,
   });
 
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -171,6 +213,23 @@ export const VelzonAppLayout: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Auto-expand active submenus on route change
+  useEffect(() => {
+    VELZON_NAV_GROUPS.forEach((group) => {
+      group.items.forEach((item) => {
+        if (
+          item.subItems?.some(
+            (sub) =>
+              location.pathname === sub.path ||
+              (sub.path !== '/' && location.pathname.startsWith(sub.path + '/'))
+          )
+        ) {
+          setOpenSubmenus((prev) => ({ ...prev, [item.id]: true }));
+        }
+      });
+    });
+  }, [location.pathname]);
 
   const handleLogout = () => {
     dispatch(logOut());
@@ -255,6 +314,7 @@ export const VelzonAppLayout: React.FC = () => {
                 )}
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
+                    const ItemIcon = item.icon;
                     const hasSub = item.subItems && item.subItems.length > 0;
                     const isSubOpen = openSubmenus[item.id];
                     const isActive = item.path
@@ -276,7 +336,7 @@ export const VelzonAppLayout: React.FC = () => {
                               title={item.label}
                             >
                               <div className="flex items-center gap-2.5 overflow-hidden">
-                                <span className="text-sm shrink-0">{item.icon}</span>
+                                <ItemIcon className="w-4 h-4 shrink-0" />
                                 {!isCollapsed && (
                                   <span className="truncate">{item.label}</span>
                                 )}
@@ -292,13 +352,11 @@ export const VelzonAppLayout: React.FC = () => {
                                       {item.badge}
                                     </span>
                                   )}
-                                  <span
-                                    className={`text-[10px] transition-transform duration-200 ${
+                                  <ChevronRight
+                                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
                                       isSubOpen ? 'rotate-90' : ''
                                     }`}
-                                  >
-                                    ▶
-                                  </span>
+                                  />
                                 </div>
                               )}
                             </button>
@@ -307,7 +365,9 @@ export const VelzonAppLayout: React.FC = () => {
                             {!isCollapsed && isSubOpen && item.subItems && (
                               <div className="pl-7 pr-1 py-1 space-y-0.5 border-l border-white/10 ml-4 mt-0.5 animate-in fade-in duration-150">
                                 {item.subItems.map((sub) => {
-                                  const isSubActive = location.pathname === sub.path;
+                                  const isSubActive =
+                                    location.pathname === sub.path ||
+                                    (sub.path !== '/' && location.pathname.startsWith(sub.path + '/'));
                                   return (
                                     <NavLink
                                       key={sub.path}
@@ -338,7 +398,7 @@ export const VelzonAppLayout: React.FC = () => {
                             title={item.label}
                           >
                             <div className="flex items-center gap-2.5 overflow-hidden">
-                              <span className="text-sm shrink-0">{item.icon}</span>
+                              <ItemIcon className="w-4 h-4 shrink-0" />
                               {!isCollapsed && (
                                 <span className="truncate">{item.label}</span>
                               )}
@@ -370,69 +430,73 @@ export const VelzonAppLayout: React.FC = () => {
                   Velzon Enterprise
                 </span>
                 <span className="text-[10px] text-white/70 block mt-0.5">
-                  Material v2.5 • Neon DB
+                  Neon PostgreSQL + Dapper
                 </span>
               </div>
             </div>
           )}
         </aside>
 
-        {/* Mobile Sidebar Off-canvas */}
+        {/* MOBILE SIDEBAR DRAWER OVERLAY */}
         {isMobileSidebarOpen && (
           <div className="fixed inset-0 z-50 md:hidden flex">
             <div
               className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setIsMobileSidebarOpen(false)}
             />
-            <div className="relative w-[250px] bg-[#405189] text-white flex flex-col justify-between z-10 shadow-2xl">
+            <div className="relative w-64 bg-[#405189] text-white flex flex-col h-full z-10 shadow-2xl">
               <div className="h-[70px] flex items-center justify-between px-5 border-b border-white/10">
-                <div className="font-bold text-lg text-white">VELZON ERP</div>
+                <span className="font-bold text-lg tracking-wide">VELZON ERP</span>
                 <button
+                  type="button"
                   onClick={() => setIsMobileSidebarOpen(false)}
-                  className="p-1.5 text-white/70 hover:text-white"
+                  className="p-1 rounded text-white/70 hover:text-white"
                 >
                   ✕
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-3 space-y-4 text-[13px]">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[13px]">
                 {VELZON_NAV_GROUPS.map((group, idx) => (
                   <div key={idx} className="space-y-1">
-                    <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-white/50">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-white/50 px-2">
                       {group.title}
                     </div>
-                    {group.items.map((item) => (
-                      <div key={item.id}>
-                        {item.subItems ? (
-                          <div>
-                            <div className="px-3 py-1.5 text-white/80 font-semibold text-[13px] flex items-center gap-2">
-                              <span>{item.icon}</span>
+                    {group.items.map((item) => {
+                      const MobileIcon = item.icon;
+                      return (
+                        <div key={item.id}>
+                          {item.subItems ? (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 px-3 py-1.5 text-white/90 font-medium">
+                                <MobileIcon className="w-4 h-4" />
+                                <span>{item.label}</span>
+                              </div>
+                              <div className="pl-6 space-y-0.5">
+                                {item.subItems.map((sub) => (
+                                  <NavLink
+                                    key={sub.path}
+                                    to={sub.path}
+                                    onClick={() => setIsMobileSidebarOpen(false)}
+                                    className="block px-3 py-1 text-white/70 hover:text-white text-[12px]"
+                                  >
+                                    {sub.label}
+                                  </NavLink>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <NavLink
+                              to={item.path || '#'}
+                              onClick={() => setIsMobileSidebarOpen(false)}
+                              className="flex items-center gap-2 px-3 py-1.5 text-white/80 hover:text-white"
+                            >
+                              <MobileIcon className="w-4 h-4" />
                               <span>{item.label}</span>
-                            </div>
-                            <div className="pl-6 space-y-0.5 border-l border-white/10 ml-3">
-                              {item.subItems.map((sub) => (
-                                <NavLink
-                                  key={sub.path}
-                                  to={sub.path}
-                                  onClick={() => setIsMobileSidebarOpen(false)}
-                                  className="block px-2 py-1 text-white/70 hover:text-white text-[12px]"
-                                >
-                                  {sub.label}
-                                </NavLink>
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <NavLink
-                            to={item.path || '#'}
-                            onClick={() => setIsMobileSidebarOpen(false)}
-                            className="flex items-center gap-2 px-3 py-1.5 text-white/80 hover:text-white"
-                          >
-                            <span>{item.icon}</span>
-                            <span>{item.label}</span>
-                          </NavLink>
-                        )}
-                      </div>
-                    ))}
+                            </NavLink>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 ))}
               </div>
@@ -458,9 +522,7 @@ export const VelzonAppLayout: React.FC = () => {
                 className="w-9 h-9 rounded flex items-center justify-center text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f6f9] dark:hover:bg-[#212738] transition cursor-pointer"
                 title="Toggle Sidebar"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h7" />
-                </svg>
+                <Menu className="w-5 h-5" />
               </button>
 
               {/* Global Search Bar */}
@@ -474,7 +536,7 @@ export const VelzonAppLayout: React.FC = () => {
                   className="w-64 lg:w-80 h-9 bg-[#f3f6f9] dark:bg-[#212738] text-[13px] text-[#878a99] pl-9 pr-3 rounded border border-[#e9ebec] dark:border-[#262d3d] flex items-center justify-between cursor-pointer hover:border-[#405189] transition"
                 >
                   <span className="flex items-center gap-2">
-                    <span className="text-[#878a99]">🔍</span> Search anything...
+                    <Search className="w-3.5 h-3.5 text-[#878a99]" /> Search anything...
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-[#1a1f2c] border border-[#e9ebec] dark:border-[#262d3d] text-[#878a99]">
                     Ctrl+K
@@ -495,7 +557,7 @@ export const VelzonAppLayout: React.FC = () => {
                 className="w-9 h-9 rounded flex items-center justify-center text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f6f9] dark:hover:bg-[#212738] transition cursor-pointer hidden sm:flex"
                 title="Toggle Fullscreen"
               >
-                {isFullscreen ? '⛶' : '🔲'}
+                {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
               </button>
 
               {/* Dark / Light Mode Toggle */}
@@ -505,7 +567,11 @@ export const VelzonAppLayout: React.FC = () => {
                 className="w-9 h-9 rounded flex items-center justify-center text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f6f9] dark:hover:bg-[#212738] transition cursor-pointer"
                 title="Toggle Color Theme"
               >
-                {theme.colorScheme === 'dark' ? '☀️' : '🌙'}
+                {theme.colorScheme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#878a99]" />
+                )}
               </button>
 
               {/* Notifications Dropdown */}
@@ -516,7 +582,7 @@ export const VelzonAppLayout: React.FC = () => {
                   className="w-9 h-9 rounded flex items-center justify-center text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f6f9] dark:hover:bg-[#212738] transition cursor-pointer relative"
                   title="Notifications"
                 >
-                  <span>🔔</span>
+                  <Bell className="w-4 h-4" />
                   <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f06548] animate-pulse"></span>
                 </button>
 
@@ -528,29 +594,39 @@ export const VelzonAppLayout: React.FC = () => {
                         3 New
                       </span>
                     </div>
+
                     <div className="max-h-64 overflow-y-auto divide-y divide-[#e9ebec] dark:divide-[#262d3d] text-[12px]">
                       <div className="p-3 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] cursor-pointer">
-                        <p className="font-semibold text-[#495057] dark:text-[#ced4da]">
-                          📦 Delivery Challan Issued
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <Package className="w-3.5 h-3.5 text-blue-500" />
+                          <p className="font-semibold text-[#495057] dark:text-[#ced4da]">
+                            Delivery Challan Issued
+                          </p>
+                        </div>
                         <p className="text-[11px] text-[#878a99] mt-0.5">
                           DC-2026-0089 dispatched to Meghna Logistics
                         </p>
                         <span className="text-[10px] text-emerald-500 font-medium">Just now</span>
                       </div>
                       <div className="p-3 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] cursor-pointer">
-                        <p className="font-semibold text-[#495057] dark:text-[#ced4da]">
-                          💳 Salary Batch Approved
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <CreditCard className="w-3.5 h-3.5 text-emerald-500" />
+                          <p className="font-semibold text-[#495057] dark:text-[#ced4da]">
+                            Salary Batch Approved
+                          </p>
+                        </div>
                         <p className="text-[11px] text-[#878a99] mt-0.5">
                           November payroll authorized for disbursement
                         </p>
                         <span className="text-[10px] text-[#878a99]">15 mins ago</span>
                       </div>
                       <div className="p-3 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] cursor-pointer">
-                        <p className="font-semibold text-[#495057] dark:text-[#ced4da]">
-                          🛡️ New Role Permission Updated
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                          <p className="font-semibold text-[#495057] dark:text-[#ced4da]">
+                            Role Permission Updated
+                          </p>
+                        </div>
                         <p className="text-[11px] text-[#878a99] mt-0.5">
                           FinanceManager assigned full GL audit grant
                         </p>
@@ -560,7 +636,7 @@ export const VelzonAppLayout: React.FC = () => {
                     <div className="p-2 border-t border-[#e9ebec] dark:border-[#262d3d] text-center bg-[#f3f6f9] dark:bg-[#212738]">
                       <button
                         onClick={() => setIsNotificationOpen(false)}
-                        className="text-[11px] font-semibold text-[#405189] dark:text-[#8897c9] hover:underline"
+                        className="text-[11px] font-semibold text-[#405189] dark:text-[#8897c9] hover:underline cursor-pointer"
                       >
                         View All Activity Logs →
                       </button>
@@ -576,7 +652,7 @@ export const VelzonAppLayout: React.FC = () => {
                 className="w-9 h-9 rounded flex items-center justify-center text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f6f9] dark:hover:bg-[#212738] transition cursor-pointer"
                 title="Theme Customizer"
               >
-                <span className="animate-spin duration-1000">⚙️</span>
+                <Settings className="w-4 h-4 hover:rotate-90 transition-transform duration-300" />
               </button>
 
               {/* User Profile Avatar Dropdown */}
@@ -597,33 +673,33 @@ export const VelzonAppLayout: React.FC = () => {
                       Super Admin
                     </span>
                   </div>
-                  <span className="text-[10px] text-[#878a99] hidden lg:block">▼</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#878a99] hidden lg:block" />
                 </button>
 
                 {isUserMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-[#1a1f2c] border border-[#e9ebec] dark:border-[#262d3d] rounded shadow-xl z-50 overflow-hidden py-1 text-[13px] animate-in fade-in duration-150">
+                  <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-[#1a1f2c] border border-[#e9ebec] dark:border-[#262d3d] rounded shadow-xl z-50 overflow-hidden py-1 text-[13px] animate-in fade-in duration-150">
                     <div className="px-4 py-2 border-b border-[#e9ebec] dark:border-[#262d3d]">
                       <p className="font-semibold text-[#495057] dark:text-[#ced4da] truncate">
                         {user?.email || 'admin@erp.com'}
                       </p>
-                      <span className="text-[10px] text-emerald-500 font-bold uppercase">
-                        Enterprise Active
+                      <span className="text-[10px] text-emerald-500 font-bold uppercase flex items-center gap-1 mt-0.5">
+                        <CheckCircle2 className="w-3 h-3" /> Enterprise Active
                       </span>
                     </div>
 
                     <NavLink
-                      to="/security/users"
+                      to="/profile"
                       onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] text-[#495057] dark:text-[#ced4da]"
+                      className="flex items-center gap-2.5 px-4 py-2 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] text-[#495057] dark:text-[#ced4da]"
                     >
-                      <span>👤</span> Profile & Security
+                      <User className="w-4 h-4 text-[#405189]" /> My Account Settings
                     </NavLink>
                     <NavLink
                       to="/organization"
                       onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] text-[#495057] dark:text-[#ced4da]"
+                      className="flex items-center gap-2.5 px-4 py-2 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] text-[#495057] dark:text-[#ced4da]"
                     >
-                      <span>🏢</span> Company Settings
+                      <Building2 className="w-4 h-4 text-[#878a99]" /> Company Hierarchy
                     </NavLink>
                     <button
                       type="button"
@@ -631,9 +707,9 @@ export const VelzonAppLayout: React.FC = () => {
                         setIsUserMenuOpen(false);
                         setIsCustomizerOpen(true);
                       }}
-                      className="w-full text-left flex items-center gap-2 px-4 py-2 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] text-[#495057] dark:text-[#ced4da]"
+                      className="w-full text-left flex items-center gap-2.5 px-4 py-2 hover:bg-[#f3f6f9] dark:hover:bg-[#212738] text-[#495057] dark:text-[#ced4da] cursor-pointer"
                     >
-                      <span>🎨</span> Customizer
+                      <Paintbrush className="w-4 h-4 text-[#878a99]" /> Theme Customizer
                     </button>
 
                     <div className="border-t border-[#e9ebec] dark:border-[#262d3d] my-1" />
@@ -641,9 +717,9 @@ export const VelzonAppLayout: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full text-left flex items-center gap-2 px-4 py-2 text-[#f06548] hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium"
+                      className="w-full text-left flex items-center gap-2.5 px-4 py-2 text-[#f06548] hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium cursor-pointer"
                     >
-                      <span>🚪</span> Sign Out
+                      <LogOut className="w-4 h-4 text-[#f06548]" /> Sign Out
                     </button>
                   </div>
                 )}
@@ -658,16 +734,19 @@ export const VelzonAppLayout: React.FC = () => {
             </div>
           </main>
 
-          {/* FOOTER (Velzon Standard) */}
-          <footer className="h-14 bg-white dark:bg-[#1a1f2c] border-t border-[#e9ebec] dark:border-[#262d3d] px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-[12px] text-[#878a99] gap-2">
+          {/* FOOTER */}
+          <footer className="h-14 bg-white dark:bg-[#1a1f2c] border-t border-[#e9ebec] dark:border-[#262d3d] px-6 flex items-center justify-between text-[12px] text-[#878a99]">
             <div>
-              2026 © <span className="font-semibold text-[#405189] dark:text-[#8897c9]">Velzon</span>. Design & Develop by Themesbrand & Enterprise ERP Core.
+              2026 © <span className="font-semibold text-[#495057] dark:text-[#ced4da]">Velzon ERP</span> — Enterprise Clean Architecture
             </div>
-            <div className="flex items-center gap-4 text-[11px]">
-              <span className="font-medium text-[#495057] dark:text-[#ced4da]">v2.5.0</span>
-              <a href="#/privacy" className="hover:underline">Privacy Policy</a>
-              <a href="#/terms" className="hover:underline">Terms & Conditions</a>
-              <a href="#/support" className="hover:underline">Support</a>
+            <div className="flex items-center gap-4">
+              <NavLink to="/roadmap" className="hover:text-[#405189] transition">
+                Phases Roadmap
+              </NavLink>
+              <NavLink to="/screens" className="hover:text-[#405189] transition">
+                1,250+ Screens
+              </NavLink>
+              <span className="text-[#0ab39c] font-semibold">v2.5.0-Prod</span>
             </div>
           </footer>
         </div>
