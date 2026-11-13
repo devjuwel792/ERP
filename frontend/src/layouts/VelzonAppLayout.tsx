@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../app/store';
 import { logOut } from '../store/authSlice';
 import { useTheme } from '../context/ThemeContext';
+import type { BrandColor } from '../context/ThemeContext';
 import { useModules } from '../context/ModuleContext';
 import { SearchPalette } from '../components/common/SearchPalette';
 import { LanguageToggle } from '../components/common/LanguageToggle';
@@ -282,7 +283,10 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
 ];
 
 export const VelzonAppLayout: React.FC = () => {
-  const { theme, toggleThemeMode, toggleSidebarSize, setIsCustomizerOpen } = useTheme();
+  const { theme, activeBrandColor, toggleThemeMode, toggleSidebarSize, setIsCustomizerOpen } = useTheme();
+  // Dynamic brand colors — driven by ThemeContext
+  const p = activeBrandColor.primary;
+  const rgb = activeBrandColor.primaryRgb;
   const { isModuleEnabled } = useModules();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
@@ -374,37 +378,47 @@ export const VelzonAppLayout: React.FC = () => {
 
   const isCollapsed = theme.sidebarSize === 'compact';
 
-  // Get Sidebar Background Class based on theme
+  // Get Sidebar Background Class based on theme — dark/gradient bg uses brand color via inline style
   const getSidebarBgClass = () => {
     if (theme.sidebarColor === 'light') {
       return 'bg-white dark:bg-[#1c1c36] text-[#495057] dark:text-[#ced4da] border-r border-[#e9ebec] dark:border-[#2a2f34]';
     }
     if (theme.sidebarColor === 'gradient') {
-      return 'bg-gradient-to-b from-[#4eb529] via-[#3d9221] to-[#212529] text-white border-r border-transparent';
+      return 'text-white border-r border-transparent'; // bg applied via inline style
     }
-    // Velzon Material dark sidebar
-    return 'bg-[#4eb529] dark:bg-[#1c1c36] text-white dark:text-[#ced4da] border-r border-[#3d9221] dark:border-[#2a2f34]';
+    return 'text-white border-r'; // bg applied via inline style
+  };
+
+  const getSidebarBgStyle = (): React.CSSProperties => {
+    if (theme.sidebarColor === 'light') return {};
+    if (theme.sidebarColor === 'gradient') {
+      return { background: `linear-gradient(to bottom, ${p}, ${activeBrandColor.hover}, #212529)` };
+    }
+    return { backgroundColor: p, borderColor: activeBrandColor.hover };
   };
 
   const isLightSidebar = theme.sidebarColor === 'light';
 
-  const sidebarActiveCls = isLightSidebar
-    ? 'text-[#4eb529] bg-[rgba(78,181,41,0.12)] font-semibold'
-    : 'text-white bg-white/15 font-semibold';
+  // Active / inactive menu item classes — text uses CSS var so it's dynamic
+  const sidebarActiveCls = isLightSidebar ? 'font-semibold' : 'text-white bg-white/15 font-semibold';
+  const sidebarActiveStyle: React.CSSProperties = isLightSidebar
+    ? { color: p, backgroundColor: `rgba(${rgb}, 0.12)` } : {};
   const sidebarInactiveCls = isLightSidebar
-    ? 'text-[#6d7080] hover:text-[#4eb529] hover:bg-[#f3f3f9]'
+    ? 'text-[#6d7080] hover:bg-[#f3f3f9]'
     : 'text-white/80 hover:text-white hover:bg-white/10';
-  const sidebarSubActiveCls = isLightSidebar
-    ? 'text-[#4eb529] font-semibold bg-[rgba(78,181,41,0.12)]'
-    : 'text-white font-semibold bg-white/20';
+
+  const sidebarSubActiveCls = isLightSidebar ? 'font-semibold' : 'text-white font-semibold bg-white/20';
+  const sidebarSubActiveStyle: React.CSSProperties = isLightSidebar
+    ? { color: p, backgroundColor: `rgba(${rgb}, 0.12)` } : {};
   const sidebarSubInactiveCls = isLightSidebar
-    ? 'text-[#7c7f90] hover:text-[#4eb529] hover:bg-[#f3f3f9]'
+    ? 'text-[#7c7f90] hover:bg-[#f3f3f9]'
     : 'text-white/70 hover:text-white hover:bg-white/10';
   const sidebarGroupTitleCls = isLightSidebar ? 'text-[#919da9]' : 'text-white/50 dark:text-white/40';
   const sidebarSubmenuBorderCls = isLightSidebar ? 'border-[#e9ebec]' : 'border-white/10';
   const sidebarLogoMarkCls = isLightSidebar
-    ? 'bg-[rgba(78,181,41,0.1)] border-[rgba(78,181,41,0.2)] text-[#4eb529]'
-    : 'bg-white/10 dark:bg-white/10 border-white/20 text-white';
+    ? 'border' : 'bg-white/10 dark:bg-white/10 border-white/20 text-white';
+  const sidebarLogoMarkStyle: React.CSSProperties = isLightSidebar
+    ? { backgroundColor: `rgba(${rgb}, 0.1)`, borderColor: `rgba(${rgb}, 0.2)`, color: p } : {};
   const sidebarLogoTextCls = isLightSidebar ? 'text-[#495057]' : 'text-white';
   const sidebarFooterCls = isLightSidebar
     ? 'bg-[#f3f3f9] border-[#e9ebec]'
@@ -432,11 +446,12 @@ export const VelzonAppLayout: React.FC = () => {
           className={`${
             isCollapsed ? 'w-[70px]' : 'w-[250px]'
           } ${getSidebarBgClass()} shrink-0 transition-all duration-300 ease-in-out z-40 sticky top-0 h-screen flex flex-col justify-between hidden md:flex shadow-xs select-none`}
+          style={getSidebarBgStyle()}
         >
           {/* Logo Header */}
           <div className={`h-[70px] flex items-center justify-between px-5 border-b ${isLightSidebar ? 'border-[#e9ebec]' : 'border-black/10 dark:border-white/5'}`}>
             <NavLink to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-              <div className={`w-8 h-8 rounded border flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs ${sidebarLogoMarkCls}`}>
+              <div className={`w-8 h-8 rounded border flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs ${sidebarLogoMarkCls}`} style={sidebarLogoMarkStyle}>
                 V
               </div>
               {!isCollapsed && (
@@ -482,6 +497,7 @@ export const VelzonAppLayout: React.FC = () => {
                                   ? sidebarActiveCls
                                   : sidebarInactiveCls
                               }`}
+                              style={isActive ? sidebarActiveStyle : {}}
                               title={item.label}
                             >
                               <div className="flex items-center gap-2.5 overflow-hidden">
@@ -495,8 +511,9 @@ export const VelzonAppLayout: React.FC = () => {
                                   {item.badge && (
                                     <span
                                       className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                                        item.badgeClass || (isLightSidebar ? 'bg-[rgba(78,181,41,0.12)] text-[#4eb529]' : 'bg-white/20 text-white')
+                                        item.badgeClass || (isLightSidebar ? '' : 'bg-white/20 text-white')
                                       }`}
+                                      style={!item.badgeClass && isLightSidebar ? { backgroundColor: `rgba(${rgb}, 0.12)`, color: p } : {}}
                                     >
                                       {item.badge}
                                     </span>
@@ -526,6 +543,7 @@ export const VelzonAppLayout: React.FC = () => {
                                           ? sidebarSubActiveCls
                                           : sidebarSubInactiveCls
                                       }`}
+                                      style={isSubActive ? sidebarSubActiveStyle : {}}
                                     >
                                       {sub.label}
                                     </NavLink>
