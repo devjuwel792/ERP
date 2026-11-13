@@ -13,7 +13,7 @@ export interface CompanyItem {
 
 export function CompanyListView({ onNewCompany }: { onNewCompany?: () => void }) {
   const [search, setSearch] = useState('');
-  const { data: apiCompanies, isLoading } = useGetCompaniesQuery();
+  const { data: apiCompanies, isLoading, refetch } = useGetCompaniesQuery();
   const [deleteCompanyApi] = useDeleteCompanyMutation();
 
   const displayCompanies: CompanyItem[] = (apiCompanies || []).map((c: any) => ({
@@ -39,10 +39,10 @@ export function CompanyListView({ onNewCompany }: { onNewCompany?: () => void })
           id,
           tenantId: '00000000-0000-0000-0000-000000000001',
         }).unwrap();
+        refetch();
       } catch {
         // Fallback
       }
-      setCompanies((prev) => prev.filter((c) => c.id !== id));
     }
   };
 

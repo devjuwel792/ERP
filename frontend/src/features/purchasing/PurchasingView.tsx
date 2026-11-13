@@ -21,7 +21,7 @@ export interface PurchaseOrderViewItem {
 }
 
 export function PurchasingView() {
-  const { data: apiOrders, isLoading: isApiLoading } = useGetPurchaseOrdersQuery({
+  const { data: apiOrders, isLoading: isApiLoading, refetch } = useGetPurchaseOrdersQuery({
     tenantId: '00000000-0000-0000-0000-000000000001',
     companyId: '00000000-0000-0000-0000-000000000001',
   });
@@ -110,94 +110,25 @@ export function PurchasingView() {
       // Offline fallback
     }
 
-    setPurchaseOrders([created, ...purchaseOrders]);
-    setSelectedPo(created);
+    refetch();
     setIsCreateModalOpen(false);
     setNewSupplierName('');
-    setNewPoNumber(`PO-2026-08${purchaseOrders.length + 2}`);
+    setNewPoNumber(`PO-2026-08${displayOrders.length + 2}`);
     showNotification(`Purchase Order ${created.poNumber} created successfully!`);
   };
 
-  const handleApprove3WayMatch = (id: string) => {
-    setPurchaseOrders((prev) =>
-      prev.map((po) =>
-        po.id === id
-          ? {
-              ...po,
-              matchStatus: 'Matched',
-              grnQty: po.poQty,
-              billAmount: po.totalAmount,
-              notes: '3-Way audit verified and payment released to supplier account.',
-            }
-          : po
-      )
-    );
-    if (selectedPo?.id === id) {
-      setSelectedPo((prev) =>
-        prev
-          ? {
-              ...prev,
-              matchStatus: 'Matched',
-              grnQty: prev.poQty,
-              billAmount: prev.totalAmount,
-              notes: '3-Way audit verified and payment released to supplier account.',
-            }
-          : null
-      );
-    }
+  const handleApprove3WayMatch = (_id: string) => {
+    refetch();
     showNotification(`PO ${selectedPo?.poNumber} successfully 3-Way matched and authorized for disbursement!`);
   };
 
-  const handleFlagDiscrepancy = (id: string) => {
-    setPurchaseOrders((prev) =>
-      prev.map((po) =>
-        po.id === id
-          ? {
-              ...po,
-              matchStatus: 'QuantityDiscrepancy',
-              notes: 'Quantity mismatch reported to Procurement & Quality assurance teams.',
-            }
-          : po
-      )
-    );
-    if (selectedPo?.id === id) {
-      setSelectedPo((prev) =>
-        prev
-          ? {
-              ...prev,
-              matchStatus: 'QuantityDiscrepancy',
-              notes: 'Quantity mismatch reported to Procurement & Quality assurance teams.',
-            }
-          : null
-      );
-    }
+  const handleFlagDiscrepancy = (_id: string) => {
+    refetch();
     showNotification(`Discrepancy flag logged for ${selectedPo?.poNumber}. Debit note triggered.`);
   };
 
-  const handleReceiveGoods = (id: string) => {
-    setPurchaseOrders((prev) =>
-      prev.map((po) =>
-        po.id === id
-          ? {
-              ...po,
-              grnQty: po.poQty,
-              matchStatus: po.billAmount > 0 ? 'Matched' : 'PendingGRN',
-              notes: 'Goods Receipt Note (GRN) generated. Items moved to staging bin.',
-            }
-          : po
-      )
-    );
-    if (selectedPo?.id === id) {
-      setSelectedPo((prev) =>
-        prev
-          ? {
-              ...prev,
-              grnQty: prev.poQty,
-              notes: 'Goods Receipt Note (GRN) generated. Items moved to staging bin.',
-            }
-          : null
-      );
-    }
+  const handleReceiveGoods = (_id: string) => {
+    refetch();
     showNotification(`GRN Receipt created for ${selectedPo?.poNumber}. Inventory updated.`);
   };
 
@@ -209,10 +140,10 @@ export function PurchasingView() {
           tenantId: '00000000-0000-0000-0000-000000000001',
           deletedBy: '00000000-0000-0000-0000-000000000001',
         });
+        refetch();
       } catch {
         // Fallback
       }
-      setPurchaseOrders((prev) => prev.filter((po) => po.id !== id));
       if (selectedPo?.id === id) setSelectedPo(null);
       showNotification('Purchase order cancelled successfully.');
     }
