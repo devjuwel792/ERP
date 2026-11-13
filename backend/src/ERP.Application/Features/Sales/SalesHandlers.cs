@@ -276,13 +276,14 @@ public class SalesExtendedHandlers :
     {
         using var conn = _db.CreateConnection();
         const string sql = @"
-            SELECT do.""Id"", do.""DeliveryNumber"" as ""ChallanNumber"", do.""SalesOrderId"", 
-                   bp.""Name"" as ""CustomerName"", do.""ShippingAddress"" as ""DestinationAddress"", 
-                   do.""Status"", do.""DispatchDate""
-            FROM ""deliveryorders"" do
-            LEFT JOIN ""businesspartners"" bp ON do.""CustomerId"" = bp.""Id""
-            WHERE do.""TenantId"" = @TenantId
-            ORDER BY do.""DispatchDate"" DESC";
+            SELECT d.""Id"", d.""DoNumber"" as ""ChallanNumber"", d.""SalesOrderId"", 
+                   bp.""Name"" as ""CustomerName"", bp.""Address"" as ""DestinationAddress"", 
+                   d.""Status"", d.""DispatchDate""
+            FROM ""deliveryorders"" d
+            LEFT JOIN ""salesorders"" so ON d.""SalesOrderId"" = so.""Id""
+            LEFT JOIN ""businesspartners"" bp ON so.""CustomerId"" = bp.""Id""
+            WHERE d.""TenantId"" = @TenantId
+            ORDER BY d.""DispatchDate"" DESC";
 
         var list = await conn.QueryAsync<DeliveryChallanDto>(sql, new { request.TenantId });
         return Result<IEnumerable<DeliveryChallanDto>>.Success(list);

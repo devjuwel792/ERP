@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS "branches" (
     "Name" VARCHAR(200) NOT NULL,
     "Code" VARCHAR(50) NOT NULL,
     "Address" TEXT,
+    "City" VARCHAR(100),
     "Phone" VARCHAR(50),
     "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
     "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -656,6 +657,8 @@ CREATE TABLE IF NOT EXISTS "employees" (
     "EmploymentType" VARCHAR(50) NOT NULL DEFAULT 'Permanent', -- 'Permanent', 'Contract', 'Probation'
     "GrossSalary" NUMERIC(18, 2) NOT NULL DEFAULT 50000.00,
     "Status" VARCHAR(50) NOT NULL DEFAULT 'Active', -- 'Active', 'OnLeave', 'Resigned', 'Terminated'
+    "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
     "CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

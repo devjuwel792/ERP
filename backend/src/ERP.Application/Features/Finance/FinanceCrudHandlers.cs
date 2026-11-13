@@ -202,7 +202,8 @@ public class FinanceCrudHandlers :
         using var conn = _db.CreateConnection();
         const string sql = @"
             SELECT * FROM ""chartofaccounts""
-            WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId AND ""IsDeleted"" = FALSE
+            WHERE ""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
             ORDER BY ""Code"" ASC";
         var accounts = await conn.QueryAsync<ChartOfAccount>(sql, new { request.TenantId, request.CompanyId });
         return Result<IEnumerable<ChartOfAccount>>.Success(accounts);
@@ -376,7 +377,8 @@ public class FinanceCrudHandlers :
         using var conn = _db.CreateConnection();
         const string sql = @"
             SELECT * FROM ""fixedassets""
-            WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId AND ""IsDeleted"" = FALSE
+            WHERE ""TenantId"" = @TenantId 
+              AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
             ORDER BY ""CreatedAt"" DESC";
         var assets = await conn.QueryAsync<FixedAsset>(sql, new { request.TenantId, request.CompanyId });
         return Result<IEnumerable<FixedAsset>>.Success(assets);

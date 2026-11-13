@@ -11,33 +11,20 @@ export interface CompanyItem {
   status: 'Active' | 'Inactive';
 }
 
-const initialCompanies: CompanyItem[] = [
-  { id: '11111111-1111-1111-1111-111111111111', name: 'Apex Group Holdings Ltd', code: 'GRP-01', taxId: 'TIN-092817263', currency: 'BDT', branchCount: 6, status: 'Active' },
-  { id: '22222222-2222-2222-2222-222222222222', name: 'Apex Technologies Industrial PLC', code: 'TECH-02', taxId: 'TIN-092817264', currency: 'BDT', branchCount: 3, status: 'Active' },
-  { id: '33333333-3333-3333-3333-333333333333', name: 'Apex Global Logistics FZE', code: 'LOG-03', taxId: 'TIN-092817265', currency: 'USD', branchCount: 2, status: 'Active' },
-];
-
 export function CompanyListView({ onNewCompany }: { onNewCompany?: () => void }) {
-  const [companies, setCompanies] = useState<CompanyItem[]>(initialCompanies);
   const [search, setSearch] = useState('');
-
   const { data: apiCompanies, isLoading } = useGetCompaniesQuery();
   const [deleteCompanyApi] = useDeleteCompanyMutation();
 
-  const displayCompanies: CompanyItem[] = apiCompanies && apiCompanies.length > 0
-    ? [
-        ...apiCompanies.map((c: any) => ({
-          id: c.id,
-          name: c.name,
-          code: c.code,
-          taxId: c.taxNumber || 'TIN-PENDING',
-          currency: c.currencyCode || 'BDT',
-          branchCount: c.branchCount || 1,
-          status: (c.isActive ? 'Active' : 'Inactive') as CompanyItem['status'],
-        })),
-        ...companies.filter((c) => !apiCompanies.some((ac: any) => ac.id === c.id || ac.code === c.code)),
-      ]
-    : companies;
+  const displayCompanies: CompanyItem[] = (apiCompanies || []).map((c: any) => ({
+    id: c.id,
+    name: c.name,
+    code: c.code,
+    taxId: c.taxNumber || 'TIN-PENDING',
+    currency: c.currencyCode || 'BDT',
+    branchCount: c.branchCount || 1,
+    status: (c.isActive ? 'Active' : 'Inactive') as CompanyItem['status'],
+  }));
 
   const filtered = displayCompanies.filter(
     (c) =>

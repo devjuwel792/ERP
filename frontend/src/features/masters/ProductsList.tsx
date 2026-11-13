@@ -21,71 +21,7 @@ export interface ProductItem {
   status: 'Active' | 'Discontinued';
 }
 
-const initialProducts: ProductItem[] = [
-  {
-    id: '1',
-    code: 'PRD-LPT-01',
-    sku: 'SKU-DELL-5520',
-    name: 'Dell Precision Core-i7 Workstation',
-    category: 'Hardware',
-    purchasePrice: 85000,
-    salePrice: 115000,
-    minStock: 5,
-    currentStock: 14,
-    status: 'Active',
-  },
-  {
-    id: '2',
-    code: 'PRD-CHR-02',
-    sku: 'SKU-ERGO-001',
-    name: 'Ergonomic Executive Mesh Chair',
-    category: 'Furniture',
-    purchasePrice: 12000,
-    salePrice: 18500,
-    minStock: 10,
-    currentStock: 8, // Low stock warning!
-    status: 'Active',
-  },
-  {
-    id: '3',
-    code: 'PRD-CAB-03',
-    sku: 'SKU-CAT6-1000',
-    name: 'Schneider Cat6 Industrial Cable 305M',
-    category: 'Network',
-    purchasePrice: 14500,
-    salePrice: 21000,
-    minStock: 15,
-    currentStock: 42,
-    status: 'Active',
-  },
-  {
-    id: '4',
-    code: 'PRD-SCN-04',
-    sku: 'SKU-ZEB-2208',
-    name: 'Zebra Wireless 2D Barcode Scanner',
-    category: 'Hardware',
-    purchasePrice: 3200,
-    salePrice: 4800,
-    minStock: 8,
-    currentStock: 19,
-    status: 'Active',
-  },
-  {
-    id: '5',
-    code: 'PRD-UPS-05',
-    sku: 'SKU-APC-3KVA',
-    name: 'APC Smart-UPS On-Line 3000VA 230V',
-    category: 'Electrical',
-    purchasePrice: 62000,
-    salePrice: 89000,
-    minStock: 4,
-    currentStock: 2, // Low stock warning!
-    status: 'Active',
-  },
-];
-
 export function ProductsList() {
-  const [products, setProducts] = useState<ProductItem[]>(initialProducts);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -98,10 +34,8 @@ export function ProductsList() {
   const [updateProductApi] = useUpdateProductMutation();
   const [deleteProductApi] = useDeleteProductMutation();
 
-  // Combine live API products with initial fallback demo records
-  const displayProducts = apiProducts && apiProducts.length > 0
-    ? [...apiProducts, ...products.filter(p => !apiProducts.some(ap => ap.id === p.id || ap.code === p.code))]
-    : products;
+  // Pure Live Real Data from Database
+  const displayProducts = apiProducts || [];
 
   // New product form states
   const [newCode, setNewCode] = useState(`PRD-${Math.floor(100 + Math.random() * 900)}`);

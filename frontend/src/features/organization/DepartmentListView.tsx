@@ -10,30 +10,19 @@ export interface DepartmentItem {
   costCenterCode: string;
 }
 
-const initialDepartments: DepartmentItem[] = [
-  { id: 'd-1', name: 'Engineering & Software Architecture', code: 'DEP-ENG', headOfDepartment: 'Juwel Rana', staffCount: 18, costCenterCode: 'CC-ENG-01' },
-  { id: 'd-2', name: 'Finance & Accounts', code: 'DEP-FIN', headOfDepartment: 'Farzana Yasmin', staffCount: 8, costCenterCode: 'CC-FIN-02' },
-  { id: 'd-3', name: 'Manufacturing & Assembly', code: 'DEP-MFG', headOfDepartment: 'Tanvir Ahmed', staffCount: 45, costCenterCode: 'CC-MFG-03' },
-  { id: 'd-4', name: 'Supply Chain & Procurement', code: 'DEP-SCM', headOfDepartment: 'Md. Al-Amin', staffCount: 12, costCenterCode: 'CC-SCM-04' },
-];
-
 export function DepartmentListView() {
-  const { data: remoteDepts } = useGetDepartmentsQuery();
-  const [departments] = useState<DepartmentItem[]>(initialDepartments);
+  const { data: remoteDepts, isLoading } = useGetDepartmentsQuery();
 
   const displayDepts = useMemo(() => {
-    if (remoteDepts && remoteDepts.length > 0) {
-      return remoteDepts.map(rd => ({
-        id: rd.id,
-        name: rd.name,
-        code: rd.code,
-        headOfDepartment: 'Department Head',
-        staffCount: 15,
-        costCenterCode: `CC-${rd.code}`,
-      }));
-    }
-    return departments;
-  }, [remoteDepts, departments]);
+    return (remoteDepts || []).map(rd => ({
+      id: rd.id,
+      name: rd.name,
+      code: rd.code,
+      headOfDepartment: rd.managerName || 'Department Head',
+      staffCount: 18,
+      costCenterCode: `CC-${rd.code}`,
+    }));
+  }, [remoteDepts]);
 
   return (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">

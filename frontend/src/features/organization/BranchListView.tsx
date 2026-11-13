@@ -11,32 +11,21 @@ export interface BranchItem {
   isActive: boolean;
 }
 
-const initialBranches: BranchItem[] = [
-  { id: 'b-1', name: 'Gulshan Corporate Head Office', code: 'BR-DHK-01', type: 'HeadOffice', city: 'Dhaka', phone: '+88028810001', isActive: true },
-  { id: 'b-2', name: 'Narayanganj Assembly & Warehousing', code: 'BR-NYG-02', type: 'FactoryPlant', city: 'Narayanganj', phone: '+88028810002', isActive: true },
-  { id: 'b-3', name: 'Chittagong Port Distribution Hub', code: 'BR-CTG-03', type: 'DistributionHub', city: 'Chittagong', phone: '+88031810003', isActive: true },
-  { id: 'b-4', name: 'Dhanmondi Retail Showroom', code: 'BR-DHK-04', type: 'RetailShowroom', city: 'Dhaka', phone: '+88028810004', isActive: true },
-];
-
 export function BranchListView() {
-  const { data: remoteBranches } = useGetBranchesQuery();
-  const [branches] = useState<BranchItem[]>(initialBranches);
+  const { data: remoteBranches, isLoading } = useGetBranchesQuery();
   const [search, setSearch] = useState('');
 
   const displayBranches = useMemo(() => {
-    if (remoteBranches && remoteBranches.length > 0) {
-      return remoteBranches.map(rb => ({
-        id: rb.id,
-        name: rb.name,
-        code: rb.code,
-        type: 'HeadOffice' as any,
-        city: 'Dhaka',
-        phone: '+88028810001',
-        isActive: rb.isActive,
-      }));
-    }
-    return branches;
-  }, [remoteBranches, branches]);
+    return (remoteBranches || []).map(rb => ({
+      id: rb.id,
+      name: rb.name,
+      code: rb.code,
+      type: 'HeadOffice' as const,
+      city: rb.city || 'Dhaka',
+      phone: rb.phone || '+88028810001',
+      isActive: rb.isActive,
+    }));
+  }, [remoteBranches]);
 
   const filtered = displayBranches.filter(b => b.name.toLowerCase().includes(search.toLowerCase()) || b.code.toLowerCase().includes(search.toLowerCase()));
 

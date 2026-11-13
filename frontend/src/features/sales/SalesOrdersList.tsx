@@ -20,73 +20,15 @@ export interface SalesOrderItem {
   itemCount: number;
 }
 
-const initialSalesOrders: SalesOrderItem[] = [
-  {
-    id: '1',
-    orderNumber: 'SO-2026-0001',
-    customerName: 'Apex Technologies Corp',
-    orderDate: '2026-11-12',
-    deliveryDate: '2026-11-18',
-    totalAmount: 345000,
-    paymentStatus: 'Paid',
-    status: 'Confirmed',
-    itemCount: 4,
-  },
-  {
-    id: '2',
-    orderNumber: 'SO-2026-0002',
-    customerName: 'Dhaka Bank Ltd HQ',
-    orderDate: '2026-11-11',
-    deliveryDate: '2026-11-16',
-    totalAmount: 185000,
-    paymentStatus: 'Partial',
-    status: 'Processing',
-    itemCount: 2,
-  },
-  {
-    id: '3',
-    orderNumber: 'SO-2026-0003',
-    customerName: 'Chittagong Port Authority',
-    orderDate: '2026-11-10',
-    deliveryDate: '2026-11-14',
-    totalAmount: 520000,
-    paymentStatus: 'Paid',
-    status: 'Delivered',
-    itemCount: 6,
-  },
-  {
-    id: '4',
-    orderNumber: 'SO-2026-0004',
-    customerName: 'Square Pharmaceuticals Ltd',
-    orderDate: '2026-11-09',
-    deliveryDate: '2026-11-20',
-    totalAmount: 980000,
-    paymentStatus: 'Pending',
-    status: 'Processing',
-    itemCount: 12,
-  },
-  {
-    id: '5',
-    orderNumber: 'SO-2026-0005',
-    customerName: 'Beximco Industrial Park',
-    orderDate: '2026-11-08',
-    deliveryDate: '2026-11-15',
-    totalAmount: 430000,
-    paymentStatus: 'Paid',
-    status: 'Delivered',
-    itemCount: 5,
-  },
-];
-
 export function SalesOrdersList() {
-  const { data: apiOrders } = useGetSalesOrdersQuery({});
+  const { data: apiOrders, isLoading } = useGetSalesOrdersQuery({});
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
   const [deleteOrderMutation] = useDeleteSalesOrderMutation();
-  const [orders, setOrders] = useState<SalesOrderItem[]>(initialSalesOrders);
+  const [orders, setOrders] = useState<SalesOrderItem[]>([]);
 
   useEffect(() => {
-    if (apiOrders && apiOrders.length > 0) {
+    if (apiOrders) {
       setOrders(apiOrders);
     }
   }, [apiOrders]);

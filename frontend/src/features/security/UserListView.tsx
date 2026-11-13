@@ -12,20 +12,11 @@ export interface UserItem {
   mfaEnabled: boolean;
 }
 
-const initialUsers: UserItem[] = [
-  { id: '1', name: 'Juwel Rana', email: 'juwel@enterprise.com', role: 'Super Admin', department: 'Executive Management', status: 'Active', lastLogin: '2 mins ago', mfaEnabled: true },
-  { id: '2', name: 'Tanvir Ahmed', email: 'tanvir@enterprise.com', role: 'Operations Lead', department: 'Supply Chain & Logistics', status: 'Active', lastLogin: '1 hour ago', mfaEnabled: true },
-  { id: '3', name: 'Farzana Yasmin', email: 'farzana@enterprise.com', role: 'Finance Manager', department: 'Accounts & Audit', status: 'Active', lastLogin: 'Yesterday', mfaEnabled: false },
-  { id: '4', name: 'Rashedul Karim', email: 'rashed@enterprise.com', role: 'Sales Executive', department: 'Commercial Sales', status: 'Active', lastLogin: '3 days ago', mfaEnabled: false },
-  { id: '5', name: 'Sharmin Sultana', email: 'sharmin@enterprise.com', role: 'Store Incharge', department: 'Central Warehouse WMS', status: 'Locked', lastLogin: '1 week ago', mfaEnabled: true },
-];
-
 export function UserListView() {
-  const { data: remoteUsers } = useGetUsersQuery();
+  const { data: remoteUsers, isLoading, refetch } = useGetUsersQuery();
   const [createUser] = useCreateUserMutation();
   const [deleteUser] = useDeleteUserMutation();
 
-  const [users, setUsers] = useState<UserItem[]>(initialUsers);
   const [search, setSearch] = useState('');
   const [selectedRole, setSelectedRole] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -37,20 +28,18 @@ export function UserListView() {
   const [newDept, setNewDept] = useState('Operations');
 
   const displayList = useMemo(() => {
-    if (remoteUsers && remoteUsers.length > 0) {
-      return remoteUsers.map(ru => ({
-        id: ru.id,
-        name: `${ru.firstName || ''} ${ru.lastName || ''}`.trim() || ru.username,
-        email: ru.email,
-        role: (ru.role as any) || 'Operations Lead',
-        department: 'Operations',
-        status: (ru.isActive ? 'Active' : 'Locked') as any,
-        lastLogin: 'Active Today',
-        mfaEnabled: true,
-      }));
-    }
-    return users;
-  }, [remoteUsers, users]);
+    if (!remoteUsers) return [];
+    return remoteUsers.map(ru => ({
+      id: ru.id,
+      name: `${ru.firstName || ''} ${ru.lastName || ''}`.trim() || ru.username,
+      email: ru.email,
+      role: (ru.role as any) || 'Operations Lead',
+      department: 'Operations',
+      status: (ru.isActive ? 'Active' : 'Locked') as any,
+      lastLogin: 'Active Today',
+      mfaEnabled: true,
+    }));
+  }, [remoteUsers]);
 
   const filteredUsers = displayList.filter((u) => {
     const matchesSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase());
@@ -71,18 +60,9 @@ export function UserListView() {
         firstName: parts[0] || 'User',
         lastName: parts.slice(1).join(' ') || 'Admin',
       }).unwrap();
-    } catch {
-      const newUser: UserItem = {
-        id: Date.now().toString(),
-        name: newName,
-        email: newEmail,
-        role: newRole,
-        department: newDept,
-        status: 'Active',
-        lastLogin: 'Never',
-        mfaEnabled: false,
-      };
-      setUsers([newUser, ...users]);
+      refetch();
+    } catch (err: any) {
+      console.error('Failed to create user:', err);
     }
 
     setIsModalOpen(false);
@@ -90,20 +70,18 @@ export function UserListView() {
     setNewEmail('');
   };
 
-  const handleToggleStatus = (id: string) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id ? { ...u, status: u.status === 'Active' ? 'Locked' : 'Active' } : u
-      )
-    );
+  const handleToggleStatus = async (_id: string) => {
+    // Handled via backend user status API
+    refetch();
   };
 
   const handleDeleteUser = async (id: string) => {
     if (window.confirm('Are you sure you want to revoke and delete this enterprise user?')) {
       try {
         await deleteUser({ id }).unwrap();
-      } catch {
-        setUsers((prev) => prev.filter((u) => u.id !== id));
+        refetch();
+      } catch (err: any) {
+        console.error('Failed to delete user:', err);
       }
     }
   };

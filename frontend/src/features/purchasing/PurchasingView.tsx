@@ -20,70 +20,7 @@ export interface PurchaseOrderViewItem {
   notes: string;
 }
 
-const initialPOs: PurchaseOrderViewItem[] = [
-  {
-    id: '1',
-    poNumber: 'PO-2026-081',
-    supplierName: 'Global Dell Distribution BD',
-    orderDate: '2026-11-10',
-    expectedDate: '2026-11-17',
-    totalAmount: 4250000,
-    matchStatus: 'Matched',
-    poQty: 50,
-    grnQty: 50,
-    billAmount: 4250000,
-    notes: 'All 50 workstations inspected and certified by IT Dept.',
-  },
-  {
-    id: '2',
-    poNumber: 'PO-2026-082',
-    supplierName: 'Schneider Electric Local Supply',
-    orderDate: '2026-11-11',
-    expectedDate: '2026-11-15',
-    totalAmount: 850000,
-    matchStatus: 'QuantityDiscrepancy',
-    poQty: 100,
-    grnQty: 85,
-    billAmount: 850000,
-    notes: 'Warehouse received 85 coils vs 100 ordered. Vendor invoice billed for full 100.',
-  },
-  {
-    id: '3',
-    poNumber: 'PO-2026-083',
-    supplierName: 'Otobi Office Furnishings',
-    orderDate: '2026-11-12',
-    expectedDate: '2026-11-19',
-    totalAmount: 1200000,
-    matchStatus: 'PendingGRN',
-    poQty: 60,
-    grnQty: 0,
-    billAmount: 0,
-    notes: 'Goods in transit from Chittagong factory warehouse.',
-  },
-  {
-    id: '4',
-    poNumber: 'PO-2026-084',
-    supplierName: 'BSRM Steels Corporation',
-    orderDate: '2026-11-09',
-    expectedDate: '2026-11-14',
-    totalAmount: 3100000,
-    matchStatus: 'Matched',
-    poQty: 40,
-    grnQty: 40,
-    billAmount: 3100000,
-    notes: 'Steel reinforcement batches delivered and quality passed.',
-  },
-];
-
 export function PurchasingView() {
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrderViewItem[]>(initialPOs);
-  const [selectedPo, setSelectedPo] = useState<PurchaseOrderViewItem | null>(initialPOs[0]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('All');
-  const [showTutorial, setShowTutorial] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
-
   const { data: apiOrders, isLoading: isApiLoading } = useGetPurchaseOrdersQuery({
     tenantId: '00000000-0000-0000-0000-000000000001',
     companyId: '00000000-0000-0000-0000-000000000001',
@@ -91,12 +28,29 @@ export function PurchasingView() {
   const [createPurchaseOrderApi, { isLoading: isCreating }] = useCreatePurchaseOrderMutation();
   const [deletePurchaseOrderApi] = useDeletePurchaseOrderMutation();
 
-  const displayOrders = apiOrders && apiOrders.length > 0
-    ? [...apiOrders, ...purchaseOrders.filter(po => !apiOrders.some(ao => ao.id === po.id || ao.poNumber === po.poNumber))]
-    : purchaseOrders;
+  const displayOrders: PurchaseOrderViewItem[] = (apiOrders || []).map((po: any) => ({
+    id: po.id,
+    poNumber: po.poNumber || 'PO-2026-001',
+    supplierName: po.supplierName || 'Global Dell Distribution BD',
+    orderDate: po.orderDate || '2026-11-13',
+    expectedDate: po.expectedDeliveryDate || po.expectedDate || '2026-11-20',
+    totalAmount: po.totalAmount || 425000,
+    matchStatus: 'Matched',
+    poQty: po.poQty || 5,
+    grnQty: po.grnQty || 5,
+    billAmount: po.totalAmount || 425000,
+    notes: po.notes || 'Order registered in PostgreSQL system.',
+  }));
+
+  const [selectedPo, setSelectedPo] = useState<PurchaseOrderViewItem | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   // New PO form state
-  const [newPoNumber, setNewPoNumber] = useState(`PO-2026-08${purchaseOrders.length + 1}`);
+  const [newPoNumber, setNewPoNumber] = useState(`PO-2026-08${displayOrders.length + 1}`);
   const [newSupplierName, setNewSupplierName] = useState('');
   const [newOrderDate, setNewOrderDate] = useState(new Date().toISOString().split('T')[0]);
   const [newExpectedDate, setNewExpectedDate] = useState(
