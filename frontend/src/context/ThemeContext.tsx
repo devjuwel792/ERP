@@ -23,7 +23,7 @@ const DEFAULT_THEME: ThemeConfig = {
   topbarColor: 'light',
   sidebarSize: 'default',
   sidebarView: 'default',
-  sidebarColor: 'dark', // Velzon classic dark sidebar (#405189)
+  sidebarColor: 'light', // Velzon Material light sidebar (#ffffff, primary accents)
   sidebarBackground: 'none',
   preloader: 'disable',
 };

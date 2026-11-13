@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { setCurrentBranch } from '../../store/authSlice';
 import { useGetBranchesQuery, type BranchItem } from '../../features/organization/organizationApi';
@@ -99,14 +99,14 @@ export function BranchSwitcher() {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* ── TOPBAR TRIGGER BUTTON ── */}
+      {/* â”€â”€ TOPBAR TRIGGER BUTTON â”€â”€ */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg border transition-all cursor-pointer text-left ${
           isHQMode
             ? 'bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-950/40 dark:to-violet-950/40 border-indigo-200 dark:border-indigo-800 text-indigo-950 dark:text-indigo-200 hover:border-indigo-300 shadow-2xs'
-            : 'bg-white dark:bg-[#212738] border-slate-200 dark:border-[#262d3d] text-slate-800 dark:text-slate-100 hover:border-blue-400 shadow-2xs'
+            : 'bg-white dark:bg-[#31363c] border-slate-200 dark:border-[#2a2f34] text-slate-800 dark:text-slate-100 hover:border-blue-400 shadow-2xs'
         }`}
         title="Switch Branch or View HQ Consolidated"
       >
@@ -147,9 +147,9 @@ export function BranchSwitcher() {
         />
       </button>
 
-      {/* ── DROPDOWN MENU ── */}
+      {/* â”€â”€ DROPDOWN MENU â”€â”€ */}
       {isOpen && (
-        <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#1a1f2c] border border-slate-200 dark:border-[#262d3d] rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#262a2f] border border-slate-200 dark:border-[#2a2f34] rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
           <div className="p-3.5 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -158,7 +158,7 @@ export function BranchSwitcher() {
               </div>
               <div>
                 <h4 className="text-xs font-bold tracking-wide">Enterprise Branch Context</h4>
-                <p className="text-[10px] text-slate-300">Single Company • Multi-Branch Governance</p>
+                <p className="text-[10px] text-slate-300">Single Company â€¢ Multi-Branch Governance</p>
               </div>
             </div>
             <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded font-mono font-semibold text-indigo-200">
@@ -198,7 +198,7 @@ export function BranchSwitcher() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    🏢 Corporate HQ — All Branches View
+                    ðŸ¢ Corporate HQ â€” All Branches View
                   </span>
                   {isHQMode && <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />}
                 </div>
@@ -245,7 +245,7 @@ export function BranchSwitcher() {
                         <span>{b.city || 'Dhaka'}</span>
                         {b.managerName && (
                           <>
-                            <span>•</span>
+                            <span>â€¢</span>
                             <span className="truncate max-w-[120px]">{b.managerName}</span>
                           </>
                         )}

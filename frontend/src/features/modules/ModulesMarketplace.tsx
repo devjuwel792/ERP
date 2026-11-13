@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useModules } from '../../context/ModuleContext';
 import { useToggleModuleMutation, useUploadModuleBundleMutation } from './modulesApi';
 import {
@@ -162,7 +162,7 @@ export function ModulesMarketplace() {
       case 'Headphones':
         return <Headphones className="w-5 h-5 text-violet-600" />;
       default:
-        return <Puzzle className="w-5 h-5 text-[#405189]" />;
+        return <Puzzle className="w-5 h-5 text-[#4b38b3]" />;
     }
   };
 
@@ -174,11 +174,11 @@ export function ModulesMarketplace() {
   return (
     <div className="space-y-6">
       {/* Top Banner & Header */}
-      <div className="bg-white dark:bg-[#1a1f2c] p-6 rounded-lg border border-[#e9ebec] dark:border-[#262d3d] shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="bg-white dark:bg-[#262a2f] p-6 rounded-lg border border-[#e9ebec] dark:border-[#2a2f34] shadow-2xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-bold text-[#495057] dark:text-white flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[#405189]" />
+              <Layers className="w-5 h-5 text-[#4b38b3]" />
               Modular Architecture & Addon Marketplace
             </h2>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -192,7 +192,7 @@ export function ModulesMarketplace() {
 
         <button
           onClick={() => setIsUploadModalOpen(true)}
-          className="px-4 py-2 bg-[#405189] hover:bg-[#364473] text-white text-[12px] font-semibold rounded shadow-xs transition flex items-center gap-2 cursor-pointer self-start md:self-auto shrink-0"
+          className="px-4 py-2 bg-[#4b38b3] hover:bg-[#3a2c9e] text-white text-[12px] font-semibold rounded shadow-xs transition flex items-center gap-2 cursor-pointer self-start md:self-auto shrink-0"
         >
           <Upload className="w-4 h-4" /> Upload Add-on Package (.zip)
         </button>
@@ -207,15 +207,15 @@ export function ModulesMarketplace() {
       )}
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#e9ebec] dark:border-[#262d3d] pb-2 text-[12px]">
+      <div className="flex flex-wrap gap-2 border-b border-[#e9ebec] dark:border-[#2a2f34] pb-2 text-[12px]">
         {(['All', 'Core', 'Feature', 'Addon'] as const).map((cat) => (
           <button
             key={cat}
             onClick={() => setFilter(cat)}
             className={`px-3 py-1.5 rounded text-[12px] font-semibold transition cursor-pointer ${
               filter === cat
-                ? 'bg-[#405189] text-white shadow-xs'
-                : 'text-[#495057] dark:text-[#ced4da] hover:bg-[#f3f6f9] dark:hover:bg-[#212738]'
+                ? 'bg-[#4b38b3] text-white shadow-xs'
+                : 'text-[#495057] dark:text-[#ced4da] hover:bg-[#f3f6f9] dark:hover:bg-[#31363c]'
             }`}
           >
             {cat === 'All'
@@ -234,15 +234,15 @@ export function ModulesMarketplace() {
         {filteredModules.map((m) => (
           <div
             key={m.key}
-            className={`bg-white dark:bg-[#1a1f2c] rounded-lg border p-5 shadow-2xs flex flex-col justify-between transition ${
+            className={`bg-white dark:bg-[#262a2f] rounded-lg border p-5 shadow-2xs flex flex-col justify-between transition ${
               m.isEnabled
-                ? 'border-[#e9ebec] dark:border-[#262d3d]'
+                ? 'border-[#e9ebec] dark:border-[#2a2f34]'
                 : 'border-dashed border-gray-300 dark:border-gray-800 opacity-60 bg-gray-50/50 dark:bg-[#161a25]'
             }`}
           >
             <div>
               <div className="flex justify-between items-start mb-3">
-                <div className="w-10 h-10 rounded bg-[#f3f6f9] dark:bg-[#212738] flex items-center justify-center border border-[#e9ebec] dark:border-[#262d3d]">
+                <div className="w-10 h-10 rounded bg-[#f3f6f9] dark:bg-[#31363c] flex items-center justify-center border border-[#e9ebec] dark:border-[#2a2f34]">
                   {getModuleIcon(m.icon)}
                 </div>
                 <div>
@@ -269,22 +269,22 @@ export function ModulesMarketplace() {
               </p>
             </div>
 
-            <div className="border-t border-[#e9ebec] dark:border-[#262d3d] pt-3 flex items-center justify-between">
+            <div className="border-t border-[#e9ebec] dark:border-[#2a2f34] pt-3 flex items-center justify-between">
               <div className="text-[11px] text-[#878a99]">
                 <span>v{m.version}</span>
                 {!m.isInstalled ? (
-                  <span className="ml-2 text-rose-500 font-semibold">• Not Installed</span>
+                  <span className="ml-2 text-rose-500 font-semibold">â€¢ Not Installed</span>
                 ) : !m.isEnabled ? (
-                  <span className="ml-2 text-amber-500 font-semibold">• Disabled</span>
+                  <span className="ml-2 text-amber-500 font-semibold">â€¢ Disabled</span>
                 ) : (
-                  <span className="ml-2 text-emerald-600 font-semibold">• Active</span>
+                  <span className="ml-2 text-emerald-600 font-semibold">â€¢ Active</span>
                 )}
               </div>
 
               <div className="flex items-center gap-1.5">
                 {m.isRequired ? (
                   <span
-                    className="px-2.5 py-1 text-[11px] font-semibold text-[#878a99] bg-[#f3f6f9] dark:bg-[#212738] rounded flex items-center gap-1 cursor-not-allowed"
+                    className="px-2.5 py-1 text-[11px] font-semibold text-[#878a99] bg-[#f3f6f9] dark:bg-[#31363c] rounded flex items-center gap-1 cursor-not-allowed"
                     title="Core enterprise modules are required for operation"
                   >
                     <Lock className="w-3.5 h-3.5" /> Locked Core
@@ -294,7 +294,7 @@ export function ModulesMarketplace() {
                     <button
                       type="button"
                       onClick={() => handleInstall(m.key, m.name)}
-                      className="px-3 py-1 text-[11px] font-semibold bg-[#405189] hover:bg-[#364473] text-white rounded transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                      className="px-3 py-1 text-[11px] font-semibold bg-[#4b38b3] hover:bg-[#3a2c9e] text-white rounded transition cursor-pointer flex items-center gap-1 shadow-2xs"
                       title="Install this module"
                     >
                       <Download className="w-3.5 h-3.5" /> Install
@@ -359,11 +359,11 @@ export function ModulesMarketplace() {
       {/* Upload Add-on Modal */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#1a1f2c] rounded-lg shadow-2xl max-w-md w-full p-6 border border-[#e9ebec] dark:border-[#262d3d] space-y-4 animate-in fade-in">
-            <div className="flex justify-between items-center border-b border-[#e9ebec] dark:border-[#262d3d] pb-3">
+          <div className="bg-white dark:bg-[#262a2f] rounded-lg shadow-2xl max-w-md w-full p-6 border border-[#e9ebec] dark:border-[#2a2f34] space-y-4 animate-in fade-in">
+            <div className="flex justify-between items-center border-b border-[#e9ebec] dark:border-[#2a2f34] pb-3">
               <div>
                 <h3 className="font-bold text-base text-[#495057] dark:text-white flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-[#405189]" />
+                  <Upload className="w-4 h-4 text-[#4b38b3]" />
                   Upload & Install Module Package
                 </h3>
                 <p className="text-[11px] text-[#878a99]">
@@ -374,7 +374,7 @@ export function ModulesMarketplace() {
                 onClick={() => setIsUploadModalOpen(false)}
                 className="text-[#878a99] hover:text-[#495057] dark:hover:text-white font-bold"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
@@ -383,8 +383,8 @@ export function ModulesMarketplace() {
                 <label className="block font-semibold text-[#495057] dark:text-[#ced4da] mb-1">
                   Package Archive (.zip / .erp-addon)
                 </label>
-                <div className="border-2 border-dashed border-[#e9ebec] dark:border-[#262d3d] rounded-lg p-5 text-center hover:border-[#405189] cursor-pointer bg-[#fbfcfd] dark:bg-[#212738]">
-                  <Package className="w-7 h-7 text-[#405189] mx-auto mb-1.5" />
+                <div className="border-2 border-dashed border-[#e9ebec] dark:border-[#2a2f34] rounded-lg p-5 text-center hover:border-[#4b38b3] cursor-pointer bg-[#fbfcfd] dark:bg-[#31363c]">
+                  <Package className="w-7 h-7 text-[#4b38b3] mx-auto mb-1.5" />
                   <span className="text-[12px] text-[#495057] dark:text-[#ced4da] font-medium block">
                     Click to select or drag and drop package archive
                   </span>
@@ -401,7 +401,7 @@ export function ModulesMarketplace() {
                 <select
                   value={packageCategory}
                   onChange={(e) => setPackageCategory(e.target.value as 'Feature' | 'Addon')}
-                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#262d3d] rounded bg-[#f3f6f9] dark:bg-[#212738] text-[#495057] dark:text-white focus:outline-none focus:border-[#405189]"
+                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#2a2f34] rounded bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
                 >
                   <option value="Feature">Standard Feature Module (e.g. HRM, Manufacturing, Logistics)</option>
                   <option value="Addon">Vertical Industry Add-on (e.g. Restaurant, Healthcare, Garments)</option>
@@ -418,7 +418,7 @@ export function ModulesMarketplace() {
                   placeholder={packageCategory === 'Feature' ? 'e.g. Advanced Quality Assurance' : 'e.g. Restaurant Kitchen Display (KDS)'}
                   value={packageName}
                   onChange={(e) => setPackageName(e.target.value)}
-                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#262d3d] rounded bg-[#f3f6f9] dark:bg-[#212738] text-[#495057] dark:text-white focus:outline-none focus:border-[#405189]"
+                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#2a2f34] rounded bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
                 />
               </div>
 
@@ -472,22 +472,22 @@ export function ModulesMarketplace() {
                   placeholder="Summary of capabilities and included schemas"
                   value={packageDesc}
                   onChange={(e) => setPackageDesc(e.target.value)}
-                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#262d3d] rounded bg-[#f3f6f9] dark:bg-[#212738] text-[#495057] dark:text-white focus:outline-none focus:border-[#405189]"
+                  className="w-full px-3 py-2 text-[12px] border border-[#e9ebec] dark:border-[#2a2f34] rounded bg-[#f3f6f9] dark:bg-[#31363c] text-[#495057] dark:text-white focus:outline-none focus:border-[#4b38b3]"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#e9ebec] dark:border-[#262d3d]">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#e9ebec] dark:border-[#2a2f34]">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="px-3 py-1.5 text-[12px] font-semibold text-[#878a99] hover:bg-[#f3f6f9] dark:hover:bg-[#212738] rounded cursor-pointer"
+                  className="px-3 py-1.5 text-[12px] font-semibold text-[#878a99] hover:bg-[#f3f6f9] dark:hover:bg-[#31363c] rounded cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isUploading}
-                  className="px-4 py-1.5 text-[12px] font-semibold bg-[#405189] hover:bg-[#364473] disabled:opacity-50 text-white rounded cursor-pointer"
+                  className="px-4 py-1.5 text-[12px] font-semibold bg-[#4b38b3] hover:bg-[#3a2c9e] disabled:opacity-50 text-white rounded cursor-pointer"
                 >
                   {isUploading ? 'Installing...' : 'Install Package'}
                 </button>

@@ -18,22 +18,22 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const getVariantClasses = () => {
     switch (variant) {
       case 'success':
-        return 'bg-[rgba(10,179,156,0.12)] text-[#0ab39c] border border-[rgba(10,179,156,0.25)]';
+        return 'bg-[rgba(69,203,133,0.12)] text-[#37a86f] dark:text-[#45cb85] border border-[rgba(69,203,133,0.25)]';
       case 'danger':
         return 'bg-[rgba(240,101,72,0.12)] text-[#f06548] border border-[rgba(240,101,72,0.25)]';
       case 'warning':
-        return 'bg-[rgba(247,184,75,0.12)] text-[#d68a18] dark:text-[#f7b84b] border border-[rgba(247,184,75,0.25)]';
+        return 'bg-[rgba(255,190,11,0.12)] text-[#d68a18] dark:text-[#ffbe0b] border border-[rgba(255,190,11,0.25)]';
       case 'info':
         return 'bg-[rgba(41,156,219,0.12)] text-[#299cdb] border border-[rgba(41,156,219,0.25)]';
       case 'secondary':
-        return 'bg-[rgba(116,120,141,0.12)] text-[#74788d] border border-[rgba(116,120,141,0.25)]';
+        return 'bg-[rgba(53,119,241,0.12)] text-[#3577f1] border border-[rgba(53,119,241,0.25)]';
       case 'dark':
         return 'bg-[rgba(33,37,41,0.12)] text-[#212529] dark:text-[#ced4da] border border-[rgba(33,37,41,0.25)]';
       case 'light':
-        return 'bg-[#f3f6f9] text-[#495057] dark:bg-[#212738] dark:text-[#ced4da] border border-[#e9ebec] dark:border-[#262d3d]';
+        return 'bg-[#f3f3f9] text-[#495057] dark:bg-[#31363c] dark:text-[#ced4da] border border-[#e9ebec] dark:border-[#2a2f34]';
       case 'primary':
       default:
-        return 'bg-[rgba(64,81,137,0.12)] text-[#405189] dark:text-[#8897c9] border border-[rgba(64,81,137,0.25)]';
+        return 'bg-[rgba(75,56,179,0.12)] text-[#4b38b3] dark:text-[#a89ce6] border border-[rgba(75,56,179,0.25)]';
     }
   };
 

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { NavLink } from 'react-router-dom';
 
 export interface BreadcrumbItem {
@@ -20,7 +20,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   subtitle,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-4 border-b border-[#e9ebec] dark:border-[#262d3d] gap-3">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-4 border-b border-[#e9ebec] dark:border-[#2a2f34] gap-3">
       <div>
         <h4 className="text-[18px] sm:text-[20px] font-semibold text-[#495057] dark:text-[#ced4da] tracking-tight mb-1">
           {title}
@@ -34,7 +34,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           <nav className="flex items-center gap-1.5 text-[12px] text-[#878a99] dark:text-[#6c757d]">
             <NavLink
               to="/dashboard"
-              className="hover:text-[#405189] dark:hover:text-[#8897c9] transition-colors"
+              className="hover:text-[#4b38b3] dark:hover:text-[#a89ce6] transition-colors"
             >
               Velzon
             </NavLink>
@@ -44,7 +44,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 {item.path ? (
                   <NavLink
                     to={item.path}
-                    className="hover:text-[#405189] dark:hover:text-[#8897c9] transition-colors"
+                    className="hover:text-[#4b38b3] dark:hover:text-[#a89ce6] transition-colors"
                   >
                     {item.label}
                   </NavLink>

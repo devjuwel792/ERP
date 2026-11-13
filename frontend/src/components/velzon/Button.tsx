@@ -32,28 +32,28 @@ export const Button: React.FC<ButtonProps> = ({
   const getVariantClasses = () => {
     switch (variant) {
       case 'secondary':
-        return 'bg-white text-[#495057] dark:bg-[#1a1f2c] dark:text-[#ced4da] border border-[#e9ebec] dark:border-[#262d3d] hover:bg-[#f3f6f9] dark:hover:bg-[#212738] active:bg-[#e9ebec]';
+        return 'bg-white text-[#495057] dark:bg-[#262a2f] dark:text-[#ced4da] border border-[#e9ebec] dark:border-[#2a2f34] hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] active:bg-[#e9ebec]';
       case 'success':
-        return 'bg-[#0ab39c] text-white border border-[#0ab39c] hover:bg-[#099885] active:bg-[#088776] shadow-xs';
+        return 'bg-[#45cb85] text-white border border-[#45cb85] hover:bg-[#37a86f] active:bg-[#2f9561] shadow-xs';
       case 'danger':
         return 'bg-[#f06548] text-white border border-[#f06548] hover:bg-[#cc563d] active:bg-[#b84d37] shadow-xs';
       case 'warning':
-        return 'bg-[#f7b84b] text-white border border-[#f7b84b] hover:bg-[#e09f29] active:bg-[#c98e24] shadow-xs';
+        return 'bg-[#ffbe0b] text-white border border-[#ffbe0b] hover:bg-[#e0a800] active:bg-[#c99500] shadow-xs';
       case 'info':
         return 'bg-[#299cdb] text-white border border-[#299cdb] hover:bg-[#2385ba] active:bg-[#1e729f] shadow-xs';
       case 'soft-primary':
-        return 'bg-[rgba(64,81,137,0.1)] text-[#405189] dark:text-[#8897c9] border border-transparent hover:bg-[#405189] hover:text-white active:bg-[#364574]';
+        return 'bg-[rgba(75,56,179,0.1)] text-[#4b38b3] dark:text-[#a89ce6] border border-transparent hover:bg-[#4b38b3] hover:text-white active:bg-[#3a2c9e]';
       case 'soft-success':
-        return 'bg-[rgba(10,179,156,0.1)] text-[#0ab39c] border border-transparent hover:bg-[#0ab39c] hover:text-white active:bg-[#099885]';
+        return 'bg-[rgba(69,203,133,0.1)] text-[#37a86f] dark:text-[#45cb85] border border-transparent hover:bg-[#45cb85] hover:text-white active:bg-[#37a86f]';
       case 'soft-danger':
         return 'bg-[rgba(240,101,72,0.1)] text-[#f06548] border border-transparent hover:bg-[#f06548] hover:text-white active:bg-[#cc563d]';
       case 'soft-info':
         return 'bg-[rgba(41,156,219,0.1)] text-[#299cdb] border border-transparent hover:bg-[#299cdb] hover:text-white active:bg-[#2385ba]';
       case 'ghost':
-        return 'bg-transparent text-[#495057] dark:text-[#ced4da] border border-transparent hover:bg-[#f3f6f9] dark:hover:bg-[#212738] active:bg-[#e9ebec]';
+        return 'bg-transparent text-[#495057] dark:text-[#ced4da] border border-transparent hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] active:bg-[#e9ebec]';
       case 'primary':
       default:
-        return 'bg-[#405189] text-white border border-[#405189] hover:bg-[#364574] active:bg-[#2f3c65] shadow-xs';
+        return 'bg-[#4b38b3] text-white border border-[#4b38b3] hover:bg-[#3a2c9e] active:bg-[#332893] shadow-xs';
     }
   };
 

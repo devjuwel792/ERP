@@ -2,57 +2,116 @@
 
 @layer base {
   :root {
-    --vz-primary: #405189;
-    --vz-primary-rgb: 64, 81, 137;
-    --vz-secondary: #74788D;
-    --vz-secondary-rgb: 116, 120, 141;
-    --vz-success: #0AB39C;
-    --vz-success-rgb: 10, 179, 156;
-    --vz-info: #299CDB;
+    /* Velzon Material Palette */
+    --vz-primary: #4b38b3;
+    --vz-primary-rgb: 75, 56, 179;
+    --vz-secondary: #3577f1;
+    --vz-secondary-rgb: 53, 119, 241;
+    --vz-success: #45cb85;
+    --vz-success-rgb: 69, 203, 133;
+    --vz-info: #299cdb;
     --vz-info-rgb: 41, 156, 219;
-    --vz-warning: #F7B84B;
-    --vz-warning-rgb: 247, 184, 75;
-    --vz-danger: #F06548;
+    --vz-warning: #ffbe0b;
+    --vz-warning-rgb: 255, 190, 11;
+    --vz-danger: #f06548;
     --vz-danger-rgb: 240, 101, 72;
+    --vz-light: #f3f6f9;
+    --vz-light-rgb: 243, 246, 249;
     --vz-dark: #212529;
     --vz-dark-rgb: 33, 37, 41;
-    --vz-light: #F3F6F9;
-    --vz-light-rgb: 243, 246, 249;
-    --vz-white: #FFFFFF;
-    --vz-body-bg: #F3F6F9;
-    --vz-card-bg: #FFFFFF;
-    --vz-border-color: #E9EBEC;
+
+    /* Surfaces */
+    --vz-body-bg: #f2f2f7;
+    --vz-card-bg: #ffffff;
+    --vz-border-color: #e9ebec;
     --vz-text-primary: #495057;
-    --vz-text-secondary: #878A99;
-    --vz-muted: #ADB5BD;
-    --vz-sidebar-bg: #405189;
-    --vz-sidebar-text: #ABB9E8;
-    --vz-sidebar-active: #FFFFFF;
-    --vz-topbar-bg: #FFFFFF;
-    --vz-topbar-border: #E9EBEC;
+    --vz-text-secondary: #878a99;
+    --vz-muted: #adb5bd;
+    --vz-input-bg: #ffffff;
+    --vz-input-border-color: #ced4da;
+
+    /* Layout */
+    --vz-border-radius: 0.25rem;
+    --vz-border-radius-lg: 0.3rem;
+    --vz-border-radius-sm: 0.2rem;
+    --vz-card-box-shadow: 0 3px 3px #38414a1a;
+    --vz-vertical-menu-width: 250px;
+    --vz-vertical-menu-width-sm: 70px;
+
+    /* Sidebar (Material light) */
+    --vz-sidebar-bg: #ffffff;
+    --vz-sidebar-text: #6d7080;
+    --vz-sidebar-hover: #4b38b3;
+    --vz-sidebar-active-color: #4b38b3;
+    --vz-sidebar-active-bg: #4b38b326;
+
+    /* Topbar (Material) */
+    --vz-topbar-bg: #ffffff;
+    --vz-topbar-border: #e9ebec;
+    --vz-topbar-search-bg: #f3f3f9;
+    --vz-topbar-search-color: #495057;
+    --vz-topbar-user-bg: #f3f3f9;
+
+    /* Footer */
+    --vz-footer-bg: #ffffff;
   }
 
   .dark {
-    --vz-body-bg: #141824;
-    --vz-card-bg: #1A1F2C;
-    --vz-border-color: #262D3D;
-    --vz-text-primary: #CED4DA;
-    --vz-text-secondary: #878A99;
-    --vz-muted: #6C757D;
-    --vz-sidebar-bg: #1A1F2C;
-    --vz-sidebar-text: #878A99;
-    --vz-sidebar-active: #FFFFFF;
-    --vz-topbar-bg: #1A1F2C;
-    --vz-topbar-border: #262D3D;
-    --vz-light: #212738;
-    --vz-dark: #F3F6F9;
+    --vz-primary: #4b38b3;
+    --vz-primary-rgb: 75, 56, 179;
+    --vz-secondary: #3577f1;
+    --vz-secondary-rgb: 53, 119, 241;
+    --vz-success: #45cb85;
+    --vz-success-rgb: 69, 203, 133;
+    --vz-info: #299cdb;
+    --vz-info-rgb: 41, 156, 219;
+    --vz-warning: #ffbe0b;
+    --vz-warning-rgb: 255, 190, 11;
+    --vz-danger: #f06548;
+    --vz-danger-rgb: 240, 101, 72;
+    --vz-light: #212529;
+    --vz-light-rgb: 33, 37, 41;
+    --vz-dark: #f3f6f9;
+    --vz-dark-rgb: 243, 246, 249;
+
+    --vz-body-bg: #1a1d21;
+    --vz-card-bg: #212529;
+    --vz-border-color: #32383e;
+    --vz-text-primary: #ced4da;
+    --vz-text-secondary: #a3a6b7;
+    --vz-muted: #878a99;
+    --vz-input-bg: #262a2f;
+    --vz-input-border-color: #2a2f34;
+
+    --vz-card-box-shadow: 0 3px 3px #0000001a;
+    --vz-vertical-menu-width: 250px;
+    --vz-vertical-menu-width-sm: 70px;
+
+    --vz-sidebar-bg: #1c1c36;
+    --vz-sidebar-text: #ffffff80;
+    --vz-sidebar-hover: #ffffff;
+    --vz-sidebar-active-color: #ffffff;
+    --vz-sidebar-active-bg: #ffffff26;
+
+    --vz-topbar-bg: #262a2f;
+    --vz-topbar-border: #2a2f34;
+    --vz-topbar-search-bg: #ffffff0d;
+    --vz-topbar-search-color: #ffffff;
+    --vz-topbar-user-bg: #2f343a;
+
+    --vz-footer-bg: #212529;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    font-family: 'Roboto', Arial, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: var(--vz-body-bg);
     color: var(--vz-text-primary);
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
 }
@@ -131,8 +190,8 @@
 .vz-card {
   background-color: var(--vz-card-bg);
   border: 1px solid var(--vz-border-color);
-  border-radius: 0.375rem;
-  box-shadow: 0 1px 2px 0 rgba(56, 65, 74, 0.05);
+  border-radius: var(--vz-border-radius);
+  box-shadow: var(--vz-card-box-shadow);
 }
 
 .vz-card-header {
@@ -147,96 +206,96 @@
   padding: 1.25rem;
 }
 
-/* Velzon Button Classes */
+/* Velzon Material Buttons */
 .btn-vz-primary {
-  background-color: #405189;
-  color: #FFFFFF;
+  background-color: var(--vz-primary);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   transition: all 0.2s ease;
   cursor: pointer;
-  border: 1px solid #405189;
+  border: 1px solid var(--vz-primary);
 }
 .btn-vz-primary:hover {
-  background-color: #364574;
-  border-color: #364574;
+  background-color: #3a2c9e;
+  border-color: #3a2c9e;
 }
 
 .btn-vz-secondary {
-  background-color: #FFFFFF;
-  color: #495057;
+  background-color: var(--vz-card-bg);
+  color: var(--vz-text-primary);
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   transition: all 0.2s ease;
   cursor: pointer;
-  border: 1px solid #E9EBEC;
+  border: 1px solid var(--vz-border-color);
 }
 .btn-vz-secondary:hover {
-  background-color: #F3F6F9;
+  background-color: var(--vz-topbar-search-bg);
 }
 
 .btn-vz-success {
-  background-color: #0AB39C;
-  color: #FFFFFF;
+  background-color: var(--vz-success);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   transition: all 0.2s ease;
   cursor: pointer;
-  border: 1px solid #0AB39C;
+  border: 1px solid var(--vz-success);
 }
 .btn-vz-success:hover {
-  background-color: #099885;
+  background-color: #37a86f;
 }
 
 .btn-vz-danger {
-  background-color: #F06548;
-  color: #FFFFFF;
+  background-color: var(--vz-danger);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   transition: all 0.2s ease;
   cursor: pointer;
-  border: 1px solid #F06548;
+  border: 1px solid var(--vz-danger);
 }
 .btn-vz-danger:hover {
   background-color: #cc563d;
 }
 
 .btn-vz-soft-primary {
-  background-color: rgba(64, 81, 137, 0.1);
-  color: #405189;
+  background-color: rgba(var(--vz-primary-rgb), 0.1);
+  color: var(--vz-primary);
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -245,18 +304,18 @@
   border: 1px solid transparent;
 }
 .btn-vz-soft-primary:hover {
-  background-color: #405189;
-  color: #FFFFFF;
+  background-color: var(--vz-primary);
+  color: #ffffff;
 }
 
 .btn-vz-soft-success {
-  background-color: rgba(10, 179, 156, 0.1);
-  color: #0AB39C;
+  background-color: rgba(var(--vz-success-rgb), 0.1);
+  color: var(--vz-success);
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -265,18 +324,18 @@
   border: 1px solid transparent;
 }
 .btn-vz-soft-success:hover {
-  background-color: #0AB39C;
-  color: #FFFFFF;
+  background-color: var(--vz-success);
+  color: #ffffff;
 }
 
 .btn-vz-soft-danger {
-  background-color: rgba(240, 101, 72, 0.1);
-  color: #F06548;
+  background-color: rgba(var(--vz-danger-rgb), 0.1);
+  color: var(--vz-danger);
   font-size: 13px;
   font-weight: 500;
   height: 36px;
   padding: 0 1rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -285,98 +344,98 @@
   border: 1px solid transparent;
 }
 .btn-vz-soft-danger:hover {
-  background-color: #F06548;
-  color: #FFFFFF;
+  background-color: var(--vz-danger);
+  color: #ffffff;
 }
 
-/* Velzon Form Control (Standard 38px) */
+/* Velzon Material Form Control */
 .form-control-vz {
   height: 38px;
   font-size: 13px;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--vz-border-color);
-  border-radius: 0.25rem;
-  background-color: var(--vz-card-bg);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--vz-input-border-color);
+  border-radius: var(--vz-border-radius);
+  background-color: var(--vz-input-bg);
   color: var(--vz-text-primary);
   width: 100%;
   transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 .form-control-vz:focus {
   outline: none;
-  border-color: #405189;
-  box-shadow: 0 0 0 0.15rem rgba(64, 81, 137, 0.15);
+  border-color: var(--vz-primary);
+  box-shadow: 0 0 0 0.15rem rgba(var(--vz-primary-rgb), 0.15);
 }
 
-/* Velzon Soft Badges */
+/* Velzon Material Soft Badges */
 .badge-soft-success {
-  background-color: rgba(10, 179, 156, 0.12);
-  color: #0AB39C;
+  background-color: rgba(var(--vz-success-rgb), 0.12);
+  color: var(--vz-success);
   font-size: 11px;
   font-weight: 500;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
 .badge-soft-primary {
-  background-color: rgba(64, 81, 137, 0.12);
-  color: #405189;
+  background-color: rgba(var(--vz-primary-rgb), 0.12);
+  color: var(--vz-primary);
   font-size: 11px;
   font-weight: 500;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
 .badge-soft-danger {
-  background-color: rgba(240, 101, 72, 0.12);
-  color: #F06548;
+  background-color: rgba(var(--vz-danger-rgb), 0.12);
+  color: var(--vz-danger);
   font-size: 11px;
   font-weight: 500;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
 .badge-soft-warning {
-  background-color: rgba(247, 184, 75, 0.12);
-  color: #e09f29;
+  background-color: rgba(var(--vz-warning-rgb), 0.12);
+  color: #c98f00;
   font-size: 11px;
   font-weight: 500;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
 .badge-soft-info {
-  background-color: rgba(41, 156, 219, 0.12);
-  color: #299CDB;
+  background-color: rgba(var(--vz-info-rgb), 0.12);
+  color: var(--vz-info);
   font-size: 11px;
   font-weight: 500;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: var(--vz-border-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-/* Velzon Table Styling */
+/* Velzon Material Table Styling */
 .table-vz {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
 }
 .table-vz th {
-  background-color: #F3F6F9;
-  color: #878A99;
+  background-color: var(--vz-topbar-search-bg);
+  color: var(--vz-text-secondary);
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -385,8 +444,8 @@
   text-align: left;
 }
 .dark .table-vz th {
-  background-color: #212738;
-  color: #878A99;
+  background-color: #31363c;
+  color: var(--vz-text-secondary);
 }
 .table-vz td {
   padding: 0.75rem 1rem;
@@ -396,7 +455,7 @@
   vertical-align: middle;
 }
 .table-vz tr:hover td {
-  background-color: rgba(243, 246, 249, 0.5);
+  background-color: rgba(var(--vz-primary-rgb), 0.02);
 }
 .dark .table-vz tr:hover td {
   background-color: rgba(255, 255, 255, 0.02);

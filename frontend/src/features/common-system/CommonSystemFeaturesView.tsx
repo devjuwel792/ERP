@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+﻿import { useState, useMemo } from 'react';
 import commonSystemData from './commonSystemFeaturesData.json';
 
 interface FeatureCategory {
@@ -8,42 +8,42 @@ interface FeatureCategory {
 }
 
 const CATEGORY_ICONS: Record<number, string> = {
-  1: '🔐',
-  2: '👥',
-  3: '🛡️',
-  4: '🏢',
-  5: '📊',
-  6: '🧭',
-  7: '🔍',
-  8: '💾',
-  9: '📑',
-  10: '📝',
-  11: '⚠️',
-  12: '🔔',
-  13: '📜',
-  14: '📁',
-  15: '📤',
-  16: '⚡',
-  17: '💬',
-  18: '📅',
-  19: '📈',
-  20: '🖨️',
-  21: '🌐',
-  22: '🎨',
-  23: '⚙️',
-  24: '🔌',
-  25: '🔒',
-  26: '💾',
-  27: '🚀',
-  28: '👑',
-  29: '🤖',
-  30: '📱',
-  31: '💻',
-  32: '❓',
-  33: '🧩',
-  34: '🖥️',
-  35: '🗺️',
-  36: '✅',
+  1: 'ðŸ”',
+  2: 'ðŸ‘¥',
+  3: 'ðŸ›¡ï¸',
+  4: 'ðŸ¢',
+  5: 'ðŸ“Š',
+  6: 'ðŸ§­',
+  7: 'ðŸ”',
+  8: 'ðŸ’¾',
+  9: 'ðŸ“‘',
+  10: 'ðŸ“',
+  11: 'âš ï¸',
+  12: 'ðŸ””',
+  13: 'ðŸ“œ',
+  14: 'ðŸ“',
+  15: 'ðŸ“¤',
+  16: 'âš¡',
+  17: 'ðŸ’¬',
+  18: 'ðŸ“…',
+  19: 'ðŸ“ˆ',
+  20: 'ðŸ–¨ï¸',
+  21: 'ðŸŒ',
+  22: 'ðŸŽ¨',
+  23: 'âš™ï¸',
+  24: 'ðŸ”Œ',
+  25: 'ðŸ”’',
+  26: 'ðŸ’¾',
+  27: 'ðŸš€',
+  28: 'ðŸ‘‘',
+  29: 'ðŸ¤–',
+  30: 'ðŸ“±',
+  31: 'ðŸ’»',
+  32: 'â“',
+  33: 'ðŸ§©',
+  34: 'ðŸ–¥ï¸',
+  35: 'ðŸ—ºï¸',
+  36: 'âœ…',
 };
 
 const categories = commonSystemData as FeatureCategory[];
@@ -76,7 +76,7 @@ export function CommonSystemFeaturesView() {
   return (
     <div className="space-y-6">
       {/* Hero Banner - Velzon Material Standard */}
-      <div className="bg-[#405189] text-white p-5 rounded border border-[#364574] shadow-xs">
+      <div className="bg-[#4b38b3] text-white p-5 rounded border border-[#3a2c9e] shadow-xs">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -88,7 +88,7 @@ export function CommonSystemFeaturesView() {
               </span>
             </div>
             <h2 className="text-[20px] font-semibold tracking-tight text-white flex items-center gap-2">
-              <span>⚡</span> A to Z Universal Core System Features (All 36 Domains)
+              <span>âš¡</span> A to Z Universal Core System Features (All 36 Domains)
             </h2>
             <p className="text-[12px] text-white/80 mt-1 max-w-2xl leading-relaxed">
               Exhaustive technical registry of universal platform capabilities powering every business module:
@@ -118,7 +118,7 @@ export function CommonSystemFeaturesView() {
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-white/10 text-white placeholder-white/60 text-[13px] px-4 py-2 pl-9 rounded border border-white/20 focus:outline-none focus:bg-white/20 transition"
           />
-          <span className="absolute left-3 top-2.5 text-white/60 text-xs">🔍</span>
+          <span className="absolute left-3 top-2.5 text-white/60 text-xs">ðŸ”</span>
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
@@ -134,10 +134,10 @@ export function CommonSystemFeaturesView() {
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <span>🏷️</span> Select System Domain (36 Core Categories)
+            <span>ðŸ·ï¸</span> Select System Domain (36 Core Categories)
           </h3>
           <span className="text-xs text-slate-400">
-            {categories.length} Total Domains • {totalFeatures} Features
+            {categories.length} Total Domains â€¢ {totalFeatures} Features
           </span>
         </div>
 
@@ -150,10 +150,10 @@ export function CommonSystemFeaturesView() {
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <span>🌟</span> All Domains ({totalFeatures})
+            <span>ðŸŒŸ</span> All Domains ({totalFeatures})
           </button>
           {categories.map((cat) => {
-            const icon = CATEGORY_ICONS[cat.id] || '📄';
+            const icon = CATEGORY_ICONS[cat.id] || 'ðŸ“„';
             return (
               <button
                 key={cat.id}
@@ -184,7 +184,7 @@ export function CommonSystemFeaturesView() {
       {/* Feature Cards Grid */}
       <div className="space-y-4">
         {filteredCategories.map((cat) => {
-          const icon = CATEGORY_ICONS[cat.id] || '📄';
+          const icon = CATEGORY_ICONS[cat.id] || 'ðŸ“„';
           return (
             <div
               key={cat.id}
@@ -213,7 +213,7 @@ export function CommonSystemFeaturesView() {
                       key={idx}
                       className="p-2.5 rounded-lg border border-slate-100 bg-slate-50/50 hover:bg-blue-50/40 hover:border-blue-200 transition text-xs flex items-start gap-2"
                     >
-                      <span className="text-emerald-500 font-bold mt-0.5">✓</span>
+                      <span className="text-emerald-500 font-bold mt-0.5">âœ“</span>
                       <span className="text-slate-700 font-medium leading-relaxed">{item}</span>
                     </div>
                   ))}
