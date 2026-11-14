@@ -19,76 +19,7 @@ import {
   useUpdateProductStatusMutation,
 } from './productManagementApi';
 import type { ProductEnhancedItem } from './productManagementApi';
-
-const SEED_PRODUCTS: ProductEnhancedItem[] = [
-  {
-    id: 'prd001', code: 'PRD-SRV-01', sku: 'DELL-R740-001', barcode: '8901001', name: 'Dell PowerEdge R740 2U Rack Server',
-    description: 'Enterprise dual-socket Intel Xeon rack server for database virtualization',
-    shortDescription: 'Dual Xeon Platinum, 128GB RAM, 4TB NVMe SSD', slug: 'dell-poweredge-r740-rack-server',
-    categoryId: 'cat001', categoryName: 'Computer Servers & Hardware',
-    brandId: 'b001', brandName: 'Dell Technologies',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 165000, salePrice: 215000, standardCost: 160000,
-    minStock: 2, maxStock: 20, reorderPoint: 5, quantity: 14,
-    manageStock: true, soldIndividually: true, lowStockThreshold: 3, publishStatus: 'publish', isActive: true, createdAt: '2026-11-01',
-  },
-  {
-    id: 'prd002', code: 'PRD-SWT-02', sku: 'CISCO-CAT-24P', barcode: '8901002', name: 'Cisco Catalyst 24-Port Gigabit PoE+ Switch',
-    description: 'Layer 3 enterprise switch with 24x 1GbE PoE+ ports and 4x 10G SFP+ uplinks',
-    shortDescription: '24-Port PoE+ 370W, 4x 10G SFP+', slug: 'cisco-catalyst-24-port-gigabit-switch',
-    categoryId: 'cat002', categoryName: 'Networking & Telecom',
-    brandId: 'b002', brandName: 'Cisco Systems',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 48000, salePrice: 65000, standardCost: 46000,
-    minStock: 5, maxStock: 50, reorderPoint: 10, quantity: 28,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 5, publishStatus: 'publish', isActive: true, createdAt: '2026-11-02',
-  },
-  {
-    id: 'prd003', code: 'PRD-UPS-03', sku: 'APC-SMX-3000', barcode: '8901003', name: 'Schneider APC Smart-UPS X 3000VA Rackmount',
-    description: 'Pure sine wave online interactive battery backup with expandable run time',
-    shortDescription: '3000VA / 2700W, Extended Run Rack/Tower', slug: 'apc-smart-ups-3000va-rackmount',
-    categoryId: 'cat003', categoryName: 'Power Backup & UPS Systems',
-    brandId: 'b006', brandName: 'Schneider APC',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 82000, salePrice: 110000, standardCost: 80000,
-    minStock: 2, maxStock: 15, reorderPoint: 4, quantity: 3,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 4, publishStatus: 'publish', isActive: true, createdAt: '2026-11-03',
-  },
-  {
-    id: 'prd004', code: 'PRD-CAB-04', sku: 'CAT6A-STP-305M', barcode: '8901004', name: 'Industrial Shielded Cat6A Solid Cable 305M',
-    description: '10 Gigabit Ethernet Category 6A F/UTP solid copper 23 AWG communication wire',
-    shortDescription: '305m Reel, LSZH Violet Jacket', slug: 'cat6a-shielded-cable-305m',
-    categoryId: 'cat004', categoryName: 'Cables & Structured Cabling',
-    brandId: 'b002', brandName: 'Cisco Systems',
-    unitId: 'u007', unitSymbol: 'reel',
-    purchasePrice: 17500, salePrice: 24500, standardCost: 17000,
-    minStock: 10, maxStock: 100, reorderPoint: 20, quantity: 64,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 15, publishStatus: 'publish', isActive: true, createdAt: '2026-11-04',
-  },
-  {
-    id: 'prd005', code: 'PRD-MOU-05', sku: 'LOGI-MX3S-GRY', barcode: '8901005', name: 'Logitech MX Master 3S Wireless Mouse',
-    description: 'Ergonomic performance quiet click wireless Bluetooth productivity mouse',
-    shortDescription: '8000 DPI Darkfield, MagSpeed scroll wheel', slug: 'logitech-mx-master-3s-mouse',
-    categoryId: 'cat005', categoryName: 'Office Ergonomics & Furniture',
-    brandId: 'b005', brandName: 'Logitech Workspace',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 8500, salePrice: 12500, standardCost: 8200,
-    minStock: 10, maxStock: 60, reorderPoint: 15, quantity: 42,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 8, publishStatus: 'publish', isActive: true, createdAt: '2026-11-05',
-  },
-  {
-    id: 'prd006', code: 'PRD-CHR-06', sku: 'HERMAN-AERON-B', barcode: '8901006', name: 'Executive Ergonomic Task Mesh Chair',
-    description: 'Postured ergonomic tilt limiter with adjustable lumbar support and 4D armrests',
-    shortDescription: 'Breathable Pellicle mesh, Forward tilt limiter', slug: 'executive-ergonomic-mesh-chair',
-    categoryId: 'cat005', categoryName: 'Office Ergonomics & Furniture',
-    brandId: 'b005', brandName: 'Logitech Workspace',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 32000, salePrice: 48000, standardCost: 31000,
-    minStock: 3, maxStock: 25, reorderPoint: 5, quantity: 18,
-    manageStock: true, soldIndividually: true, lowStockThreshold: 5, publishStatus: 'draft', isActive: false, createdAt: '2026-11-06',
-  },
-];
-
+import { toast } from '../../context/ToastContext';
 
 export function ProductsView() {
   const { t } = useTranslation();
@@ -102,10 +33,8 @@ export function ProductsView() {
   const [isDocOpen, setIsDocOpen] = useState(false);
   const [selectedProductDetails, setSelectedProductDetails] = useState<ProductEnhancedItem | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [localProducts, setLocalProducts] = useState<ProductEnhancedItem[]>(SEED_PRODUCTS);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const { data } = useGetProductsEnhancedQuery({ page, search, limit: 30, status: statusFilter || undefined });
+  const { data, refetch } = useGetProductsEnhancedQuery({ page, search, limit: 30, status: statusFilter || undefined });
   const { data: categoriesDropdown } = useGetCategoriesDropdownQuery();
   const { data: brandsDropdown } = useGetBrandsDropdownQuery();
   const { data: unitsDropdown } = useGetUnitsDropdownQuery();
@@ -123,11 +52,8 @@ export function ProductsView() {
   }, [branches, currentBranchId]);
 
   const productsList = useMemo(() => {
-    if (data?.data && data.data.length > 0) {
-      return data.data;
-    }
-    return localProducts;
-  }, [data, localProducts]);
+    return data?.data || [];
+  }, [data]);
 
   const filteredProducts = useMemo(() => {
     return productsList.filter(p => {
@@ -146,33 +72,9 @@ export function ProductsView() {
     });
   }, [productsList, search, categoryFilter, brandFilter, statusFilter]);
 
-  const categories = categoriesDropdown || [
-    { id: 'cat001', name: 'Computer Servers & Hardware' },
-    { id: 'cat002', name: 'Networking & Telecom' },
-    { id: 'cat003', name: 'Power Backup & UPS Systems' },
-    { id: 'cat004', name: 'Cables & Structured Cabling' },
-    { id: 'cat005', name: 'Office Ergonomics & Furniture' },
-  ];
-
-  const brands = brandsDropdown || [
-    { id: 'b001', name: 'Dell Technologies' },
-    { id: 'b002', name: 'Cisco Systems' },
-    { id: 'b003', name: 'Samsung Electronics' },
-    { id: 'b005', name: 'Logitech Workspace' },
-    { id: 'b006', name: 'Schneider APC' },
-  ];
-
-  const units = unitsDropdown || [
-    { id: 'u001', name: 'Piece (pcs)' },
-    { id: 'u002', name: 'Dozen (doz)' },
-    { id: 'u003', name: 'Master Box (box)' },
-    { id: 'u007', name: 'Cable Reel (reel)' },
-  ];
-
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
+  const categories = categoriesDropdown || [];
+  const brands = brandsDropdown || [];
+  const units = unitsDropdown || [];
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,15 +99,11 @@ export function ProductsView() {
   const handleDelete = async () => {
     if (!deleteId) return;
     try {
-      try {
-        await deleteProduct(deleteId).unwrap();
-      } catch {
-        // Local fallback
-      }
-      setLocalProducts(prev => prev.filter(p => p.id !== deleteId));
-      showToast('success', 'Product deleted successfully.');
+      await deleteProduct(deleteId).unwrap();
+      refetch();
+      toast.success('Product deleted successfully.', 'Deleted');
     } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+      toast.error(err?.data?.message || 'An error occurred.', 'Delete Error');
     } finally {
       setDeleteId(null);
     }
@@ -215,11 +113,11 @@ export function ProductsView() {
     const nextStatus = item.publishStatus === 'publish' ? 'draft' : 'publish';
     try {
       await updateProductStatus({ id: item.id, publishStatus: nextStatus }).unwrap();
-    } catch {
-      // Local fallback
+      refetch();
+      toast.success(`Product status set to ${nextStatus}.`, 'Status Updated');
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to update status', 'Error');
     }
-    setLocalProducts(prev => prev.map(p => p.id === item.id ? { ...p, publishStatus: nextStatus } : p));
-    showToast('success', `Product status set to ${nextStatus}.`);
   };
 
   const totalValue = filteredProducts.reduce((sum, p) => sum + (p.quantity * p.salePrice), 0);
@@ -227,14 +125,6 @@ export function ProductsView() {
 
   return (
     <div className="space-y-6 p-6">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold transition-all ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
-          {toast.message}
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -326,26 +216,26 @@ export function ProductsView() {
           onChange={e => setCategoryFilter(e.target.value)}
           className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
         >
-          <option value="">All Categories</option>
-          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="" className="dark:bg-slate-900 text-slate-900 dark:text-white">All Categories</option>
+          {categories.map(c => <option key={c.id} value={c.id} className="dark:bg-slate-900 text-slate-900 dark:text-white">{c.name}</option>)}
         </select>
         <select
           value={brandFilter}
           onChange={e => setBrandFilter(e.target.value)}
           className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
         >
-          <option value="">All Brands</option>
-          {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          <option value="" className="dark:bg-slate-900 text-slate-900 dark:text-white">All Brands</option>
+          {brands.map(b => <option key={b.id} value={b.id} className="dark:bg-slate-900 text-slate-900 dark:text-white">{b.name}</option>)}
         </select>
         <select
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
           className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
         >
-          <option value="">All Status</option>
-          <option value="publish">Published</option>
-          <option value="draft">Draft</option>
-          <option value="archived">Archived</option>
+          <option value="" className="dark:bg-slate-900 text-slate-900 dark:text-white">All Status</option>
+          <option value="publish" className="dark:bg-slate-900 text-slate-900 dark:text-white">Published</option>
+          <option value="draft" className="dark:bg-slate-900 text-slate-900 dark:text-white">Draft</option>
+          <option value="archived" className="dark:bg-slate-900 text-slate-900 dark:text-white">Archived</option>
         </select>
       </div>
 

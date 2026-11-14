@@ -95,6 +95,7 @@ export interface ProductEnhancedItem {
   soldIndividually: boolean;
   lowStockThreshold: number;
   quantity: number;
+  imageUrl?: string;
   isActive: boolean;
   createdAt: string;
   variants?: ProductVariantItem[];

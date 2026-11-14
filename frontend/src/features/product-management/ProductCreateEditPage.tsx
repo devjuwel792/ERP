@@ -42,90 +42,16 @@ import {
   useGetAttributesQuery,
   type ProductVariantItem,
 } from './productManagementApi';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { toast } from '../../context/ToastContext';
 
-// Fallback seed data in case editing an offline/demo product
-const SEED_FALLBACK_PRODUCTS: Record<string, any> = {
-  'p001': {
-    id: 'p001', code: 'PRD-SRV-01', sku: 'DELL-R750-XS', barcode: '884116378901',
-    name: 'Dell PowerEdge R750 2U Rack Server', slug: 'dell-poweredge-r750-2u-rack-server',
-    shortDescription: 'Dual Xeon Gold 6330, 128GB RAM, 8x 1.2TB SAS 10K RAID-5',
-    description: 'Enterprise rackmount server designed for mission-critical ERP, virtualization, and database workloads. Redundant 1100W Titanium hot-plug power supplies.',
-    productType: 'unmanufactured',
-    categoryId: 'c001', categoryName: 'Computer Servers & Hardware',
-    brandId: 'b001', brandName: 'Dell Technologies',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 650000, salePrice: 850000, standardCost: 620000,
-    minStock: 2, maxStock: 20, reorderPoint: 4, quantity: 12,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 3, publishStatus: 'publish', isActive: true,
-  },
-  'p002': {
-    id: 'p002', code: 'PRD-NET-02', sku: 'CISCO-C9300-48P', barcode: '792942456789',
-    name: 'Cisco Catalyst 9300 48-Port PoE+ Managed Switch', slug: 'cisco-catalyst-9300-48-port-poe-managed-switch',
-    shortDescription: '48x 1GbE PoE+ ports, 4x 10G SFP+ Uplinks, Network Essentials',
-    description: 'Stackable enterprise aggregation switch with Layer 3 routing, UPOE power budget of 740W, and Cisco DNA center integration.',
-    productType: 'unmanufactured',
-    categoryId: 'c002', categoryName: 'Networking & Telecom',
-    brandId: 'b002', brandName: 'Cisco Systems',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 420000, salePrice: 560000, standardCost: 405000,
-    minStock: 3, maxStock: 15, reorderPoint: 5, quantity: 8,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 4, publishStatus: 'publish', isActive: true,
-  },
-  'p003': {
-    id: 'p003', code: 'PRD-PWR-03', sku: 'APC-SRT-3000VA', barcode: '731304294021',
-    name: 'Schneider APC Smart-UPS SRT 3000VA 230V', slug: 'schneider-apc-smart-ups-srt-3000va-230v',
-    shortDescription: 'Double conversion online UPS, 2700 Watts / 3000 VA, Rack/Tower',
-    description: 'High density, true double-conversion on-line power protection for servers, voice/data networks, medical labs, and light industrial applications.',
-    productType: 'unmanufactured',
-    categoryId: 'c003', categoryName: 'Power Backup & UPS Systems',
-    brandId: 'b006', brandName: 'Schneider APC',
-    unitId: 'u001', unitSymbol: 'pcs',
-    purchasePrice: 185000, salePrice: 245000, standardCost: 180000,
-    minStock: 5, maxStock: 30, reorderPoint: 8, quantity: 3,
-    manageStock: true, soldIndividually: false, lowStockThreshold: 5, publishStatus: 'publish', isActive: true,
-  },
-};
-
-// Built-in standard attribute sets for dynamic variant generation
+// Attributes model for dynamic variant generation
 interface SystemAttribute {
   id: string;
   name: string;
   code: string;
   defaultValues: string[];
 }
-
-const SYSTEM_DEFAULT_ATTRIBUTES: SystemAttribute[] = [
-  {
-    id: 'attr-color',
-    name: 'Color / Finish',
-    code: 'COLOR',
-    defaultValues: ['Space Gray', 'Silver', 'Midnight Black', 'Ocean Blue', 'Alpine White'],
-  },
-  {
-    id: 'attr-storage',
-    name: 'Storage Capacity',
-    code: 'STORAGE',
-    defaultValues: ['128GB', '256GB', '512GB', '1TB', '2TB'],
-  },
-  {
-    id: 'attr-ram',
-    name: 'RAM Memory',
-    code: 'RAM',
-    defaultValues: ['8GB', '16GB', '32GB', '64GB', '128GB'],
-  },
-  {
-    id: 'attr-size',
-    name: 'Dimension / Size',
-    code: 'SIZE',
-    defaultValues: ['Small (S)', 'Medium (M)', 'Large (L)', 'Extra Large (XL)', '2U Rack'],
-  },
-  {
-    id: 'attr-material',
-    name: 'Chassis Material',
-    code: 'MATERIAL',
-    defaultValues: ['Brushed Aluminum', 'Steel Alloy', 'Reinforced ABS', 'Tempered Glass'],
-  },
-];
 
 interface VariantMatrixRow {
   id?: string;
@@ -221,18 +147,15 @@ export function ProductCreateEditPage() {
     galleryUrls: '',
   });
 
-  // Dynamic Attribute & Variant Generator State
-  const [selectedAttributeIds, setSelectedAttributeIds] = useState<string[]>(['attr-color', 'attr-storage']);
-  const [selectedValuesByAttr, setSelectedValuesByAttr] = useState<Record<string, string[]>>({
-    'attr-color': ['Space Gray', 'Midnight Black'],
-    'attr-storage': ['256GB', '512GB'],
-  });
+  // Dynamic Attribute & Variant Generator State (Powered by Database Attributes)
+  const [selectedAttributeIds, setSelectedAttributeIds] = useState<string[]>([]);
+  const [selectedValuesByAttr, setSelectedValuesByAttr] = useState<Record<string, string[]>>({});
   const [newCustomValues, setNewCustomValues] = useState<Record<string, string>>({});
   const [variants, setVariants] = useState<VariantMatrixRow[]>([]);
 
-  // Consolidate System Attributes + Backend Attributes
+  // Consolidate Backend Attributes from database
   const allAttributes = useMemo(() => {
-    const list: SystemAttribute[] = [...SYSTEM_DEFAULT_ATTRIBUTES];
+    const list: SystemAttribute[] = [];
     if (attributesData?.data && Array.isArray(attributesData.data)) {
       attributesData.data.forEach((backendAttr: any) => {
         if (!list.some((a) => a.id === backendAttr.id || a.code === backendAttr.code)) {
@@ -240,7 +163,7 @@ export function ProductCreateEditPage() {
             id: backendAttr.id,
             name: backendAttr.name,
             code: backendAttr.code || backendAttr.name.toUpperCase().substring(0, 4),
-            defaultValues: backendAttr.values?.map((v: any) => v.value) || ['Standard Option'],
+            defaultValues: backendAttr.values?.map((v: any) => v.value) || [],
           });
         }
       });
@@ -248,57 +171,55 @@ export function ProductCreateEditPage() {
     return list;
   }, [attributesData]);
 
-  // Load existing data when editing
+  // Load existing data from database when editing
   useEffect(() => {
-    if (isEditMode) {
-      const src = serverProduct || (id ? SEED_FALLBACK_PRODUCTS[id] : null);
-      if (src) {
-        setFormData({
-          name: src.name || '',
-          code: src.code || '',
-          sku: src.sku || '',
-          barcode: src.barcode || '',
-          slug: src.slug || '',
-          shortDescription: src.shortDescription || '',
-          description: src.description || '',
-          productType: (src.productType as 'unmanufactured' | 'manufactured') || 'unmanufactured',
-          categoryId: src.categoryId || '',
-          brandId: src.brandId || '',
-          unitId: src.unitId || '',
-          purchasePrice: src.purchasePrice || 0,
-          salePrice: src.salePrice || 0,
-          standardCost: src.standardCost || 0,
-          manageStock: src.manageStock ?? true,
-          soldIndividually: src.soldIndividually ?? false,
-          quantity: src.quantity || 0,
-          lowStockThreshold: src.lowStockThreshold || 5,
-          minStock: src.minStock || 2,
-          maxStock: src.maxStock || 500,
-          reorderPoint: src.reorderPoint || 10,
-          publishStatus: src.publishStatus || 'publish',
-          isActive: src.isActive ?? true,
-          imageUrl: src.imageUrl || 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=500&auto=format&fit=crop&q=80',
-          galleryUrls: '',
-        });
-        setAutoSlug(false);
+    if (isEditMode && serverProduct) {
+      const src = serverProduct;
+      setFormData({
+        name: src.name || '',
+        code: src.code || '',
+        sku: src.sku || '',
+        barcode: src.barcode || '',
+        slug: src.slug || '',
+        shortDescription: src.shortDescription || '',
+        description: src.description || '',
+        productType: (src.productType as 'unmanufactured' | 'manufactured') || 'unmanufactured',
+        categoryId: src.categoryId || '',
+        brandId: src.brandId || '',
+        unitId: src.unitId || '',
+        purchasePrice: src.purchasePrice || 0,
+        salePrice: src.salePrice || 0,
+        standardCost: src.standardCost || 0,
+        manageStock: src.manageStock ?? true,
+        soldIndividually: src.soldIndividually ?? false,
+        quantity: src.quantity || 0,
+        lowStockThreshold: src.lowStockThreshold || 5,
+        minStock: src.minStock || 2,
+        maxStock: src.maxStock || 500,
+        reorderPoint: src.reorderPoint || 10,
+        publishStatus: src.publishStatus || 'publish',
+        isActive: src.isActive ?? true,
+        imageUrl: src.imageUrl || '',
+        galleryUrls: '',
+      });
+      setAutoSlug(false);
 
-        // Load existing variants if present
-        if (src.variants && Array.isArray(src.variants) && src.variants.length > 0) {
-          setVariants(
-            src.variants.map((v: any) => ({
-              id: v.id,
-              variantName: v.variantName || 'Default Variant',
-              sku: v.sku || `${src.sku}-VAR`,
-              barcode: v.barcode || '',
-              price: Number(v.price ?? src.salePrice ?? 0),
-              costPrice: Number(v.costPrice ?? src.purchasePrice ?? 0),
-              currentStock: Number(v.currentStock ?? 0),
-            }))
-          );
-        }
+      // Load existing variants if present
+      if (src.variants && Array.isArray(src.variants) && src.variants.length > 0) {
+        setVariants(
+          src.variants.map((v: any) => ({
+            id: v.id,
+            variantName: v.variantName || 'Default Variant',
+            sku: v.sku || `${src.sku}-VAR`,
+            barcode: v.barcode || '',
+            price: Number(v.price ?? src.salePrice ?? 0),
+            costPrice: Number(v.costPrice ?? src.purchasePrice ?? 0),
+            currentStock: Number(v.currentStock ?? 0),
+          }))
+        );
       }
     }
-  }, [isEditMode, id, serverProduct]);
+  }, [isEditMode, serverProduct]);
 
   // Sync auto slug and code
   const handleNameChange = (val: string) => {
@@ -399,6 +320,7 @@ export function ProductCreateEditPage() {
         type: 'error',
         message: 'Base SKU is required in Tab 1 (General Specs) before generating variants.',
       });
+      toast.error('Base SKU is required in Tab 1 (General Specs) before generating variants.', 'SKU Missing');
       setActiveTab('general');
       return;
     }
@@ -418,6 +340,7 @@ export function ProductCreateEditPage() {
         type: 'error',
         message: 'Please select at least one attribute and check at least one value to generate variants.',
       });
+      toast.error('Please select at least one attribute and check at least one value to generate variants.', 'No Attributes Chosen');
       return;
     }
 
@@ -448,10 +371,12 @@ export function ProductCreateEditPage() {
     });
 
     setVariants(newRows);
+    const successMsg = `Generated ${newRows.length} SKU variant combinations from ${chosen.length} attributes.`;
     setNotification({
       type: 'success',
-      message: `Generated ${newRows.length} SKU variant combinations from ${chosen.length} attributes.`,
+      message: successMsg,
     });
+    toast.success(successMsg, 'Matrix Generated');
   };
 
   const handleAddCustomVariantRow = () => {
@@ -490,10 +415,12 @@ export function ProductCreateEditPage() {
         costPrice: Number(formData.purchasePrice) || 0,
       }))
     );
+    const msg = `Applied base price (৳${formData.salePrice}) and cost (৳${formData.purchasePrice}) to all ${variants.length} variants.`;
     setNotification({
       type: 'success',
-      message: `Applied base price (৳${formData.salePrice}) and cost (৳${formData.purchasePrice}) to all ${variants.length} variants.`,
+      message: msg,
     });
+    toast.success(msg, 'Pricing Applied');
   };
 
   // Comprehensive Field Validation (All Field Check)
@@ -589,6 +516,7 @@ export function ProductCreateEditPage() {
         type: 'error',
         message: `Validation Alert: ${errors[firstKey]}`,
       });
+      toast.error(errors[firstKey], 'Validation Alert');
       return false;
     }
 
@@ -639,7 +567,9 @@ export function ProductCreateEditPage() {
           isActive: formData.isActive,
           variants: variantsPayload,
         }).unwrap();
-        setNotification({ type: 'success', message: 'Product catalog entry updated successfully!' });
+        const successMsg = 'Product catalog entry updated successfully!';
+        setNotification({ type: 'success', message: successMsg });
+        toast.success(successMsg, 'Product Updated');
       } else {
         await createProduct({
           name: formData.name.trim(),
@@ -666,7 +596,9 @@ export function ProductCreateEditPage() {
           isActive: formData.isActive,
           variants: variantsPayload,
         }).unwrap();
-        setNotification({ type: 'success', message: 'New catalog product created and registered!' });
+        const successMsg = 'New catalog product created and registered!';
+        setNotification({ type: 'success', message: successMsg });
+        toast.success(successMsg, 'Product Created');
       }
 
       setTimeout(() => {
@@ -680,6 +612,7 @@ export function ProductCreateEditPage() {
         type: 'error',
         message: `Error: ${errMsg}`,
       });
+      toast.error(errMsg, 'Product Save Error');
     }
   };
 
@@ -1765,17 +1698,16 @@ export function ProductCreateEditPage() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Catalog Status
-                </label>
-                <select
+                <SearchableSelect
+                  label="Catalog Status"
+                  options={[
+                    { value: 'publish', label: 'Published (Visible in Catalog & POS)' },
+                    { value: 'draft', label: 'Draft (Hidden from Sales Staff)' },
+                  ]}
                   value={formData.publishStatus}
-                  onChange={(e) => setFormData({ ...formData, publishStatus: e.target.value })}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
-                >
-                  <option value="publish">Published (Visible in Catalog &amp; POS)</option>
-                  <option value="draft">Draft (Hidden from Sales Staff)</option>
-                </select>
+                  onChange={(val) => setFormData({ ...formData, publishStatus: val })}
+                  searchable={false}
+                />
               </div>
 
               <div className="pt-1">
@@ -1865,47 +1797,31 @@ export function ProductCreateEditPage() {
               <span className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Category Taxonomy <span className="text-rose-500">*</span>
               </span>
-              <Link to="/product-management/categories" target="_blank" className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline">
-                + New
+              <Link to="/product-management/categories" target="_blank" className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline font-semibold">
+                + New Category
               </Link>
             </div>
-            <select
+            <SearchableSelect
+              options={categories.map((c: any) => ({
+                value: c.id,
+                label: c.name,
+                sublabel: c.parentName ? `Parent: ${c.parentName}` : undefined,
+              }))}
               value={formData.categoryId}
-              onChange={(e) => {
-                setFormData({ ...formData, categoryId: e.target.value });
+              onChange={(val) => {
+                setFormData({ ...formData, categoryId: val });
                 if (fieldErrors.categoryId) {
                   setFieldErrors((prev) => {
-                    const c = { ...prev };
-                    delete c.categoryId;
-                    return c;
+                    const copy = { ...prev };
+                    delete copy.categoryId;
+                    return copy;
                   });
                 }
               }}
-              className={`w-full px-3 py-2 text-xs rounded-lg border bg-white dark:bg-slate-800 ${
-                fieldErrors.categoryId
-                  ? 'border-rose-400 bg-rose-50/20'
-                  : 'border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              <option value="">Select Category...</option>
-              {categories.map((c: any) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.parentName ? `(${c.parentName})` : ''}
-                </option>
-              ))}
-              {categories.length === 0 && (
-                <>
-                  <option value="c001">Computer Servers &amp; Hardware</option>
-                  <option value="c002">Networking &amp; Telecom</option>
-                  <option value="c003">Power Backup &amp; UPS Systems</option>
-                  <option value="c004">Cables &amp; Structured Cabling</option>
-                  <option value="c005">Office Ergonomics &amp; Furniture</option>
-                </>
-              )}
-            </select>
-            {fieldErrors.categoryId && (
-              <span className="text-[11px] text-rose-500 font-medium block">{fieldErrors.categoryId}</span>
-            )}
+              placeholder="Search or select category..."
+              searchPlaceholder="Filter category name..."
+              error={fieldErrors.categoryId}
+            />
           </div>
 
           {/* BRAND SELECTION */}
@@ -1914,30 +1830,22 @@ export function ProductCreateEditPage() {
               <span className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Manufacturer / Brand
               </span>
-              <Link to="/product-management/brands" target="_blank" className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline">
-                + New
+              <Link to="/product-management/brands" target="_blank" className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline font-semibold">
+                + New Brand
               </Link>
             </div>
-            <select
+            <SearchableSelect
+              options={brands.map((b: any) => ({
+                value: b.id,
+                label: b.name,
+                sublabel: b.code || undefined,
+              }))}
               value={formData.brandId}
-              onChange={(e) => setFormData({ ...formData, brandId: e.target.value })}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-            >
-              <option value="">Select Brand...</option>
-              {brands.map((b: any) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.code})
-                </option>
-              ))}
-              {brands.length === 0 && (
-                <>
-                  <option value="b001">Dell Technologies (DELL)</option>
-                  <option value="b002">Cisco Systems (CISCO)</option>
-                  <option value="b005">Logitech Workspace (LOGI)</option>
-                  <option value="b006">Schneider APC (APC)</option>
-                </>
-              )}
-            </select>
+              onChange={(val) => setFormData({ ...formData, brandId: val })}
+              placeholder="Search or select brand..."
+              searchPlaceholder="Filter brand name..."
+              isClearable
+            />
           </div>
 
           {/* UNIT OF MEASURE (UOM) */}
@@ -1946,48 +1854,30 @@ export function ProductCreateEditPage() {
               <span className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Unit of Measure (UOM) <span className="text-rose-500">*</span>
               </span>
-              <Link to="/product-management/units" target="_blank" className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline">
-                + New
+              <Link to="/product-management/units" target="_blank" className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline font-semibold">
+                + New Unit
               </Link>
             </div>
-            <select
+            <SearchableSelect
+              options={units.map((u: any) => ({
+                value: u.id,
+                label: `${u.name} (${u.symbol || u.code || ''})`,
+              }))}
               value={formData.unitId}
-              onChange={(e) => {
-                setFormData({ ...formData, unitId: e.target.value });
+              onChange={(val) => {
+                setFormData({ ...formData, unitId: val });
                 if (fieldErrors.unitId) {
                   setFieldErrors((prev) => {
-                    const c = { ...prev };
-                    delete c.unitId;
-                    return c;
+                    const copy = { ...prev };
+                    delete copy.unitId;
+                    return copy;
                   });
                 }
               }}
-              className={`w-full px-3 py-2 text-xs rounded-lg border bg-white dark:bg-slate-800 ${
-                fieldErrors.unitId
-                  ? 'border-rose-400 bg-rose-50/20'
-                  : 'border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              <option value="">Select Unit of Measure...</option>
-              {units.map((u: any) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.symbol})
-                </option>
-              ))}
-              {units.length === 0 && (
-                <>
-                  <option value="u001">Piece (pcs)</option>
-                  <option value="u002">Dozen (doz)</option>
-                  <option value="u003">Master Box (box)</option>
-                  <option value="u007">Cable Reel (reel)</option>
-                  <option value="u004">Kilogram (kg)</option>
-                  <option value="u006">Meter (m)</option>
-                </>
-              )}
-            </select>
-            {fieldErrors.unitId && (
-              <span className="text-[11px] text-rose-500 font-medium block">{fieldErrors.unitId}</span>
-            )}
+              placeholder="Search or select UOM..."
+              searchPlaceholder="Filter unit or symbol..."
+              error={fieldErrors.unitId}
+            />
           </div>
         </div>
       </form>

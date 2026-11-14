@@ -1,52 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, Search, X, Settings2, AlertCircle, CheckCircle, Palette, HelpCircle, Layers } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, X, Settings2, Palette, HelpCircle, Layers } from 'lucide-react';
 import {
   useGetAttributesQuery,
   useCreateAttributeMutation,
   useUpdateAttributeMutation,
   useDeleteAttributeMutation,
+  useAddAttributeValueMutation,
+  useDeleteAttributeValueMutation,
 } from './productManagementApi';
 import type { AttributeItem, AttributeValueItem } from './productManagementApi';
-
-const SEED_ATTRIBUTES: AttributeItem[] = [
-  {
-    id: 'attr001', name: 'Color', code: 'COLOR', isActive: true, createdAt: '2026-11-01',
-    values: [
-      { id: 'val01', attributeId: 'attr001', value: 'Midnight Black', hexColor: '#1e293b', isActive: true },
-      { id: 'val02', attributeId: 'attr001', value: 'Titanium Silver', hexColor: '#94a3b8', isActive: true },
-      { id: 'val03', attributeId: 'attr001', value: 'Ocean Blue', hexColor: '#2563eb', isActive: true },
-      { id: 'val04', attributeId: 'attr001', value: 'Crimson Red', hexColor: '#e11d48', isActive: true },
-    ],
-  },
-  {
-    id: 'attr002', name: 'Storage Capacity', code: 'STORAGE', isActive: true, createdAt: '2026-11-02',
-    values: [
-      { id: 'val05', attributeId: 'attr002', value: '256GB SSD', hexColor: '#64748b', isActive: true },
-      { id: 'val06', attributeId: 'attr002', value: '512GB NVMe', hexColor: '#64748b', isActive: true },
-      { id: 'val07', attributeId: 'attr002', value: '1TB NVMe', hexColor: '#64748b', isActive: true },
-      { id: 'val08', attributeId: 'attr002', value: '2TB Enterprise', hexColor: '#64748b', isActive: true },
-    ],
-  },
-  {
-    id: 'attr003', name: 'RAM Memory', code: 'RAM', isActive: true, createdAt: '2026-11-03',
-    values: [
-      { id: 'val09', attributeId: 'attr003', value: '16GB DDR4', hexColor: '#64748b', isActive: true },
-      { id: 'val10', attributeId: 'attr003', value: '32GB DDR4', hexColor: '#64748b', isActive: true },
-      { id: 'val11', attributeId: 'attr003', value: '64GB DDR5 ECC', hexColor: '#64748b', isActive: true },
-      { id: 'val12', attributeId: 'attr003', value: '128GB DDR5 ECC', hexColor: '#64748b', isActive: true },
-    ],
-  },
-  {
-    id: 'attr004', name: 'Apparel Size', code: 'SIZE', isActive: true, createdAt: '2026-11-04',
-    values: [
-      { id: 'val13', attributeId: 'attr004', value: 'S (Small)', hexColor: '#64748b', isActive: true },
-      { id: 'val14', attributeId: 'attr004', value: 'M (Medium)', hexColor: '#64748b', isActive: true },
-      { id: 'val15', attributeId: 'attr004', value: 'L (Large)', hexColor: '#64748b', isActive: true },
-      { id: 'val16', attributeId: 'attr004', value: 'XL (Extra Large)', hexColor: '#64748b', isActive: true },
-    ],
-  },
-];
+import { toast } from '../../context/ToastContext';
 
 export function AttributesView() {
   const { t } = useTranslation();
@@ -59,20 +23,17 @@ export function AttributesView() {
   const [form, setForm] = useState({ name: '', code: '', isActive: true });
   const [newValueForm, setNewValueForm] = useState({ value: '', hexColor: '#2563eb' });
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [localAttributes, setLocalAttributes] = useState<AttributeItem[]>(SEED_ATTRIBUTES);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const { data } = useGetAttributesQuery({ page: 1, search, limit: 30 });
+  const { data, refetch } = useGetAttributesQuery({ page: 1, search, limit: 100 });
   const [createAttribute, { isLoading: isCreating }] = useCreateAttributeMutation();
   const [updateAttribute, { isLoading: isUpdating }] = useUpdateAttributeMutation();
   const [deleteAttribute, { isLoading: isDeleting }] = useDeleteAttributeMutation();
+  const [addAttributeValue, { isLoading: isAddingVal }] = useAddAttributeValueMutation();
+  const [deleteAttributeValue, { isLoading: isDeletingVal }] = useDeleteAttributeValueMutation();
 
   const attributesList = useMemo(() => {
-    if (data?.data && data.data.length > 0) {
-      return data.data;
-    }
-    return localAttributes;
-  }, [data, localAttributes]);
+    return data?.data || [];
+  }, [data]);
 
   const filtered = useMemo(() => {
     return attributesList.filter(a => {
@@ -84,11 +45,6 @@ export function AttributesView() {
       );
     });
   }, [attributesList, search]);
-
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,92 +72,61 @@ export function AttributesView() {
     e.preventDefault();
     try {
       if (editingItem) {
-        try {
-          await updateAttribute({ id: editingItem.id, ...form }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalAttributes(prev => prev.map(a => a.id === editingItem.id ? { ...a, ...form } : a));
-        showToast('success', 'Attribute updated successfully.');
+        await updateAttribute({ id: editingItem.id, ...form }).unwrap();
+        refetch();
+        toast.success('Attribute updated successfully.', 'Updated');
       } else {
-        const newAttr: AttributeItem = {
-          id: `attr${Date.now()}`,
-          name: form.name,
-          code: form.code || form.name.toUpperCase().replace(/\s+/g, '_'),
-          isActive: form.isActive,
-          values: [],
-          createdAt: new Date().toISOString().split('T')[0],
-        };
-        try {
-          await createAttribute({ name: form.name, code: form.code || undefined }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalAttributes(prev => [newAttr, ...prev]);
-        showToast('success', 'Attribute created successfully.');
+        await createAttribute({ name: form.name, code: form.code || undefined }).unwrap();
+        refetch();
+        toast.success('Attribute created successfully.', 'Created');
       }
       setIsModalOpen(false);
     } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+      toast.error(err?.data?.message || 'An error occurred.', 'Error');
     }
   };
 
   const handleDelete = async () => {
     if (!deleteId) return;
     try {
-      try {
-        await deleteAttribute(deleteId).unwrap();
-      } catch {
-        // Local fallback
-      }
-      setLocalAttributes(prev => prev.filter(a => a.id !== deleteId));
-      showToast('success', 'Attribute deleted successfully.');
+      await deleteAttribute(deleteId).unwrap();
+      refetch();
+      toast.success('Attribute deleted successfully.', 'Deleted');
     } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+      toast.error(err?.data?.message || 'An error occurred.', 'Error');
     } finally {
       setDeleteId(null);
     }
   };
 
-  const handleAddValue = (attributeId: string) => {
+  const handleAddValue = async (attributeId: string) => {
     if (!newValueForm.value.trim()) return;
-    const newVal: AttributeValueItem = {
-      id: `val${Date.now()}`,
-      attributeId,
-      value: newValueForm.value.trim(),
-      hexColor: newValueForm.hexColor,
-      isActive: true,
-    };
-    setLocalAttributes(prev => prev.map(a => {
-      if (a.id === attributeId) {
-        return { ...a, values: [...(a.values || []), newVal] };
-      }
-      return a;
-    }));
-    setNewValueForm({ value: '', hexColor: '#2563eb' });
-    showToast('success', 'Attribute value added.');
+    try {
+      await addAttributeValue({
+        attributeId,
+        value: newValueForm.value.trim(),
+        hexColor: newValueForm.hexColor,
+      }).unwrap();
+      refetch();
+      setNewValueForm({ value: '', hexColor: '#2563eb' });
+      toast.success('Attribute value added.', 'Value Added');
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to add attribute value', 'Error');
+    }
   };
 
-  const handleDeleteValue = (attributeId: string, valueId: string) => {
-    setLocalAttributes(prev => prev.map(a => {
-      if (a.id === attributeId) {
-        return { ...a, values: (a.values || []).filter(v => v.id !== valueId) };
-      }
-      return a;
-    }));
-    showToast('success', 'Attribute value removed.');
+  const handleDeleteValue = async (attributeId: string, valueId: string) => {
+    try {
+      await deleteAttributeValue({ attributeId, valueId }).unwrap();
+      refetch();
+      toast.success('Attribute value removed.', 'Value Removed');
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to delete value', 'Error');
+    }
   };
 
   return (
     <div className="space-y-6 p-6">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold transition-all ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
-          {toast.message}
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

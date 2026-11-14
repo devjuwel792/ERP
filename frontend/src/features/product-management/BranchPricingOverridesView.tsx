@@ -43,6 +43,7 @@ import {
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useGetCategoriesQuery } from './productManagementApi';
 import { useAppSelector } from '../../app/hooks';
+import { toast as toastService } from '../../context/ToastContext';
 
 export function BranchPricingOverridesView() {
   const currentBranchId = useAppSelector((state) => state.auth.currentBranchId);
@@ -80,6 +81,11 @@ export function BranchPricingOverridesView() {
   // Toast state
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    if (type === 'error') {
+      toastService.error(message);
+    } else {
+      toastService.success(message);
+    }
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
   };
@@ -326,10 +332,10 @@ export function BranchPricingOverridesView() {
             <select
               value={selectedBranchId}
               onChange={(e) => setSelectedBranchId(e.target.value)}
-              className="w-full h-10 pl-9 pr-8 text-[13px] font-semibold bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] rounded shadow-xs text-[#212529] dark:text-[#ced4da] focus:outline-none"
+              className="w-full h-10 pl-9 pr-8 text-[13px] font-semibold bg-white dark:bg-[#151529] border border-[#e9ebec] dark:border-white/10 rounded shadow-xs text-[#212529] dark:text-white focus:outline-none cursor-pointer"
             >
               {branches.map((b) => (
-                <option key={b.id} value={b.id}>
+                <option key={b.id} value={b.id} className="dark:bg-[#151529] text-gray-900 dark:text-white">
                   {b.name} ({b.code}){b.isHeadquarters ? ' ★ HQ' : ''}
                 </option>
               ))}

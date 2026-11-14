@@ -304,23 +304,23 @@ export function ProductCatalogView() {
           <select
             value={selectedBrandFilter}
             onChange={(e) => setSelectedBrandFilter(e.target.value)}
-            className="h-9 px-3 text-[12px] bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] rounded text-[#495057] dark:text-[#ced4da]"
+            className="h-9 px-3 text-[12px] bg-white dark:bg-[#151529] border border-[#e9ebec] dark:border-white/10 rounded text-gray-800 dark:text-gray-200 cursor-pointer"
           >
-            <option value="ALL">All Brands</option>
+            <option value="ALL" className="dark:bg-[#151529] text-gray-900 dark:text-white">All Brands</option>
             {brands.map((b: any) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
+              <option key={b.id} value={b.id} className="dark:bg-[#151529] text-gray-900 dark:text-white">{b.name}</option>
             ))}
           </select>
 
           <select
             value={stockFilter}
             onChange={(e) => setStockFilter(e.target.value as any)}
-            className="h-9 px-3 text-[12px] bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] rounded text-[#495057] dark:text-[#ced4da]"
+            className="h-9 px-3 text-[12px] bg-white dark:bg-[#151529] border border-[#e9ebec] dark:border-white/10 rounded text-gray-800 dark:text-gray-200 cursor-pointer"
           >
-            <option value="ALL">All Stock Statuses</option>
-            <option value="IN_STOCK">In Stock (&gt; 5)</option>
-            <option value="LOW_STOCK">Low Stock (1-5)</option>
-            <option value="OUT_OF_STOCK">Out of Stock (0)</option>
+            <option value="ALL" className="dark:bg-[#151529] text-gray-900 dark:text-white">All Stock Statuses</option>
+            <option value="IN_STOCK" className="dark:bg-[#151529] text-gray-900 dark:text-white">In Stock (&gt; 5)</option>
+            <option value="LOW_STOCK" className="dark:bg-[#151529] text-gray-900 dark:text-white">Low Stock (1-5)</option>
+            <option value="OUT_OF_STOCK" className="dark:bg-[#151529] text-gray-900 dark:text-white">Out of Stock (0)</option>
           </select>
         </div>
 

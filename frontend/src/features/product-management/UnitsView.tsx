@@ -1,490 +1,743 @@
-import React, { useState, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, Search, X, Scale, AlertCircle, CheckCircle, HelpCircle, ArrowRightLeft } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Scale,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  HelpCircle,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Check,
+  RotateCcw,
+  Sliders,
+  ArrowRightLeft,
+  ChevronRight,
+  Divide,
+  X as MultiplyIcon,
+} from 'lucide-react';
 import {
   useGetUnitsQuery,
   useGetUnitsDropdownQuery,
   useCreateUnitMutation,
   useUpdateUnitMutation,
   useDeleteUnitMutation,
+  type UnitItem,
 } from './productManagementApi';
-import type { UnitItem } from './productManagementApi';
-
-const SEED_UNITS: UnitItem[] = [
-  { id: 'u001', name: 'Piece', symbol: 'pcs', conversionFactor: 1, conversionOperator: '*', isActive: true, createdAt: '2026-11-01' },
-  { id: 'u002', name: 'Dozen', symbol: 'doz', baseUnitId: 'u001', baseUnitName: 'Piece (pcs)', conversionFactor: 12, conversionOperator: '*', isActive: true, createdAt: '2026-11-02' },
-  { id: 'u003', name: 'Master Box', symbol: 'box', baseUnitId: 'u001', baseUnitName: 'Piece (pcs)', conversionFactor: 24, conversionOperator: '*', isActive: true, createdAt: '2026-11-03' },
-  { id: 'u004', name: 'Kilogram', symbol: 'kg', conversionFactor: 1, conversionOperator: '*', isActive: true, createdAt: '2026-11-04' },
-  { id: 'u005', name: 'Gram', symbol: 'g', baseUnitId: 'u004', baseUnitName: 'Kilogram (kg)', conversionFactor: 1000, conversionOperator: '/', isActive: true, createdAt: '2026-11-05' },
-  { id: 'u006', name: 'Meter', symbol: 'm', conversionFactor: 1, conversionOperator: '*', isActive: true, createdAt: '2026-11-06' },
-  { id: 'u007', name: 'Cable Reel (305m)', symbol: 'reel', baseUnitId: 'u006', baseUnitName: 'Meter (m)', conversionFactor: 305, conversionOperator: '*', isActive: true, createdAt: '2026-11-07' },
-];
-
-interface UnitFormData {
-  name: string;
-  symbol: string;
-  baseUnitId: string;
-  conversionFactor: number;
-  conversionOperator: string;
-  isActive: boolean;
-}
-
-const defaultForm: UnitFormData = {
-  name: '', symbol: '', baseUnitId: '',
-  conversionFactor: 1, conversionOperator: '*', isActive: true,
-};
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { toast } from '../../context/ToastContext';
 
 export function UnitsView() {
-  const { t } = useTranslation();
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isDocOpen, setIsDocOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<UnitItem | null>(null);
-  const [form, setForm] = useState<UnitFormData>(defaultForm);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [localUnits, setLocalUnits] = useState<UnitItem[]>(SEED_UNITS);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  const { data } = useGetUnitsQuery({ page, search, limit: 20 });
-  const { data: dropdown } = useGetUnitsDropdownQuery();
+  // Queries & Mutations
+  const { data: unitsData, isLoading, refetch } = useGetUnitsQuery({ page: 1, limit: 100 });
+  const { data: dropdownData } = useGetUnitsDropdownQuery();
   const [createUnit, { isLoading: isCreating }] = useCreateUnitMutation();
   const [updateUnit, { isLoading: isUpdating }] = useUpdateUnitMutation();
   const [deleteUnit, { isLoading: isDeleting }] = useDeleteUnitMutation();
 
-  const unitsList = useMemo(() => {
-    if (data?.data && data.data.length > 0) {
-      return data.data;
-    }
-    return localUnits;
-  }, [data, localUnits]);
+  // Form State (Left Column)
+  const [editingUnit, setEditingUnit] = useState<UnitItem | null>(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    symbol: '',
+    baseUnitId: '',
+    conversionFactor: 1,
+    conversionOperator: '*',
+    isActive: true,
+  });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  const filtered = useMemo(() => {
-    return unitsList.filter(u => {
-      const q = search.toLowerCase();
-      return (
+  // Table State (Right Column)
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // UI State
+  const [isDocOpen, setIsDocOpen] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string | null; name: string }>({
+    open: false,
+    id: null,
+    name: '',
+  });
+
+  // Derive consolidated list from database
+  const allUnits: UnitItem[] = useMemo(() => {
+    return unitsData?.data || [];
+  }, [unitsData]);
+
+  // Dropdown options for base unit (excluding editing unit)
+  const baseUnitOptions = useMemo(() => {
+    return allUnits
+      .filter((u) => u.id !== editingUnit?.id)
+      .map((u) => ({ id: u.id, name: `${u.name} (${u.symbol})`, symbol: u.symbol }));
+  }, [allUnits, editingUnit]);
+
+  // Filtered List
+  const filteredUnits = useMemo(() => {
+    return allUnits.filter((u) => {
+      const q = searchTerm.toLowerCase();
+      const matchSearch =
         u.name.toLowerCase().includes(q) ||
         u.symbol.toLowerCase().includes(q) ||
-        (u.baseUnitName || '').toLowerCase().includes(q)
-      );
+        (u.baseUnitName || '').toLowerCase().includes(q);
+
+      const matchStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && u.isActive) ||
+        (statusFilter === 'INACTIVE' && !u.isActive);
+
+      return matchSearch && matchStatus;
     });
-  }, [unitsList, search]);
+  }, [allUnits, searchTerm, statusFilter]);
 
-  const dropdownOptions = dropdown && dropdown.length > 0 ? dropdown : localUnits.map(u => ({ id: u.id, name: `${u.name} (${u.symbol})` }));
+  // Paginated List
+  const totalItems = filteredUnits.length;
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  const paginatedUnits = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredUnits.slice(start, start + pageSize);
+  }, [filteredUnits, currentPage, pageSize]);
 
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  };
-
-  const handleClearSearch = () => {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  };
-
-  const openCreate = () => {
-    setEditingItem(null);
-    setForm(defaultForm);
-    setIsModalOpen(true);
-  };
-
-  const openEdit = (item: UnitItem) => {
-    setEditingItem(item);
-    setForm({
-      name: item.name,
-      symbol: item.symbol,
-      baseUnitId: item.baseUnitId || '',
-      conversionFactor: item.conversionFactor || 1,
-      conversionOperator: item.conversionOperator || '*',
-      isActive: item.isActive,
-    });
-    setIsModalOpen(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const baseUnit = dropdownOptions.find(d => d.id === form.baseUnitId);
-    try {
-      if (editingItem) {
-        try {
-          await updateUnit({
-            id: editingItem.id,
-            name: form.name,
-            symbol: form.symbol,
-            baseUnitId: form.baseUnitId || undefined,
-            conversionFactor: form.conversionFactor,
-            conversionOperator: form.conversionOperator,
-            isActive: form.isActive,
-          }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalUnits(prev => prev.map(u => u.id === editingItem.id ? {
-          ...u,
-          ...form,
-          baseUnitName: baseUnit?.name || undefined,
-        } : u));
-        showToast('success', 'Unit updated successfully.');
-      } else {
-        const newUnitId = `u${Date.now()}`;
-        const newUnit: UnitItem = {
-          id: newUnitId,
-          name: form.name,
-          symbol: form.symbol,
-          baseUnitId: form.baseUnitId || undefined,
-          baseUnitName: baseUnit?.name || undefined,
-          conversionFactor: form.conversionFactor || 1,
-          conversionOperator: form.conversionOperator || '*',
-          isActive: form.isActive,
-          createdAt: new Date().toISOString().split('T')[0],
-        };
-        try {
-          await createUnit({
-            name: form.name,
-            symbol: form.symbol,
-            baseUnitId: form.baseUnitId || undefined,
-            conversionFactor: form.conversionFactor,
-            conversionOperator: form.conversionOperator,
-          }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalUnits(prev => [newUnit, ...prev]);
-        showToast('success', 'Unit created successfully.');
-      }
-      setIsModalOpen(false);
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+  // Populate form on edit
+  useEffect(() => {
+    if (editingUnit) {
+      setFormData({
+        name: editingUnit.name,
+        symbol: editingUnit.symbol,
+        baseUnitId: editingUnit.baseUnitId || '',
+        conversionFactor: editingUnit.conversionFactor ?? 1,
+        conversionOperator: editingUnit.conversionOperator || '*',
+        isActive: editingUnit.isActive,
+      });
+      setFormErrors({});
+    } else {
+      setFormData({
+        name: '',
+        symbol: '',
+        baseUnitId: '',
+        conversionFactor: 1,
+        conversionOperator: '*',
+        isActive: true,
+      });
+      setFormErrors({});
     }
+  }, [editingUnit]);
+
+  const handleCancel = () => {
+    setEditingUnit(null);
+    setFormData({
+      name: '',
+      symbol: '',
+      baseUnitId: '',
+      conversionFactor: 1,
+      conversionOperator: '*',
+      isActive: true,
+    });
+    setFormErrors({});
   };
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!formData.name.trim()) errors.name = 'Unit name is required';
+    if (!formData.symbol.trim()) errors.symbol = 'Symbol is required';
+    if (formData.baseUnitId && (!formData.conversionFactor || formData.conversionFactor <= 0)) {
+      errors.conversionFactor = 'Factor must be greater than 0';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+
+    const baseUnitObj = allUnits.find((u) => u.id === formData.baseUnitId);
+    const baseUnitName = baseUnitObj ? `${baseUnitObj.name} (${baseUnitObj.symbol})` : undefined;
+
+    if (editingUnit) {
+      // Update
       try {
-        await deleteUnit(deleteId).unwrap();
-      } catch {
-        // Local fallback
+        await updateUnit({
+          id: editingUnit.id,
+          name: formData.name,
+          symbol: formData.symbol,
+          baseUnitId: formData.baseUnitId || undefined,
+          conversionFactor: formData.baseUnitId ? Number(formData.conversionFactor) : 1,
+          conversionOperator: formData.baseUnitId ? formData.conversionOperator : '*',
+          isActive: formData.isActive,
+        }).unwrap();
+        refetch();
+        toast.success(`Unit "${formData.name}" updated successfully.`, 'Unit Updated');
+      } catch (err: any) {
+        toast.error(err?.data?.message || err?.message || 'Failed to update unit', 'Update Failed');
       }
-      setLocalUnits(prev => prev.filter(u => u.id !== deleteId));
-      showToast('success', 'Unit deleted successfully.');
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
-    } finally {
-      setDeleteId(null);
+      handleCancel();
+    } else {
+      // Create
+      try {
+        await createUnit({
+          name: formData.name,
+          symbol: formData.symbol,
+          baseUnitId: formData.baseUnitId || undefined,
+          conversionFactor: formData.baseUnitId ? Number(formData.conversionFactor) : 1,
+          conversionOperator: formData.baseUnitId ? formData.conversionOperator : '*',
+        }).unwrap();
+        refetch();
+        toast.success(`Unit "${formData.name}" created successfully.`, 'Unit Created');
+      } catch (err: any) {
+        toast.error(err?.data?.message || err?.message || 'Failed to create unit', 'Creation Failed');
+      }
+      handleCancel();
     }
   };
+
+  const handleEditClick = (unit: UnitItem) => {
+    setEditingUnit(unit);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleStatus = async (unit: UnitItem) => {
+    const nextStatus = !unit.isActive;
+    try {
+      await updateUnit({
+        id: unit.id,
+        name: unit.name,
+        symbol: unit.symbol,
+        baseUnitId: unit.baseUnitId,
+        conversionFactor: unit.conversionFactor,
+        conversionOperator: unit.conversionOperator,
+        isActive: nextStatus,
+      }).unwrap();
+      refetch();
+      toast.success(`Unit status updated to ${nextStatus ? 'Active' : 'Inactive'}.`, 'Status Changed');
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to update unit status', 'Error');
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteDialog.id) return;
+    try {
+      await deleteUnit(deleteDialog.id).unwrap();
+      refetch();
+      toast.success(`Unit "${deleteDialog.name}" deleted successfully.`, 'Unit Deleted');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.message || 'Failed to delete unit', 'Delete Error');
+    } finally {
+      if (editingUnit?.id === deleteDialog.id) {
+        handleCancel();
+      }
+      setDeleteDialog({ open: false, id: null, name: '' });
+    }
+  };
+
+  const selectedBaseUnit = allUnits.find((u) => u.id === formData.baseUnitId);
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold transition-all ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
-          {toast.message}
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      {/* TOP HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200 dark:border-white/10">
         <div>
-          <div className="flex items-center gap-2">
-            <Scale className="text-blue-600 dark:text-blue-400" size={24} />
-            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Units of Measure (UOM)</h1>
-            <span className="ml-2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              {filtered.length} Units
-            </span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-[rgba(74,55,179,0.1)] text-[#4a37b3] flex items-center justify-center font-bold shadow-xs">
+              <Scale className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+                All Units of Measure
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[rgba(74,55,179,0.12)] text-[#4a37b3]">
+                  {allUnits.length} Total
+                </span>
+              </h1>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Manage units, abbreviations, and conversion ratios for inventory tracking
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Measurement units, symbols, base unit conversions, and mathematical ratios
-          </p>
         </div>
+
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={() => setIsDocOpen(!isDocOpen)}
-            className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs"
           >
-            <HelpCircle size={15} /> Documentation
-          </button>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-1.5 bg-[#4eb529] hover:bg-[#3d9221] text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm cursor-pointer"
-          >
-            <Plus size={16} /> Add Unit
+            <HelpCircle className="w-4 h-4 text-gray-500" />
+            <span>Documentation</span>
           </button>
         </div>
       </div>
 
-      {/* Documentation Drawer */}
+      {/* DOCUMENTATION DRAWER */}
       {isDocOpen && (
-        <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 text-xs space-y-2">
-          <div className="flex justify-between items-center font-bold text-blue-900 dark:text-blue-300">
-            <span>📖 Unit Conversion Mathematics</span>
-            <button onClick={() => setIsDocOpen(false)} className="text-blue-500 hover:text-blue-700 cursor-pointer"><X size={14} /></button>
+        <div className="p-4 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 text-xs space-y-3 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between font-bold text-purple-900 dark:text-purple-300">
+            <span className="flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-[#4a37b3]" /> Unit of Measure Documentation
+            </span>
+            <button
+              onClick={() => setIsDocOpen(false)}
+              className="text-purple-500 hover:text-purple-700 dark:hover:text-purple-200 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-            Units define quantities in purchasing, inventory storage, and sales. For example, a "Dozen" uses "Piece" as base unit with conversion factor 12 and operator `*`. The system calculates: <code>1 Dozen = 12 * 1 Piece</code>. When ordering in dozens, the warehouse receives 12 pieces automatically.
-          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-600 dark:text-slate-400">
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">What are Units?</span>
+              <p className="text-[11px] leading-relaxed">
+                Units define standard measurement quantities for product purchase, stock counting, and sale (e.g., pcs, kg, doz, meter).
+              </p>
+            </div>
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Base vs Derived Units</span>
+              <p className="text-[11px] leading-relaxed">
+                A Base Unit has no parent. A derived unit converts to a base unit using a multiplier or divider (e.g., 1 Box = 24 Pieces).
+              </p>
+            </div>
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Conversion Operator</span>
+              <p className="text-[11px] leading-relaxed">
+                Multiply (*) multiplies base units (1 Dozen = 12 * 1 Piece). Divide (/) divides base units (1 Gram = 1 / 1000 Kilogram).
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Search Bar */}
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search units by name, symbol, or base unit..."
-            className="w-full pl-10 pr-9 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          {searchInput && (
-            <button type="button" onClick={handleClearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
-              <X size={14} />
-            </button>
-          )}
-        </div>
-        <button type="submit" className="px-4 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-200 transition cursor-pointer">
-          Search
-        </button>
-      </form>
-
-      {/* Units Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800">
-              <tr className="text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[11px]">
-                <th className="text-left px-5 py-3 font-semibold">Unit Name</th>
-                <th className="text-left px-5 py-3 font-semibold">Symbol</th>
-                <th className="text-left px-5 py-3 font-semibold">Base Unit Reference</th>
-                <th className="text-left px-5 py-3 font-semibold">Conversion Equation</th>
-                <th className="text-left px-5 py-3 font-semibold">Status</th>
-                <th className="text-right px-5 py-3 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400">
-                    <Scale size={32} className="mx-auto mb-2 opacity-30" />
-                    <p>No units found</p>
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((u) => {
-                  const hasConversion = Boolean(u.baseUnitId && u.baseUnitId !== '');
-                  const formula = hasConversion
-                    ? `1 ${u.symbol} = ${u.conversionFactor} ${u.conversionOperator} ${u.baseUnitName || 'Base'}`
-                    : '1.00 (Base Unit)';
-                  return (
-                    <tr key={u.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                      <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center font-bold text-blue-600">
-                            <Scale size={14} />
-                          </div>
-                          <span>{u.name}</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 font-mono font-bold text-blue-600 dark:text-blue-400">{u.symbol}</td>
-                      <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
-                        {u.baseUnitName || <span className="text-emerald-600 font-bold">● Standalone Base</span>}
-                      </td>
-                      <td className="px-5 py-3 font-mono text-slate-700 dark:text-slate-300">
-                        <span className={`px-2 py-0.5 rounded-md ${hasConversion ? 'bg-blue-50 dark:bg-blue-950/60 font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-400'}`}>
-                          {formula}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          u.isActive
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                        }`}>
-                          {u.isActive ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => openEdit(u)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition cursor-pointer"
-                            title="Edit Unit"
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            onClick={() => setDeleteId(u.id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition cursor-pointer"
-                            title="Delete Unit"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Scale className="text-blue-600" size={18} />
-                {editingItem ? 'Edit Unit of Measure' : 'Create Unit of Measure'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-                <X size={18} />
-              </button>
+      {/* 2-COLUMN SPLIT LAYOUT (1/3 Form, 2/3 Table) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* LEFT COLUMN: UNIT FORM */}
+        <div className="col-span-1">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-sm p-6 sticky top-24">
+            <div className="mb-4">
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                {editingUnit ? 'Edit Unit' : 'Add New Unit'}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {editingUnit
+                  ? 'Update the unit details below.'
+                  : 'Add a new unit to your product catalog.'}
+              </p>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Unit Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="e.g. Dozen, Meter"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Symbol <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={form.symbol}
-                    onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                    placeholder="e.g. doz, m, kg"
-                  />
-                </div>
-              </div>
 
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              {/* Unit Name */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Base Unit</label>
-                <select
-                  value={form.baseUnitId}
-                  onChange={e => setForm(f => ({ ...f, baseUnitId: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="">None (This is a standalone base unit)</option>
-                  {dropdownOptions.filter(d => !editingItem || d.id !== editingItem.id).map(d => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Unit Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => {
+                    setFormData({ ...formData, name: e.target.value });
+                    if (formErrors.name) setFormErrors({ ...formErrors, name: '' });
+                  }}
+                  placeholder="e.g. Kilogram, Piece, Dozen"
+                  className={`w-full px-3 h-10 rounded-md border text-sm bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none transition ${
+                    formErrors.name
+                      ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[#4a37b3]'
+                  }`}
+                />
+                {formErrors.name && (
+                  <p className="mt-1 text-xs text-rose-500 font-medium">{formErrors.name}</p>
+                )}
               </div>
 
-              {form.baseUnitId && (
-                <div className="grid grid-cols-2 gap-3 p-3 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-100 dark:border-blue-900/40">
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Conversion Factor</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={form.conversionFactor}
-                      onChange={e => setForm(f => ({ ...f, conversionFactor: parseFloat(e.target.value) || 1 }))}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                      placeholder="12"
-                    />
+              {/* Symbol */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Symbol / Abbreviation <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.symbol}
+                  onChange={(e) => {
+                    setFormData({ ...formData, symbol: e.target.value });
+                    if (formErrors.symbol) setFormErrors({ ...formErrors, symbol: '' });
+                  }}
+                  placeholder="e.g. kg, pcs, doz, m"
+                  className={`w-full px-3 h-10 rounded-md border text-sm bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none transition ${
+                    formErrors.symbol
+                      ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[#4a37b3]'
+                  }`}
+                />
+                {formErrors.symbol && (
+                  <p className="mt-1 text-xs text-rose-500 font-medium">{formErrors.symbol}</p>
+                )}
+              </div>
+
+              {/* Base Unit Selector */}
+              <div>
+                <SearchableSelect
+                  label="Base Unit"
+                  placeholder="None (Is Base Unit)"
+                  searchPlaceholder="Search base unit..."
+                  options={[
+                    { value: '', label: 'None (Is Base Unit)' },
+                    ...baseUnitOptions.map((unit) => ({
+                      value: unit.id,
+                      label: unit.name,
+                    })),
+                  ]}
+                  value={formData.baseUnitId}
+                  onChange={(val) => setFormData({ ...formData, baseUnitId: val })}
+                  isClearable
+                />
+                <span className="text-[11px] text-gray-400 mt-1 block">
+                  Select a base unit if this is a derived conversion unit.
+                </span>
+              </div>
+
+              {/* Derived Unit Conversion Fields */}
+              {formData.baseUnitId && (
+                <div className="p-3.5 rounded-lg border border-purple-100 dark:border-purple-950/40 bg-purple-50/50 dark:bg-purple-950/10 space-y-3 animate-in fade-in duration-150">
+                  <div className="flex items-center gap-2">
+                    <ArrowRightLeft className="w-4 h-4 text-[#4a37b3]" />
+                    <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
+                      Conversion Settings
+                    </span>
                   </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Operator</label>
-                    <select
-                      value={form.conversionOperator}
-                      onChange={e => setForm(f => ({ ...f, conversionOperator: e.target.value }))}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer font-mono"
-                    >
-                      <option value="*">* (Multiply: e.g. 1 Dozen = 12 * Pcs)</option>
-                      <option value="/">/ (Divide: e.g. 1 Gram = 1 / 1000 Kg)</option>
-                    </select>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Operator */}
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                        Operator
+                      </label>
+                      <select
+                        value={formData.conversionOperator}
+                        onChange={(e) => setFormData({ ...formData, conversionOperator: e.target.value })}
+                        className="w-full px-2.5 h-9 rounded border border-gray-200 dark:border-white/10 text-xs bg-white dark:bg-[#151529] text-gray-800 dark:text-white focus:outline-none"
+                      >
+                        <option value="*" className="dark:bg-[#151529] text-gray-900 dark:text-white">* (Multiply)</option>
+                        <option value="/" className="dark:bg-[#151529] text-gray-900 dark:text-white">/ (Divide)</option>
+                      </select>
+                    </div>
+
+                    {/* Factor */}
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                        Factor
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.0001"
+                        value={formData.conversionFactor}
+                        onChange={(e) => setFormData({ ...formData, conversionFactor: Number(e.target.value) })}
+                        className="w-full px-2.5 h-9 rounded border border-gray-200 dark:border-white/10 text-xs bg-white dark:bg-white/5 text-gray-800 dark:text-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Formula Preview */}
+                  <div className="p-2 rounded bg-white dark:bg-white/5 border border-purple-100 dark:border-white/5 text-[11px] text-gray-600 dark:text-gray-300 font-mono">
+                    1 {formData.symbol || 'unit'} = {formData.conversionFactor || 1}{' '}
+                    {formData.conversionOperator}{' '}
+                    {selectedBaseUnit ? selectedBaseUnit.symbol : 'base'}
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center gap-3 pt-1">
-                <input
-                  type="checkbox"
-                  id="unitActive"
-                  checked={form.isActive}
-                  onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
-                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                />
-                <label htmlFor="unitActive" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  Unit is Active & Available for Products
-                </label>
+              {/* Status Toggle Switch */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between p-3 rounded-lg border border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/5">
+                  <div>
+                    <span className="block text-xs font-semibold text-gray-800 dark:text-gray-200">
+                      Unit Status
+                    </span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {formData.isActive ? 'Active (Available for Products)' : 'Inactive (Archived)'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                      formData.isActive ? 'bg-[#4a37b3]' : 'bg-gray-300 dark:bg-gray-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        formData.isActive ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-4 py-2.5 font-semibold border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-2 pt-3">
+                {editingUnit && (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="px-4 h-10 rounded-md border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={isCreating || isUpdating}
-                  className="flex-1 px-4 py-2.5 font-bold bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-60 text-white rounded-xl transition cursor-pointer shadow"
+                  className="px-5 h-10 rounded-md bg-[#4a37b3] hover:bg-[#3d2c99] text-white text-xs font-semibold transition cursor-pointer shadow-sm disabled:opacity-50"
                 >
-                  {editingItem ? 'Update Unit' : 'Save Unit'}
+                  {isCreating
+                    ? 'Creating...'
+                    : isUpdating
+                    ? 'Updating...'
+                    : editingUnit
+                    ? 'Update Unit'
+                    : 'Create Unit'}
                 </button>
               </div>
             </form>
           </div>
         </div>
-      )}
 
-      {/* Delete Confirmation */}
-      {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 text-xs">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-600 shrink-0">
-                <Trash2 size={20} />
+        {/* RIGHT COLUMN: UNITS TABLE */}
+        <div className="col-span-1 lg:col-span-2 space-y-4">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-sm overflow-hidden">
+            {/* Table Top Filters */}
+            <div className="p-4 border-b border-gray-200 dark:border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              {/* Search */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search by name, symbol, base unit..."
+                  className="w-full pl-9 pr-3 h-10 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs rounded-md text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:border-[#4a37b3] transition"
+                />
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">Delete Unit</h3>
-                <p className="text-slate-500 mt-0.5">Are you sure you want to remove this unit of measure?</p>
+
+              {/* Status Filter */}
+              <div className="flex items-center gap-2">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as any);
+                    setCurrentPage(1);
+                  }}
+                  className="h-10 px-3 rounded-md border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#151529] text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:border-[#4a37b3] cursor-pointer"
+                >
+                  <option value="ALL" className="dark:bg-[#151529] text-gray-900 dark:text-white">All Status</option>
+                  <option value="ACTIVE" className="dark:bg-[#151529] text-gray-900 dark:text-white">Active Only</option>
+                  <option value="INACTIVE" className="dark:bg-[#151529] text-gray-900 dark:text-white">Inactive Only</option>
+                </select>
               </div>
             </div>
-            <div className="flex gap-3 mt-4">
+
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-white/5 border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 uppercase font-semibold text-[11px] tracking-wider">
+                    <th className="py-3 px-4 w-12 text-center">SL</th>
+                    <th className="py-3 px-4">Unit Name</th>
+                    <th className="py-3 px-4">Symbol</th>
+                    <th className="py-3 px-4">Base Unit</th>
+                    <th className="py-3 px-4">Formula Ratio</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-center w-24">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                  {paginatedUnits.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
+                        <Scale className="w-8 h-8 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+                        <p className="font-semibold text-sm">No units of measure found</p>
+                        <p className="text-xs text-gray-400 mt-1">Try adjusting your search or add a new unit.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedUnits.map((unit, idx) => {
+                      const slNumber = (currentPage - 1) * pageSize + idx + 1;
+                      const isCurrentlyEditing = editingUnit?.id === unit.id;
+
+                      return (
+                        <tr
+                          key={unit.id}
+                          className={`hover:bg-gray-50/80 dark:hover:bg-white/5 transition ${
+                            isCurrentlyEditing ? 'bg-purple-50/60 dark:bg-purple-950/20' : ''
+                          }`}
+                        >
+                          <td className="py-3 px-4 text-center text-gray-500 font-medium">
+                            {slNumber}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-gray-900 dark:text-white">
+                            {unit.name}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-[rgba(74,55,179,0.08)] text-[#4a37b3] border border-[rgba(74,55,179,0.15)]">
+                              {unit.symbol}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            {unit.baseUnitName ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-gray-700 dark:text-gray-300">
+                                <ChevronRight className="w-3 h-3 text-[#4a37b3]" />
+                                {unit.baseUnitName}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50">
+                                Base Unit
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[11px] text-gray-600 dark:text-gray-300">
+                            {unit.baseUnitId ? (
+                              <span>
+                                1 {unit.symbol} = {unit.conversionFactor} {unit.conversionOperator}{' '}
+                                {unit.baseUnitName?.split('(')[1]?.replace(')', '') || 'base'}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">— (1.0)</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(unit)}
+                              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                                unit.isActive ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-700'
+                              }`}
+                              title={unit.isActive ? 'Click to Deactivate' : 'Click to Activate'}
+                            >
+                              <span
+                                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                                  unit.isActive ? 'translate-x-4.5' : 'translate-x-1'
+                                }`}
+                              />
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleEditClick(unit)}
+                                className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 transition cursor-pointer"
+                                title="Edit Unit"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteDialog({
+                                    open: true,
+                                    id: unit.id,
+                                    name: unit.name,
+                                  })
+                                }
+                                className="p-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-500 transition cursor-pointer"
+                                title="Delete Unit"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="p-4 border-t border-gray-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+              <div>
+                Showing {(currentPage - 1) * pageSize + 1} to{' '}
+                {Math.min(currentPage * pageSize, totalItems)} of {totalItems} units
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span>Rows:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 px-2 rounded border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-gray-700 dark:text-gray-300"
+                  >
+                    {[5, 10, 20, 50].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1}
+                    className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 text-xs disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="px-2 text-xs font-medium">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage >= totalPages}
+                    className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 text-xs disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteDialog.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Delete Unit</h3>
+                <p className="text-xs text-gray-500">This action cannot be undone.</p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-600 dark:text-gray-300">
+              Are you sure you want to permanently delete <strong className="text-gray-900 dark:text-white">"{deleteDialog.name}"</strong>?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setDeleteId(null)}
-                className="flex-1 px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                type="button"
+                onClick={() => setDeleteDialog({ open: false, id: null, name: '' })}
+                className="px-4 py-2 rounded-md border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={handleDelete}
+                type="button"
+                onClick={confirmDelete}
                 disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition cursor-pointer shadow"
+                className="px-4 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
               >
-                Confirm Delete
+                {isDeleting ? 'Deleting...' : 'Delete Unit'}
               </button>
             </div>
           </div>

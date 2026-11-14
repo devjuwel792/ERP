@@ -1,35 +1,31 @@
-import React, { useState, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, Search, X, FolderTree, AlertCircle, CheckCircle, ChevronRight, HelpCircle } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  FolderTree,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  HelpCircle,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Image as ImageIcon,
+  Check,
+  RotateCcw,
+  Sliders,
+  Layers,
+  ChevronRight,
+} from 'lucide-react';
 import {
   useGetCategoriesQuery,
   useGetCategoriesDropdownQuery,
   useCreateCategoryMutation,
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
+  type CategoryItem,
 } from './productManagementApi';
-import type { CategoryItem } from './productManagementApi';
-
-const SEED_CATEGORIES: CategoryItem[] = [
-  { id: 'cat001', name: 'Computer Servers & Hardware', code: 'CAT-SRV', slug: 'computer-servers-hardware', parentName: 'Root', description: 'Enterprise rack servers, blade chassis, and tower systems', imageUrl: '', isActive: true, createdAt: '2026-11-01' },
-  { id: 'cat002', name: 'Networking & Telecom', code: 'CAT-NET', slug: 'networking-telecom', parentName: 'Root', description: 'Switches, routers, wireless access points, and fiber gear', imageUrl: '', isActive: true, createdAt: '2026-11-02' },
-  { id: 'cat003', name: 'Power Backup & UPS Systems', code: 'CAT-PWR', slug: 'power-backup-ups', parentName: 'Root', description: 'Online double-conversion UPS, PDU strips, and battery racks', imageUrl: '', isActive: true, createdAt: '2026-11-03' },
-  { id: 'cat004', name: 'Cables & Structured Cabling', code: 'CAT-CAB', slug: 'cables-structured-cabling', parentId: 'cat002', parentName: 'Networking & Telecom', description: 'Cat6A STP cables, fiber patch cords, and keystones', imageUrl: '', isActive: true, createdAt: '2026-11-04' },
-  { id: 'cat005', name: 'Office Ergonomics & Furniture', code: 'CAT-FUR', slug: 'office-ergonomics-furniture', parentName: 'Root', description: 'Motorized standing desks, mesh task chairs, and monitor arms', imageUrl: '', isActive: true, createdAt: '2026-11-05' },
-  { id: 'cat006', name: 'Manufacturing Raw Materials', code: 'CAT-RAW', slug: 'manufacturing-raw-materials', parentName: 'Root', description: 'Solid copper wire, LSZH compounds, and aluminum ingots', imageUrl: '', isActive: true, createdAt: '2026-11-06' },
-];
-
-interface CategoryFormData {
-  name: string;
-  code: string;
-  slug: string;
-  description: string;
-  imageUrl: string;
-  parentId: string;
-  isActive: boolean;
-}
-
-const defaultForm: CategoryFormData = { name: '', code: '', slug: '', description: '', imageUrl: '', parentId: '', isActive: true };
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { toast } from '../../context/ToastContext';
 
 function generateSlug(text: string): string {
   return text
@@ -41,461 +37,768 @@ function generateSlug(text: string): string {
 }
 
 export function CategoriesManagementView() {
-  const { t } = useTranslation();
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isDocOpen, setIsDocOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<CategoryItem | null>(null);
-  const [form, setForm] = useState<CategoryFormData>(defaultForm);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [localCategories, setLocalCategories] = useState<CategoryItem[]>(SEED_CATEGORIES);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  const { data } = useGetCategoriesQuery({ page, search, limit: 20 });
-  const { data: dropdown } = useGetCategoriesDropdownQuery();
+  // Queries & Mutations
+  const { data: categoriesData, isLoading, refetch } = useGetCategoriesQuery({ page: 1, limit: 100 });
+  const { data: dropdownData } = useGetCategoriesDropdownQuery();
   const [createCategory, { isLoading: isCreating }] = useCreateCategoryMutation();
   const [updateCategory, { isLoading: isUpdating }] = useUpdateCategoryMutation();
   const [deleteCategory, { isLoading: isDeleting }] = useDeleteCategoryMutation();
 
-  const categoriesList = useMemo(() => {
-    if (data?.data && data.data.length > 0) {
-      return data.data;
-    }
-    return localCategories;
-  }, [data, localCategories]);
+  // Form State (Left Column)
+  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    code: '',
+    slug: '',
+    parentId: '',
+    description: '',
+    imageUrl: '',
+    isActive: true,
+  });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  const filtered = useMemo(() => {
-    return categoriesList.filter(c => {
-      const q = search.toLowerCase();
-      return (
+  // Table State (Right Column)
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [parentFilter, setParentFilter] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // UI State
+  const [isDocOpen, setIsDocOpen] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string | null; name: string }>({
+    open: false,
+    id: null,
+    name: '',
+  });
+
+  // Derive consolidated list from database
+  const allCategories: CategoryItem[] = useMemo(() => {
+    return categoriesData?.data || [];
+  }, [categoriesData]);
+
+  // Dropdown options for parent selector
+  const parentOptions = useMemo(() => {
+    if (dropdownData && dropdownData.length > 0) {
+      return dropdownData.filter((c) => c.id !== editingCategory?.id);
+    }
+    return allCategories
+      .filter((c) => c.id !== editingCategory?.id)
+      .map((c) => ({ id: c.id, name: c.name }));
+  }, [dropdownData, allCategories, editingCategory]);
+
+  // Filtered List
+  const filteredCategories = useMemo(() => {
+    return allCategories.filter((c) => {
+      const q = searchTerm.toLowerCase();
+      const matchSearch =
         c.name.toLowerCase().includes(q) ||
         (c.code || '').toLowerCase().includes(q) ||
         (c.slug || '').toLowerCase().includes(q) ||
-        (c.parentName || '').toLowerCase().includes(q)
-      );
+        (c.parentName || '').toLowerCase().includes(q);
+
+      const matchStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && c.isActive) ||
+        (statusFilter === 'INACTIVE' && !c.isActive);
+
+      const matchParent =
+        parentFilter === 'ALL' ||
+        (parentFilter === 'ROOT' && (!c.parentId || c.parentId === 'null')) ||
+        c.parentId === parentFilter;
+
+      return matchSearch && matchStatus && matchParent;
     });
-  }, [categoriesList, search]);
+  }, [allCategories, searchTerm, statusFilter, parentFilter]);
 
-  const dropdownOptions = dropdown && dropdown.length > 0 ? dropdown : localCategories.map(c => ({ id: c.id, name: c.name }));
+  // Paginated List
+  const totalItems = filteredCategories.length;
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  const paginatedCategories = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredCategories.slice(start, start + pageSize);
+  }, [filteredCategories, currentPage, pageSize]);
 
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  };
-
-  const handleClearSearch = () => {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  };
+  // Populate form on edit
+  useEffect(() => {
+    if (editingCategory) {
+      setFormData({
+        name: editingCategory.name,
+        code: editingCategory.code || '',
+        slug: editingCategory.slug || generateSlug(editingCategory.name),
+        parentId: editingCategory.parentId || '',
+        description: editingCategory.description || '',
+        imageUrl: editingCategory.imageUrl || '',
+        isActive: editingCategory.isActive,
+      });
+      setFormErrors({});
+    } else {
+      setFormData({
+        name: '',
+        code: '',
+        slug: '',
+        parentId: '',
+        description: '',
+        imageUrl: '',
+        isActive: true,
+      });
+      setFormErrors({});
+    }
+  }, [editingCategory]);
 
   const handleNameChange = (val: string) => {
-    setForm(prev => ({
+    setFormData((prev) => ({
       ...prev,
       name: val,
       slug: prev.slug === generateSlug(prev.name) || !prev.slug ? generateSlug(val) : prev.slug,
     }));
-  };
-
-  const openCreate = () => {
-    setEditingItem(null);
-    setForm(defaultForm);
-    setIsModalOpen(true);
-  };
-
-  const openEdit = (item: CategoryItem) => {
-    setEditingItem(item);
-    setForm({
-      name: item.name,
-      code: item.code ?? '',
-      slug: item.slug ?? generateSlug(item.name),
-      description: item.description ?? '',
-      imageUrl: item.imageUrl ?? '',
-      parentId: item.parentId ?? '',
-      isActive: item.isActive,
-    });
-    setIsModalOpen(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const parent = dropdownOptions.find(d => d.id === form.parentId);
-    try {
-      if (editingItem) {
-        try {
-          await updateCategory({
-            id: editingItem.id,
-            name: form.name,
-            code: form.code || undefined,
-            description: form.description || undefined,
-            imageUrl: form.imageUrl || undefined,
-            parentId: form.parentId || undefined,
-            isActive: form.isActive,
-          }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalCategories(prev => prev.map(c => c.id === editingItem.id ? {
-          ...c,
-          ...form,
-          parentName: parent?.name || 'Root',
-        } : c));
-        showToast('success', 'Category updated successfully.');
-      } else {
-        const newCatId = `cat${Date.now()}`;
-        const newCat: CategoryItem = {
-          id: newCatId,
-          name: form.name,
-          code: form.code || `CAT-${form.name.slice(0, 3).toUpperCase()}`,
-          slug: form.slug || generateSlug(form.name),
-          parentId: form.parentId || undefined,
-          parentName: parent?.name || 'Root',
-          description: form.description,
-          imageUrl: form.imageUrl,
-          isActive: form.isActive,
-          createdAt: new Date().toISOString().split('T')[0],
-        };
-        try {
-          await createCategory({
-            name: form.name,
-            code: form.code || undefined,
-            description: form.description || undefined,
-            imageUrl: form.imageUrl || undefined,
-            parentId: form.parentId || undefined,
-          }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalCategories(prev => [newCat, ...prev]);
-        showToast('success', 'Category created successfully.');
-      }
-      setIsModalOpen(false);
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+    if (formErrors.name) {
+      setFormErrors((prev) => {
+        const next = { ...prev };
+        delete next.name;
+        return next;
+      });
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
+  const handleCancel = () => {
+    setEditingCategory(null);
+    setFormData({
+      name: '',
+      code: '',
+      slug: '',
+      parentId: '',
+      description: '',
+      imageUrl: '',
+      isActive: true,
+    });
+    setFormErrors({});
+  };
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!formData.name.trim()) {
+      errors.name = 'Category name is required';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+
+    const parentObj = allCategories.find((c) => c.id === formData.parentId);
+    const parentName = formData.parentId ? parentObj?.name || 'Subcategory' : 'Root';
+
+    if (editingCategory) {
+      // Update
       try {
-        await deleteCategory(deleteId).unwrap();
-      } catch {
-        // Local fallback
+        await updateCategory({
+          id: editingCategory.id,
+          name: formData.name,
+          code: formData.code || undefined,
+          description: formData.description || undefined,
+          imageUrl: formData.imageUrl || undefined,
+          parentId: formData.parentId || undefined,
+          isActive: formData.isActive,
+        }).unwrap();
+        refetch();
+        toast.success(`Category "${formData.name}" updated successfully.`, 'Category Updated');
+      } catch (err: any) {
+        toast.error(err?.data?.message || err?.message || 'Failed to update category', 'Update Failed');
       }
-      setLocalCategories(prev => prev.filter(c => c.id !== deleteId));
-      showToast('success', 'Category deleted successfully.');
+      handleCancel();
+    } else {
+      // Create
+      try {
+        await createCategory({
+          name: formData.name,
+          code: formData.code || undefined,
+          description: formData.description || undefined,
+          imageUrl: formData.imageUrl || undefined,
+          parentId: formData.parentId || undefined,
+        }).unwrap();
+        refetch();
+        toast.success(`Category "${formData.name}" created successfully.`, 'Category Created');
+      } catch (err: any) {
+        toast.error(err?.data?.message || err?.message || 'Failed to create category', 'Creation Failed');
+      }
+      handleCancel();
+    }
+  };
+
+  const handleEditClick = (cat: CategoryItem) => {
+    setEditingCategory(cat);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleStatus = async (cat: CategoryItem) => {
+    const nextStatus = !cat.isActive;
+    try {
+      await updateCategory({
+        id: cat.id,
+        name: cat.name,
+        code: cat.code,
+        description: cat.description,
+        imageUrl: cat.imageUrl,
+        parentId: cat.parentId,
+        isActive: nextStatus,
+      }).unwrap();
+      refetch();
+      toast.success(`Category status updated to ${nextStatus ? 'Active' : 'Inactive'}.`, 'Status Changed');
     } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+      toast.error(err?.data?.message || 'Failed to update category status', 'Error');
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteDialog.id) return;
+    try {
+      await deleteCategory(deleteDialog.id).unwrap();
+      refetch();
+      toast.success(`Category "${deleteDialog.name}" deleted successfully.`, 'Category Deleted');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.message || 'Failed to delete category', 'Delete Error');
     } finally {
-      setDeleteId(null);
+      if (editingCategory?.id === deleteDialog.id) {
+        handleCancel();
+      }
+      setDeleteDialog({ open: false, id: null, name: '' });
     }
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold transition-all ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
-          {toast.message}
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      {/* TOP HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200 dark:border-white/10">
         <div>
-          <div className="flex items-center gap-2">
-            <FolderTree className="text-blue-600 dark:text-blue-400" size={24} />
-            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Product Categories</h1>
-            <span className="ml-2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              {filtered.length} Categories
-            </span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-[rgba(74,55,179,0.1)] text-[#4a37b3] flex items-center justify-center font-bold shadow-xs">
+              <FolderTree className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+                All Categories
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[rgba(74,55,179,0.12)] text-[#4a37b3]">
+                  {allCategories.length} Total
+                </span>
+              </h1>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Manage hierarchical product categories and taxonomy for your products
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Hierarchical category tree, parent-child taxonomy, and navigation grouping
-          </p>
         </div>
+
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={() => setIsDocOpen(!isDocOpen)}
-            className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs"
           >
-            <HelpCircle size={15} /> Documentation
-          </button>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-1.5 bg-[#4eb529] hover:bg-[#3d9221] text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm cursor-pointer"
-          >
-            <Plus size={16} /> Add Category
+            <HelpCircle className="w-4 h-4 text-gray-500" />
+            <span>Documentation</span>
           </button>
         </div>
       </div>
 
-      {/* Documentation Drawer */}
+      {/* DOCUMENTATION DRAWER */}
       {isDocOpen && (
-        <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 text-xs space-y-2">
-          <div className="flex justify-between items-center font-bold text-blue-900 dark:text-blue-300">
-            <span>📖 Category Hierarchy Guide</span>
-            <button onClick={() => setIsDocOpen(false)} className="text-blue-500 hover:text-blue-700 cursor-pointer"><X size={14} /></button>
+        <div className="p-4 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 text-xs space-y-3 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between font-bold text-purple-900 dark:text-purple-300">
+            <span className="flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-[#4a37b3]" /> Category Management Documentation
+            </span>
+            <button
+              onClick={() => setIsDocOpen(false)}
+              className="text-purple-500 hover:text-purple-700 dark:hover:text-purple-200 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-            Categories form the taxonomy tree of products. You can create top-level root categories or assign sub-categories to an existing parent. Each category carries a unique slug for e-commerce search engines and storefront routing.
-          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-600 dark:text-slate-400">
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">What are Categories?</span>
+              <p className="text-[11px] leading-relaxed">
+                Categories are hierarchical groupings for organizing products across storefronts, navigation menus, and procurement reporting.
+              </p>
+            </div>
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Parent-Child Hierarchy</span>
+              <p className="text-[11px] leading-relaxed">
+                Categories can have parent categories. Subcategories automatically inherit taxonomy groupings, simplifying search and POS browsing.
+              </p>
+            </div>
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Slugs & SEO</span>
+              <p className="text-[11px] leading-relaxed">
+                Slugs are generated from category names to construct clean URLs for digital e-commerce channels.
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Search Bar */}
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search categories by name, code, parent or slug..."
-            className="w-full pl-10 pr-9 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          {searchInput && (
-            <button type="button" onClick={handleClearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
-              <X size={14} />
-            </button>
-          )}
-        </div>
-        <button type="submit" className="px-4 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-200 transition cursor-pointer">
-          Search
-        </button>
-      </form>
-
-      {/* Categories Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800">
-              <tr className="text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[11px]">
-                <th className="text-left px-5 py-3 font-semibold">Category Name</th>
-                <th className="text-left px-5 py-3 font-semibold">Code</th>
-                <th className="text-left px-5 py-3 font-semibold">Parent Taxonomy</th>
-                <th className="text-left px-5 py-3 font-semibold">Slug</th>
-                <th className="text-left px-5 py-3 font-semibold">Status</th>
-                <th className="text-right px-5 py-3 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400">
-                    <FolderTree size={32} className="mx-auto mb-2 opacity-30" />
-                    <p>No categories found</p>
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((cat) => (
-                  <tr key={cat.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                    <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center font-bold text-blue-600">
-                          <FolderTree size={14} />
-                        </div>
-                        <div>
-                          <div>{cat.name}</div>
-                          {cat.description && <div className="text-[10px] text-slate-400 font-normal line-clamp-1">{cat.description}</div>}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3 font-mono font-bold text-slate-600 dark:text-slate-300">{cat.code ?? '—'}</td>
-                    <td className="px-5 py-3">
-                      <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                        {cat.parentName && cat.parentName !== 'Root' ? (
-                          <>
-                            <span className="text-slate-400">{cat.parentName}</span>
-                            <ChevronRight size={12} className="text-blue-500" />
-                          </>
-                        ) : (
-                          <span className="text-emerald-600 font-bold">● Root Level</span>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 font-mono text-slate-500 dark:text-slate-400">{cat.slug ?? '—'}</td>
-                    <td className="px-5 py-3">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        cat.isActive
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                      }`}>
-                        {cat.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => openEdit(cat)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition cursor-pointer"
-                          title="Edit Category"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          onClick={() => setDeleteId(cat.id)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition cursor-pointer"
-                          title="Delete Category"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <FolderTree className="text-blue-600" size={18} />
-                {editingItem ? 'Edit Category' : 'Create New Category'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-                <X size={18} />
-              </button>
+      {/* 2-COLUMN SPLIT LAYOUT (1/3 Form, 2/3 Table) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* LEFT COLUMN: CATEGORY FORM */}
+        <div className="col-span-1">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-sm p-6 sticky top-24">
+            <div className="mb-4">
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                {editingCategory ? 'Edit Category' : 'Add New Category'}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {editingCategory
+                  ? 'Update category details below.'
+                  : 'Add a new category to your product catalog.'}
+              </p>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-3.5 text-xs">
+
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              {/* Name */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Category Name <span className="text-rose-500">*</span>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  value={form.name}
-                  onChange={e => handleNameChange(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g. Networking Gear"
+                  value={formData.name}
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  placeholder="Enter category name"
+                  className={`w-full px-3 h-10 rounded-md border text-sm bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none transition ${
+                    formErrors.name
+                      ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[#4a37b3]'
+                  }`}
                 />
+                {formErrors.name && (
+                  <p className="mt-1 text-xs text-rose-500 font-medium">{formErrors.name}</p>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Category Code</label>
-                  <input
-                    type="text"
-                    value={form.code}
-                    onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-mono"
-                    placeholder="CAT-NET"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Slug</label>
-                  <input
-                    type="text"
-                    value={form.slug}
-                    onChange={e => setForm(f => ({ ...f, slug: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-[11px]"
-                    placeholder="networking-gear"
-                  />
-                </div>
-              </div>
-
+              {/* Parent Category */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Parent Category</label>
-                <select
-                  value={form.parentId}
-                  onChange={e => setForm(f => ({ ...f, parentId: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="">None (Top-Level Root Category)</option>
-                  {dropdownOptions.filter(d => !editingItem || d.id !== editingItem.id).map(d => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  label="Parent Category"
+                  placeholder="None (Root Category)"
+                  searchPlaceholder="Search parent categories..."
+                  options={[
+                    { value: '', label: 'None (Root Category)' },
+                    ...parentOptions.map((parent) => ({
+                      value: parent.id,
+                      label: parent.name,
+                    })),
+                  ]}
+                  value={formData.parentId}
+                  onChange={(val) => setFormData({ ...formData, parentId: val })}
+                  isClearable
+                />
               </div>
 
+              {/* Code */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</label>
-                <textarea
-                  value={form.description}
-                  onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                  rows={2}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-                  placeholder="Category scope and application..."
-                />
-              </div>
-
-              <div className="flex items-center gap-3 pt-1">
-                <input
-                  type="checkbox"
-                  id="catActive"
-                  checked={form.isActive}
-                  onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
-                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                />
-                <label htmlFor="catActive" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  Category is Active & Visible
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Code
                 </label>
+                <input
+                  type="text"
+                  value={formData.code}
+                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                  placeholder="e.g. CAT-SRV"
+                  className="w-full px-3 h-10 rounded-md border border-gray-200 dark:border-white/10 text-sm bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none focus:border-[#4a37b3] transition uppercase"
+                />
               </div>
 
-              <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-4 py-2.5 font-semibold border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
+              {/* Slug */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Slug
+                </label>
+                <input
+                  type="text"
+                  value={formData.slug}
+                  onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                  placeholder="auto-generated-slug"
+                  className="w-full px-3 h-10 rounded-md border border-gray-200 dark:border-white/10 text-xs font-mono bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-gray-300 focus:outline-none focus:border-[#4a37b3] transition"
+                />
+              </div>
+
+              {/* Image / Icon URL */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Image / Icon URL
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex items-center justify-center overflow-hidden shrink-0">
+                    {formData.imageUrl ? (
+                      <img
+                        src={formData.imageUrl}
+                        alt="Category"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <FolderTree className="w-5 h-5 text-gray-400" />
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.imageUrl}
+                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                    placeholder="https://..."
+                    className="flex-1 px-3 h-10 rounded-md border border-gray-200 dark:border-white/10 text-xs bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none focus:border-[#4a37b3] transition"
+                  />
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Brief description of products in this category..."
+                  className="w-full p-2.5 rounded-md border border-gray-200 dark:border-white/10 text-xs bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none focus:border-[#4a37b3] transition"
+                />
+              </div>
+
+              {/* Status Toggle Switch */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between p-3 rounded-lg border border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/5">
+                  <div>
+                    <span className="block text-xs font-semibold text-gray-800 dark:text-gray-200">
+                      Category Status
+                    </span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {formData.isActive ? 'Active (Visible in Catalog)' : 'Inactive (Archived)'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                      formData.isActive ? 'bg-[#4a37b3]' : 'bg-gray-300 dark:bg-gray-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        formData.isActive ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-2 pt-3">
+                {editingCategory && (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="px-4 h-10 rounded-md border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={isCreating || isUpdating}
-                  className="flex-1 px-4 py-2.5 font-bold bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-60 text-white rounded-xl transition cursor-pointer shadow"
+                  className="px-5 h-10 rounded-md bg-[#4a37b3] hover:bg-[#3d2c99] text-white text-xs font-semibold transition cursor-pointer shadow-sm disabled:opacity-50"
                 >
-                  {editingItem ? 'Update Category' : 'Save Category'}
+                  {isCreating
+                    ? 'Creating...'
+                    : isUpdating
+                    ? 'Updating...'
+                    : editingCategory
+                    ? 'Update Category'
+                    : 'Create Category'}
                 </button>
               </div>
             </form>
           </div>
         </div>
-      )}
 
-      {/* Delete Confirmation */}
-      {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 text-xs">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-600 shrink-0">
-                <Trash2 size={20} />
+        {/* RIGHT COLUMN: CATEGORIES TABLE */}
+        <div className="col-span-1 lg:col-span-2 space-y-4">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-sm overflow-hidden">
+            {/* Table Top Filters */}
+            <div className="p-4 border-b border-gray-200 dark:border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              {/* Search */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search by name, code, parent..."
+                  className="w-full pl-9 pr-3 h-10 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs rounded-md text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:border-[#4a37b3] transition"
+                />
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">Delete Category</h3>
-                <p className="text-slate-500 mt-0.5">Are you sure you want to remove this category?</p>
+
+              {/* Filters */}
+              <div className="flex items-center gap-2">
+                <select
+                  value={parentFilter}
+                  onChange={(e) => {
+                    setParentFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="h-10 px-3 rounded-md border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#151529] text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:border-[#4a37b3] cursor-pointer"
+                >
+                  <option value="ALL">All Hierarchy</option>
+                  <option value="ROOT">Root Categories Only</option>
+                  {parentOptions.map((p) => (
+                    <option key={p.id} value={p.id} className="dark:bg-[#151529] text-gray-900 dark:text-white">
+                      Sub: {p.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as any);
+                    setCurrentPage(1);
+                  }}
+                  className="h-10 px-3 rounded-md border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#151529] text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:border-[#4a37b3] cursor-pointer"
+                >
+                  <option value="ALL" className="dark:bg-[#151529] text-gray-900 dark:text-white">All Status</option>
+                  <option value="ACTIVE" className="dark:bg-[#151529] text-gray-900 dark:text-white">Active Only</option>
+                  <option value="INACTIVE" className="dark:bg-[#151529] text-gray-900 dark:text-white">Inactive Only</option>
+                </select>
               </div>
             </div>
-            <div className="flex gap-3 mt-4">
+
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-white/5 border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 uppercase font-semibold text-[11px] tracking-wider">
+                    <th className="py-3 px-4 w-12 text-center">SL</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Parent Category</th>
+                    <th className="py-3 px-4">Code</th>
+                    <th className="py-3 px-4">Slug</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-center w-24">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                  {paginatedCategories.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
+                        <FolderTree className="w-8 h-8 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+                        <p className="font-semibold text-sm">No categories found</p>
+                        <p className="text-xs text-gray-400 mt-1">Try adjusting your search or add a new category.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedCategories.map((cat, idx) => {
+                      const slNumber = (currentPage - 1) * pageSize + idx + 1;
+                      const isCurrentlyEditing = editingCategory?.id === cat.id;
+
+                      return (
+                        <tr
+                          key={cat.id}
+                          className={`hover:bg-gray-50/80 dark:hover:bg-white/5 transition ${
+                            isCurrentlyEditing ? 'bg-purple-50/60 dark:bg-purple-950/20' : ''
+                          }`}
+                        >
+                          <td className="py-3 px-4 text-center text-gray-500 font-medium">
+                            {slNumber}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                                {cat.imageUrl ? (
+                                  <img
+                                    src={cat.imageUrl}
+                                    alt={cat.name}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => {
+                                      (e.target as HTMLElement).style.display = 'none';
+                                    }}
+                                  />
+                                ) : (
+                                  <FolderTree className="w-4 h-4 text-[#4a37b3]" />
+                                )}
+                              </div>
+                              <div className="leading-tight">
+                                <span className="font-semibold text-gray-900 dark:text-white block">
+                                  {cat.name}
+                                </span>
+                                {cat.description && (
+                                  <span className="text-[11px] text-gray-400 truncate max-w-xs block">
+                                    {cat.description}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            {cat.parentId ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40">
+                                <ChevronRight className="w-3 h-3 text-[#4a37b3]" />
+                                {cat.parentName || 'Parent'}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400 text-[11px] italic">Root Category</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            {cat.code ? (
+                              <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300">
+                                {cat.code}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-gray-500 font-mono text-[11px]">
+                            {cat.slug || generateSlug(cat.name)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(cat)}
+                              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                                cat.isActive ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-700'
+                              }`}
+                              title={cat.isActive ? 'Click to Deactivate' : 'Click to Activate'}
+                            >
+                              <span
+                                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                                  cat.isActive ? 'translate-x-4.5' : 'translate-x-1'
+                                }`}
+                              />
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleEditClick(cat)}
+                                className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 transition cursor-pointer"
+                                title="Edit Category"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteDialog({
+                                    open: true,
+                                    id: cat.id,
+                                    name: cat.name,
+                                  })
+                                }
+                                className="p-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-500 transition cursor-pointer"
+                                title="Delete Category"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="p-4 border-t border-gray-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+              <div>
+                Showing {(currentPage - 1) * pageSize + 1} to{' '}
+                {Math.min(currentPage * pageSize, totalItems)} of {totalItems} categories
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span>Rows:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 px-2 rounded border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-gray-700 dark:text-gray-300"
+                  >
+                    {[5, 10, 20, 50].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1}
+                    className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 text-xs disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="px-2 text-xs font-medium">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage >= totalPages}
+                    className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 text-xs disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteDialog.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Delete Category</h3>
+                <p className="text-xs text-gray-500">This action cannot be undone.</p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-600 dark:text-gray-300">
+              Are you sure you want to permanently delete <strong className="text-gray-900 dark:text-white">"{deleteDialog.name}"</strong>?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setDeleteId(null)}
-                className="flex-1 px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                type="button"
+                onClick={() => setDeleteDialog({ open: false, id: null, name: '' })}
+                className="px-4 py-2 rounded-md border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={handleDelete}
+                type="button"
+                onClick={confirmDelete}
                 disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition cursor-pointer shadow"
+                className="px-4 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
               >
-                Confirm Delete
+                {isDeleting ? 'Deleting...' : 'Delete Category'}
               </button>
             </div>
           </div>

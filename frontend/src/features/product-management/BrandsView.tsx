@@ -1,33 +1,29 @@
-import React, { useState, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, Search, X, Tag, AlertCircle, CheckCircle, ExternalLink, HelpCircle } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Tag,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  HelpCircle,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Image as ImageIcon,
+  Check,
+  RotateCcw,
+  Sliders,
+  ExternalLink,
+} from 'lucide-react';
 import {
   useGetBrandsQuery,
   useCreateBrandMutation,
   useUpdateBrandMutation,
   useDeleteBrandMutation,
+  useUpdateBrandStatusMutation,
+  type BrandItem,
 } from './productManagementApi';
-import type { BrandItem } from './productManagementApi';
-
-const SEED_BRANDS: BrandItem[] = [
-  { id: 'b001', name: 'Dell Technologies', code: 'DELL', slug: 'dell-technologies', logoUrl: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=100&auto=format&fit=crop&q=60', isActive: true, createdAt: '2026-11-01' },
-  { id: 'b002', name: 'Cisco Systems', code: 'CISCO', slug: 'cisco-systems', logoUrl: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=100&auto=format&fit=crop&q=60', isActive: true, createdAt: '2026-11-02' },
-  { id: 'b003', name: 'Samsung Electronics', code: 'SMSNG', slug: 'samsung-electronics', logoUrl: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=100&auto=format&fit=crop&q=60', isActive: true, createdAt: '2026-11-03' },
-  { id: 'b004', name: 'HP Enterprise', code: 'HPE', slug: 'hp-enterprise', logoUrl: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=100&auto=format&fit=crop&q=60', isActive: true, createdAt: '2026-11-04' },
-  { id: 'b005', name: 'Logitech Workspace', code: 'LOGI', slug: 'logitech-workspace', logoUrl: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=100&auto=format&fit=crop&q=60', isActive: true, createdAt: '2026-11-05' },
-  { id: 'b006', name: 'Schneider APC', code: 'APC', slug: 'schneider-apc', logoUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=100&auto=format&fit=crop&q=60', isActive: true, createdAt: '2026-11-06' },
-  { id: 'b007', name: 'Bosch Security', code: 'BOSCH', slug: 'bosch-security', logoUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=100&auto=format&fit=crop&q=60', isActive: false, createdAt: '2026-11-07' },
-];
-
-interface BrandFormData {
-  name: string;
-  code: string;
-  slug: string;
-  logoUrl: string;
-  isActive: boolean;
-}
-
-const defaultForm: BrandFormData = { name: '', code: '', slug: '', logoUrl: '', isActive: true };
+import { toast } from '../../context/ToastContext';
 
 function generateSlug(text: string): string {
   return text
@@ -39,433 +35,667 @@ function generateSlug(text: string): string {
 }
 
 export function BrandsView() {
-  const { t } = useTranslation();
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isDocOpen, setIsDocOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<BrandItem | null>(null);
-  const [form, setForm] = useState<BrandFormData>(defaultForm);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [localBrands, setLocalBrands] = useState<BrandItem[]>(SEED_BRANDS);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
-  const { data } = useGetBrandsQuery({ page, search, limit: 20 });
+  // Queries & Mutations
+  const { data: brandsData, isLoading, refetch } = useGetBrandsQuery({ page: 1, limit: 100 });
   const [createBrand, { isLoading: isCreating }] = useCreateBrandMutation();
   const [updateBrand, { isLoading: isUpdating }] = useUpdateBrandMutation();
   const [deleteBrand, { isLoading: isDeleting }] = useDeleteBrandMutation();
+  const [updateStatus] = useUpdateBrandStatusMutation();
 
-  const brandsList = useMemo(() => {
-    if (data?.data && data.data.length > 0) {
-      return data.data;
-    }
-    return localBrands;
-  }, [data, localBrands]);
+  // Form State (Left Column)
+  const [editingBrand, setEditingBrand] = useState<BrandItem | null>(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    code: '',
+    slug: '',
+    logoUrl: '',
+    isActive: true,
+  });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
+  // Table State (Right Column)
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // UI state
+  const [isDocOpen, setIsDocOpen] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string | null; name: string }>({
+    open: false,
+    id: null,
+    name: '',
+  });
+
+  // Derive consolidated list from database
+  const allBrands: BrandItem[] = useMemo(() => {
+    return brandsData?.data || [];
+  }, [brandsData]);
+
+  // Filtered List
   const filteredBrands = useMemo(() => {
-    return brandsList.filter(b => {
-      const q = search.toLowerCase();
-      return (
+    return allBrands.filter((b) => {
+      const q = searchTerm.toLowerCase();
+      const matchSearch =
         b.name.toLowerCase().includes(q) ||
         (b.code || '').toLowerCase().includes(q) ||
-        (b.slug || '').toLowerCase().includes(q)
-      );
+        (b.slug || '').toLowerCase().includes(q);
+
+      const matchStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && b.isActive) ||
+        (statusFilter === 'INACTIVE' && !b.isActive);
+
+      return matchSearch && matchStatus;
     });
-  }, [brandsList, search]);
+  }, [allBrands, searchTerm, statusFilter]);
 
-  const total = filteredBrands.length;
+  // Paginated List
+  const totalItems = filteredBrands.length;
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  const paginatedBrands = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredBrands.slice(start, start + pageSize);
+  }, [filteredBrands, currentPage, pageSize]);
 
-  const showToast = (type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSearch(searchInput);
-    setPage(1);
-  };
-
-  const handleClearSearch = () => {
-    setSearchInput('');
-    setSearch('');
-    setPage(1);
-  };
+  // When editingBrand changes, populate formData
+  useEffect(() => {
+    if (editingBrand) {
+      setFormData({
+        name: editingBrand.name,
+        code: editingBrand.code || '',
+        slug: editingBrand.slug || generateSlug(editingBrand.name),
+        logoUrl: editingBrand.logoUrl || '',
+        isActive: editingBrand.isActive,
+      });
+      setFormErrors({});
+    } else {
+      setFormData({
+        name: '',
+        code: '',
+        slug: '',
+        logoUrl: '',
+        isActive: true,
+      });
+      setFormErrors({});
+    }
+  }, [editingBrand]);
 
   const handleNameChange = (val: string) => {
-    setForm(prev => ({
+    setFormData((prev) => ({
       ...prev,
       name: val,
       slug: prev.slug === generateSlug(prev.name) || !prev.slug ? generateSlug(val) : prev.slug,
     }));
+    if (formErrors.name) {
+      setFormErrors((prev) => {
+        const next = { ...prev };
+        delete next.name;
+        return next;
+      });
+    }
   };
 
-  const openCreate = () => {
-    setEditingItem(null);
-    setForm(defaultForm);
-    setIsModalOpen(true);
-  };
-
-  const openEdit = (item: BrandItem) => {
-    setEditingItem(item);
-    setForm({
-      name: item.name,
-      code: item.code ?? '',
-      slug: item.slug ?? generateSlug(item.name),
-      logoUrl: item.logoUrl ?? '',
-      isActive: item.isActive,
+  const handleCancel = () => {
+    setEditingBrand(null);
+    setFormData({
+      name: '',
+      code: '',
+      slug: '',
+      logoUrl: '',
+      isActive: true,
     });
-    setIsModalOpen(true);
+    setFormErrors({});
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      if (editingItem) {
-        try {
-          await updateBrand({ id: editingItem.id, ...form }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalBrands(prev => prev.map(b => b.id === editingItem.id ? { ...b, ...form } : b));
-        showToast('success', 'Brand updated successfully.');
-      } else {
-        const newBrandId = `b${Date.now()}`;
-        const newBrand: BrandItem = {
-          id: newBrandId,
-          name: form.name,
-          code: form.code || form.name.slice(0, 4).toUpperCase(),
-          slug: form.slug || generateSlug(form.name),
-          logoUrl: form.logoUrl,
-          isActive: form.isActive,
-          createdAt: new Date().toISOString().split('T')[0],
-        };
-        try {
-          await createBrand({ name: form.name, code: form.code || undefined, logoUrl: form.logoUrl || undefined }).unwrap();
-        } catch {
-          // Local fallback
-        }
-        setLocalBrands(prev => [newBrand, ...prev]);
-        showToast('success', 'Brand created successfully.');
-      }
-      setIsModalOpen(false);
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
+    const errors: Record<string, string> = {};
+    if (!formData.name.trim()) {
+      errors.name = 'Brand name is required';
     }
-  };
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
+    if (editingBrand) {
+      // Update
       try {
-        await deleteBrand(deleteId).unwrap();
-      } catch {
-        // Local fallback
+        await updateBrand({
+          id: editingBrand.id,
+          name: formData.name,
+          code: formData.code || undefined,
+          logoUrl: formData.logoUrl || undefined,
+          isActive: formData.isActive,
+        }).unwrap();
+        refetch();
+        toast.success(`Brand "${formData.name}" updated successfully.`, 'Brand Updated');
+      } catch (err: any) {
+        toast.error(err?.data?.message || err?.message || 'Failed to update brand', 'Update Failed');
       }
-      setLocalBrands(prev => prev.filter(b => b.id !== deleteId));
-      showToast('success', 'Brand deleted successfully.');
-    } catch (err: any) {
-      showToast('error', err?.data?.message || 'An error occurred.');
-    } finally {
-      setDeleteId(null);
+      handleCancel();
+    } else {
+      // Create
+      try {
+        await createBrand({
+          name: formData.name,
+          code: formData.code || undefined,
+          logoUrl: formData.logoUrl || undefined,
+        }).unwrap();
+        refetch();
+        toast.success(`Brand "${formData.name}" created successfully.`, 'Brand Created');
+      } catch (err: any) {
+        toast.error(err?.data?.message || err?.message || 'Failed to create brand', 'Creation Failed');
+      }
+      handleCancel();
     }
   };
 
-  const handleToggleStatus = (brand: BrandItem) => {
-    const updated = !brand.isActive;
-    setLocalBrands(prev => prev.map(b => b.id === brand.id ? { ...b, isActive: updated } : b));
-    showToast('success', `Brand status updated to ${updated ? 'Active' : 'Inactive'}.`);
+  const handleEditClick = (brand: BrandItem) => {
+    setEditingBrand(brand);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleToggleStatus = async (brand: BrandItem) => {
+    const nextStatus = !brand.isActive;
+    try {
+      await updateStatus({ id: brand.id, isActive: nextStatus }).unwrap();
+      refetch();
+      toast.success(`Brand status updated to ${nextStatus ? 'Active' : 'Inactive'}.`, 'Status Changed');
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to update brand status', 'Error');
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteDialog.id) return;
+    try {
+      await deleteBrand(deleteDialog.id).unwrap();
+      refetch();
+      toast.success(`Brand "${deleteDialog.name}" deleted successfully.`, 'Brand Deleted');
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to delete brand', 'Delete Error');
+    } finally {
+      if (editingBrand?.id === deleteDialog.id) {
+        handleCancel();
+      }
+      setDeleteDialog({ open: false, id: null, name: '' });
+    }
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold transition-all ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
-          {toast.message}
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      {/* TOP HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200 dark:border-white/10">
         <div>
-          <div className="flex items-center gap-2">
-            <Tag className="text-blue-600 dark:text-blue-400" size={24} />
-            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Product Brands</h1>
-            <span className="ml-2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              {total} Brands
-            </span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-[rgba(74,55,179,0.1)] text-[#4a37b3] flex items-center justify-center font-bold shadow-xs">
+              <Tag className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+                All Brands
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[rgba(74,55,179,0.12)] text-[#4a37b3]">
+                  {allBrands.length} Total
+                </span>
+              </h1>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Manage brands and manufacturer labels for your products
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage manufacturer labels, brand logos, web slugs, and product associations
-          </p>
         </div>
+
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={() => setIsDocOpen(!isDocOpen)}
-            className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs"
           >
-            <HelpCircle size={15} /> Documentation
-          </button>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-1.5 bg-[#4eb529] hover:bg-[#3d9221] text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm cursor-pointer"
-          >
-            <Plus size={16} /> Add Brand
+            <HelpCircle className="w-4 h-4 text-gray-500" />
+            <span>Documentation</span>
           </button>
         </div>
       </div>
 
-      {/* Documentation Drawer */}
+      {/* DOCUMENTATION DRAWER (Matching e-commerce-template) */}
       {isDocOpen && (
-        <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 text-xs space-y-2">
-          <div className="flex justify-between items-center font-bold text-blue-900 dark:text-blue-300">
-            <span>📖 Brand Management Guide</span>
-            <button onClick={() => setIsDocOpen(false)} className="text-blue-500 hover:text-blue-700 cursor-pointer"><X size={14} /></button>
+        <div className="p-4 rounded-xl bg-purple-50/70 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 text-xs space-y-3 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between font-bold text-purple-900 dark:text-purple-300">
+            <span className="flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-[#4a37b3]" /> Brand Management Documentation
+            </span>
+            <button
+              onClick={() => setIsDocOpen(false)}
+              className="text-purple-500 hover:text-purple-700 dark:hover:text-purple-200 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-            Brands identify product manufacturers or product labels. Active brands are immediately available in POS, e-commerce storefronts, and catalog filters. Inactive brands remain archived without breaking historical sales and purchase orders.
-          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-600 dark:text-slate-400">
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">What are Brands?</span>
+              <p className="text-[11px] leading-relaxed">
+                Brands identify product manufacturers or product labels, organizing product catalog filtering in POS and e-commerce storefronts.
+              </p>
+            </div>
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Brand Status</span>
+              <p className="text-[11px] leading-relaxed">
+                Active brands are selectable during product creation. Inactive brands are hidden from storefront filters while preserving historical orders.
+              </p>
+            </div>
+            <div className="p-3 bg-white dark:bg-white/5 rounded-lg border border-purple-100 dark:border-white/5">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">Brand Management</span>
+              <p className="text-[11px] leading-relaxed">
+                Manage names, slugs, and logos seamlessly. Slugs are auto-generated to keep URLs search-engine friendly.
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Total Brands', value: brandsList.length, color: 'text-slate-900 dark:text-white' },
-          { label: 'Active Brands', value: brandsList.filter(b => b.isActive).length, color: 'text-emerald-600 dark:text-emerald-400' },
-          { label: 'Archived Brands', value: brandsList.filter(b => !b.isActive).length, color: 'text-amber-600 dark:text-amber-400' },
-          { label: 'Catalog Coverage', value: '100%', color: 'text-blue-600 dark:text-blue-400' },
-        ].map(card => (
-          <div key={card.label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">{card.label}</div>
-            <div className={`text-2xl font-extrabold ${card.color}`}>{card.value}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Search Bar */}
-      <form onSubmit={handleSearch} className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search brands by name, code or slug..."
-            className="w-full pl-10 pr-9 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          {searchInput && (
-            <button type="button" onClick={handleClearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
-              <X size={14} />
-            </button>
-          )}
-        </div>
-        <button type="submit" className="px-4 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-200 transition cursor-pointer">
-          Search
-        </button>
-      </form>
-
-      {/* Brands Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800">
-              <tr className="text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[11px]">
-                <th className="text-left px-5 py-3 font-semibold">Brand / Logo</th>
-                <th className="text-left px-5 py-3 font-semibold">Code</th>
-                <th className="text-left px-5 py-3 font-semibold">Slug</th>
-                <th className="text-left px-5 py-3 font-semibold">Status</th>
-                <th className="text-right px-5 py-3 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredBrands.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="text-center py-12 text-slate-400">
-                    <Tag size={32} className="mx-auto mb-2 opacity-30" />
-                    <p>No brands found matching your criteria</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredBrands.map((brand) => (
-                  <tr key={brand.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                    <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
-                      <div className="flex items-center gap-3">
-                        {brand.logoUrl ? (
-                          <img src={brand.logoUrl} alt={brand.name} className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
-                        ) : (
-                          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center font-bold text-blue-600">
-                            {brand.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                        <span>{brand.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3 font-mono text-slate-600 dark:text-slate-300 font-bold">{brand.code ?? '—'}</td>
-                    <td className="px-5 py-3 font-mono text-slate-500 dark:text-slate-400">{brand.slug ?? '—'}</td>
-                    <td className="px-5 py-3">
-                      <button
-                        onClick={() => handleToggleStatus(brand)}
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition ${
-                          brand.isActive
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                        }`}
-                      >
-                        ● {brand.isActive ? 'Active' : 'Inactive'}
-                      </button>
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => openEdit(brand)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition cursor-pointer"
-                          title="Edit Brand"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          onClick={() => setDeleteId(brand.id)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition cursor-pointer"
-                          title="Delete Brand"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Tag className="text-blue-600" size={18} />
-                {editingItem ? 'Edit Brand' : 'Create New Brand'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-                <X size={18} />
-              </button>
+      {/* 2-COLUMN SPLIT LAYOUT (Matching e-commerce-template: 1/3 Form, 2/3 Table) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* LEFT COLUMN: BRAND FORM */}
+        <div className="col-span-1">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-sm p-6 sticky top-24">
+            <div className="mb-4">
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                {editingBrand ? 'Edit Brand' : 'Add New Brand'}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {editingBrand
+                  ? 'Update the brand details below.'
+                  : 'Add a new brand to your product catalog.'}
+              </p>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              {/* Name */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Brand Name <span className="text-rose-500">*</span>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  value={form.name}
-                  onChange={e => handleNameChange(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="e.g. Cisco Systems, Dell"
+                  value={formData.name}
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  placeholder="Enter brand name"
+                  className={`w-full px-3 h-10 rounded-md border text-sm bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none transition ${
+                    formErrors.name
+                      ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20'
+                      : 'border-gray-200 dark:border-white/10 focus:border-[#4a37b3]'
+                  }`}
                 />
+                {formErrors.name && (
+                  <p className="mt-1 text-xs text-rose-500 font-medium">{formErrors.name}</p>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Brand Code</label>
-                  <input
-                    type="text"
-                    value={form.code}
-                    onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-mono"
-                    placeholder="e.g. CISCO"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Slug</label>
-                  <input
-                    type="text"
-                    value={form.slug}
-                    onChange={e => setForm(f => ({ ...f, slug: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-[11px]"
-                    placeholder="cisco-systems"
-                  />
-                </div>
-              </div>
-
+              {/* Code */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Logo URL</label>
-                <input
-                  type="url"
-                  value={form.logoUrl}
-                  onChange={e => setForm(f => ({ ...f, logoUrl: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="https://..."
-                />
-              </div>
-
-              <div className="flex items-center gap-3 pt-1">
-                <input
-                  type="checkbox"
-                  id="brandActive"
-                  checked={form.isActive}
-                  onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
-                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                />
-                <label htmlFor="brandActive" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  Brand is Active & Available for Catalog
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Code
                 </label>
+                <input
+                  type="text"
+                  value={formData.code}
+                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                  placeholder="e.g. DELL, CISCO"
+                  className="w-full px-3 h-10 rounded-md border border-gray-200 dark:border-white/10 text-sm bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none focus:border-[#4a37b3] transition uppercase"
+                />
               </div>
 
-              <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-4 py-2.5 font-semibold border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
+              {/* Slug */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Slug
+                </label>
+                <input
+                  type="text"
+                  value={formData.slug}
+                  onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                  placeholder="auto-generated-slug"
+                  className="w-full px-3 h-10 rounded-md border border-gray-200 dark:border-white/10 text-xs font-mono bg-gray-50 dark:bg-white/5 text-gray-600 dark:text-gray-300 focus:outline-none focus:border-[#4a37b3] transition"
+                />
+              </div>
+
+              {/* Logo URL / Image */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Brand Logo / Image
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex items-center justify-center overflow-hidden shrink-0">
+                    {formData.logoUrl ? (
+                      <img
+                        src={formData.logoUrl}
+                        alt="Logo"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-gray-400" />
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.logoUrl}
+                    onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
+                    placeholder="Paste image URL (https://...)"
+                    className="flex-1 px-3 h-10 rounded-md border border-gray-200 dark:border-white/10 text-xs bg-white dark:bg-white/5 text-gray-900 dark:text-white focus:outline-none focus:border-[#4a37b3] transition"
+                  />
+                </div>
+              </div>
+
+              {/* Status Toggle Switch */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between p-3 rounded-lg border border-gray-100 dark:border-white/5 bg-gray-50 dark:bg-white/5">
+                  <div>
+                    <span className="block text-xs font-semibold text-gray-800 dark:text-gray-200">
+                      Brand Status
+                    </span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {formData.isActive ? 'Active (Visible in Catalog)' : 'Inactive (Archived)'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                      formData.isActive ? 'bg-[#4a37b3]' : 'bg-gray-300 dark:bg-gray-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        formData.isActive ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-2 pt-3">
+                {editingBrand && (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="px-4 h-10 rounded-md border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={isCreating || isUpdating}
-                  className="flex-1 px-4 py-2.5 font-bold bg-[#4eb529] hover:bg-[#3d9221] disabled:opacity-60 text-white rounded-xl transition cursor-pointer shadow"
+                  className="px-5 h-10 rounded-md bg-[#4a37b3] hover:bg-[#3d2c99] text-white text-xs font-semibold transition cursor-pointer shadow-sm disabled:opacity-50"
                 >
-                  {editingItem ? 'Update Brand' : 'Save Brand'}
+                  {isCreating
+                    ? 'Creating...'
+                    : isUpdating
+                    ? 'Updating...'
+                    : editingBrand
+                    ? 'Update Brand'
+                    : 'Create Brand'}
                 </button>
               </div>
             </form>
           </div>
         </div>
-      )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 text-xs">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-600 shrink-0">
-                <Trash2 size={20} />
+        {/* RIGHT COLUMN: BRANDS TABLE */}
+        <div className="col-span-1 lg:col-span-2 space-y-4">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-sm overflow-hidden">
+            {/* Table Top Filters (Search + Status Filter) */}
+            <div className="p-4 border-b border-gray-200 dark:border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              {/* Search */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search by name or slug..."
+                  className="w-full pl-9 pr-3 h-10 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-xs rounded-md text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:border-[#4a37b3] transition"
+                />
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">Delete Brand</h3>
-                <p className="text-slate-500 mt-0.5">Are you sure you want to remove this brand?</p>
+
+              {/* Status Filter */}
+              <div className="flex items-center gap-2">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as any);
+                    setCurrentPage(1);
+                  }}
+                  className="h-10 px-3 rounded-md border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#151529] text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:border-[#4a37b3] cursor-pointer"
+                >
+                  <option value="ALL" className="dark:bg-[#151529] text-gray-900 dark:text-white">All Status</option>
+                  <option value="ACTIVE" className="dark:bg-[#151529] text-gray-900 dark:text-white">Active Only</option>
+                  <option value="INACTIVE" className="dark:bg-[#151529] text-gray-900 dark:text-white">Inactive Only</option>
+                </select>
               </div>
             </div>
-            <div className="flex gap-3 mt-4">
+
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-white/5 border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 uppercase font-semibold text-[11px] tracking-wider">
+                    <th className="py-3 px-4 w-12 text-center">SL</th>
+                    <th className="py-3 px-4">Brand</th>
+                    <th className="py-3 px-4">Code</th>
+                    <th className="py-3 px-4">Slug</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-center w-24">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                  {paginatedBrands.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-gray-500 dark:text-gray-400">
+                        <Tag className="w-8 h-8 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+                        <p className="font-semibold text-sm">No brands found</p>
+                        <p className="text-xs text-gray-400 mt-1">Try adjusting your search or add a new brand.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedBrands.map((brand, idx) => {
+                      const slNumber = (currentPage - 1) * pageSize + idx + 1;
+                      const isCurrentlyEditing = editingBrand?.id === brand.id;
+
+                      return (
+                        <tr
+                          key={brand.id}
+                          className={`hover:bg-gray-50/80 dark:hover:bg-white/5 transition ${
+                            isCurrentlyEditing ? 'bg-purple-50/60 dark:bg-purple-950/20' : ''
+                          }`}
+                        >
+                          <td className="py-3 px-4 text-center text-gray-500 font-medium">
+                            {slNumber}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                                {brand.logoUrl ? (
+                                  <img
+                                    src={brand.logoUrl}
+                                    alt={brand.name}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => {
+                                      (e.target as HTMLElement).style.display = 'none';
+                                    }}
+                                  />
+                                ) : (
+                                  <span className="font-bold text-xs text-[#4a37b3]">
+                                    {brand.name.slice(0, 2).toUpperCase()}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="leading-tight">
+                                <span className="font-semibold text-gray-900 dark:text-white block">
+                                  {brand.name}
+                                </span>
+                                <span className="text-[11px] text-gray-400">
+                                  ID: {brand.id}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            {brand.code ? (
+                              <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300">
+                                {brand.code}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-gray-500 font-mono text-[11px]">
+                            {brand.slug || generateSlug(brand.name)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(brand)}
+                              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                                brand.isActive ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-700'
+                              }`}
+                              title={brand.isActive ? 'Click to Deactivate' : 'Click to Activate'}
+                            >
+                              <span
+                                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                                  brand.isActive ? 'translate-x-4.5' : 'translate-x-1'
+                                }`}
+                              />
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleEditClick(brand)}
+                                className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 transition cursor-pointer"
+                                title="Edit Brand"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteDialog({
+                                    open: true,
+                                    id: brand.id,
+                                    name: brand.name,
+                                  })
+                                }
+                                className="p-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-500 transition cursor-pointer"
+                                title="Delete Brand"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="p-4 border-t border-gray-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+              <div>
+                Showing {(currentPage - 1) * pageSize + 1} to{' '}
+                {Math.min(currentPage * pageSize, totalItems)} of {totalItems} brands
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span>Rows:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 px-2 rounded border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-gray-700 dark:text-gray-300"
+                  >
+                    {[5, 10, 20, 50].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1}
+                    className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 text-xs disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="px-2 text-xs font-medium">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage >= totalPages}
+                    className="px-2.5 py-1 rounded border border-gray-200 dark:border-white/10 text-xs disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteDialog.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#151529] rounded-xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Delete Brand</h3>
+                <p className="text-xs text-gray-500">This action cannot be undone.</p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-600 dark:text-gray-300">
+              Are you sure you want to permanently delete <strong className="text-gray-900 dark:text-white">"{deleteDialog.name}"</strong>?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setDeleteId(null)}
-                className="flex-1 px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                type="button"
+                onClick={() => setDeleteDialog({ open: false, id: null, name: '' })}
+                className="px-4 py-2 rounded-md border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={handleDelete}
+                type="button"
+                onClick={confirmDelete}
                 disabled={isDeleting}
-                className="flex-1 px-4 py-2.5 font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition cursor-pointer shadow"
+                className="px-4 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
               >
-                Confirm Delete
+                {isDeleting ? 'Deleting...' : 'Delete Brand'}
               </button>
             </div>
           </div>
