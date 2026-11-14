@@ -15,7 +15,10 @@ import {
   Building2,
   Banknote,
   SlidersHorizontal,
-  Store
+  Store,
+  ArrowDownRight,
+  ArrowUpLeft,
+  DollarSign
 } from 'lucide-react';
 import {
   useGetCountersQuery,
@@ -25,6 +28,10 @@ import {
   useDeleteCounterMutation,
   type PosCounterItem
 } from './organizationApi';
+import {
+  useGetCashMovementsQuery,
+  useLogCashMovementMutation,
+} from '../pos/posApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { toast } from '../../context/ToastContext';
 
@@ -40,6 +47,40 @@ export const CounterManagementView: React.FC = () => {
     open: false,
     counter: null,
   });
+
+  // Cash Drawer Movements Drawer State (Merged from PosCountersView)
+  const [cashDrawerCounter, setCashDrawerCounter] = useState<PosCounterItem | null>(null);
+  const { data: movements = [], refetch: refetchMovements } = useGetCashMovementsQuery(
+    cashDrawerCounter?.id || '',
+    { skip: !cashDrawerCounter }
+  );
+  const [logMovement, { isLoading: isLoggingMovement }] = useLogCashMovementMutation();
+  const [movementForm, setMovementForm] = useState({
+    movementType: 'cash_in' as 'cash_in' | 'cash_out' | 'expense' | 'adjustment',
+    amount: 1000,
+    reason: '',
+  });
+
+  const handleLogCashMovement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cashDrawerCounter || movementForm.amount <= 0) return;
+    try {
+      await logMovement({
+        counterId: cashDrawerCounter.id,
+        movementType: movementForm.movementType,
+        amount: Number(movementForm.amount),
+        reason: movementForm.reason || 'Cash movement audit',
+      }).unwrap();
+      toast.success(
+        `Recorded ${movementForm.movementType.toUpperCase()} of ৳${movementForm.amount.toLocaleString()} for ${cashDrawerCounter.counterName}`,
+        'Cash Movement Logged'
+      );
+      setMovementForm({ movementType: 'cash_in', amount: 1000, reason: '' });
+      refetchMovements();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to log cash movement.', 'Error');
+    }
+  };
 
   // Queries & Mutations
   const { data: counters = [], isLoading, isFetching, refetch } = useGetCountersQuery();
@@ -478,6 +519,14 @@ export const CounterManagementView: React.FC = () => {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
+                          onClick={() => setCashDrawerCounter(c)}
+                          className="p-1.5 text-gray-500 hover:text-emerald-600 dark:text-gray-400 dark:hover:text-emerald-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+                          title="Cash Drawer Movements & Float"
+                        >
+                          <Banknote className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleOpenEdit(c)}
                           className="p-1.5 text-gray-500 hover:text-[#4a37b3] dark:text-gray-400 dark:hover:text-purple-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
                           title="Edit Counter"
@@ -708,6 +757,163 @@ export const CounterManagementView: React.FC = () => {
                 className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-sm transition-all disabled:opacity-50"
               >
                 {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cash Drawer Movements Drawer (Merged from PosCountersView) */}
+      {cashDrawerCounter && (
+        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-[#151529] w-full max-w-md h-full shadow-2xl border-l border-gray-200 dark:border-gray-800 flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-250">
+            <div>
+              <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/40">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-[#1f1b3d] text-[#4a37b3] flex items-center justify-center">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      {cashDrawerCounter.counterName}
+                    </h3>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                      {cashDrawerCounter.counterCode} • {cashDrawerCounter.branchName || branchMap.get(cashDrawerCounter.branchId) || 'Branch Terminal'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCashDrawerCounter(null)}
+                  className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Quick Cash Movement Form */}
+              <div className="p-6 border-b border-gray-200 dark:border-gray-800 bg-purple-50/20 dark:bg-[#1f1b3d]/20">
+                <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-3">
+                  Register Cash Movement
+                </h4>
+                <form onSubmit={handleLogCashMovement} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                        Type
+                      </label>
+                      <select
+                        value={movementForm.movementType}
+                        onChange={(e) => setMovementForm({ ...movementForm, movementType: e.target.value as any })}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-[#1c1c36] border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-semibold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4a37b3]"
+                      >
+                        <option value="cash_in">Cash In (Float)</option>
+                        <option value="cash_out">Cash Out (Drop)</option>
+                        <option value="expense">Petty Expense</option>
+                        <option value="adjustment">Drawer Adjustment</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                        Amount (৳)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={movementForm.amount}
+                        onChange={(e) => setMovementForm({ ...movementForm, amount: Number(e.target.value) })}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-[#1c1c36] border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4a37b3]"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      placeholder="Reason (e.g. Opening float replenishment)..."
+                      value={movementForm.reason}
+                      onChange={(e) => setMovementForm({ ...movementForm, reason: e.target.value })}
+                      className="w-full px-3 py-1.5 bg-white dark:bg-[#1c1c36] border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4a37b3]"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isLoggingMovement}
+                    className="w-full py-2 bg-[#4a37b3] hover:bg-[#3d2ca0] text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isLoggingMovement ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>Record Cash Movement</span>
+                  </button>
+                </form>
+              </div>
+
+              {/* Movement History */}
+              <div className="p-6 overflow-y-auto max-h-[calc(100vh-370px)]">
+                <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-3">
+                  Recent Drawer Movements
+                </h4>
+                {movements.length === 0 ? (
+                  <p className="text-xs text-gray-400 dark:text-gray-500 text-center py-6">
+                    No cash movements registered for this counter yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {movements.map((m: any) => (
+                      <div
+                        key={m.id}
+                        className="p-3 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700/60 flex items-center justify-between text-xs"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                              m.movementType === 'cash_in'
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            }`}
+                          >
+                            {m.movementType === 'cash_in' ? (
+                              <ArrowDownRight className="w-4 h-4" />
+                            ) : (
+                              <ArrowUpLeft className="w-4 h-4" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-gray-900 dark:text-white capitalize">
+                              {m.movementType.replace('_', ' ')}
+                            </p>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {m.reason || 'General register transaction'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className={`font-bold ${
+                              m.movementType === 'cash_in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {m.movementType === 'cash_in' ? '+' : '-'}৳{m.amount.toLocaleString()}
+                          </p>
+                          <p className="text-[10px] text-gray-400">
+                            {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 bg-gray-50 dark:bg-gray-900/40 border-t border-gray-200 dark:border-gray-800 text-center">
+              <button
+                type="button"
+                onClick={() => setCashDrawerCounter(null)}
+                className="w-full py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-xl transition-colors"
+              >
+                Close Drawer Panel
               </button>
             </div>
           </div>

@@ -19,7 +19,10 @@ import {
   X,
   AlertTriangle,
   Save,
-  Check
+  Check,
+  Radio,
+  SlidersHorizontal,
+  ExternalLink
 } from 'lucide-react';
 import {
   useGetBranchesQuery,
@@ -31,10 +34,16 @@ import {
 } from './organizationApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { toast } from '../../context/ToastContext';
+import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { setCurrentBranch } from '../../store/authSlice';
 
 export const BranchManagementView: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const currentBranchId = useAppSelector((state) => state.auth.currentBranchId);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [companyFilter, setCompanyFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
   // Dialog state
@@ -213,6 +222,17 @@ export const BranchManagementView: React.FC = () => {
     }
   };
 
+  // Branch Session Context Switching (Merged from BranchListView)
+  const handleSwitchBranch = (branch: BranchItem) => {
+    dispatch(setCurrentBranch(branch.id));
+    toast.success(`Active ERP Branch Context switched to: ${branch.name}`, 'Branch Context Switched');
+  };
+
+  const handleSwitchToHQ = () => {
+    dispatch(setCurrentBranch(''));
+    toast.success('Switched to Corporate Headquarters (Consolidated All-Branch View).', 'HQ Context Activated');
+  };
+
   // Filtered list
   const filteredBranches = useMemo(() => {
     return branches.filter((b) => {
@@ -223,13 +243,14 @@ export const BranchManagementView: React.FC = () => {
         (b.city && b.city.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (b.phone && b.phone.includes(searchTerm));
       const matchCompany = !companyFilter || b.companyId === companyFilter;
+      const matchType = typeFilter === 'all' || b.branchType === typeFilter;
       const matchStatus =
         statusFilter === 'all' ||
         (statusFilter === 'active' && b.isActive) ||
         (statusFilter === 'inactive' && !b.isActive);
-      return matchSearch && matchCompany && matchStatus;
+      return matchSearch && matchCompany && matchType && matchStatus;
     });
-  }, [branches, searchTerm, companyFilter, statusFilter]);
+  }, [branches, searchTerm, companyFilter, typeFilter, statusFilter]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -262,6 +283,11 @@ export const BranchManagementView: React.FC = () => {
     { value: 'FactoryPlant', label: 'Factory / Production Plant' },
   ];
 
+  const branchFilterTypeOptions = [
+    { value: 'all', label: 'All Branch Types' },
+    ...branchTypeOptions,
+  ];
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -276,6 +302,17 @@ export const BranchManagementView: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
+          {currentBranchId && (
+            <button
+              type="button"
+              onClick={handleSwitchToHQ}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 rounded-lg transition-colors border border-blue-200 dark:border-blue-800"
+              title="Switch to Group Headquarters Consolidated View"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              HQ Consolidated View
+            </button>
+          )}
           <button
             type="button"
             onClick={() => refetch()}
@@ -360,6 +397,15 @@ export const BranchManagementView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <div className="w-48">
+            <SearchableSelect
+              options={branchFilterTypeOptions}
+              value={typeFilter}
+              onChange={setTypeFilter}
+              placeholder="Filter by Type"
+            />
+          </div>
+
           {companies.length > 1 && (
             <div className="w-48">
               <SearchableSelect
@@ -471,6 +517,11 @@ export const BranchManagementView: React.FC = () => {
                                 HQ
                               </span>
                             )}
+                            {branch.id === currentBranchId && (
+                              <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                Active Context
+                              </span>
+                            )}
                           </div>
                           {branch.managerName && (
                             <div className="text-xs text-gray-400 mt-0.5">
@@ -532,6 +583,18 @@ export const BranchManagementView: React.FC = () => {
                     </td>
                     <td className="py-4 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchBranch(branch)}
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            branch.id === currentBranchId
+                              ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                          }`}
+                          title={branch.id === currentBranchId ? 'Currently Active Session Branch' : 'Set as Active Session Branch Context'}
+                        >
+                          <Radio className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(branch)}

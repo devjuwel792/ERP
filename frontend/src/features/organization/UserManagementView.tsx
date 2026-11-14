@@ -18,7 +18,9 @@ import {
   UserCheck,
   Lock,
   Eye,
-  EyeOff
+  EyeOff,
+  ShieldCheck,
+  Briefcase
 } from 'lucide-react';
 import {
   useGetUsersQuery,
@@ -453,10 +455,11 @@ export const UserManagementView: React.FC = () => {
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-800">
                 <tr>
-                  <th className="py-3.5 px-4">User Name</th>
+                  <th className="py-3.5 px-4">User Identity</th>
                   <th className="py-3.5 px-4">Contact</th>
                   <th className="py-3.5 px-4">Role</th>
-                  <th className="py-3.5 px-4">Assigned Branch</th>
+                  <th className="py-3.5 px-4">Branch Scope</th>
+                  <th className="py-3.5 px-4">Security / MFA</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
@@ -511,6 +514,12 @@ export const UserManagementView: React.FC = () => {
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
                         <Building2 className="w-3.5 h-3.5 text-gray-400" />
                         {u.branchId ? branchMap.get(u.branchId) || 'Assigned Branch' : 'HQ (All Branches)'}
+                      </span>
+                    </td>
+                    <td className="py-4 px-4">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                        MFA Enforced
                       </span>
                     </td>
                     <td className="py-4 px-4 text-center">

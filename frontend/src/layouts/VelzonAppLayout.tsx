@@ -176,7 +176,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         moduleKey: 'Feature.Inventory',
         subItems: [
           { path: '/stock', label: 'Stock Valuation & Batches' },
-          { path: '/warehouses', label: 'Warehouses & Bins' },
+          { path: '/organization/warehouses', label: 'Warehouses & Bins' },
           { path: '/inventory/adjustments', label: 'Stock Adjustments' },
           { path: '/inventory/wastes', label: 'Waste & Scrap Loss' },
         ],
@@ -220,7 +220,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         moduleKey: 'Feature.POS',
         subItems: [
           { path: '/pos', label: 'Cashier Terminal' },
-          { path: '/pos/counters', label: 'Billing Counters (HQ & Branch)' },
+          { path: '/organization/counters', label: 'Billing Counters (HQ & Branch)' },
           { path: '/pos/shifts', label: 'Shifts & Z-Reports' },
           { path: '/ecommerce', label: 'Omnichannel Store' },
         ],
@@ -261,10 +261,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: Settings,
         subItems: [
           { path: '/profile', label: 'My Account Settings' },
-          { path: '/security/users', label: 'Users & IAM Roles' },
-          { path: '/security/roles', label: 'Roles & Permission Matrix' },
-          { path: '/organization', label: 'Company Hierarchy' },
-          { path: '/organization/branches', label: 'Branches & HQ Governance' },
+          { path: '/profile/sessions', label: 'Active User Sessions' },
           { path: '/workflows', label: 'BPM & Approvals' },
           { path: '/governance', label: 'Risk & Compliance' },
           { path: '/modules', label: 'Modules Marketplace' },
@@ -899,7 +896,7 @@ export const VelzonAppLayout: React.FC = () => {
                       onClick={() => setIsUserMenuOpen(false)}
                       className="flex items-center gap-2.5 px-4 py-2 hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] text-[#495057] dark:text-[#ced4da]"
                     >
-                      <Building2 className="w-4 h-4 text-[#878a99]" /> Company Hierarchy
+                      <Building2 className="w-4 h-4 text-[#878a99]" /> Organization Management
                     </NavLink>
                     <button
                       type="button"

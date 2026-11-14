@@ -109,7 +109,18 @@ export const RoleManagementView: React.FC = () => {
     setLocalPermissions((prev) =>
       prev.map((mod) => {
         if (mod.moduleKey === moduleKey) {
-          const allChecked = mod.canRead && mod.canCreate && mod.canUpdate && mod.canDelete && mod.canApprove;
+          const allChecked =
+            mod.canRead &&
+            mod.canCreate &&
+            mod.canUpdate &&
+            mod.canDelete &&
+            mod.canApprove &&
+            (mod.canHardDelete ?? false) &&
+            (mod.canDetailsView ?? false) &&
+            (mod.canExport ?? false) &&
+            (mod.canImport ?? false) &&
+            (mod.canPrint ?? false);
+
           return {
             ...mod,
             canRead: !allChecked,
@@ -117,6 +128,11 @@ export const RoleManagementView: React.FC = () => {
             canUpdate: !allChecked,
             canDelete: !allChecked,
             canApprove: !allChecked,
+            canHardDelete: !allChecked,
+            canDetailsView: !allChecked,
+            canExport: !allChecked,
+            canImport: !allChecked,
+            canPrint: !allChecked,
           };
         }
         return mod;
@@ -450,17 +466,22 @@ export const RoleManagementView: React.FC = () => {
                   <p className="text-sm">Loading permission matrix...</p>
                 </div>
               ) : (
-                <div className="border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden shadow-sm">
-                  <table className="w-full text-left text-sm">
+                <div className="border border-gray-200 dark:border-gray-800 rounded-xl overflow-x-auto shadow-sm">
+                  <table className="w-full text-left text-xs">
                     <thead className="bg-gray-50 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-800">
                       <tr>
-                        <th className="py-3 px-4">ERP Module</th>
-                        <th className="py-3 px-3 text-center">Read / View</th>
-                        <th className="py-3 px-3 text-center">Create</th>
-                        <th className="py-3 px-3 text-center">Update</th>
-                        <th className="py-3 px-3 text-center">Delete</th>
-                        <th className="py-3 px-3 text-center">Approve</th>
-                        <th className="py-3 px-3 text-center">Toggle All</th>
+                        <th className="py-3 px-4 min-w-[200px]">ERP Module</th>
+                        <th className="py-3 px-2 text-center">Read</th>
+                        <th className="py-3 px-2 text-center">Create</th>
+                        <th className="py-3 px-2 text-center">Update</th>
+                        <th className="py-3 px-2 text-center">Delete</th>
+                        <th className="py-3 px-2 text-center">Hard Del</th>
+                        <th className="py-3 px-2 text-center">Details</th>
+                        <th className="py-3 px-2 text-center">Export</th>
+                        <th className="py-3 px-2 text-center">Import</th>
+                        <th className="py-3 px-2 text-center">Print</th>
+                        <th className="py-3 px-2 text-center">Approve</th>
+                        <th className="py-3 px-2 text-center">Toggle</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-800/70 text-gray-700 dark:text-gray-300">
@@ -471,7 +492,7 @@ export const RoleManagementView: React.FC = () => {
                         >
                           <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold">{mod.moduleName}</span>
+                              <span className="font-semibold text-xs">{mod.moduleName}</span>
                               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
                                 {mod.moduleKey}
                               </span>
@@ -479,7 +500,7 @@ export const RoleManagementView: React.FC = () => {
                           </td>
 
                           {/* Read */}
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-2 text-center">
                             <input
                               type="checkbox"
                               checked={mod.canRead}
@@ -489,7 +510,7 @@ export const RoleManagementView: React.FC = () => {
                           </td>
 
                           {/* Create */}
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-2 text-center">
                             <input
                               type="checkbox"
                               checked={mod.canCreate}
@@ -499,7 +520,7 @@ export const RoleManagementView: React.FC = () => {
                           </td>
 
                           {/* Update */}
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-2 text-center">
                             <input
                               type="checkbox"
                               checked={mod.canUpdate}
@@ -509,7 +530,7 @@ export const RoleManagementView: React.FC = () => {
                           </td>
 
                           {/* Delete */}
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-2 text-center">
                             <input
                               type="checkbox"
                               checked={mod.canDelete}
@@ -518,8 +539,58 @@ export const RoleManagementView: React.FC = () => {
                             />
                           </td>
 
+                          {/* Hard Delete */}
+                          <td className="py-3 px-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={!!mod.canHardDelete}
+                              onChange={() => handleTogglePermission(mod.moduleKey, 'canHardDelete')}
+                              className="w-4 h-4 rounded text-[#4a37b3] focus:ring-[#4a37b3] border-gray-300 dark:border-gray-600"
+                            />
+                          </td>
+
+                          {/* Details View */}
+                          <td className="py-3 px-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={mod.canDetailsView ?? true}
+                              onChange={() => handleTogglePermission(mod.moduleKey, 'canDetailsView')}
+                              className="w-4 h-4 rounded text-[#4a37b3] focus:ring-[#4a37b3] border-gray-300 dark:border-gray-600"
+                            />
+                          </td>
+
+                          {/* Export */}
+                          <td className="py-3 px-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={!!mod.canExport}
+                              onChange={() => handleTogglePermission(mod.moduleKey, 'canExport')}
+                              className="w-4 h-4 rounded text-[#4a37b3] focus:ring-[#4a37b3] border-gray-300 dark:border-gray-600"
+                            />
+                          </td>
+
+                          {/* Import */}
+                          <td className="py-3 px-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={!!mod.canImport}
+                              onChange={() => handleTogglePermission(mod.moduleKey, 'canImport')}
+                              className="w-4 h-4 rounded text-[#4a37b3] focus:ring-[#4a37b3] border-gray-300 dark:border-gray-600"
+                            />
+                          </td>
+
+                          {/* Print */}
+                          <td className="py-3 px-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={mod.canPrint ?? true}
+                              onChange={() => handleTogglePermission(mod.moduleKey, 'canPrint')}
+                              className="w-4 h-4 rounded text-[#4a37b3] focus:ring-[#4a37b3] border-gray-300 dark:border-gray-600"
+                            />
+                          </td>
+
                           {/* Approve */}
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-2 text-center">
                             <input
                               type="checkbox"
                               checked={mod.canApprove}
@@ -529,7 +600,7 @@ export const RoleManagementView: React.FC = () => {
                           </td>
 
                           {/* Toggle All */}
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-2 text-center">
                             <button
                               type="button"
                               onClick={() => handleToggleModuleRow(mod.moduleKey)}

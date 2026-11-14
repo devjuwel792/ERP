@@ -192,8 +192,8 @@ export function App() {
             <Route path="categories" element={<CategoriesView />} />
             <Route path="masters/categories" element={<CategoriesView />} />
             <Route path="master-data/categories" element={<CategoriesView />} />
-            <Route path="inventory/warehouses" element={<WarehousesListView />} />
-            <Route path="warehouses" element={<WarehousesListView />} />
+            <Route path="inventory/warehouses" element={<Navigate to="/organization/warehouses" replace />} />
+            <Route path="warehouses" element={<Navigate to="/organization/warehouses" replace />} />
             <Route path="inventory/stock" element={<StockBalancesView />} />
             <Route path="stock" element={<StockBalancesView />} />
             <Route path="inventory/balances" element={<StockBalancesView />} />
@@ -258,10 +258,10 @@ export function App() {
           <Route element={<ModuleRouteGuard moduleKey="Feature.POS"><Outlet /></ModuleRouteGuard>}>
             <Route path="pos" element={<PosTerminalView />} />
             <Route path="pos/terminal" element={<PosTerminalView />} />
-            <Route path="pos/counters" element={<PosCountersView />} />
-            <Route path="pos/cash-movements" element={<PosCountersView />} />
-            <Route path="pos/counter-management" element={<PosCountersView />} />
-            <Route path="counters" element={<PosCountersView />} />
+            <Route path="pos/counters" element={<Navigate to="/organization/counters" replace />} />
+            <Route path="pos/cash-movements" element={<Navigate to="/organization/counters" replace />} />
+            <Route path="pos/counter-management" element={<Navigate to="/organization/counters" replace />} />
+            <Route path="counters" element={<Navigate to="/organization/counters" replace />} />
             <Route path="pos/shifts" element={<PosShiftsView />} />
             <Route path="pos/z-reports" element={<PosShiftsView />} />
             <Route path="ecommerce" element={<EcommerceStorefrontView />} />
@@ -330,13 +330,13 @@ export function App() {
 
           {/* Security, Users, Roles & Active Sessions */}
           <Route path="organization/users" element={<OrganizationHubView initialTab="users" />} />
-          <Route path="security/users" element={<OrganizationHubView initialTab="users" />} />
-          <Route path="admin/users" element={<OrganizationHubView initialTab="users" />} />
-          <Route path="users" element={<OrganizationHubView initialTab="users" />} />
+          <Route path="security/users" element={<Navigate to="/organization/users" replace />} />
+          <Route path="admin/users" element={<Navigate to="/organization/users" replace />} />
+          <Route path="users" element={<Navigate to="/organization/users" replace />} />
           <Route path="organization/roles" element={<OrganizationHubView initialTab="roles" />} />
-          <Route path="security/roles" element={<OrganizationHubView initialTab="roles" />} />
-          <Route path="admin/roles" element={<OrganizationHubView initialTab="roles" />} />
-          <Route path="roles" element={<OrganizationHubView initialTab="roles" />} />
+          <Route path="security/roles" element={<Navigate to="/organization/roles" replace />} />
+          <Route path="admin/roles" element={<Navigate to="/organization/roles" replace />} />
+          <Route path="roles" element={<Navigate to="/organization/roles" replace />} />
           <Route path="profile/sessions" element={<ActiveSessionsView />} />
           <Route path="sessions" element={<ActiveSessionsView />} />
           <Route path="profile/login-history" element={<ActiveSessionsView />} />
@@ -350,22 +350,17 @@ export function App() {
           {/* Organization Management Hub & Sub-modules */}
           <Route path="organization" element={<OrganizationHubView initialTab="company" />} />
           <Route path="organization/company" element={<OrganizationHubView initialTab="company" />} />
-          <Route path="organization/companies" element={<OrganizationHubView initialTab="company" />} />
-          <Route path="company" element={<OrganizationHubView initialTab="company" />} />
-          <Route path="companies" element={<OrganizationHubView initialTab="company" />} />
+          <Route path="organization/companies" element={<Navigate to="/organization/company" replace />} />
+          <Route path="company" element={<Navigate to="/organization/company" replace />} />
+          <Route path="companies" element={<Navigate to="/organization/company" replace />} />
 
           <Route path="organization/branches" element={<OrganizationHubView initialTab="branches" />} />
-          <Route path="branches" element={<OrganizationHubView initialTab="branches" />} />
-          <Route path="org/branches" element={<OrganizationHubView initialTab="branches" />} />
+          <Route path="branches" element={<Navigate to="/organization/branches" replace />} />
+          <Route path="org/branches" element={<Navigate to="/organization/branches" replace />} />
 
           <Route path="organization/warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
-          <Route path="warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
-          <Route path="inventory/warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
 
           <Route path="organization/counters" element={<OrganizationHubView initialTab="counters" />} />
-          <Route path="counters" element={<OrganizationHubView initialTab="counters" />} />
-          <Route path="pos/counters" element={<OrganizationHubView initialTab="counters" />} />
-          <Route path="pos/counter-management" element={<OrganizationHubView initialTab="counters" />} />
 
           <Route path="org/departments" element={<DepartmentListView />} />
           <Route path="departments" element={<DepartmentListView />} />
