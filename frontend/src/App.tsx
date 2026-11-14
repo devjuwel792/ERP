@@ -49,6 +49,8 @@ import {
   SupplierQuotationCreateEditView,
   SupplierQuotationDetailView,
   QuotationComparisonView,
+  AdvanceComparativeStatementView,
+  ComparativeStatementView,
   RfqTenderView,
   PurchasesListView,
   PurchaseCreateEditView,
@@ -270,6 +272,12 @@ export function App() {
             <Route path="purchasing/quotations/:id" element={<SupplierQuotationDetailView />} />
             <Route path="purchasing/quotations/compare" element={<QuotationComparisonView />} />
             <Route path="quotation-comparison" element={<QuotationComparisonView />} />
+            <Route path="purchasing/advance-comparative-statement" element={<AdvanceComparativeStatementView />} />
+            <Route path="purchasing/acs" element={<AdvanceComparativeStatementView />} />
+            <Route path="advance-comparative-statement" element={<AdvanceComparativeStatementView />} />
+            <Route path="purchasing/comparative-statements" element={<ComparativeStatementView />} />
+            <Route path="purchasing/cs" element={<ComparativeStatementView />} />
+            <Route path="comparative-statements" element={<ComparativeStatementView />} />
             <Route path="purchasing/returns" element={<ReturnsManagementView />} />
             <Route path="purchase-returns" element={<ReturnsManagementView />} />
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />

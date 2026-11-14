@@ -21,6 +21,8 @@ import {
   useUpdateSupplierQuotationFullMutation,
   useGetSuppliersQuery,
   useGetPurchaseRequisitionsDropdownQuery,
+  useGetRfqsDropdownQuery,
+  useGetRfqByIdQuery,
   type CreateSupplierQuotationLinePayload,
 } from './purchasingApi';
 import {
@@ -38,6 +40,7 @@ interface FormItem {
   taxAmount: number;
   discountRate: number;
   discountAmount: number;
+  isDiscountFixedTk?: boolean;
   totalPrice: number;
   remarks?: string;
   unitId?: string;
@@ -61,6 +64,9 @@ export function SupplierQuotationCreateEditView() {
   const { data: requisitionsDropdown } = useGetPurchaseRequisitionsDropdownQuery();
   const requisitions = requisitionsDropdown || [];
 
+  const { data: rfqsDropdown } = useGetRfqsDropdownQuery();
+  const rfqs = rfqsDropdown || [];
+
   const { data: productsData } = useGetProductsDropdownQuery();
   const products = productsData || [];
 
@@ -73,8 +79,38 @@ export function SupplierQuotationCreateEditView() {
 
   // Form State
   const [quotationNo, setQuotationNo] = useState('');
+  const [rfqId, setRfqId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [requisitionId, setRequisitionId] = useState('');
+
+  // Selected RFQ Detail query
+  const { data: rfqDetail } = useGetRfqByIdQuery(rfqId, { skip: !rfqId });
+
+  // Auto-populate line items from RFQ
+  useEffect(() => {
+    if (rfqDetail && rfqDetail.items && rfqDetail.items.length > 0 && !isEditing) {
+      setItems(
+        rfqDetail.items.map((i) => ({
+          productId: i.productId,
+          productName: i.productName,
+          quantity: Number(i.quantity) || 1,
+          unitPrice: 0,
+          taxRate: 5,
+          taxAmount: 0,
+          discountRate: 0,
+          discountAmount: 0,
+          isDiscountFixedTk: false,
+          totalPrice: 0,
+          remarks: i.specification || '',
+          unitId: '',
+          unitName: i.uom || 'Pcs',
+        }))
+      );
+      if (rfqDetail.requisitionId) {
+        setRequisitionId(rfqDetail.requisitionId);
+      }
+    }
+  }, [rfqDetail, isEditing]);
   const [quotationDate, setQuotationDate] = useState(new Date().toISOString().split('T')[0]);
   const [validUntil, setValidUntil] = useState('');
   const [currency, setCurrency] = useState('BDT');
@@ -233,14 +269,25 @@ export function SupplierQuotationCreateEditView() {
       const price = Number(item.unitPrice) || 0;
       const baseTotal = qty * price;
 
-      if (field === 'taxRate') {
-        item.taxAmount = (baseTotal * Number(value || 0)) / 100;
-      }
-      if (field === 'discountRate') {
-        item.discountAmount = (baseTotal * Number(value || 0)) / 100;
+      if (field === 'taxRate' || field === 'quantity' || field === 'unitPrice') {
+        const tRate = field === 'taxRate' ? Number(value || 0) : Number(item.taxRate || 0);
+        item.taxRate = tRate;
+        item.taxAmount = (baseTotal * tRate) / 100;
       }
 
-      item.totalPrice = baseTotal + (Number(item.taxAmount) || 0) - (Number(item.discountAmount) || 0);
+      if (field === 'discountRate' || field === 'isDiscountFixedTk' || field === 'quantity' || field === 'unitPrice') {
+        const isFixed = field === 'isDiscountFixedTk' ? Boolean(value) : Boolean(item.isDiscountFixedTk);
+        item.isDiscountFixedTk = isFixed;
+        const discVal = field === 'discountRate' ? Number(value || 0) : Number(item.discountRate || 0);
+        item.discountRate = discVal;
+        if (isFixed) {
+          item.discountAmount = discVal;
+        } else {
+          item.discountAmount = (baseTotal * discVal) / 100;
+        }
+      }
+
+      item.totalPrice = Math.max(0, baseTotal + (Number(item.taxAmount) || 0) - (Number(item.discountAmount) || 0));
 
       next[index] = item;
       return next;
@@ -268,6 +315,7 @@ export function SupplierQuotationCreateEditView() {
     const payload = {
       quotationNo: quotationNo.trim(),
       supplierId,
+      rfqId: rfqId || undefined,
       requisitionId: requisitionId || undefined,
       quotationDate: quotationDate ? new Date(quotationDate).toISOString() : new Date().toISOString(),
       validUntil: validUntil ? new Date(validUntil).toISOString() : undefined,
@@ -291,6 +339,7 @@ export function SupplierQuotationCreateEditView() {
         taxAmount: Number(i.taxAmount) || 0,
         discountRate: Number(i.discountRate) || 0,
         discountAmount: Number(i.discountAmount) || 0,
+        isDiscountFixedTk: Boolean(i.isDiscountFixedTk),
         totalPrice: Number(i.totalPrice),
         remarks: i.remarks,
         unitId: i.unitId || undefined,
@@ -398,6 +447,25 @@ export function SupplierQuotationCreateEditView() {
                 </button>
               )}
             </div>
+          </div>
+
+          {/* RFQ Selection (Matching Screenshot 7 & 8) */}
+          <div>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              Select RFQ Tender
+            </label>
+            <select
+              value={rfqId}
+              onChange={(e) => setRfqId(e.target.value)}
+              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-purple-600 dark:text-purple-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            >
+              <option value="">Direct Entry (No RFQ Link)</option>
+              {rfqs.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.rfqCode} - {r.office} ({r.rfqType}, {r.itemsCount} Items)
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Supplier */}
@@ -631,15 +699,26 @@ export function SupplierQuotationCreateEditView() {
                   </td>
 
                   <td className="py-3 px-3">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.5"
-                      value={item.discountRate}
-                      onChange={(e) => handleItemChange(index, 'discountRate', parseFloat(e.target.value) || 0)}
-                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        step={item.isDiscountFixedTk ? '1' : '0.5'}
+                        value={item.discountRate}
+                        onChange={(e) => handleItemChange(index, 'discountRate', parseFloat(e.target.value) || 0)}
+                        placeholder={item.isDiscountFixedTk ? 'Tk' : '%'}
+                        className="w-20 px-2 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      <label className="flex items-center gap-1 text-[11px] font-bold text-slate-500 cursor-pointer whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(item.isDiscountFixedTk)}
+                          onChange={(e) => handleItemChange(index, 'isDiscountFixedTk', e.target.checked)}
+                          className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300"
+                        />
+                        tk
+                      </label>
+                    </div>
                   </td>
 
                   <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white">

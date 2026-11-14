@@ -1,6 +1,209 @@
 import { baseApi } from '../../services/baseApi';
 import type { PurchaseOrderViewItem } from './PurchasingView';
 
+// --- RFQ & ADVANCE COMPARATIVE STATEMENT TYPES ---
+export interface RfqListItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  branchId?: string;
+  rfqCode: string;
+  requisitionId?: string;
+  requisitionNo?: string;
+  rfqType: string;
+  rfqDate: string;
+  expectedDate?: string;
+  tenderOpenDateTime?: string;
+  submissionDateTime?: string;
+  urgency: string;
+  currency: string;
+  minimumSupplier: number;
+  shippingAddress?: string;
+  purpose?: string;
+  termsAndConditions?: string;
+  acceptanceCriteria?: string;
+  status: string;
+  office: string;
+  itemType: string;
+  itemsCount: number;
+  suppliersCount: number;
+  createdAt: string;
+}
+
+export interface RfqItemDetail {
+  id: string;
+  rfqId: string;
+  productId: string;
+  productName: string;
+  productCode: string;
+  sku: string;
+  quantity: number;
+  uom: string;
+  brand?: string;
+  specification?: string;
+  description?: string;
+}
+
+export interface RfqSupplierDetail {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+}
+
+export interface RfqDetail extends RfqListItem {
+  items: RfqItemDetail[];
+  suppliers: RfqSupplierDetail[];
+}
+
+export interface RfqDropdownItem {
+  id: string;
+  rfqCode: string;
+  office: string;
+  itemType: string;
+  rfqType: string;
+  rfqDate: string;
+  expectedDate?: string;
+  itemsCount: number;
+}
+
+export interface CreateRfqLinePayload {
+  productId: string;
+  quantity: number;
+  uom?: string;
+  brand?: string;
+  specification?: string;
+  description?: string;
+}
+
+export interface CreateRfqPayload {
+  companyId?: string;
+  branchId?: string;
+  requisitionId?: string;
+  rfqCode?: string;
+  rfqType?: string;
+  rfqDate?: string;
+  expectedDate?: string;
+  tenderOpenDateTime?: string;
+  submissionDateTime?: string;
+  urgency?: string;
+  currency?: string;
+  minimumSupplier?: number;
+  shippingAddress?: string;
+  purpose?: string;
+  termsAndConditions?: string;
+  acceptanceCriteria?: string;
+  office?: string;
+  itemType?: string;
+  supplierIds?: string[];
+  items?: CreateRfqLinePayload[];
+}
+
+export interface AdvanceCsListItem {
+  rfqId: string;
+  rfqCode: string;
+  office: string;
+  rfqDate: string;
+  expectedReceiveDate: string;
+  rfqStatus: string;
+  csStatus: string;
+  reviewComment?: string;
+  quotationsCount: number;
+  itemsCount: number;
+  requestedBy: string;
+}
+
+export interface AdvanceCsSupplierColumn {
+  supplierId: string;
+  supplierName: string;
+  quotationId: string;
+  quotationNo: string;
+  quotationDate: string;
+  deliveryTerms?: string;
+  leadTimeDays: number;
+  totalAmount: number;
+}
+
+export interface AdvanceCsBid {
+  supplierId: string;
+  supplierName: string;
+  quotationId: string;
+  quotationItemId: string;
+  unitPrice: number;
+  discountRate: number;
+  discountAmount: number;
+  isDiscountFixedTk: boolean;
+  taxRate: number;
+  taxAmount: number;
+  totalPrice: number;
+  negotiatedRate: number;
+  negotiatedTotal: number;
+  isAwarded: boolean;
+  isLowestPrice: boolean;
+  deliveryTerms?: string;
+  leadTimeDays: number;
+}
+
+export interface AdvanceCsMatrixRow {
+  productId: string;
+  productName: string;
+  productCode: string;
+  uom: string;
+  quantity: number;
+  description?: string;
+  bids: AdvanceCsBid[];
+}
+
+export interface AdvanceCsMatrix {
+  rfqId: string;
+  rfqCode: string;
+  rfqDate: string;
+  office: string;
+  requestedBy: string;
+  csStatus: string;
+  reviewComment?: string;
+  currency: string;
+  purpose?: string;
+  suppliers: AdvanceCsSupplierColumn[];
+  items: AdvanceCsMatrixRow[];
+}
+
+export interface SaveAdvanceCsPayload {
+  rfqId: string;
+  csStatus?: string;
+  reviewComment?: string;
+  items?: Array<{
+    quotationItemId: string;
+    negotiatedRate: number;
+    negotiatedTotal: number;
+    isAwarded: boolean;
+  }>;
+}
+
+export interface CreatePoFromCsPayload {
+  rfqId: string;
+  supplierId: string;
+}
+
+export interface ComparativeStatementItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  rfqId: string;
+  csNumber: string;
+  rfqCode: string;
+  office: string;
+  status: string;
+  reviewComment?: string;
+  approvedByName: string;
+  approvedAt?: string;
+  createdAt: string;
+  suppliersCount: number;
+  itemsCount: number;
+}
+
 export interface CreatePurchaseOrderRequest {
   tenantId: string;
   companyId: string;
@@ -752,6 +955,102 @@ export const purchasingApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+
+    // --- RFQ ENDPOINTS ---
+    getRfqs: builder.query<RfqListItem[], { search?: string; itemType?: string; status?: string; fromDate?: string; toDate?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/rfqs',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    getRfqById: builder.query<RfqDetail, string>({
+      query: (id) => `/purchasing/rfqs/${id}`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase'],
+    }),
+    getRfqsDropdown: builder.query<RfqDropdownItem[], void>({
+      query: () => '/purchasing/rfqs/dropdown',
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    createRfq: builder.mutation<{ success: boolean; data: string; message: string }, CreateRfqPayload>({
+      query: (body) => ({
+        url: '/purchasing/rfqs',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    updateRfq: builder.mutation<{ success: boolean; message: string }, { id: string; body: CreateRfqPayload }>({
+      query: ({ id, body }) => ({
+        url: `/purchasing/rfqs/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    deleteRfq: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/rfqs/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    approveRfq: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/rfqs/${id}/approve`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    closeRfq: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/rfqs/${id}/close`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+
+    // --- ADVANCE COMPARATIVE STATEMENT (ACS) ENDPOINTS ---
+    getAdvanceComparativeStatements: builder.query<AdvanceCsListItem[], { search?: string; office?: string; rfqStatus?: string; csStatus?: string; fromDate?: string; toDate?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/advance-comparative-statement',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    getAdvanceCsMatrix: builder.query<AdvanceCsMatrix, string>({
+      query: (rfqId) => `/purchasing/advance-comparative-statement/${rfqId}`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase'],
+    }),
+    saveAdvanceCs: builder.mutation<{ success: boolean; message: string }, SaveAdvanceCsPayload>({
+      query: (body) => ({
+        url: '/purchasing/advance-comparative-statement/save',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    createPoFromCs: builder.mutation<{ success: boolean; data: string; message: string }, CreatePoFromCsPayload>({
+      query: (body) => ({
+        url: '/purchasing/advance-comparative-statement/create-po',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    getComparativeStatements: builder.query<ComparativeStatementItem[], { search?: string; fromDate?: string; toDate?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/comparative-statements',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
   }),
 });
 
@@ -792,4 +1091,19 @@ export const {
   useGetGoodsReceivedNotesQuery,
   useCreateGoodsReceivedNoteMutation,
   useAudit3WayMatchMutation,
+  // RFQ Hooks
+  useGetRfqsQuery,
+  useGetRfqByIdQuery,
+  useGetRfqsDropdownQuery,
+  useCreateRfqMutation,
+  useUpdateRfqMutation,
+  useDeleteRfqMutation,
+  useApproveRfqMutation,
+  useCloseRfqMutation,
+  // ACS & CS Hooks
+  useGetAdvanceComparativeStatementsQuery,
+  useGetAdvanceCsMatrixQuery,
+  useSaveAdvanceCsMutation,
+  useCreatePoFromCsMutation,
+  useGetComparativeStatementsQuery,
 } = purchasingApi;

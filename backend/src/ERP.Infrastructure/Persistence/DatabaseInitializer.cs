@@ -202,10 +202,73 @@ public class DatabaseInitializer
                 ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""TotalQty"" NUMERIC(12, 2) DEFAULT 0;
                 ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
                 ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""UpdatedBy"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""RequestType"" VARCHAR(50) DEFAULT 'Employee';
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""RequestedEntityId"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""RequestedEntityName"" VARCHAR(255);
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""BuyerName"" VARCHAR(255);
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""BuyerOffice"" VARCHAR(255);
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""Method"" VARCHAR(50) DEFAULT 'Purchase Order Method';
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""Budget"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""ExpectedDate"" DATE;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""InventoryType"" VARCHAR(100) DEFAULT 'Inventory Item';
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""Section"" VARCHAR(100);
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""Office"" VARCHAR(100) DEFAULT 'MGM Head Office';
 
                 ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
                 ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
                 ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""Notes"" TEXT;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""CurrentStock"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""Shortage"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""Rate"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""Description"" TEXT;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""Category"" VARCHAR(100);
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""SubCategory"" VARCHAR(100);
+
+                -- Schema for Request For Quotations (RFQ)
+                CREATE TABLE IF NOT EXISTS ""requestforquotations"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""BranchId"" UUID,
+                    ""RfqCode"" VARCHAR(100) NOT NULL,
+                    ""RequisitionId"" UUID,
+                    ""RfqType"" VARCHAR(50) DEFAULT 'Open Method',
+                    ""RfqDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""ExpectedDate"" DATE,
+                    ""TenderOpenDateTime"" TIMESTAMPTZ,
+                    ""SubmissionDateTime"" TIMESTAMPTZ,
+                    ""Urgency"" VARCHAR(50) DEFAULT 'Medium',
+                    ""Currency"" VARCHAR(10) DEFAULT 'BDT',
+                    ""MinimumSupplier"" INT DEFAULT 1,
+                    ""ShippingAddress"" TEXT,
+                    ""Purpose"" TEXT,
+                    ""TermsAndConditions"" TEXT,
+                    ""AcceptanceCriteria"" TEXT,
+                    ""Status"" VARCHAR(50) NOT NULL DEFAULT 'Approved',
+                    ""Office"" VARCHAR(100) DEFAULT 'MGM Head Office',
+                    ""ItemType"" VARCHAR(100) DEFAULT 'Inventory Item',
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""CreatedBy"" UUID,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedAt"" TIMESTAMPTZ
+                );
+
+                CREATE TABLE IF NOT EXISTS ""rfqitems"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""RfqId"" UUID NOT NULL REFERENCES ""requestforquotations""(""Id"") ON DELETE CASCADE,
+                    ""ProductId"" UUID NOT NULL,
+                    ""Quantity"" NUMERIC(18, 2) NOT NULL DEFAULT 1,
+                    ""Uom"" VARCHAR(50) DEFAULT 'PCS',
+                    ""Brand"" VARCHAR(100),
+                    ""Specification"" TEXT,
+                    ""Description"" TEXT
+                );
+
+                CREATE TABLE IF NOT EXISTS ""rfqsuppliers"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""RfqId"" UUID NOT NULL REFERENCES ""requestforquotations""(""Id"") ON DELETE CASCADE,
+                    ""SupplierId"" UUID NOT NULL
+                );
 
                 -- Schema for Supplier Quotations
                 CREATE TABLE IF NOT EXISTS ""supplierquotations"" (
@@ -213,6 +276,7 @@ public class DatabaseInitializer
                     ""TenantId"" UUID NOT NULL,
                     ""CompanyId"" UUID NOT NULL,
                     ""QuotationNumber"" VARCHAR(100) NOT NULL,
+                    ""RfqId"" UUID,
                     ""RequisitionId"" UUID,
                     ""SupplierId"" UUID NOT NULL,
                     ""QuotationDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -231,6 +295,11 @@ public class DatabaseInitializer
                     ""TotalQty"" NUMERIC(12, 2) DEFAULT 0,
                     ""Status"" VARCHAR(30) NOT NULL DEFAULT 'Pending',
                     ""Notes"" TEXT,
+                    ""Office"" VARCHAR(100) DEFAULT 'MGM Head Office',
+                    ""ItemType"" VARCHAR(100) DEFAULT 'Inventory Item',
+                    ""Urgency"" VARCHAR(50) DEFAULT 'Medium',
+                    ""ExpectedReceiveDate"" DATE,
+                    ""Attachments"" TEXT,
                     ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
                     ""CreatedBy"" UUID,
                     ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -246,14 +315,19 @@ public class DatabaseInitializer
                     ""UnitPrice"" NUMERIC(18, 2) NOT NULL,
                     ""DiscountRate"" NUMERIC(5, 2) DEFAULT 0,
                     ""DiscountAmount"" NUMERIC(18, 2) DEFAULT 0,
+                    ""IsDiscountFixedTk"" BOOLEAN DEFAULT FALSE,
                     ""TaxRate"" NUMERIC(5, 2) DEFAULT 0,
                     ""TaxAmount"" NUMERIC(18, 2) DEFAULT 0,
                     ""TotalPrice"" NUMERIC(18, 2) NOT NULL,
+                    ""NegotiatedRate"" NUMERIC(18, 2) DEFAULT 0,
+                    ""NegotiatedTotal"" NUMERIC(18, 2) DEFAULT 0,
+                    ""IsAwarded"" BOOLEAN DEFAULT FALSE,
                     ""Remarks"" TEXT,
                     ""UnitId"" UUID
                 );
 
                 -- Schema enhancements for Supplier Quotations
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""RfqId"" UUID;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""Currency"" VARCHAR(10) DEFAULT 'BDT';
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""PaymentTerms"" VARCHAR(255);
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryTerms"" VARCHAR(255);
@@ -263,9 +337,39 @@ public class DatabaseInitializer
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""FreightCharges"" NUMERIC(18, 2) DEFAULT 0;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""OtherCharges"" NUMERIC(18, 2) DEFAULT 0;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""TotalQty"" NUMERIC(12, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""Status"" VARCHAR(30) DEFAULT 'Pending';
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""Office"" VARCHAR(100) DEFAULT 'MGM Head Office';
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""ItemType"" VARCHAR(100) DEFAULT 'Inventory Item';
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""Urgency"" VARCHAR(50) DEFAULT 'Medium';
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""ExpectedReceiveDate"" DATE;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""Attachments"" TEXT;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""UpdatedBy"" UUID;
+
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""DiscountRate"" NUMERIC(5, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""DiscountAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""IsDiscountFixedTk"" BOOLEAN DEFAULT FALSE;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""TaxRate"" NUMERIC(5, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""TaxAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""NegotiatedRate"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""NegotiatedTotal"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""IsAwarded"" BOOLEAN DEFAULT FALSE;
+
+                -- Schema for Comparative Statements (CS)
+                CREATE TABLE IF NOT EXISTS ""comparativestatements"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""RfqId"" UUID NOT NULL,
+                    ""CsNumber"" VARCHAR(100) NOT NULL,
+                    ""Status"" VARCHAR(50) NOT NULL DEFAULT 'Pending',
+                    ""ReviewComment"" TEXT,
+                    ""ApprovedBy"" UUID,
+                    ""ApprovedAt"" TIMESTAMPTZ,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
 
                 ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
                 ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""DiscountRate"" NUMERIC(5, 2) DEFAULT 0;
@@ -341,6 +445,155 @@ public class DatabaseInitializer
                     ""Amount"" DECIMAL(12, 2) NOT NULL,
                     ""ReferenceNo"" VARCHAR(100),
                     ""Note"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Goods Received Notes (GRN) Table
+                CREATE TABLE IF NOT EXISTS ""goodsreceivednotes"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""BranchId"" UUID NOT NULL,
+                    ""WarehouseId"" UUID NOT NULL,
+                    ""SupplierId"" UUID,
+                    ""PurchaseOrderId"" UUID,
+                    ""GrnNumber"" VARCHAR(50) NOT NULL,
+                    ""ChallanNumber"" VARCHAR(100),
+                    ""SupplierInvoiceNo"" VARCHAR(100),
+                    ""ReceivedDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""ReceivedBy"" UUID NOT NULL,
+                    ""ReceivedByName"" VARCHAR(150),
+                    ""TotalReceivedQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""TotalAcceptedQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""TotalRejectedQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""InspectionStatus"" VARCHAR(50) NOT NULL DEFAULT 'Passed',
+                    ""Status"" VARCHAR(50) NOT NULL DEFAULT 'Completed',
+                    ""Notes"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE
+                );
+
+                -- GRN Line Items
+                CREATE TABLE IF NOT EXISTS ""goodsreceivednotelines"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""GoodsReceivedNoteId"" UUID NOT NULL REFERENCES ""goodsreceivednotes""(""Id"") ON DELETE CASCADE,
+                    ""PurchaseOrderItemId"" UUID,
+                    ""ProductId"" UUID NOT NULL,
+                    ""OrderedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""DeliveredQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""AcceptedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""RejectedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""DamagedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""UnitCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""BatchNumber"" VARCHAR(100),
+                    ""LotNumber"" VARCHAR(100),
+                    ""ManufacturingDate"" DATE,
+                    ""ExpiryDate"" DATE,
+                    ""StorageLocation"" VARCHAR(100),
+                    ""Remarks"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Three-Way Matching Audit Table
+                CREATE TABLE IF NOT EXISTS ""purchasebillmatches"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""PurchaseOrderId"" UUID NOT NULL,
+                    ""GoodsReceivedNoteId"" UUID,
+                    ""PurchaseBillId"" UUID NOT NULL,
+                    ""MatchStatus"" VARCHAR(50) NOT NULL DEFAULT 'Matched',
+                    ""PoQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""GrnQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""InvoicedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""PoUnitCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""InvoicedUnitCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""PoTotalAmount"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""InvoicedTotalAmount"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""VarianceAmount"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""ToleranceAllowed"" DECIMAL(5, 2) NOT NULL DEFAULT 5.00,
+                    ""IsVarianceApproved"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""ApprovedBy"" UUID,
+                    ""ApprovedAt"" TIMESTAMPTZ,
+                    ""AuditNotes"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Advanced Configurable Approval Workflows
+                CREATE TABLE IF NOT EXISTS ""approvalworkflows"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""WorkflowName"" VARCHAR(150) NOT NULL,
+                    ""WorkflowCode"" VARCHAR(50) NOT NULL,
+                    ""TransactionType"" VARCHAR(50) NOT NULL,
+                    ""ApprovalMode"" VARCHAR(30) NOT NULL DEFAULT 'Sequential',
+                    ""MinAmount"" DECIMAL(18, 2) NOT NULL DEFAULT 0,
+                    ""MaxAmount"" DECIMAL(18, 2) NOT NULL DEFAULT 999999999,
+                    ""RequiredApprovals"" INT NOT NULL DEFAULT 1,
+                    ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE,
+                    ""CreatedBy"" UUID,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS ""approvalworkflowsteps"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""WorkflowId"" UUID NOT NULL REFERENCES ""approvalworkflows""(""Id"") ON DELETE CASCADE,
+                    ""StepNumber"" INT NOT NULL,
+                    ""ApproverRole"" VARCHAR(50) NOT NULL,
+                    ""ApproverUserId"" UUID,
+                    ""TimeoutHours"" INT NOT NULL DEFAULT 48,
+                    ""IsMandatory"" BOOLEAN NOT NULL DEFAULT TRUE,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS ""approvaldelegations"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""OriginalApproverId"" UUID NOT NULL,
+                    ""DelegateUserId"" UUID NOT NULL,
+                    ""StartDate"" DATE NOT NULL,
+                    ""EndDate"" DATE NOT NULL,
+                    ""Reason"" TEXT,
+                    ""Status"" VARCHAR(30) NOT NULL DEFAULT 'Active',
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Supplier Performance Evaluations
+                CREATE TABLE IF NOT EXISTS ""supplierevaluations"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""SupplierId"" UUID NOT NULL REFERENCES ""businesspartners""(""Id""),
+                    ""EvaluationPeriod"" VARCHAR(50) NOT NULL,
+                    ""QualityScore"" DECIMAL(5, 2) NOT NULL DEFAULT 0,
+                    ""DeliveryScore"" DECIMAL(5, 2) NOT NULL DEFAULT 0,
+                    ""PricingScore"" DECIMAL(5, 2) NOT NULL DEFAULT 0,
+                    ""ComplianceScore"" DECIMAL(5, 2) NOT NULL DEFAULT 0,
+                    ""OverallRating"" DECIMAL(5, 2) NOT NULL DEFAULT 0,
+                    ""Status"" VARCHAR(30) NOT NULL DEFAULT 'Active',
+                    ""EvaluatorId"" UUID NOT NULL,
+                    ""EvaluatorName"" VARCHAR(150),
+                    ""Remarks"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Import Procurement (Letters of Credit & Customs)
+                CREATE TABLE IF NOT EXISTS ""importlcs"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""LcNumber"" VARCHAR(100) NOT NULL,
+                    ""BankName"" VARCHAR(150) NOT NULL,
+                    ""SupplierId"" UUID NOT NULL REFERENCES ""businesspartners""(""Id""),
+                    ""IssueDate"" DATE NOT NULL,
+                    ""ExpiryDate"" DATE NOT NULL,
+                    ""Amount"" DECIMAL(18, 2) NOT NULL,
+                    ""Currency"" VARCHAR(10) NOT NULL DEFAULT 'USD',
+                    ""Status"" VARCHAR(50) NOT NULL DEFAULT 'Open',
+                    ""Notes"" TEXT,
                     ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
 
@@ -566,6 +819,292 @@ public class DatabaseInitializer
                 VALUES
                 ('66666666-1111-2222-3333-555555555551', '66666666-1111-2222-3333-444444444441', '44444444-4444-4444-4444-444444444442', 2500000.00, 0.00, 'Bank Account Debit Deposit'),
                 ('66666666-1111-2222-3333-555555555552', '66666666-1111-2222-3333-444444444441', '44444444-4444-4444-4444-444444444445', 0.00, 2500000.00, 'Share Capital Credit')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Purchase Requisitions
+                INSERT INTO ""purchaserequisitions"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""DepartmentId"", ""Department"",
+                    ""WarehouseId"", ""PrNumber"", ""RequisitionDate"", ""RequiredDate"", ""Priority"",
+                    ""ReferenceNumber"", ""Status"", ""TotalEstimatedCost"", ""TotalQty"", ""Notes"",
+                    ""RequestType"", ""RequestedEntityName"", ""BuyerName"", ""BuyerOffice"", ""Method"", ""Budget"",
+                    ""Office"", ""Section"", ""InventoryType"", ""RequestedBy"", ""CreatedBy""
+                )
+                VALUES
+                (
+                    '11112222-3333-4444-5555-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '33333333-1111-2222-3333-444444444441', 'Information Technology',
+                    '99999999-9999-9999-9999-999999999991', 'PR-M-202611-001', CURRENT_DATE - 5, CURRENT_DATE + 10, 'High',
+                    'PD-2026-IT-01', 'Approved', 1090000.00, 30, 'Workstations & Ergonomic Seating for new software engineers.',
+                    'Department', 'Information Technology Department', 'Tariq Zaman', 'MGM Head Office', 'Purchase Order Method', 1200000.00,
+                    'MGM Head Office', 'Software Engineering', 'Inventory Item', '33333333-3333-3333-3333-333333333333', '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '11112222-3333-4444-5555-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '33333333-1111-2222-3333-444444444442', 'Corporate Administration',
+                    '99999999-9999-9999-9999-999999999991', 'PR-M-202611-002', CURRENT_DATE - 2, CURRENT_DATE + 15, 'Medium',
+                    'PD-2026-ADM-04', 'Pending', 450000.00, 15, 'Executive Conference Room Furnishing.',
+                    'Employee', 'Executive Suite Admin', 'Nadia Islam', 'MGM Head Office', 'Purchase Order Method', 500000.00,
+                    'MGM Head Office', 'Administration', 'Inventory Item', '33333333-3333-3333-3333-333333333333', '33333333-3333-3333-3333-333333333333'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                INSERT INTO ""purchaserequisitionlines"" (
+                    ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"", ""EstimatedUnitPrice"",
+                    ""EstimatedTotalAmount"", ""UnitId"", ""Notes"", ""CurrentStock"", ""Shortage"", ""Rate"", ""Description""
+                )
+                VALUES
+                (
+                    '11112222-3333-4444-5555-100000000001', '11112222-3333-4444-5555-000000000001',
+                    '77777777-7777-7777-7777-777777777771', 10, 85000.00, 850000.00,
+                    '66666666-6666-6666-6666-666666666661', 'High-end developer workstations', 2, 8, 85000.00, 'Dell Precision Core-i7 Workstation'
+                ),
+                (
+                    '11112222-3333-4444-5555-100000000002', '11112222-3333-4444-5555-000000000001',
+                    '77777777-7777-7777-7777-777777777772', 20, 12000.00, 240000.00,
+                    '66666666-6666-6666-6666-666666666661', 'Ergonomic lumbar support chairs', 5, 15, 12000.00, 'Ergonomic Executive Mesh Chair'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Request For Quotations (RFQ)
+                INSERT INTO ""requestforquotations"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""RfqCode"", ""RequisitionId"",
+                    ""RfqType"", ""RfqDate"", ""ExpectedDate"", ""TenderOpenDateTime"", ""SubmissionDateTime"",
+                    ""Urgency"", ""Currency"", ""MinimumSupplier"", ""ShippingAddress"", ""Purpose"",
+                    ""TermsAndConditions"", ""AcceptanceCriteria"", ""Status"", ""Office"", ""ItemType"", ""CreatedBy""
+                )
+                VALUES
+                (
+                    '11112222-3333-4444-6666-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', 'RFQ-M-202611-001', '11112222-3333-4444-5555-000000000001',
+                    'Open Method', CURRENT_DATE - 4, CURRENT_DATE + 8, NULL, NULL,
+                    'High', 'BDT', 3, 'Tejgaon I/A, Central Logistics Depot, Dhaka', 'IT Hardware & Seating Procurement',
+                    'Payment within 30 days of GRN inspection. 1-year on-site warranty mandatory.',
+                    'Standard OEM specifications with brand verification certificate.', 'Approved', 'MGM Head Office', 'Inventory Item',
+                    '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '11112222-3333-4444-6666-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', 'RFQ-M-202611-002', '11112222-3333-4444-5555-000000000002',
+                    'Close Method', CURRENT_DATE - 1, CURRENT_DATE + 14, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '10 days',
+                    'Medium', 'BDT', 2, 'MGM Head Office, Gulshan-2, Dhaka', 'Executive Suite Renovation',
+                    'Formal sealed tender with financial guarantee.',
+                    'Compliance with ergonomic architecture standards.', 'Approved', 'MGM Head Office', 'Inventory Item',
+                    '33333333-3333-3333-3333-333333333333'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
+                VALUES
+                (
+                    '11112222-3333-4444-6666-100000000001', '11112222-3333-4444-6666-000000000001',
+                    '77777777-7777-7777-7777-777777777771', 10, 'PCS', 'Dell', 'Intel Core-i7 13th Gen, 32GB RAM, 1TB NVMe', 'Dell Precision Core-i7 Workstation'
+                ),
+                (
+                    '11112222-3333-4444-6666-100000000002', '11112222-3333-4444-6666-000000000001',
+                    '77777777-7777-7777-7777-777777777772', 20, 'PCS', 'ErgoPro', 'Adjustable armrests, breathable mesh back', 'Ergonomic Executive Mesh Chair'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                INSERT INTO ""rfqsuppliers"" (""Id"", ""RfqId"", ""SupplierId"")
+                VALUES
+                ('11112222-3333-4444-6666-200000000001', '11112222-3333-4444-6666-000000000001', '88888888-8888-8888-8888-888888888882'),
+                ('11112222-3333-4444-6666-200000000002', '11112222-3333-4444-6666-000000000001', '88888888-8888-8888-8888-888888888883'),
+                ('11112222-3333-4444-6666-200000000003', '11112222-3333-4444-6666-000000000001', '88888888-8888-8888-8888-888888888884')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Supplier Quotations for RFQ-M-202611-001
+                INSERT INTO ""supplierquotations"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""QuotationNumber"", ""RfqId"", ""RequisitionId"",
+                    ""SupplierId"", ""QuotationDate"", ""ValidUntil"", ""Currency"", ""PaymentTerms"",
+                    ""DeliveryTerms"", ""DeliveryLocation"", ""LeadTimeDays"", ""SubTotal"",
+                    ""ShippingCharges"", ""FreightCharges"", ""TaxAmount"", ""OtherCharges"",
+                    ""GrandTotal"", ""TotalQty"", ""Status"", ""Notes"", ""Office"", ""ItemType"", ""Urgency"", ""CreatedBy""
+                )
+                VALUES
+                (
+                    '22223333-4444-5555-7777-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'QT-202611-001', '11112222-3333-4444-6666-000000000001', '11112222-3333-4444-5555-000000000001',
+                    '88888888-8888-8888-8888-888888888882', CURRENT_DATE - 3, CURRENT_DATE + 20, 'BDT', 'Net 30 Days',
+                    'FOB Warehouse', 'Central Logistics Depot, Tejgaon', 7, 1080000.00,
+                    5000.00, 0.00, 54000.00, 0.00, 1139000.00, 30, 'UnderReview', 'Special corporate partnership discount included.',
+                    'MGM Head Office', 'Inventory Item', 'High', '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '22223333-4444-5555-7777-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'QT-202611-002', '11112222-3333-4444-6666-000000000001', '11112222-3333-4444-5555-000000000001',
+                    '88888888-8888-8888-8888-888888888883', CURRENT_DATE - 3, CURRENT_DATE + 25, 'BDT', 'Net 15 Days',
+                    'Door Delivery', 'Central Logistics Depot, Tejgaon', 5, 1090000.00,
+                    0.00, 0.00, 54500.00, 0.00, 1144500.00, 30, 'UnderReview', 'Fast track 5-day dispatch commitment.',
+                    'MGM Head Office', 'Inventory Item', 'High', '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '22223333-4444-5555-7777-000000000003', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'QT-202611-003', '11112222-3333-4444-6666-000000000001', '11112222-3333-4444-5555-000000000001',
+                    '88888888-8888-8888-8888-888888888884', CURRENT_DATE - 2, CURRENT_DATE + 15, 'BDT', 'Advance 50%',
+                    'Ex-Works', 'Central Logistics Depot, Tejgaon', 10, 1140000.00,
+                    10000.00, 5000.00, 57000.00, 0.00, 1212000.00, 30, 'UnderReview', 'Import stock available ex-Chittagong port.',
+                    'MGM Head Office', 'Inventory Item', 'High', '33333333-3333-3333-3333-333333333333'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                INSERT INTO ""supplierquotationitems"" (
+                    ""Id"", ""QuotationId"", ""ProductId"", ""Quantity"", ""UnitPrice"",
+                    ""DiscountRate"", ""DiscountAmount"", ""IsDiscountFixedTk"", ""TaxRate"", ""TaxAmount"", ""TotalPrice"",
+                    ""NegotiatedRate"", ""NegotiatedTotal"", ""IsAwarded"", ""Remarks"", ""UnitId""
+                )
+                VALUES
+                -- Supplier 1 (Global Dell BD)
+                ('22223333-4444-5555-7777-100000000001', '22223333-4444-5555-7777-000000000001',
+                 '77777777-7777-7777-7777-777777777771', 10, 83000.00, 2.0, 16600.00, FALSE, 5.0, 40670.00, 854070.00,
+                 81000.00, 810000.00, TRUE, 'Lowest unit price on workstations', '66666666-6666-6666-6666-666666666661'),
+                ('22223333-4444-5555-7777-100000000002', '22223333-4444-5555-7777-000000000001',
+                 '77777777-7777-7777-7777-777777777772', 20, 12500.00, 0.0, 0.00, FALSE, 5.0, 12500.00, 262500.00,
+                 12000.00, 240000.00, FALSE, 'Higher chair rate', '66666666-6666-6666-6666-666666666661'),
+
+                -- Supplier 2 (HP Solutions BD)
+                ('22223333-4444-5555-7777-200000000001', '22223333-4444-5555-7777-000000000002',
+                 '77777777-7777-7777-7777-777777777771', 10, 86000.00, 5.0, 43000.00, FALSE, 5.0, 40850.00, 857850.00,
+                 83000.00, 830000.00, FALSE, 'Slightly higher workstation rate', '66666666-6666-6666-6666-666666666661'),
+                ('22223333-4444-5555-7777-200000000002', '22223333-4444-5555-7777-000000000002',
+                 '77777777-7777-7777-7777-777777777772', 20, 11500.00, 3.0, 6900.00, FALSE, 5.0, 11155.00, 234255.00,
+                 11000.00, 220000.00, TRUE, 'Best price on ergonomic chairs', '66666666-6666-6666-6666-666666666661'),
+
+                -- Supplier 3 (Universal Tech)
+                ('22223333-4444-5555-7777-300000000001', '22223333-4444-5555-7777-000000000003',
+                 '77777777-7777-7777-7777-777777777771', 10, 88000.00, 0.0, 0.00, FALSE, 5.0, 44000.00, 924000.00,
+                 85000.00, 850000.00, FALSE, 'Highest workstation rate', '66666666-6666-6666-6666-666666666661'),
+                ('22223333-4444-5555-7777-300000000002', '22223333-4444-5555-7777-000000000003',
+                 '77777777-7777-7777-7777-777777777772', 20, 13000.00, 5.0, 13000.00, FALSE, 5.0, 12350.00, 259350.00,
+                 12500.00, 250000.00, FALSE, 'Highest chair rate', '66666666-6666-6666-6666-666666666661')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Advance Comparative Statement (CS) Record
+                INSERT INTO ""comparativestatements"" (""Id"", ""TenantId"", ""CompanyId"", ""RfqId"", ""CsNumber"", ""Status"", ""ReviewComment"", ""ApprovedBy"", ""ApprovedAt"")
+                VALUES
+                (
+                    '33334444-5555-6666-8888-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '11112222-3333-4444-6666-000000000001', 'CS-202611-001', 'Under Review',
+                    'Competitive pricing received. Supplier Global Dell BD lowest on workstations, HP Solutions BD lowest on ergonomic chairs.',
+                    '33333333-3333-3333-3333-333333333333', CURRENT_TIMESTAMP
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Goods Received Notes (GRN)
+                INSERT INTO ""goodsreceivednotes"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"", ""PurchaseOrderId"",
+                    ""GrnNumber"", ""ChallanNumber"", ""SupplierInvoiceNo"", ""ReceivedDate"", ""ReceivedBy"", ""ReceivedByName"",
+                    ""TotalReceivedQty"", ""TotalAcceptedQty"", ""TotalRejectedQty"", ""InspectionStatus"", ""Status"", ""Notes""
+                )
+                VALUES
+                (
+                    '44445555-6666-7777-8888-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999991', '88888888-8888-8888-8888-888888888882',
+                    '87654321-1111-2222-3333-444444444441', 'GRN-2026-001', 'CHL-DELL-8821', 'INV-DELL-9001', CURRENT_TIMESTAMP - INTERVAL '2 days',
+                    '33333333-3333-3333-3333-333333333333', 'Super Admin', 5, 5, 0, 'Passed', 'Completed',
+                    'All 5 Dell Precision towers received in mint condition with OEM factory seals intact.'
+                ),
+                (
+                    '44445555-6666-7777-8888-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999991', '88888888-8888-8888-8888-888888888883',
+                    '87654321-1111-2222-3333-444444444441', 'GRN-2026-002', 'CHL-HP-1029', 'INV-HP-3320', CURRENT_TIMESTAMP - INTERVAL '1 day',
+                    '33333333-3333-3333-3333-333333333333', 'Super Admin', 10, 9, 1, 'PartialPass', 'PartiallyAccepted',
+                    '10 units inspected; 1 unit rejected due to transit dent on front bezel. RMA replacement requested.'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Three-Way Matching Audit Records
+                INSERT INTO ""purchasebillmatches"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""PurchaseOrderId"", ""GoodsReceivedNoteId"", ""PurchaseBillId"",
+                    ""MatchStatus"", ""PoQuantity"", ""GrnQuantity"", ""InvoicedQuantity"", ""PoUnitCost"", ""InvoicedUnitCost"",
+                    ""PoTotalAmount"", ""InvoicedTotalAmount"", ""VarianceAmount"", ""ToleranceAllowed"", ""IsVarianceApproved"", ""AuditNotes""
+                )
+                VALUES
+                (
+                    '55556666-7777-8888-9999-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '87654321-1111-2222-3333-444444444441', '44445555-6666-7777-8888-000000000001', '33334444-1111-2222-3333-444444444441',
+                    'Matched', 5.00, 5.00, 5.00, 84000.00, 84000.00, 420000.00, 420000.00, 0.00, 5.00, TRUE,
+                    'Perfect 3-way match across PO-2026-001, GRN-2026-001, and PUR-2026-0001.'
+                ),
+                (
+                    '55556666-7777-8888-9999-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '87654321-1111-2222-3333-444444444441', '44445555-6666-7777-8888-000000000002', '33334444-1111-2222-3333-444444444442',
+                    'PriceDiscrepancy', 10.00, 9.00, 10.00, 27000.00, 27500.00, 270000.00, 275000.00, 5000.00, 5.00, FALSE,
+                    'Unit cost exceeds PO by ৳500/unit. Additional freight surcharge flagged for Finance review.'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Configurable Approval Workflows
+                INSERT INTO ""approvalworkflows"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""WorkflowName"", ""WorkflowCode"", ""TransactionType"",
+                    ""ApprovalMode"", ""MinAmount"", ""MaxAmount"", ""RequiredApprovals"", ""IsActive""
+                )
+                VALUES
+                (
+                    '66667777-8888-9999-0000-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'High-Value Requisition Hierarchy', 'WF-PR-HIGH', 'PurchaseRequisition',
+                    'Sequential', 100000.00, 10000000.00, 3, TRUE
+                ),
+                (
+                    '66667777-8888-9999-0000-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'Purchase Order Standard Release', 'WF-PO-STD', 'PurchaseOrder',
+                    'Conditional', 50000.00, 5000000.00, 2, TRUE
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                INSERT INTO ""approvalworkflowsteps"" (
+                    ""Id"", ""TenantId"", ""WorkflowId"", ""StepNumber"", ""ApproverRole"", ""TimeoutHours"", ""IsMandatory""
+                )
+                VALUES
+                ('77778888-9999-0000-1111-000000000001', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000001', 1, 'DepartmentManager', 24, TRUE),
+                ('77778888-9999-0000-1111-000000000002', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000001', 2, 'PurchaseManager', 48, TRUE),
+                ('77778888-9999-0000-1111-000000000003', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000001', 3, 'FinanceDirector', 72, TRUE)
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Supplier Performance Evaluations
+                INSERT INTO ""supplierevaluations"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""SupplierId"", ""EvaluationPeriod"",
+                    ""QualityScore"", ""DeliveryScore"", ""PricingScore"", ""ComplianceScore"", ""OverallRating"",
+                    ""Status"", ""EvaluatorId"", ""EvaluatorName"", ""Remarks""
+                )
+                VALUES
+                (
+                    '88889999-0000-1111-2222-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '88888888-8888-8888-8888-888888888882', '2026-Q3',
+                    95.0, 92.0, 90.0, 98.0, 93.8, 'Active', '33333333-3333-3333-3333-333333333333', 'Super Admin',
+                    'Tier-1 Certified OEM Partner with outstanding warranty response and 99.2% on-time delivery.'
+                ),
+                (
+                    '88889999-0000-1111-2222-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '88888888-8888-8888-8888-888888888883', '2026-Q3',
+                    88.0, 85.0, 92.0, 90.0, 88.8, 'Active', '33333333-3333-3333-3333-333333333333', 'Super Admin',
+                    'Reliable hardware supplier; minor shipment delay on Q3 consignment.'
+                ),
+                (
+                    '88889999-0000-1111-2222-000000000003', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '88888888-8888-8888-8888-888888888884', '2026-Q3',
+                    82.0, 80.0, 96.0, 85.0, 85.8, 'Active', '33333333-3333-3333-3333-333333333333', 'Super Admin',
+                    'Highly competitive prices on commodity peripherals and cables.'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Import Letters of Credit (LC)
+                INSERT INTO ""importlcs"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""LcNumber"", ""BankName"", ""SupplierId"",
+                    ""IssueDate"", ""ExpiryDate"", ""Amount"", ""Currency"", ""Status"", ""Notes""
+                )
+                VALUES
+                (
+                    '99990000-1111-2222-3333-000000000001', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'LC-2026-SCB-9901', 'Standard Chartered Bank BD', '88888888-8888-8888-8888-888888888882',
+                    CURRENT_DATE - 20, CURRENT_DATE + 40, 85000.00, 'USD', 'ShipmentUnderway',
+                    'Import of 20 Dell PowerEdge rack servers from Singapore Logistics Hub via Chittagong Port.'
+                ),
+                (
+                    '99990000-1111-2222-3333-000000000002', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'LC-2026-HSBC-4412', 'HSBC Bangladesh', '88888888-8888-8888-8888-888888888883',
+                    CURRENT_DATE - 10, CURRENT_DATE + 50, 42000.00, 'USD', 'CustomsClearance',
+                    'Consignment of enterprise Cisco Core Switches currently undergoing customs inspection at ICD Kamalapur.'
+                )
                 ON CONFLICT (""Id"") DO NOTHING;
             ");
 

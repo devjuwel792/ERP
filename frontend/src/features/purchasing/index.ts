@@ -6,6 +6,8 @@ export { SupplierQuotationsListView, SupplierQuotationsListView as SupplierQuota
 export { SupplierQuotationCreateEditView } from './SupplierQuotationCreateEditView';
 export { SupplierQuotationDetailView } from './SupplierQuotationDetailView';
 export { QuotationComparisonView } from './QuotationComparisonView';
+export { AdvanceComparativeStatementView } from './AdvanceComparativeStatementView';
+export { ComparativeStatementView } from './ComparativeStatementView';
 export { RfqTenderView } from './RfqTenderView';
 export { PurchasesListView } from './PurchasesListView';
 export { PurchaseCreateEditView } from './PurchaseCreateEditView';

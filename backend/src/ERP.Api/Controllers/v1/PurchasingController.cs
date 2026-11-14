@@ -1345,6 +1345,786 @@ public class PurchasingController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Quotation rejected."));
     }
 
+    // =========================================================================
+    // REQUEST FOR QUOTATIONS (RFQ) & TENDERS - 100% REPLICATED
+    // =========================================================================
+
+    [HttpGet("rfqs")]
+    public async Task<IActionResult> GetRfqs(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] string? itemType,
+        [FromQuery] string? status,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sql = @"
+            SELECT 
+                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"", r.""RfqCode"",
+                r.""RequisitionId"", pr.""PrNumber"" AS ""RequisitionNo"",
+                COALESCE(r.""RfqType"", 'Open Method') AS ""RfqType"",
+                r.""RfqDate"", r.""ExpectedDate"", r.""TenderOpenDateTime"", r.""SubmissionDateTime"",
+                COALESCE(r.""Urgency"", 'Medium') AS ""Urgency"",
+                COALESCE(r.""Currency"", 'BDT') AS ""Currency"",
+                COALESCE(r.""MinimumSupplier"", 1) AS ""MinimumSupplier"",
+                r.""ShippingAddress"", r.""Purpose"", r.""TermsAndConditions"", r.""AcceptanceCriteria"",
+                COALESCE(r.""Status"", 'Approved') AS ""Status"",
+                COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
+                COALESCE(r.""ItemType"", 'Inventory Item') AS ""ItemType"",
+                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id"") AS ""ItemsCount"",
+                (SELECT COUNT(*) FROM ""rfqsuppliers"" rs WHERE rs.""RfqId"" = r.""Id"") AS ""SuppliersCount"",
+                r.""CreatedAt""
+            FROM ""requestforquotations"" r
+            LEFT JOIN ""purchaserequisitions"" pr ON r.""RequisitionId"" = pr.""Id""
+            WHERE r.""TenantId"" = @TenantId
+              AND r.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR r.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR r.""Purpose"" ILIKE CONCAT('%', @Search, '%') OR pr.""PrNumber"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@ItemType IS NULL OR r.""ItemType"" ILIKE CONCAT('%', @ItemType, '%'))
+              AND (@Status IS NULL OR LOWER(r.""Status"") = LOWER(@Status))
+              AND (CAST(@FromDate AS TIMESTAMPTZ) IS NULL OR r.""RfqDate"" >= CAST(@FromDate AS TIMESTAMPTZ))
+              AND (CAST(@ToDate AS TIMESTAMPTZ) IS NULL OR r.""RfqDate"" <= CAST(@ToDate AS TIMESTAMPTZ))
+            ORDER BY r.""CreatedAt"" DESC;";
+
+        var list = (await conn.QueryAsync<RfqListRowDto>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            ItemType = string.IsNullOrWhiteSpace(itemType) || itemType.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : itemType.Trim(),
+            Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
+            FromDate = fromDate,
+            ToDate = toDate
+        })).ToList();
+
+        return Ok(ApiResponse<List<RfqListRowDto>>.Ok(list));
+    }
+
+    [HttpGet("rfqs/{id:guid}")]
+    public async Task<IActionResult> GetRfqById(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var headerSql = @"
+            SELECT 
+                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"", r.""RfqCode"",
+                r.""RequisitionId"", pr.""PrNumber"" AS ""RequisitionNo"",
+                COALESCE(r.""RfqType"", 'Open Method') AS ""RfqType"",
+                r.""RfqDate"", r.""ExpectedDate"", r.""TenderOpenDateTime"", r.""SubmissionDateTime"",
+                COALESCE(r.""Urgency"", 'Medium') AS ""Urgency"",
+                COALESCE(r.""Currency"", 'BDT') AS ""Currency"",
+                COALESCE(r.""MinimumSupplier"", 1) AS ""MinimumSupplier"",
+                r.""ShippingAddress"", r.""Purpose"", r.""TermsAndConditions"", r.""AcceptanceCriteria"",
+                COALESCE(r.""Status"", 'Approved') AS ""Status"",
+                COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
+                COALESCE(r.""ItemType"", 'Inventory Item') AS ""ItemType"",
+                r.""CreatedAt""
+            FROM ""requestforquotations"" r
+            LEFT JOIN ""purchaserequisitions"" pr ON r.""RequisitionId"" = pr.""Id""
+            WHERE r.""Id"" = @Id AND r.""TenantId"" = @TenantId AND r.""IsDeleted"" = FALSE;";
+
+        var header = await conn.QuerySingleOrDefaultAsync<RfqDetailDto>(headerSql, new { Id = id, TenantId = targetTenantId });
+        if (header == null) return NotFound(ApiResponse<RfqDetailDto>.Fail("RFQ not found."));
+
+        var itemsSql = @"
+            SELECT 
+                ri.""Id"", ri.""RfqId"", ri.""ProductId"",
+                COALESCE(p.""Name"", 'Item') AS ""ProductName"",
+                COALESCE(p.""Code"", '') AS ""ProductCode"",
+                COALESCE(p.""SKU"", '') AS ""SKU"",
+                ri.""Quantity"",
+                COALESCE(ri.""Uom"", 'PCS') AS ""Uom"",
+                ri.""Brand"", ri.""Specification"", ri.""Description""
+            FROM ""rfqitems"" ri
+            LEFT JOIN ""products"" p ON ri.""ProductId"" = p.""Id""
+            WHERE ri.""RfqId"" = @Id;";
+
+        var items = (await conn.QueryAsync<RfqItemDetailDto>(itemsSql, new { Id = id })).ToList();
+        header.Items = items;
+        header.ItemsCount = items.Count;
+
+        var suppliersSql = @"
+            SELECT 
+                rs.""Id"", rs.""SupplierId"",
+                COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName"",
+                bp.""Email"", bp.""Phone"", bp.""Address""
+            FROM ""rfqsuppliers"" rs
+            LEFT JOIN ""businesspartners"" bp ON rs.""SupplierId"" = bp.""Id""
+            WHERE rs.""RfqId"" = @Id;";
+
+        var suppliers = (await conn.QueryAsync<RfqSupplierDetailDto>(suppliersSql, new { Id = id })).ToList();
+        header.Suppliers = suppliers;
+        header.SuppliersCount = suppliers.Count;
+
+        return Ok(ApiResponse<RfqDetailDto>.Ok(header));
+    }
+
+    [HttpGet("rfqs/dropdown")]
+    public async Task<IActionResult> GetRfqsDropdown([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sql = @"
+            SELECT 
+                r.""Id"", r.""RfqCode"", r.""Office"", r.""ItemType"", r.""RfqType"",
+                r.""RfqDate"", r.""ExpectedDate"",
+                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id"") AS ""ItemsCount""
+            FROM ""requestforquotations"" r
+            WHERE r.""TenantId"" = @TenantId AND r.""IsDeleted"" = FALSE
+            ORDER BY r.""RfqDate"" DESC;";
+
+        var list = (await conn.QueryAsync<RfqDropdownDto>(sql, new { TenantId = targetTenantId })).ToList();
+        return Ok(ApiResponse<List<RfqDropdownDto>>.Ok(list));
+    }
+
+    [HttpPost("rfqs")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> CreateRfq([FromBody] CreateRfqRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var newId = Guid.NewGuid();
+
+        var rfqCode = !string.IsNullOrWhiteSpace(req.RfqCode)
+            ? req.RfqCode.Trim()
+            : $"RFQ-M-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(100, 999)}";
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            var insertSql = @"
+                INSERT INTO ""requestforquotations"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""RfqCode"", ""RequisitionId"",
+                    ""RfqType"", ""RfqDate"", ""ExpectedDate"", ""TenderOpenDateTime"", ""SubmissionDateTime"",
+                    ""Urgency"", ""Currency"", ""MinimumSupplier"", ""ShippingAddress"", ""Purpose"",
+                    ""TermsAndConditions"", ""AcceptanceCriteria"", ""Status"", ""Office"", ""ItemType"",
+                    ""CreatedBy"", ""CreatedAt""
+                ) VALUES (
+                    @Id, @TenantId, @CompanyId, @BranchId, @RfqCode, @RequisitionId,
+                    @RfqType, @RfqDate, @ExpectedDate, @TenderOpenDateTime, @SubmissionDateTime,
+                    @Urgency, @Currency, @MinimumSupplier, @ShippingAddress, @Purpose,
+                    @TermsAndConditions, @AcceptanceCriteria, 'Approved', @Office, @ItemType,
+                    @CreatedBy, CURRENT_TIMESTAMP
+                );";
+
+            await conn.ExecuteAsync(insertSql, new
+            {
+                Id = newId,
+                TenantId = targetTenantId,
+                CompanyId = targetCompanyId,
+                req.BranchId,
+                RfqCode = rfqCode,
+                req.RequisitionId,
+                RfqType = !string.IsNullOrWhiteSpace(req.RfqType) ? req.RfqType : "Open Method",
+                RfqDate = req.RfqDate ?? DateTime.UtcNow,
+                req.ExpectedDate,
+                req.TenderOpenDateTime,
+                req.SubmissionDateTime,
+                Urgency = !string.IsNullOrWhiteSpace(req.Urgency) ? req.Urgency : "Medium",
+                Currency = !string.IsNullOrWhiteSpace(req.Currency) ? req.Currency : "BDT",
+                MinimumSupplier = req.MinimumSupplier ?? 1,
+                req.ShippingAddress,
+                req.Purpose,
+                req.TermsAndConditions,
+                req.AcceptanceCriteria,
+                Office = !string.IsNullOrWhiteSpace(req.Office) ? req.Office : "MGM Head Office",
+                ItemType = !string.IsNullOrWhiteSpace(req.ItemType) ? req.ItemType : "Inventory Item",
+                CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+            }, tx);
+
+            if (req.Items != null && req.Items.Any())
+            {
+                var insertItemSql = @"
+                    INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
+                    VALUES (gen_random_uuid(), @RfqId, @ProductId, @Quantity, @Uom, @Brand, @Specification, @Description);";
+
+                foreach (var item in req.Items)
+                {
+                    await conn.ExecuteAsync(insertItemSql, new
+                    {
+                        RfqId = newId,
+                        item.ProductId,
+                        item.Quantity,
+                        Uom = !string.IsNullOrWhiteSpace(item.Uom) ? item.Uom : "PCS",
+                        item.Brand,
+                        item.Specification,
+                        item.Description
+                    }, tx);
+                }
+            }
+
+            if (req.SupplierIds != null && req.SupplierIds.Any())
+            {
+                var insertSuppSql = @"INSERT INTO ""rfqsuppliers"" (""Id"", ""RfqId"", ""SupplierId"") VALUES (gen_random_uuid(), @RfqId, @SupplierId);";
+                foreach (var suppId in req.SupplierIds)
+                {
+                    await conn.ExecuteAsync(insertSuppSql, new { RfqId = newId, SupplierId = suppId }, tx);
+                }
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<Guid>.Ok(newId, $"RFQ {rfqCode} created successfully."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<Guid>.Fail($"Failed to create RFQ: {ex.Message}"));
+        }
+    }
+
+    [HttpPut("rfqs/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> UpdateRfq(Guid id, [FromBody] CreateRfqRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            var updateSql = @"
+                UPDATE ""requestforquotations""
+                SET ""RequisitionId"" = @RequisitionId,
+                    ""RfqType"" = @RfqType,
+                    ""ExpectedDate"" = @ExpectedDate,
+                    ""TenderOpenDateTime"" = @TenderOpenDateTime,
+                    ""SubmissionDateTime"" = @SubmissionDateTime,
+                    ""Urgency"" = @Urgency,
+                    ""Currency"" = @Currency,
+                    ""MinimumSupplier"" = @MinimumSupplier,
+                    ""ShippingAddress"" = @ShippingAddress,
+                    ""Purpose"" = @Purpose,
+                    ""TermsAndConditions"" = @TermsAndConditions,
+                    ""AcceptanceCriteria"" = @AcceptanceCriteria,
+                    ""Office"" = @Office,
+                    ""ItemType"" = @ItemType,
+                    ""UpdatedAt"" = CURRENT_TIMESTAMP
+                WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
+
+            await conn.ExecuteAsync(updateSql, new
+            {
+                Id = id,
+                TenantId = targetTenantId,
+                req.RequisitionId,
+                RfqType = !string.IsNullOrWhiteSpace(req.RfqType) ? req.RfqType : "Open Method",
+                req.ExpectedDate,
+                req.TenderOpenDateTime,
+                req.SubmissionDateTime,
+                Urgency = !string.IsNullOrWhiteSpace(req.Urgency) ? req.Urgency : "Medium",
+                Currency = !string.IsNullOrWhiteSpace(req.Currency) ? req.Currency : "BDT",
+                MinimumSupplier = req.MinimumSupplier ?? 1,
+                req.ShippingAddress,
+                req.Purpose,
+                req.TermsAndConditions,
+                req.AcceptanceCriteria,
+                Office = !string.IsNullOrWhiteSpace(req.Office) ? req.Office : "MGM Head Office",
+                ItemType = !string.IsNullOrWhiteSpace(req.ItemType) ? req.ItemType : "Inventory Item"
+            }, tx);
+
+            if (req.Items != null)
+            {
+                await conn.ExecuteAsync(@"DELETE FROM ""rfqitems"" WHERE ""RfqId"" = @RfqId;", new { RfqId = id }, tx);
+                var insertItemSql = @"
+                    INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
+                    VALUES (gen_random_uuid(), @RfqId, @ProductId, @Quantity, @Uom, @Brand, @Specification, @Description);";
+                foreach (var item in req.Items)
+                {
+                    await conn.ExecuteAsync(insertItemSql, new
+                    {
+                        RfqId = id,
+                        item.ProductId,
+                        item.Quantity,
+                        Uom = !string.IsNullOrWhiteSpace(item.Uom) ? item.Uom : "PCS",
+                        item.Brand,
+                        item.Specification,
+                        item.Description
+                    }, tx);
+                }
+            }
+
+            if (req.SupplierIds != null)
+            {
+                await conn.ExecuteAsync(@"DELETE FROM ""rfqsuppliers"" WHERE ""RfqId"" = @RfqId;", new { RfqId = id }, tx);
+                var insertSuppSql = @"INSERT INTO ""rfqsuppliers"" (""Id"", ""RfqId"", ""SupplierId"") VALUES (gen_random_uuid(), @RfqId, @SupplierId);";
+                foreach (var suppId in req.SupplierIds)
+                {
+                    await conn.ExecuteAsync(insertSuppSql, new { RfqId = id, SupplierId = suppId }, tx);
+                }
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "RFQ updated successfully."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Failed to update RFQ: {ex.Message}"));
+        }
+    }
+
+    [HttpDelete("rfqs/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> DeleteRfq(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""requestforquotations"" SET ""IsDeleted"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
+        var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
+        if (rows == 0) return NotFound(ApiResponse<bool>.Fail("RFQ not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "RFQ deleted successfully."));
+    }
+
+    [HttpPost("rfqs/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> ApproveRfq(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""requestforquotations"" SET ""Status"" = 'Approved', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
+        return Ok(ApiResponse<bool>.Ok(true, "RFQ approved."));
+    }
+
+    [HttpPost("rfqs/{id:guid}/close")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> CloseRfq(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""requestforquotations"" SET ""Status"" = 'Closed', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
+        return Ok(ApiResponse<bool>.Ok(true, "RFQ closed."));
+    }
+
+    // =========================================================================
+    // ADVANCE COMPARATIVE STATEMENT (ACS) & COMPARISONS - 100% REPLICATED
+    // =========================================================================
+
+    [HttpGet("advance-comparative-statement")]
+    public async Task<IActionResult> GetAdvanceComparativeStatements(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] string? office,
+        [FromQuery] string? rfqStatus,
+        [FromQuery] string? csStatus,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sql = @"
+            SELECT 
+                r.""Id"" AS ""RfqId"",
+                r.""RfqCode"",
+                COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
+                r.""RfqDate"",
+                COALESCE(r.""ExpectedDate"", r.""RfqDate"" + INTERVAL '10 days') AS ""ExpectedReceiveDate"",
+                COALESCE(r.""Status"", 'Approved') AS ""RfqStatus"",
+                COALESCE(cs.""Status"", 'Pending Review') AS ""CsStatus"",
+                cs.""ReviewComment"",
+                (SELECT COUNT(*) FROM ""supplierquotations"" sq WHERE sq.""RfqId"" = r.""Id"" AND sq.""IsDeleted"" = FALSE) AS ""QuotationsCount"",
+                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id"") AS ""ItemsCount"",
+                COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'Enterprise Admin') AS ""RequestedBy""
+            FROM ""requestforquotations"" r
+            LEFT JOIN ""comparativestatements"" cs ON cs.""RfqId"" = r.""Id""
+            LEFT JOIN ""users"" u ON r.""CreatedBy"" = u.""Id""
+            WHERE r.""TenantId"" = @TenantId
+              AND r.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR r.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR cs.""ReviewComment"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Office IS NULL OR r.""Office"" ILIKE CONCAT('%', @Office, '%'))
+              AND (@RfqStatus IS NULL OR LOWER(r.""Status"") = LOWER(@RfqStatus))
+              AND (@CsStatus IS NULL OR LOWER(COALESCE(cs.""Status"", 'Pending Review')) = LOWER(@CsStatus))
+              AND (CAST(@FromDate AS TIMESTAMPTZ) IS NULL OR r.""RfqDate"" >= CAST(@FromDate AS TIMESTAMPTZ))
+              AND (CAST(@ToDate AS TIMESTAMPTZ) IS NULL OR r.""RfqDate"" <= CAST(@ToDate AS TIMESTAMPTZ))
+            ORDER BY r.""RfqDate"" DESC;";
+
+        var list = (await conn.QueryAsync<AdvanceCsListRowDto>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            Office = string.IsNullOrWhiteSpace(office) || office.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : office.Trim(),
+            RfqStatus = string.IsNullOrWhiteSpace(rfqStatus) || rfqStatus.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : rfqStatus.Trim(),
+            CsStatus = string.IsNullOrWhiteSpace(csStatus) || csStatus.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : csStatus.Trim(),
+            FromDate = fromDate,
+            ToDate = toDate
+        })).ToList();
+
+        return Ok(ApiResponse<List<AdvanceCsListRowDto>>.Ok(list));
+    }
+
+    [HttpGet("advance-comparative-statement/{rfqId:guid}")]
+    public async Task<IActionResult> GetAdvanceCsMatrix(Guid rfqId, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var headerSql = @"
+            SELECT 
+                r.""Id"" AS ""RfqId"",
+                r.""RfqCode"",
+                r.""RfqDate"",
+                COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
+                COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'Enterprise Admin') AS ""RequestedBy"",
+                COALESCE(cs.""Status"", 'Pending') AS ""CsStatus"",
+                cs.""ReviewComment"",
+                COALESCE(r.""Currency"", 'BDT') AS ""Currency"",
+                r.""Purpose""
+            FROM ""requestforquotations"" r
+            LEFT JOIN ""comparativestatements"" cs ON cs.""RfqId"" = r.""Id""
+            LEFT JOIN ""users"" u ON r.""CreatedBy"" = u.""Id""
+            WHERE r.""Id"" = @RfqId AND r.""TenantId"" = @TenantId AND r.""IsDeleted"" = FALSE;";
+
+        var matrix = await conn.QuerySingleOrDefaultAsync<AdvanceCsMatrixDto>(headerSql, new { RfqId = rfqId, TenantId = targetTenantId });
+        if (matrix == null) return NotFound(ApiResponse<AdvanceCsMatrixDto>.Fail("RFQ statement not found."));
+
+        // Get participating suppliers who submitted quotations for this RFQ
+        var suppliersSql = @"
+            SELECT 
+                sq.""SupplierId"",
+                COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName"",
+                sq.""Id"" AS ""QuotationId"",
+                sq.""QuotationNumber"" AS ""QuotationNo"",
+                sq.""QuotationDate"",
+                sq.""DeliveryTerms"",
+                COALESCE(sq.""LeadTimeDays"", 7) AS ""LeadTimeDays"",
+                COALESCE(sq.""GrandTotal"", 0) AS ""TotalAmount""
+            FROM ""supplierquotations"" sq
+            LEFT JOIN ""businesspartners"" bp ON sq.""SupplierId"" = bp.""Id""
+            WHERE sq.""RfqId"" = @RfqId AND sq.""TenantId"" = @TenantId AND sq.""IsDeleted"" = FALSE
+            ORDER BY sq.""GrandTotal"" ASC;";
+
+        var suppliers = (await conn.QueryAsync<AdvanceCsSupplierColumnDto>(suppliersSql, new { RfqId = rfqId, TenantId = targetTenantId })).ToList();
+        matrix.Suppliers = suppliers;
+
+        // Get RFQ line items
+        var itemsSql = @"
+            SELECT 
+                ri.""ProductId"",
+                COALESCE(p.""Name"", 'Item') AS ""ProductName"",
+                COALESCE(p.""Code"", '') AS ""ProductCode"",
+                COALESCE(ri.""Uom"", 'PCS') AS ""Uom"",
+                ri.""Quantity"",
+                ri.""Description""
+            FROM ""rfqitems"" ri
+            LEFT JOIN ""products"" p ON ri.""ProductId"" = p.""Id""
+            WHERE ri.""RfqId"" = @RfqId;";
+
+        var items = (await conn.QueryAsync<AdvanceCsMatrixRowDto>(itemsSql, new { RfqId = rfqId })).ToList();
+
+        // Get all quotation line bids for this RFQ
+        var bidsSql = @"
+            SELECT 
+                sq.""SupplierId"",
+                COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName"",
+                sq.""Id"" AS ""QuotationId"",
+                sqi.""Id"" AS ""QuotationItemId"",
+                sqi.""ProductId"",
+                sqi.""UnitPrice"",
+                COALESCE(sqi.""DiscountRate"", 0) AS ""DiscountRate"",
+                COALESCE(sqi.""DiscountAmount"", 0) AS ""DiscountAmount"",
+                COALESCE(sqi.""IsDiscountFixedTk"", FALSE) AS ""IsDiscountFixedTk"",
+                COALESCE(sqi.""TaxRate"", 0) AS ""TaxRate"",
+                COALESCE(sqi.""TaxAmount"", 0) AS ""TaxAmount"",
+                sqi.""TotalPrice"",
+                COALESCE(sqi.""NegotiatedRate"", sqi.""UnitPrice"") AS ""NegotiatedRate"",
+                COALESCE(sqi.""NegotiatedTotal"", sqi.""TotalPrice"") AS ""NegotiatedTotal"",
+                COALESCE(sqi.""IsAwarded"", FALSE) AS ""IsAwarded"",
+                sq.""DeliveryTerms"",
+                COALESCE(sq.""LeadTimeDays"", 7) AS ""LeadTimeDays""
+            FROM ""supplierquotationitems"" sqi
+            JOIN ""supplierquotations"" sq ON sqi.""QuotationId"" = sq.""Id""
+            LEFT JOIN ""businesspartners"" bp ON sq.""SupplierId"" = bp.""Id""
+            WHERE sq.""RfqId"" = @RfqId AND sq.""TenantId"" = @TenantId AND sq.""IsDeleted"" = FALSE;";
+
+        var bids = (await conn.QueryAsync<AdvanceCsBidRawDto>(bidsSql, new { RfqId = rfqId, TenantId = targetTenantId })).ToList();
+
+        // Map bids into rows and calculate lowest price flag
+        foreach (var row in items)
+        {
+            var rowBids = bids.Where(b => b.ProductId == row.ProductId).ToList();
+            decimal minPrice = rowBids.Any() ? rowBids.Min(b => b.UnitPrice) : 0;
+
+            row.Bids = rowBids.Select(b => new AdvanceCsBidDto
+            {
+                SupplierId = b.SupplierId,
+                SupplierName = b.SupplierName,
+                QuotationId = b.QuotationId,
+                QuotationItemId = b.QuotationItemId,
+                UnitPrice = b.UnitPrice,
+                DiscountRate = b.DiscountRate,
+                DiscountAmount = b.DiscountAmount,
+                IsDiscountFixedTk = b.IsDiscountFixedTk,
+                TaxRate = b.TaxRate,
+                TaxAmount = b.TaxAmount,
+                TotalPrice = b.TotalPrice,
+                NegotiatedRate = b.NegotiatedRate,
+                NegotiatedTotal = b.NegotiatedTotal,
+                IsAwarded = b.IsAwarded,
+                IsLowestPrice = minPrice > 0 && b.UnitPrice == minPrice,
+                DeliveryTerms = b.DeliveryTerms,
+                LeadTimeDays = b.LeadTimeDays
+            }).ToList();
+        }
+
+        matrix.Items = items;
+        return Ok(ApiResponse<AdvanceCsMatrixDto>.Ok(matrix));
+    }
+
+    [HttpPost("advance-comparative-statement/save")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> SaveAdvanceCs([FromBody] SaveAdvanceCsRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            if (req.Items != null)
+            {
+                var updateItemSql = @"
+                    UPDATE ""supplierquotationitems""
+                    SET ""NegotiatedRate"" = @NegotiatedRate,
+                        ""NegotiatedTotal"" = @NegotiatedTotal,
+                        ""IsAwarded"" = @IsAwarded
+                    WHERE ""Id"" = @QuotationItemId;";
+
+                foreach (var item in req.Items)
+                {
+                    await conn.ExecuteAsync(updateItemSql, new
+                    {
+                        item.QuotationItemId,
+                        item.NegotiatedRate,
+                        item.NegotiatedTotal,
+                        item.IsAwarded
+                    }, tx);
+                }
+            }
+
+            var upsertCsSql = @"
+                INSERT INTO ""comparativestatements"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""RfqId"", ""CsNumber"", ""Status"", ""ReviewComment"", ""ApprovedBy"", ""ApprovedAt"", ""CreatedAt""
+                ) VALUES (
+                    gen_random_uuid(), @TenantId, @CompanyId, @RfqId, @CsNumber, @Status, @ReviewComment, @ApprovedBy, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+                ON CONFLICT (""Id"") DO UPDATE
+                SET ""Status"" = @Status,
+                    ""ReviewComment"" = @ReviewComment,
+                    ""ApprovedBy"" = @ApprovedBy,
+                    ""ApprovedAt"" = CURRENT_TIMESTAMP;";
+
+            // Check if comparative statement already exists for this RFQ
+            var existingCsId = await conn.QuerySingleOrDefaultAsync<Guid?>(
+                @"SELECT ""Id"" FROM ""comparativestatements"" WHERE ""RfqId"" = @RfqId;",
+                new { req.RfqId }, tx);
+
+            if (existingCsId.HasValue)
+            {
+                await conn.ExecuteAsync(@"
+                    UPDATE ""comparativestatements""
+                    SET ""Status"" = @Status,
+                        ""ReviewComment"" = @ReviewComment,
+                        ""ApprovedBy"" = @ApprovedBy,
+                        ""ApprovedAt"" = CURRENT_TIMESTAMP
+                    WHERE ""Id"" = @Id;",
+                    new
+                    {
+                        Id = existingCsId.Value,
+                        Status = !string.IsNullOrWhiteSpace(req.CsStatus) ? req.CsStatus : "Under Review",
+                        req.ReviewComment,
+                        ApprovedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                    }, tx);
+            }
+            else
+            {
+                await conn.ExecuteAsync(upsertCsSql, new
+                {
+                    TenantId = targetTenantId,
+                    CompanyId = targetCompanyId,
+                    req.RfqId,
+                    CsNumber = $"CS-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(100, 999)}",
+                    Status = !string.IsNullOrWhiteSpace(req.CsStatus) ? req.CsStatus : "Under Review",
+                    req.ReviewComment,
+                    ApprovedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                }, tx);
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Advance Comparative Statement updated successfully."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Failed to save CS: {ex.Message}"));
+        }
+    }
+
+    [HttpPost("advance-comparative-statement/create-po")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> CreatePoFromCs([FromBody] CreatePoFromCsRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var targetBranchId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var targetWarehouseId = Guid.Parse("99999999-9999-9999-9999-999999999991");
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            // Find awarded items for this supplier under this RFQ
+            var awardedItemsSql = @"
+                SELECT 
+                    sqi.""ProductId"",
+                    sqi.""Quantity"",
+                    COALESCE(NULLIF(sqi.""NegotiatedRate"", 0), sqi.""UnitPrice"") AS ""UnitCost"",
+                    sqi.""DiscountRate"",
+                    sqi.""DiscountAmount"",
+                    sqi.""TaxRate"",
+                    sqi.""TaxAmount"",
+                    COALESCE(NULLIF(sqi.""NegotiatedTotal"", 0), sqi.""TotalPrice"") AS ""Total"",
+                    sqi.""UnitId"",
+                    sq.""QuotationNumber"",
+                    sq.""Id"" AS ""QuotationId""
+                FROM ""supplierquotationitems"" sqi
+                JOIN ""supplierquotations"" sq ON sqi.""QuotationId"" = sq.""Id""
+                WHERE sq.""RfqId"" = @RfqId
+                  AND sq.""SupplierId"" = @SupplierId
+                  AND sqi.""IsAwarded"" = TRUE;";
+
+            var awardedItems = (await conn.QueryAsync<dynamic>(awardedItemsSql, new { req.RfqId, req.SupplierId }, tx)).ToList();
+            if (!awardedItems.Any())
+            {
+                return BadRequest(ApiResponse<Guid>.Fail("No awarded items selected for this supplier. Please tick at least one item row."));
+            }
+
+            var poInvoiceNo = $"PO-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
+            var purchaseId = Guid.NewGuid();
+
+            decimal subTotal = awardedItems.Sum(i => (decimal)i.Total);
+            decimal grandTotal = subTotal;
+            decimal totalQty = awardedItems.Sum(i => (decimal)i.Quantity);
+
+            var insertPoSql = @"
+                INSERT INTO ""purchases"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
+                    ""InvoiceNo"", ""PurchaseDate"", ""SubTotal"", ""TotalDiscount"", ""TotalTax"",
+                    ""ShippingCost"", ""GrandTotal"", ""TotalQty"", ""PurchaseStatus"", ""PaymentStatus"",
+                    ""PaidAmount"", ""DueAmount"", ""Notes"", ""CreatedBy""
+                ) VALUES (
+                    @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
+                    @InvoiceNo, CURRENT_TIMESTAMP, @SubTotal, 0, 0, 0, @GrandTotal, @TotalQty,
+                    'ordered', 'unpaid', 0, @GrandTotal, @Notes, @CreatedBy
+                );";
+
+            await conn.ExecuteAsync(insertPoSql, new
+            {
+                Id = purchaseId,
+                TenantId = targetTenantId,
+                CompanyId = targetCompanyId,
+                BranchId = targetBranchId,
+                WarehouseId = targetWarehouseId,
+                req.SupplierId,
+                InvoiceNo = poInvoiceNo,
+                SubTotal = subTotal,
+                GrandTotal = grandTotal,
+                TotalQty = totalQty,
+                Notes = $"Purchase Order generated from Advance Comparative Statement for RFQ. Ref Quotation: {awardedItems.First().QuotationNumber}",
+                CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+            }, tx);
+
+            var insertLineSql = @"
+                INSERT INTO ""purchaseitems"" (
+                    ""Id"", ""TenantId"", ""PurchaseId"", ""WarehouseId"", ""ProductId"",
+                    ""Quantity"", ""UnitCost"", ""TotalDiscount"", ""TotalTax"", ""Total""
+                ) VALUES (
+                    gen_random_uuid(), @TenantId, @PurchaseId, @WarehouseId, @ProductId,
+                    @Quantity, @UnitCost, @TotalDiscount, @TotalTax, @Total
+                );";
+
+            foreach (var item in awardedItems)
+            {
+                await conn.ExecuteAsync(insertLineSql, new
+                {
+                    TenantId = targetTenantId,
+                    PurchaseId = purchaseId,
+                    WarehouseId = targetWarehouseId,
+                    item.ProductId,
+                    item.Quantity,
+                    item.UnitCost,
+                    TotalDiscount = (decimal)item.DiscountAmount,
+                    TotalTax = (decimal)item.TaxAmount,
+                    item.Total
+                }, tx);
+            }
+
+            // Mark quotation as Awarded
+            Guid qId = awardedItems.First().QuotationId;
+            await conn.ExecuteAsync(@"UPDATE ""supplierquotations"" SET ""Status"" = 'Awarded', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @QuotationId;", new { QuotationId = qId }, tx);
+
+            tx.Commit();
+            return Ok(ApiResponse<Guid>.Ok(purchaseId, $"Purchase Order {poInvoiceNo} successfully generated for selected items!"));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<Guid>.Fail($"Failed to create Purchase Order: {ex.Message}"));
+        }
+    }
+
+    [HttpGet("comparative-statements")]
+    public async Task<IActionResult> GetComparativeStatements(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sql = @"
+            SELECT 
+                cs.""Id"", cs.""TenantId"", cs.""CompanyId"", cs.""RfqId"", cs.""CsNumber"",
+                r.""RfqCode"",
+                COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
+                cs.""Status"", cs.""ReviewComment"",
+                COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'System Admin') AS ""ApprovedByName"",
+                cs.""ApprovedAt"", cs.""CreatedAt"",
+                (SELECT COUNT(*) FROM ""supplierquotations"" sq WHERE sq.""RfqId"" = cs.""RfqId"") AS ""SuppliersCount"",
+                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = cs.""RfqId"") AS ""ItemsCount""
+            FROM ""comparativestatements"" cs
+            JOIN ""requestforquotations"" r ON cs.""RfqId"" = r.""Id""
+            LEFT JOIN ""users"" u ON cs.""ApprovedBy"" = u.""Id""
+            WHERE cs.""TenantId"" = @TenantId
+              AND (@Search IS NULL OR cs.""CsNumber"" ILIKE CONCAT('%', @Search, '%') OR r.""RfqCode"" ILIKE CONCAT('%', @Search, '%'))
+              AND (CAST(@FromDate AS TIMESTAMPTZ) IS NULL OR cs.""CreatedAt"" >= CAST(@FromDate AS TIMESTAMPTZ))
+              AND (CAST(@ToDate AS TIMESTAMPTZ) IS NULL OR cs.""CreatedAt"" <= CAST(@ToDate AS TIMESTAMPTZ))
+            ORDER BY cs.""CreatedAt"" DESC;";
+
+        var list = (await conn.QueryAsync<ComparativeStatementListDto>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            FromDate = fromDate,
+            ToDate = toDate
+        })).ToList();
+
+        return Ok(ApiResponse<List<ComparativeStatementListDto>>.Ok(list));
+    }
+
     [HttpGet("grn")]
     public async Task<IActionResult> GetGrn([FromQuery] Guid? tenantId, CancellationToken cancellationToken)
     {
@@ -1890,6 +2670,243 @@ public record CreateSupplierQuotationItemDto(
     string? Remarks,
     Guid? UnitId
 );
+
+// RFQ DTOs
+public class RfqListRowDto
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public string RfqCode { get; set; } = string.Empty;
+    public Guid? RequisitionId { get; set; }
+    public string? RequisitionNo { get; set; }
+    public string RfqType { get; set; } = "Open Method";
+    public DateTime RfqDate { get; set; }
+    public DateTime? ExpectedDate { get; set; }
+    public DateTime? TenderOpenDateTime { get; set; }
+    public DateTime? SubmissionDateTime { get; set; }
+    public string Urgency { get; set; } = "Medium";
+    public string Currency { get; set; } = "BDT";
+    public int MinimumSupplier { get; set; } = 1;
+    public string? ShippingAddress { get; set; }
+    public string? Purpose { get; set; }
+    public string? TermsAndConditions { get; set; }
+    public string? AcceptanceCriteria { get; set; }
+    public string Status { get; set; } = "Approved";
+    public string Office { get; set; } = "MGM Head Office";
+    public string ItemType { get; set; } = "Inventory Item";
+    public int ItemsCount { get; set; }
+    public int SuppliersCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class RfqDetailDto : RfqListRowDto
+{
+    public List<RfqItemDetailDto> Items { get; set; } = new();
+    public List<RfqSupplierDetailDto> Suppliers { get; set; } = new();
+}
+
+public class RfqItemDetailDto
+{
+    public Guid Id { get; set; }
+    public Guid RfqId { get; set; }
+    public Guid ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string ProductCode { get; set; } = string.Empty;
+    public string SKU { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public string Uom { get; set; } = "PCS";
+    public string? Brand { get; set; }
+    public string? Specification { get; set; }
+    public string? Description { get; set; }
+}
+
+public class RfqSupplierDetailDto
+{
+    public Guid Id { get; set; }
+    public Guid SupplierId { get; set; }
+    public string SupplierName { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
+}
+
+public class RfqDropdownDto
+{
+    public Guid Id { get; set; }
+    public string RfqCode { get; set; } = string.Empty;
+    public string Office { get; set; } = string.Empty;
+    public string ItemType { get; set; } = string.Empty;
+    public string RfqType { get; set; } = string.Empty;
+    public DateTime RfqDate { get; set; }
+    public DateTime? ExpectedDate { get; set; }
+    public int ItemsCount { get; set; }
+}
+
+public record CreateRfqRequest(
+    Guid? CompanyId,
+    Guid? BranchId,
+    Guid? RequisitionId,
+    string? RfqCode,
+    string? RfqType,
+    DateTime? RfqDate,
+    DateTime? ExpectedDate,
+    DateTime? TenderOpenDateTime,
+    DateTime? SubmissionDateTime,
+    string? Urgency,
+    string? Currency,
+    int? MinimumSupplier,
+    string? ShippingAddress,
+    string? Purpose,
+    string? TermsAndConditions,
+    string? AcceptanceCriteria,
+    string? Office,
+    string? ItemType,
+    List<Guid>? SupplierIds,
+    List<CreateRfqItemDto>? Items
+);
+
+public record CreateRfqItemDto(
+    Guid ProductId,
+    decimal Quantity,
+    string? Uom,
+    string? Brand,
+    string? Specification,
+    string? Description
+);
+
+// Advance Comparative Statement DTOs
+public class AdvanceCsListRowDto
+{
+    public Guid RfqId { get; set; }
+    public string RfqCode { get; set; } = string.Empty;
+    public string Office { get; set; } = "MGM Head Office";
+    public DateTime RfqDate { get; set; }
+    public DateTime? ExpectedReceiveDate { get; set; }
+    public string RfqStatus { get; set; } = "Approved";
+    public string CsStatus { get; set; } = "Pending Review";
+    public string? ReviewComment { get; set; }
+    public int QuotationsCount { get; set; }
+    public int ItemsCount { get; set; }
+    public string RequestedBy { get; set; } = "Enterprise Admin";
+}
+
+public class AdvanceCsMatrixDto
+{
+    public Guid RfqId { get; set; }
+    public string RfqCode { get; set; } = string.Empty;
+    public DateTime RfqDate { get; set; }
+    public string Office { get; set; } = string.Empty;
+    public string RequestedBy { get; set; } = string.Empty;
+    public string CsStatus { get; set; } = "Pending";
+    public string? ReviewComment { get; set; }
+    public string Currency { get; set; } = "BDT";
+    public string? Purpose { get; set; }
+    public List<AdvanceCsSupplierColumnDto> Suppliers { get; set; } = new();
+    public List<AdvanceCsMatrixRowDto> Items { get; set; } = new();
+}
+
+public class AdvanceCsSupplierColumnDto
+{
+    public Guid SupplierId { get; set; }
+    public string SupplierName { get; set; } = string.Empty;
+    public Guid QuotationId { get; set; }
+    public string QuotationNo { get; set; } = string.Empty;
+    public DateTime QuotationDate { get; set; }
+    public string? DeliveryTerms { get; set; }
+    public int LeadTimeDays { get; set; }
+    public decimal TotalAmount { get; set; }
+}
+
+public class AdvanceCsMatrixRowDto
+{
+    public Guid ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string ProductCode { get; set; } = string.Empty;
+    public string Uom { get; set; } = "PCS";
+    public decimal Quantity { get; set; }
+    public string? Description { get; set; }
+    public List<AdvanceCsBidDto> Bids { get; set; } = new();
+}
+
+public class AdvanceCsBidDto
+{
+    public Guid SupplierId { get; set; }
+    public string SupplierName { get; set; } = string.Empty;
+    public Guid QuotationId { get; set; }
+    public Guid QuotationItemId { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal DiscountRate { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public bool IsDiscountFixedTk { get; set; }
+    public decimal TaxRate { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal TotalPrice { get; set; }
+    public decimal NegotiatedRate { get; set; }
+    public decimal NegotiatedTotal { get; set; }
+    public bool IsAwarded { get; set; }
+    public bool IsLowestPrice { get; set; }
+    public string? DeliveryTerms { get; set; }
+    public int LeadTimeDays { get; set; }
+}
+
+public class AdvanceCsBidRawDto
+{
+    public Guid SupplierId { get; set; }
+    public string SupplierName { get; set; } = string.Empty;
+    public Guid QuotationId { get; set; }
+    public Guid QuotationItemId { get; set; }
+    public Guid ProductId { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal DiscountRate { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public bool IsDiscountFixedTk { get; set; }
+    public decimal TaxRate { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal TotalPrice { get; set; }
+    public decimal NegotiatedRate { get; set; }
+    public decimal NegotiatedTotal { get; set; }
+    public bool IsAwarded { get; set; }
+    public string? DeliveryTerms { get; set; }
+    public int LeadTimeDays { get; set; }
+}
+
+public record SaveAdvanceCsRequest(
+    Guid RfqId,
+    string? CsStatus,
+    string? ReviewComment,
+    List<SaveAdvanceCsItemDto>? Items
+);
+
+public record SaveAdvanceCsItemDto(
+    Guid QuotationItemId,
+    decimal NegotiatedRate,
+    decimal NegotiatedTotal,
+    bool IsAwarded
+);
+
+public record CreatePoFromCsRequest(
+    Guid RfqId,
+    Guid SupplierId
+);
+
+public class ComparativeStatementListDto
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid RfqId { get; set; }
+    public string CsNumber { get; set; } = string.Empty;
+    public string RfqCode { get; set; } = string.Empty;
+    public string Office { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string? ReviewComment { get; set; }
+    public string ApprovedByName { get; set; } = string.Empty;
+    public DateTime? ApprovedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int SuppliersCount { get; set; }
+    public int ItemsCount { get; set; }
+}
 
 
 
