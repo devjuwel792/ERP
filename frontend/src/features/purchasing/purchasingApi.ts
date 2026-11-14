@@ -35,6 +35,200 @@ export interface GoodsReceivedNoteItem {
   status: string;
 }
 
+// --- PURCHASE REQUISITION TYPES (100% REPLICATED) ---
+export interface PurchaseRequisitionLineItem {
+  id: string;
+  requisitionId: string;
+  productId: string;
+  quantity: number;
+  estimatedPrice: number;
+  totalEstimated: number;
+  unitId?: string;
+  unitName: string;
+  note?: string;
+  productName: string;
+  productCode: string;
+  sku: string;
+}
+
+export interface PurchaseRequisitionRow {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  branchId?: string;
+  departmentId?: string;
+  departmentName: string;
+  warehouseId?: string;
+  warehouseName: string;
+  requisitionNo: string;
+  requestedBy?: string;
+  requesterName: string;
+  requisitionDate: string;
+  requiredDate?: string;
+  priority: string;
+  referenceNumber?: string;
+  status: string;
+  totalEstimated: number;
+  totalQty: number;
+  note?: string;
+  rejectionReason?: string;
+  itemsCount: number;
+  createdAt: string;
+}
+
+export interface PurchaseRequisitionKpi {
+  totalRequisitions: number;
+  totalEstimated: number;
+  urgentCount: number;
+  highCount: number;
+  pendingCount: number;
+  approvedCount: number;
+}
+
+export interface PurchaseRequisitionListResponse {
+  items: PurchaseRequisitionRow[];
+  kpi: PurchaseRequisitionKpi;
+}
+
+export interface PurchaseRequisitionDetail extends PurchaseRequisitionRow {
+  items: PurchaseRequisitionLineItem[];
+}
+
+export interface CreatePurchaseRequisitionLinePayload {
+  productId: string;
+  quantity: number;
+  estimatedPrice: number;
+  unitId?: string;
+  note?: string;
+}
+
+export interface CreatePurchaseRequisitionPayload {
+  companyId?: string;
+  branchId?: string;
+  departmentId?: string;
+  department?: string;
+  warehouseId?: string;
+  requisitionNo?: string;
+  requisitionDate?: string;
+  requiredDate?: string;
+  priority?: string;
+  referenceNumber?: string;
+  status?: string;
+  note?: string;
+  items?: CreatePurchaseRequisitionLinePayload[];
+}
+
+export interface PurchaseRequisitionDropdownItem {
+  id: string;
+  requisitionNo: string;
+  department: string;
+  requiredDate?: string;
+  totalEstimated: number;
+}
+
+// --- SUPPLIER QUOTATION TYPES (100% REPLICATED) ---
+export interface SupplierQuotationLineItem {
+  id: string;
+  quotationId: string;
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  taxAmount: number;
+  discountRate: number;
+  discountAmount: number;
+  totalPrice: number;
+  remarks?: string;
+  productName: string;
+  productCode: string;
+  sku: string;
+  unitId?: string;
+  unitName: string;
+}
+
+export interface SupplierQuotationRow {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  quotationNo: string;
+  requisitionId?: string;
+  requisitionNo?: string;
+  supplierId: string;
+  supplierName: string;
+  supplierPhone?: string;
+  supplierEmail?: string;
+  supplierAddress?: string;
+  quotationDate: string;
+  validUntil?: string;
+  currency: string;
+  paymentTerms?: string;
+  deliveryTerms?: string;
+  deliveryLocation?: string;
+  leadTimeDays: number;
+  subTotal: number;
+  shippingCharges: number;
+  freightCharges: number;
+  vatAmount: number;
+  otherCharges: number;
+  totalAmount: number;
+  totalQty: number;
+  status: string;
+  supplierNotes?: string;
+  itemsCount: number;
+  createdAt: string;
+}
+
+export interface SupplierQuotationKpi {
+  totalQuotations: number;
+  totalAmount: number;
+  pendingQuotations: number;
+  selectedQuotations: number;
+}
+
+export interface SupplierQuotationListResponse {
+  items: SupplierQuotationRow[];
+  kpi: SupplierQuotationKpi;
+}
+
+export interface SupplierQuotationDetail extends SupplierQuotationRow {
+  items: SupplierQuotationLineItem[];
+}
+
+export interface CreateSupplierQuotationLinePayload {
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  taxAmount: number;
+  discountRate: number;
+  discountAmount: number;
+  totalPrice: number;
+  remarks?: string;
+  unitId?: string;
+}
+
+export interface CreateSupplierQuotationPayload {
+  companyId?: string;
+  quotationNo?: string;
+  requisitionId?: string;
+  supplierId: string;
+  quotationDate?: string;
+  validUntil?: string;
+  currency?: string;
+  paymentTerms?: string;
+  deliveryTerms?: string;
+  deliveryLocation?: string;
+  leadTimeDays?: number;
+  subTotal: number;
+  shippingCharges: number;
+  freightCharges: number;
+  vatAmount: number;
+  otherCharges: number;
+  totalAmount: number;
+  supplierNotes?: string;
+  items?: CreateSupplierQuotationLinePayload[];
+}
+
 // --- DIRECT PURCHASES (BILLS & INVOICES) INTERFACES ---
 export interface PurchaseListItem {
   id: string;
@@ -392,29 +586,142 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrder'],
     }),
-    getRequisitions: builder.query<PurchaseRequisitionItem[], { tenantId?: string } | void>({
+    // --- PURCHASE REQUISITIONS (100% REPLICATED) ---
+    getPurchaseRequisitionsList: builder.query<PurchaseRequisitionListResponse, {
+      tenantId?: string;
+      companyId?: string;
+      search?: string;
+      priority?: string;
+      status?: string;
+      departmentId?: string;
+    } | void>({
       query: (params) => ({
         url: '/purchasing/requisitions',
         params: params || {},
       }),
-      transformResponse: (response: any) => response?.data || response || [],
+      transformResponse: (response: any) => response?.data || { items: [], kpi: { totalRequisitions: 0, totalEstimated: 0, urgentCount: 0, highCount: 0, pendingCount: 0, approvedCount: 0 } },
+      providesTags: ['PurchaseRequisition'],
     }),
-    createRequisition: builder.mutation<{ success: boolean; data: string; message: string }, {
-      tenantId?: string;
-      companyId?: string;
-      departmentId?: string;
-      departmentName?: string;
-      requestedBy?: string;
-      requisitionNumber: string;
-      estimatedTotal: number;
-      notes?: string;
-    }>({
+    getPurchaseRequisitionById: builder.query<PurchaseRequisitionDetail, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/requisitions/${id}`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['PurchaseRequisition'],
+    }),
+    createPurchaseRequisitionFull: builder.mutation<{ success: boolean; data: string; message: string }, CreatePurchaseRequisitionPayload>({
       query: (body) => ({
         url: '/purchasing/requisitions',
         method: 'POST',
         body,
       }),
+      invalidatesTags: ['PurchaseRequisition'],
     }),
+    updatePurchaseRequisitionFull: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: CreatePurchaseRequisitionPayload }>({
+      query: ({ id, data }) => ({
+        url: `/purchasing/requisitions/${id}`,
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
+    deletePurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/requisitions/${id}`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
+    approvePurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/requisitions/${id}/approve`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
+    rejectPurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; reason?: string }>({
+      query: ({ id, reason }) => ({
+        url: `/purchasing/requisitions/${id}/reject`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
+    getPurchaseRequisitionsDropdown: builder.query<PurchaseRequisitionDropdownItem[], { tenantId?: string; companyId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/requisitions/dropdown',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['PurchaseRequisition'],
+    }),
+
+    // --- SUPPLIER QUOTATIONS (100% REPLICATED) ---
+    getSupplierQuotationsList: builder.query<SupplierQuotationListResponse, {
+      tenantId?: string;
+      companyId?: string;
+      search?: string;
+      status?: string;
+      supplierId?: string;
+      requisitionId?: string;
+    } | void>({
+      query: (params) => ({
+        url: '/purchasing/quotations',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || { items: [], kpi: { totalQuotations: 0, totalAmount: 0, pendingQuotations: 0, selectedQuotations: 0 } },
+      providesTags: ['SupplierQuotation'],
+    }),
+    getSupplierQuotationById: builder.query<SupplierQuotationDetail, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/quotations/${id}`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data,
+      providesTags: ['SupplierQuotation'],
+    }),
+    createSupplierQuotationFull: builder.mutation<{ success: boolean; data: string; message: string }, CreateSupplierQuotationPayload>({
+      query: (body) => ({
+        url: '/purchasing/quotations',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SupplierQuotation'],
+    }),
+    updateSupplierQuotationFull: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: CreateSupplierQuotationPayload }>({
+      query: ({ id, data }) => ({
+        url: `/purchasing/quotations/${id}`,
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: ['SupplierQuotation'],
+    }),
+    deleteSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/quotations/${id}`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['SupplierQuotation'],
+    }),
+    selectSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/quotations/${id}/select`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['SupplierQuotation'],
+    }),
+    rejectSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/quotations/${id}/reject`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['SupplierQuotation'],
+    }),
+
+    // Legacy GRN & 3-way match
     getGoodsReceivedNotes: builder.query<GoodsReceivedNoteItem[], { tenantId?: string } | void>({
       query: (params) => ({
         url: '/purchasing/grn',
@@ -467,8 +774,21 @@ export const {
   useCreatePurchaseOrderMutation,
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
-  useGetRequisitionsQuery,
-  useCreateRequisitionMutation,
+  useGetPurchaseRequisitionsListQuery,
+  useGetPurchaseRequisitionByIdQuery,
+  useCreatePurchaseRequisitionFullMutation,
+  useUpdatePurchaseRequisitionFullMutation,
+  useDeletePurchaseRequisitionMutation,
+  useApprovePurchaseRequisitionMutation,
+  useRejectPurchaseRequisitionMutation,
+  useGetPurchaseRequisitionsDropdownQuery,
+  useGetSupplierQuotationsListQuery,
+  useGetSupplierQuotationByIdQuery,
+  useCreateSupplierQuotationFullMutation,
+  useUpdateSupplierQuotationFullMutation,
+  useDeleteSupplierQuotationMutation,
+  useSelectSupplierQuotationMutation,
+  useRejectSupplierQuotationMutation,
   useGetGoodsReceivedNotesQuery,
   useCreateGoodsReceivedNoteMutation,
   useAudit3WayMatchMutation,

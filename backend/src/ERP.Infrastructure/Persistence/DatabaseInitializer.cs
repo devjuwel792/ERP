@@ -151,6 +151,128 @@ public class DatabaseInitializer
                 ALTER TABLE ""budgets"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""purchasepayments"" ADD COLUMN IF NOT EXISTS ""CreatedBy"" UUID;
 
+                -- Schema for Purchase Requisitions
+                CREATE TABLE IF NOT EXISTS ""purchaserequisitions"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""BranchId"" UUID,
+                    ""DepartmentId"" UUID,
+                    ""WarehouseId"" UUID,
+                    ""PrNumber"" VARCHAR(100) NOT NULL,
+                    ""RequestedBy"" UUID NOT NULL,
+                    ""Department"" VARCHAR(100),
+                    ""RequisitionDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""RequiredDate"" DATE,
+                    ""Priority"" VARCHAR(20) DEFAULT 'Medium',
+                    ""ReferenceNumber"" VARCHAR(100),
+                    ""Status"" VARCHAR(30) NOT NULL DEFAULT 'Pending',
+                    ""TotalEstimatedCost"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+                    ""TotalQty"" NUMERIC(12, 2) DEFAULT 0,
+                    ""Notes"" TEXT,
+                    ""RejectionReason"" TEXT,
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""CreatedBy"" UUID,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedBy"" UUID,
+                    ""UpdatedAt"" TIMESTAMPTZ
+                );
+
+                CREATE TABLE IF NOT EXISTS ""purchaserequisitionlines"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""PurchaseRequisitionId"" UUID NOT NULL REFERENCES ""purchaserequisitions""(""Id"") ON DELETE CASCADE,
+                    ""ProductId"" UUID NOT NULL,
+                    ""Quantity"" NUMERIC(18, 2) NOT NULL,
+                    ""EstimatedUnitPrice"" NUMERIC(18, 2) NOT NULL,
+                    ""EstimatedTotalAmount"" NUMERIC(18, 2) NOT NULL,
+                    ""UnitId"" UUID,
+                    ""WarehouseId"" UUID,
+                    ""Notes"" TEXT
+                );
+
+                -- Schema enhancements for Purchase Requisitions
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""RequestedBy"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""RequisitionDate"" TIMESTAMPTZ;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""Priority"" VARCHAR(20) DEFAULT 'Medium';
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""ReferenceNumber"" VARCHAR(100);
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""DepartmentId"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""TotalQty"" NUMERIC(12, 2) DEFAULT 0;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""UpdatedBy"" UUID;
+
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""Notes"" TEXT;
+
+                -- Schema for Supplier Quotations
+                CREATE TABLE IF NOT EXISTS ""supplierquotations"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""QuotationNumber"" VARCHAR(100) NOT NULL,
+                    ""RequisitionId"" UUID,
+                    ""SupplierId"" UUID NOT NULL,
+                    ""QuotationDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""ValidUntil"" DATE,
+                    ""Currency"" VARCHAR(10) DEFAULT 'BDT',
+                    ""PaymentTerms"" VARCHAR(255),
+                    ""DeliveryTerms"" VARCHAR(255),
+                    ""DeliveryLocation"" VARCHAR(500),
+                    ""LeadTimeDays"" INT DEFAULT 7,
+                    ""SubTotal"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+                    ""ShippingCharges"" NUMERIC(18, 2) DEFAULT 0,
+                    ""FreightCharges"" NUMERIC(18, 2) DEFAULT 0,
+                    ""TaxAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+                    ""OtherCharges"" NUMERIC(18, 2) DEFAULT 0,
+                    ""GrandTotal"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+                    ""TotalQty"" NUMERIC(12, 2) DEFAULT 0,
+                    ""Status"" VARCHAR(30) NOT NULL DEFAULT 'Pending',
+                    ""Notes"" TEXT,
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""CreatedBy"" UUID,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedBy"" UUID,
+                    ""UpdatedAt"" TIMESTAMPTZ
+                );
+
+                CREATE TABLE IF NOT EXISTS ""supplierquotationitems"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""QuotationId"" UUID NOT NULL REFERENCES ""supplierquotations""(""Id"") ON DELETE CASCADE,
+                    ""ProductId"" UUID NOT NULL,
+                    ""Quantity"" NUMERIC(18, 2) NOT NULL,
+                    ""UnitPrice"" NUMERIC(18, 2) NOT NULL,
+                    ""DiscountRate"" NUMERIC(5, 2) DEFAULT 0,
+                    ""DiscountAmount"" NUMERIC(18, 2) DEFAULT 0,
+                    ""TaxRate"" NUMERIC(5, 2) DEFAULT 0,
+                    ""TaxAmount"" NUMERIC(18, 2) DEFAULT 0,
+                    ""TotalPrice"" NUMERIC(18, 2) NOT NULL,
+                    ""Remarks"" TEXT,
+                    ""UnitId"" UUID
+                );
+
+                -- Schema enhancements for Supplier Quotations
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""Currency"" VARCHAR(10) DEFAULT 'BDT';
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""PaymentTerms"" VARCHAR(255);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryTerms"" VARCHAR(255);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryLocation"" VARCHAR(500);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""LeadTimeDays"" INT DEFAULT 7;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""ShippingCharges"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""FreightCharges"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""OtherCharges"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""TotalQty"" NUMERIC(12, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""UpdatedBy"" UUID;
+
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""DiscountRate"" NUMERIC(5, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""DiscountAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""TaxRate"" NUMERIC(5, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""TaxAmount"" NUMERIC(18, 2) DEFAULT 0;
+
                 -- Direct Purchases Table (Purchase Invoices)
                 CREATE TABLE IF NOT EXISTS ""purchases"" (
                     ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -310,6 +432,102 @@ public class DatabaseInitializer
                 INSERT INTO ""purchaseorders"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""SupplierId"", ""PoNumber"", ""OrderDate"", ""ExpectedDeliveryDate"", ""SubTotal"", ""TaxAmount"", ""TotalAmount"", ""Status"", ""CreatedBy"")
                 VALUES 
                 ('87654321-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '88888888-8888-8888-8888-888888888882', 'PO-2026-001', CURRENT_DATE, CURRENT_DATE + 7, 425000.00, 21250.00, 446250.00, 'Approved', '33333333-3333-3333-3333-333333333333')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Purchase Requisitions
+                INSERT INTO ""purchaserequisitions"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""PrNumber"", ""Department"",
+                    ""RequiredDate"", ""Priority"", ""ReferenceNumber"", ""Status"", ""TotalEstimatedCost"",
+                    ""TotalQty"", ""Notes"", ""CreatedBy""
+                ) VALUES 
+                (
+                    '77771111-2222-3333-4444-555566667771', '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+                    'PR-202611-001', 'Information Technology', CURRENT_DATE + 5, 'High', 'IT-REQ-9921',
+                    'Approved', 180000.00, 4.00, 'Hardware equipment upgrade for Software Engineering Labs.',
+                    '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '77771111-2222-3333-4444-555566667772', '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+                    'PR-202611-002', 'Operations & Logistics', CURRENT_DATE + 3, 'Urgent', 'OPS-BAR-1002',
+                    'Pending', 95000.00, 10.00, 'Thermal barcode scanners & label printers for central warehouse.',
+                    '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '77771111-2222-3333-4444-555566667773', '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+                    'PR-202611-003', 'Human Resources', CURRENT_DATE + 14, 'Medium', 'HR-OFF-4411',
+                    'Draft', 45000.00, 5.00, 'Ergonomic office workstation chairs and standing desk accessories.',
+                    '33333333-3333-3333-3333-333333333333'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Purchase Requisition Lines
+                INSERT INTO ""purchaserequisitionlines"" (
+                    ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"",
+                    ""EstimatedUnitPrice"", ""EstimatedTotalAmount"", ""Notes""
+                ) VALUES
+                (
+                    '88881111-2222-3333-4444-555566667771', '77771111-2222-3333-4444-555566667771',
+                    '77777777-7777-7777-7777-777777777771', 2, 90000.00, 180000.00, 'Dell Precision Core-i7 Tower'
+                ),
+                (
+                    '88881111-2222-3333-4444-555566667772', '77771111-2222-3333-4444-555566667772',
+                    '77777777-7777-7777-7777-777777777771', 10, 9500.00, 95000.00, 'Handheld 2D Barcode Scanners'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Supplier Quotations
+                INSERT INTO ""supplierquotations"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""QuotationNumber"", ""RequisitionId"",
+                    ""SupplierId"", ""QuotationDate"", ""ValidUntil"", ""Currency"", ""PaymentTerms"",
+                    ""DeliveryTerms"", ""DeliveryLocation"", ""LeadTimeDays"", ""SubTotal"",
+                    ""ShippingCharges"", ""TaxAmount"", ""GrandTotal"", ""Status"", ""Notes""
+                ) VALUES
+                (
+                    '66661111-2222-3333-4444-555566667771', '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111', 'QT-202611-101', '77771111-2222-3333-4444-555566667771',
+                    '88888888-8888-8888-8888-888888888882', CURRENT_TIMESTAMP, CURRENT_DATE + 30, 'BDT',
+                    'Net 30 Days', 'FOB Factory Warehouse', 'Central Logistics Depot, Dhaka', 5,
+                    170000.00, 1000.00, 8500.00, 179500.00, 'Selected', 'Official bid submitted by Global Dell Distribution.'
+                ),
+                (
+                    '66661111-2222-3333-4444-555566667772', '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111', 'QT-202611-102', '77771111-2222-3333-4444-555566667771',
+                    '88888888-8888-8888-8888-888888888883', CURRENT_TIMESTAMP, CURRENT_DATE + 20, 'BDT',
+                    '50% Advance, 50% on Delivery', 'Ex-Warehouse Gulshan', 'Gulshan Branch, Dhaka', 7,
+                    175000.00, 1500.00, 8750.00, 185250.00, 'UnderReview', 'Alternative corporate workstation proposal.'
+                ),
+                (
+                    '66661111-2222-3333-4444-555566667773', '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111', 'QT-202611-103', '77771111-2222-3333-4444-555566667772',
+                    '88888888-8888-8888-8888-888888888884', CURRENT_TIMESTAMP, CURRENT_DATE + 15, 'BDT',
+                    'Cash on Delivery', 'Door to Door Delivery', 'Central Logistics Depot, Dhaka', 3,
+                    88000.00, 800.00, 4400.00, 93200.00, 'Pending', 'Competitive pricing for warehouse scanning gear.'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Supplier Quotation Items
+                INSERT INTO ""supplierquotationitems"" (
+                    ""Id"", ""QuotationId"", ""ProductId"", ""Quantity"", ""UnitPrice"",
+                    ""DiscountRate"", ""DiscountAmount"", ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks""
+                ) VALUES
+                (
+                    '55551111-2222-3333-4444-555566667771', '66661111-2222-3333-4444-555566667771',
+                    '77777777-7777-7777-7777-777777777771', 2, 85000.00,
+                    0, 0, 5, 8500.00, 178500.00, 'Model: Dell Precision 3660'
+                ),
+                (
+                    '55551111-2222-3333-4444-555566667772', '66661111-2222-3333-4444-555566667772',
+                    '77777777-7777-7777-7777-777777777771', 2, 87500.00,
+                    0, 0, 5, 8750.00, 183750.00, 'Model: HP Z2 Mini Workstation'
+                ),
+                (
+                    '55551111-2222-3333-4444-555566667773', '66661111-2222-3333-4444-555566667773',
+                    '77777777-7777-7777-7777-777777777771', 10, 8800.00,
+                    0, 0, 5, 4400.00, 92400.00, 'Zebra Wireless Barcode Scanners'
+                )
                 ON CONFLICT (""Id"") DO NOTHING;
 
                 -- Seed Real Delivery Orders

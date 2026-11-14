@@ -42,9 +42,14 @@ import {
   DepartmentListView,
 } from './features/organization';
 import {
-  PurchaseRequisitionListView,
+  PurchaseRequisitionsListView,
+  PurchaseRequisitionCreateEditView,
+  PurchaseRequisitionDetailView,
+  SupplierQuotationsListView,
+  SupplierQuotationCreateEditView,
+  SupplierQuotationDetailView,
+  QuotationComparisonView,
   RfqTenderView,
-  SupplierQuotationsView,
   PurchasesListView,
   PurchaseCreateEditView,
   PurchaseDetailsView,
@@ -246,13 +251,25 @@ export function App() {
             <Route path="purchases/:id" element={<PurchaseDetailsView />} />
             <Route path="purchasing/orders" element={<PurchasingView />} />
             <Route path="purchase-orders" element={<PurchasingView />} />
-            <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
-            <Route path="purchase-requisitions" element={<PurchaseRequisitionListView />} />
-            <Route path="purchasing/quotations" element={<SupplierQuotationsView />} />
-            <Route path="purchasing/supplier-quotations" element={<SupplierQuotationsView />} />
-            <Route path="procurement/quotations" element={<SupplierQuotationsView />} />
-            <Route path="quotations/supplier" element={<SupplierQuotationsView />} />
-            <Route path="quotation-comparison" element={<SupplierQuotationsView />} />
+            {/* Purchase Requisitions */}
+            <Route path="purchasing/requisitions" element={<PurchaseRequisitionsListView />} />
+            <Route path="purchasing/requisitions/all" element={<PurchaseRequisitionsListView />} />
+            <Route path="purchase-requisitions" element={<PurchaseRequisitionsListView />} />
+            <Route path="purchasing/requisitions/create" element={<PurchaseRequisitionCreateEditView />} />
+            <Route path="purchasing/requisitions/:id/edit" element={<PurchaseRequisitionCreateEditView />} />
+            <Route path="purchasing/requisitions/:id" element={<PurchaseRequisitionDetailView />} />
+
+            {/* Supplier Quotations & Comparisons */}
+            <Route path="purchasing/quotations" element={<SupplierQuotationsListView />} />
+            <Route path="purchasing/quotations/all" element={<SupplierQuotationsListView />} />
+            <Route path="purchasing/supplier-quotations" element={<SupplierQuotationsListView />} />
+            <Route path="procurement/quotations" element={<SupplierQuotationsListView />} />
+            <Route path="quotations/supplier" element={<SupplierQuotationsListView />} />
+            <Route path="purchasing/quotations/create" element={<SupplierQuotationCreateEditView />} />
+            <Route path="purchasing/quotations/:id/edit" element={<SupplierQuotationCreateEditView />} />
+            <Route path="purchasing/quotations/:id" element={<SupplierQuotationDetailView />} />
+            <Route path="purchasing/quotations/compare" element={<QuotationComparisonView />} />
+            <Route path="quotation-comparison" element={<QuotationComparisonView />} />
             <Route path="purchasing/returns" element={<ReturnsManagementView />} />
             <Route path="purchase-returns" element={<ReturnsManagementView />} />
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />

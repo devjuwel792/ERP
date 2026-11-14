@@ -163,6 +163,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/purchasing/orders', label: 'Purchase Orders (PO)' },
           { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
           { path: '/purchasing/quotations', label: 'Supplier Quotations & Bids' },
+          { path: '/purchasing/quotations/compare', label: 'Quotation Comparison' },
           { path: '/rfqs', label: 'RFQs & Tenders' },
           { path: '/purchasing/returns', label: 'Purchase Returns (Debit Note)' },
           { path: '/suppliers', label: 'Suppliers & Vendors' },

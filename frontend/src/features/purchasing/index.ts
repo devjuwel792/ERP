@@ -1,7 +1,12 @@
 export { PurchasingView } from './PurchasingView';
-export { PurchaseRequisitionListView } from './PurchaseRequisitionListView';
+export { PurchaseRequisitionsListView, PurchaseRequisitionsListView as PurchaseRequisitionListView } from './PurchaseRequisitionsListView';
+export { PurchaseRequisitionCreateEditView } from './PurchaseRequisitionCreateEditView';
+export { PurchaseRequisitionDetailView } from './PurchaseRequisitionDetailView';
+export { SupplierQuotationsListView, SupplierQuotationsListView as SupplierQuotationsView } from './SupplierQuotationsListView';
+export { SupplierQuotationCreateEditView } from './SupplierQuotationCreateEditView';
+export { SupplierQuotationDetailView } from './SupplierQuotationDetailView';
+export { QuotationComparisonView } from './QuotationComparisonView';
 export { RfqTenderView } from './RfqTenderView';
-export { SupplierQuotationsView } from './SupplierQuotationsView';
 export { PurchasesListView } from './PurchasesListView';
 export { PurchaseCreateEditView } from './PurchaseCreateEditView';
 export { PurchaseDetailsView } from './PurchaseDetailsView';
