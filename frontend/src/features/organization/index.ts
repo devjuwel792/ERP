@@ -1,3 +1,12 @@
+export { CompanyManagementView } from './CompanyManagementView';
+export { BranchManagementView } from './BranchManagementView';
+export { WarehouseManagementView } from './WarehouseManagementView';
+export { UserManagementView } from './UserManagementView';
+export { RoleManagementView } from './RoleManagementView';
+export { CounterManagementView } from './CounterManagementView';
+export { OrganizationHubView } from './OrganizationHubView';
+
+// Backward compatibility exports
 export { CompanyForm } from './CompanyForm';
 export { CompanyListView } from './CompanyListView';
 export { BranchListView } from './BranchListView';

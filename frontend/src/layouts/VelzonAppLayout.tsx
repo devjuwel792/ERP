@@ -90,6 +90,22 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
+        id: 'organization-management-module',
+        label: 'Organization Management',
+        icon: Building2,
+        badge: 'Core',
+        badgeClass: 'badge-soft-primary',
+        moduleKey: 'Core.Organization',
+        subItems: [
+          { path: '/organization/company', label: 'Company Profile & Entities' },
+          { path: '/organization/branches', label: 'Branches' },
+          { path: '/organization/warehouses', label: 'Warehouses' },
+          { path: '/organization/users', label: 'Users' },
+          { path: '/organization/roles', label: 'Roles & Permissions' },
+          { path: '/organization/counters', label: 'POS Cash Counters' },
+        ],
+      },
+      {
         id: 'product-management-module',
         label: 'Product Management',
         icon: Package,

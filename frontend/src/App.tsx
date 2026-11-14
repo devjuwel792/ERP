@@ -28,7 +28,19 @@ import { EcommerceStorefrontView } from './features/ecommerce/EcommerceStorefron
 import { ContractManagementView } from './features/contracts/ContractManagementView';
 import { RiskComplianceView } from './features/governance/RiskComplianceView';
 import { CategoriesView, CustomerMasterView, SupplierMasterView, CatalogManagementView } from './features/masters';
-import { CompanyForm, CompanyListView, BranchListView, DepartmentListView } from './features/organization';
+import {
+  OrganizationHubView,
+  CompanyManagementView,
+  BranchManagementView,
+  WarehouseManagementView,
+  UserManagementView,
+  RoleManagementView,
+  CounterManagementView,
+  CompanyForm,
+  CompanyListView,
+  BranchListView,
+  DepartmentListView,
+} from './features/organization';
 import { PurchaseRequisitionListView, RfqTenderView, SupplierQuotationsView } from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
 import { WarehousesListView, StockBalancesView } from './features/operations';
@@ -317,30 +329,44 @@ export function App() {
           <Route path="audit" element={<RiskComplianceView />} />
 
           {/* Security, Users, Roles & Active Sessions */}
-          <Route path="security/users" element={<UserListView />} />
-          <Route path="admin/users" element={<UserListView />} />
-          <Route path="users" element={<UserListView />} />
-          <Route path="security/roles" element={<RolePermissionMatrixView />} />
-          <Route path="admin/roles" element={<RolePermissionMatrixView />} />
-          <Route path="roles" element={<RolePermissionMatrixView />} />
+          <Route path="organization/users" element={<OrganizationHubView initialTab="users" />} />
+          <Route path="security/users" element={<OrganizationHubView initialTab="users" />} />
+          <Route path="admin/users" element={<OrganizationHubView initialTab="users" />} />
+          <Route path="users" element={<OrganizationHubView initialTab="users" />} />
+          <Route path="organization/roles" element={<OrganizationHubView initialTab="roles" />} />
+          <Route path="security/roles" element={<OrganizationHubView initialTab="roles" />} />
+          <Route path="admin/roles" element={<OrganizationHubView initialTab="roles" />} />
+          <Route path="roles" element={<OrganizationHubView initialTab="roles" />} />
           <Route path="profile/sessions" element={<ActiveSessionsView />} />
           <Route path="sessions" element={<ActiveSessionsView />} />
           <Route path="profile/login-history" element={<ActiveSessionsView />} />
 
-          {/* Platform, SaaS & Organization */}
+          {/* Platform, SaaS & Organization Management */}
           <Route path="modules" element={<ModulesMarketplace />} />
           <Route path="marketplace" element={<ModulesMarketplace />} />
           <Route path="saas" element={<SaasAndComplianceView />} />
           <Route path="subscription" element={<SaasAndComplianceView />} />
-          <Route path="organization" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
-          <Route path="organization/companies" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
-          <Route path="organization/branches" element={<BranchListView />} />
-          <Route path="org" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
-          <Route path="org/companies" element={<CompanyListView onNewCompany={() => navigate('/org/companies/create')} />} />
-          <Route path="org/companies/create" element={<CompanyForm />} />
-          <Route path="org/company-create" element={<CompanyForm />} />
-          <Route path="org/branches" element={<BranchListView />} />
-          <Route path="branches" element={<BranchListView />} />
+
+          {/* Organization Management Hub & Sub-modules */}
+          <Route path="organization" element={<OrganizationHubView initialTab="company" />} />
+          <Route path="organization/company" element={<OrganizationHubView initialTab="company" />} />
+          <Route path="organization/companies" element={<OrganizationHubView initialTab="company" />} />
+          <Route path="company" element={<OrganizationHubView initialTab="company" />} />
+          <Route path="companies" element={<OrganizationHubView initialTab="company" />} />
+
+          <Route path="organization/branches" element={<OrganizationHubView initialTab="branches" />} />
+          <Route path="branches" element={<OrganizationHubView initialTab="branches" />} />
+          <Route path="org/branches" element={<OrganizationHubView initialTab="branches" />} />
+
+          <Route path="organization/warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
+          <Route path="warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
+          <Route path="inventory/warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
+
+          <Route path="organization/counters" element={<OrganizationHubView initialTab="counters" />} />
+          <Route path="counters" element={<OrganizationHubView initialTab="counters" />} />
+          <Route path="pos/counters" element={<OrganizationHubView initialTab="counters" />} />
+          <Route path="pos/counter-management" element={<OrganizationHubView initialTab="counters" />} />
+
           <Route path="org/departments" element={<DepartmentListView />} />
           <Route path="departments" element={<DepartmentListView />} />
 
