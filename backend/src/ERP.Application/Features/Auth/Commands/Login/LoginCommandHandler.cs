@@ -98,7 +98,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, Result<AuthResp
         {
             UserId = user.Id,
             Token = refreshToken,
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(7)
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(30)
         });
 
         return Result<AuthResponseDto>.Success(new AuthResponseDto

@@ -109,6 +109,16 @@ public class AuthExtendedHandlers :
         var accessToken = _tokenService.GenerateAccessToken(user, new[] { "Admin", "SuperAdmin" }, new[] { "All" });
         var refreshToken = _tokenService.GenerateRefreshToken();
 
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""refreshtokens"" (""Id"", ""UserId"", ""Token"", ""ExpiresAt"", ""IsRevoked"")
+            VALUES (gen_random_uuid(), @UserId, @Token, @ExpiresAt, FALSE);
+        ", new
+        {
+            UserId = user.Id,
+            Token = refreshToken,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(30)
+        });
+
         return Result<AuthResponseDto>.Success(new AuthResponseDto
         {
             UserId = user.Id,
@@ -161,6 +171,18 @@ public class AuthExtendedHandlers :
 
         var newAccessToken = _tokenService.GenerateAccessToken(user, new[] { "Admin" }, new[] { "All" });
         var newRefreshToken = _tokenService.GenerateRefreshToken();
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""refreshtokens"" SET ""RevokedAt"" = CURRENT_TIMESTAMP WHERE ""Token"" = @OldToken;
+            INSERT INTO ""refreshtokens"" (""Id"", ""UserId"", ""Token"", ""ExpiresAt"", ""IsRevoked"")
+            VALUES (gen_random_uuid(), @UserId, @NewToken, @ExpiresAt, FALSE);
+        ", new
+        {
+            OldToken = request.RefreshToken,
+            UserId = user.Id,
+            NewToken = newRefreshToken,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(30)
+        });
 
         return Result<AuthResponseDto>.Success(new AuthResponseDto
         {

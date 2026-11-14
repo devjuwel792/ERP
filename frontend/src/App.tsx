@@ -48,6 +48,7 @@ import { UnitsView } from './features/product-management/UnitsView';
 import { ProductsView } from './features/product-management/ProductsView';
 import { ProductCreateEditPage } from './features/product-management/ProductCreateEditPage';
 import { BranchPricingOverridesView } from './features/product-management/BranchPricingOverridesView';
+import { ProductCatalogView } from './features/product-management/ProductCatalogView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 import { AccountSettingsView } from './features/account/AccountSettingsView';
@@ -114,31 +115,37 @@ export function App() {
           <Route path="account/settings" element={<AccountSettingsView />} />
           <Route path="settings/account" element={<AccountSettingsView />} />
 
-          {/* Product Management Module (Product / Brand / Category / Attribute / Unit CRUD & Create/Edit Pages) */}
-          <Route path="product-management" element={<ProductsView />} />
-          <Route path="product-management/products" element={<ProductsView />} />
-          <Route path="product-management/products/create" element={<ProductCreateEditPage />} />
-          <Route path="product-management/products/:id/edit" element={<ProductCreateEditPage />} />
-          <Route path="products" element={<ProductsView />} />
-          <Route path="products/create" element={<ProductCreateEditPage />} />
-          <Route path="products/:id/edit" element={<ProductCreateEditPage />} />
-          <Route path="products/:id" element={<ProductCreateEditPage />} />
-          <Route path="product-management/brands" element={<BrandsView />} />
-          <Route path="product-management/categories" element={<CategoriesManagementView />} />
-          <Route path="product-management/attributes" element={<AttributesView />} />
-          <Route path="product-management/units" element={<UnitsView />} />
-          <Route path="product-management/branch-pricing" element={<BranchPricingOverridesView />} />
-          <Route path="products/branch-pricing" element={<BranchPricingOverridesView />} />
-          <Route path="branch-pricing" element={<BranchPricingOverridesView />} />
-          <Route path="brands" element={<BrandsView />} />
-          <Route path="attributes" element={<AttributesView />} />
-          <Route path="units" element={<UnitsView />} />
-          <Route path="products-management" element={<ProductsView />} />
-          <Route path="products-management/products" element={<ProductsView />} />
-          <Route path="products-management/brands" element={<BrandsView />} />
-          <Route path="products-management/categories" element={<CategoriesManagementView />} />
-          <Route path="products-management/attributes" element={<AttributesView />} />
-          <Route path="products-management/units" element={<UnitsView />} />
+          {/* Product Management Module (Product / Brand / Category / Attribute / Unit CRUD, Catalog & Create/Edit Pages) */}
+          <Route element={<ModuleRouteGuard moduleKey="Feature.ProductManagement"><Outlet /></ModuleRouteGuard>}>
+            <Route path="product-management" element={<ProductCatalogView />} />
+            <Route path="product-management/catalog" element={<ProductCatalogView />} />
+            <Route path="product-management/products" element={<ProductCatalogView />} />
+            <Route path="product-management/products/create" element={<ProductCreateEditPage />} />
+            <Route path="product-management/products/:id/edit" element={<ProductCreateEditPage />} />
+            <Route path="products" element={<ProductCatalogView />} />
+            <Route path="products/catalog" element={<ProductCatalogView />} />
+            <Route path="catalog" element={<ProductCatalogView />} />
+            <Route path="products/create" element={<ProductCreateEditPage />} />
+            <Route path="products/:id/edit" element={<ProductCreateEditPage />} />
+            <Route path="products/:id" element={<ProductCreateEditPage />} />
+            <Route path="product-management/brands" element={<BrandsView />} />
+            <Route path="product-management/categories" element={<CategoriesManagementView />} />
+            <Route path="product-management/attributes" element={<AttributesView />} />
+            <Route path="product-management/units" element={<UnitsView />} />
+            <Route path="product-management/branch-pricing" element={<BranchPricingOverridesView />} />
+            <Route path="products/branch-pricing" element={<BranchPricingOverridesView />} />
+            <Route path="branch-pricing" element={<BranchPricingOverridesView />} />
+            <Route path="brands" element={<BrandsView />} />
+            <Route path="attributes" element={<AttributesView />} />
+            <Route path="units" element={<UnitsView />} />
+            <Route path="products-management" element={<ProductCatalogView />} />
+            <Route path="products-management/catalog" element={<ProductCatalogView />} />
+            <Route path="products-management/products" element={<ProductCatalogView />} />
+            <Route path="products-management/brands" element={<BrandsView />} />
+            <Route path="products-management/categories" element={<CategoriesManagementView />} />
+            <Route path="products-management/attributes" element={<AttributesView />} />
+            <Route path="products-management/units" element={<UnitsView />} />
+          </Route>
 
           {/* Finance & General Ledger Routes */}
           <Route element={<ModuleRouteGuard moduleKey="Core.Finance"><Outlet /></ModuleRouteGuard>}>

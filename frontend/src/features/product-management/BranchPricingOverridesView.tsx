@@ -16,19 +16,29 @@ import {
   Layers,
   Sparkles,
   RefreshCw,
-  SlidersHorizontal,
   Package,
   Boxes,
   HelpCircle,
   ExternalLink,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Sliders,
+  Pencil,
 } from 'lucide-react';
 import {
   useGetBranchPricingQuery,
   useOverrideBranchPriceMutation,
   useToggleBranchAvailabilityMutation,
+  useToggleBranchVisibilityMutation,
   useResetBranchPriceMutation,
-  useBatchUpdateBranchPricingMutation,
+  useOverrideBranchVariantPriceMutation,
+  useToggleBranchVariantAvailabilityMutation,
+  useToggleBranchVariantVisibilityMutation,
+  useResetBranchVariantPriceMutation,
   type BranchProductPricingItem,
+  type BranchVariantPricingItem,
 } from './branchPricingApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useGetCategoriesQuery } from './productManagementApi';
@@ -52,7 +62,6 @@ export function BranchPricingOverridesView() {
     currentBranchId || branches.find((b) => !b.isHeadquarters)?.id || branches[0]?.id || ''
   );
 
-  // Sync if branches load
   React.useEffect(() => {
     if (!selectedBranchId && branches.length > 0) {
       const defaultBranch = branches.find((b) => !b.isHeadquarters) || branches[0];
@@ -64,8 +73,9 @@ export function BranchPricingOverridesView() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'SOLDOUT' | 'OVERRIDDEN'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'SOLDOUT' | 'HIDDEN' | 'OVERRIDDEN'>('ALL');
   const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>('ALL');
+  const [expandedProductIds, setExpandedProductIds] = useState<Record<string, boolean>>({});
 
   // Toast state
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -89,17 +99,30 @@ export function BranchPricingOverridesView() {
     { skip: !selectedBranchId }
   );
 
-  // Mutations
+  // Product Mutations
   const [overridePrice, { isLoading: isOverriding }] = useOverrideBranchPriceMutation();
   const [toggleAvailability] = useToggleBranchAvailabilityMutation();
+  const [toggleVisibility] = useToggleBranchVisibilityMutation();
   const [resetPrice, { isLoading: isResetting }] = useResetBranchPriceMutation();
-  const [batchUpdatePricing, { isLoading: isBatchUpdating }] = useBatchUpdateBranchPricingMutation();
+
+  // Variant Mutations
+  const [overrideVariantPrice] = useOverrideBranchVariantPriceMutation();
+  const [toggleVariantAvailability] = useToggleBranchVariantAvailabilityMutation();
+  const [toggleVariantVisibility] = useToggleBranchVariantVisibilityMutation();
+  const [resetVariantPrice] = useResetBranchVariantPriceMutation();
 
   // Price Modal State
   const [editingItem, setEditingItem] = useState<BranchProductPricingItem | null>(null);
   const [customPriceInput, setCustomPriceInput] = useState<string>('');
 
-  // Filtered in-memory list (if API hasn't debounced yet)
+  const [editingVariant, setEditingVariant] = useState<{ product: BranchProductPricingItem; variant: BranchVariantPricingItem } | null>(null);
+  const [customVariantPriceInput, setCustomVariantPriceInput] = useState<string>('');
+
+  const toggleExpand = (productId: string) => {
+    setExpandedProductIds((prev) => ({ ...prev, [productId]: !prev[productId] }));
+  };
+
+  // Filtered in-memory list
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       const matchSearch =
@@ -114,52 +137,23 @@ export function BranchPricingOverridesView() {
         statusFilter === 'ALL'
           ? true
           : statusFilter === 'AVAILABLE'
-          ? p.isAvailable
+          ? p.isAvailable && !p.isHidden
           : statusFilter === 'SOLDOUT'
-          ? !p.isAvailable
+          ? !p.isAvailable && !p.isHidden
+          : statusFilter === 'HIDDEN'
+          ? p.isHidden
           : p.isOverridden;
 
       return matchSearch && matchCategory && matchStatus;
     });
   }, [products, searchQuery, selectedCategoryTab, statusFilter]);
 
-  // Summary Counts
-  const totalCount = products.length;
-  const availableCount = products.filter((p) => p.isAvailable).length;
-  const soldOutCount = products.filter((p) => !p.isAvailable).length;
-  const overriddenCount = products.filter((p) => p.isOverridden).length;
-
-  // Toggle Availability Handler
-  const handleToggleAvailability = async (item: BranchProductPricingItem) => {
-    const nextVal = !item.isAvailable;
-    try {
-      await toggleAvailability({
-        branchId: selectedBranchId,
-        productId: item.productId,
-        isAvailable: nextVal,
-      }).unwrap();
-      showToast(
-        `${item.productName} is now ${nextVal ? 'AVAILABLE' : 'MARKED SOLD OUT'} in ${activeBranch?.name}.`
-      );
-    } catch {
-      showToast('Failed to update availability.', 'error');
-    }
-  };
-
-  // Open Price Override Modal
-  const handleOpenPriceModal = (item: BranchProductPricingItem) => {
-    setEditingItem(item);
-    setCustomPriceInput(item.customPrice ? item.customPrice.toString() : item.baseSalePrice.toString());
-  };
-
-  // Submit Price Override
-  const handleSubmitPriceOverride = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem) return;
-
-    const parsedPrice = parseFloat(customPriceInput);
-    if (isNaN(parsedPrice) || parsedPrice < 0) {
-      showToast('Please enter a valid price amount.', 'error');
+  // Handle Product Price Save
+  const handleSavePrice = async () => {
+    if (!editingItem || !selectedBranchId) return;
+    const priceVal = parseFloat(customPriceInput);
+    if (isNaN(priceVal) || priceVal < 0) {
+      showToast('Please enter a valid positive price number.', 'error');
       return;
     }
 
@@ -167,539 +161,766 @@ export function BranchPricingOverridesView() {
       await overridePrice({
         branchId: selectedBranchId,
         productId: editingItem.productId,
-        customPrice: parsedPrice,
+        customPrice: priceVal,
       }).unwrap();
-      showToast(
-        `Custom price of ৳${parsedPrice.toLocaleString()} set for ${editingItem.productName} in ${activeBranch?.name}.`
-      );
+      showToast(`Branch custom price for "${editingItem.productName}" updated to ৳${priceVal.toLocaleString('en-IN')}`);
       setEditingItem(null);
-    } catch {
-      showToast('Failed to save branch price override.', 'error');
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update branch price.', 'error');
     }
   };
 
-  // Reset to HQ Base Price
-  const handleResetPrice = async (item: BranchProductPricingItem) => {
+  // Handle Variant Price Save
+  const handleSaveVariantPrice = async () => {
+    if (!editingVariant || !selectedBranchId) return;
+    const priceVal = parseFloat(customVariantPriceInput);
+    if (isNaN(priceVal) || priceVal < 0) {
+      showToast('Please enter a valid positive price number.', 'error');
+      return;
+    }
+
     try {
-      await resetPrice({
+      await overrideVariantPrice({
         branchId: selectedBranchId,
-        productId: item.productId,
+        variantId: editingVariant.variant.variantId,
+        customPrice: priceVal,
       }).unwrap();
-      showToast(`${item.productName} reverted to HQ base price of ৳${item.baseSalePrice.toLocaleString()}.`);
-    } catch {
-      showToast('Failed to reset price.', 'error');
+      showToast(`Variant "${editingVariant.variant.variantName}" price in ${activeBranch.name} set to ৳${priceVal.toLocaleString('en-IN')}`);
+      setEditingVariant(null);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to update variant price.', 'error');
     }
   };
 
-  // Batch mark all available / sold out
-  const handleBatchAvailability = async (isAvail: boolean) => {
-    if (filteredProducts.length === 0) return;
+  // Toggle Product Availability
+  const handleToggleProductAvailability = async (p: BranchProductPricingItem) => {
     try {
-      const items = filteredProducts.map((p) => ({
+      const nextVal = !p.isAvailable;
+      await toggleAvailability({
+        branchId: selectedBranchId,
         productId: p.productId,
-        isAvailable: isAvail,
-      }));
-      await batchUpdatePricing({
-        branchId: selectedBranchId,
-        items,
+        isAvailable: nextVal,
       }).unwrap();
-      showToast(`Updated ${items.length} products to ${isAvail ? 'AVAILABLE' : 'SOLD OUT'}.`);
-    } catch {
-      showToast('Batch update failed.', 'error');
+      showToast(nextVal ? `"${p.productName}" marked AVAILABLE in ${activeBranch.name}` : `"${p.productName}" marked SOLD OUT in ${activeBranch.name}`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to toggle availability.', 'error');
+    }
+  };
+
+  // Toggle Product Visibility (Show / Hide in Branch Catalog)
+  const handleToggleProductVisibility = async (p: BranchProductPricingItem) => {
+    try {
+      const nextHidden = !p.isHidden;
+      await toggleVisibility({
+        branchId: selectedBranchId,
+        productId: p.productId,
+        isHidden: nextHidden,
+      }).unwrap();
+      showToast(nextHidden ? `"${p.productName}" HIDDEN from ${activeBranch.name} catalog` : `"${p.productName}" VISIBLE in ${activeBranch.name} catalog`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to toggle visibility.', 'error');
+    }
+  };
+
+  // Reset Product Price
+  const handleResetProductPrice = async (p: BranchProductPricingItem) => {
+    if (window.confirm(`Revert "${p.productName}" to central base price (৳${p.baseSalePrice.toLocaleString('en-IN')}) for ${activeBranch.name}?`)) {
+      try {
+        await resetPrice({ branchId: selectedBranchId, productId: p.productId }).unwrap();
+        showToast(`Reverted "${p.productName}" to central catalog base price.`);
+        refetch();
+      } catch (err: any) {
+        showToast(err?.data?.message || 'Failed to reset price.', 'error');
+      }
+    }
+  };
+
+  // Toggle Variant Availability
+  const handleToggleVariantAvailability = async (v: BranchVariantPricingItem) => {
+    try {
+      const nextVal = !v.isAvailable;
+      await toggleVariantAvailability({
+        branchId: selectedBranchId,
+        variantId: v.variantId,
+        isAvailable: nextVal,
+      }).unwrap();
+      showToast(nextVal ? `Variant "${v.variantName}" marked AVAILABLE` : `Variant "${v.variantName}" marked SOLD OUT`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to toggle variant availability.', 'error');
+    }
+  };
+
+  // Toggle Variant Visibility
+  const handleToggleVariantVisibility = async (v: BranchVariantPricingItem) => {
+    try {
+      const nextHidden = !v.isHidden;
+      await toggleVariantVisibility({
+        branchId: selectedBranchId,
+        variantId: v.variantId,
+        isHidden: nextHidden,
+      }).unwrap();
+      showToast(nextHidden ? `Variant "${v.variantName}" HIDDEN from this branch` : `Variant "${v.variantName}" VISIBLE at this branch`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to toggle variant visibility.', 'error');
+    }
+  };
+
+  // Reset Variant Price
+  const handleResetVariantPrice = async (v: BranchVariantPricingItem) => {
+    if (window.confirm(`Revert variant "${v.variantName}" to central base price (৳${v.basePrice.toLocaleString('en-IN')})?`)) {
+      try {
+        await resetVariantPrice({ branchId: selectedBranchId, variantId: v.variantId }).unwrap();
+        showToast(`Variant "${v.variantName}" price reverted to central catalog.`);
+        refetch();
+      } catch (err: any) {
+        showToast(err?.data?.message || 'Failed to reset variant price.', 'error');
+      }
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 p-6 space-y-6">
-      {/* Toast */}
+    <div className="space-y-6">
+      {/* TOAST ALERT */}
       {toast && (
         <div
-          className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl text-sm font-medium transition-all duration-300 ${
-            toast.type === 'success'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-rose-600 text-white'
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded shadow-xl text-white text-[13px] font-medium transition-all ${
+            toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
           }`}
         >
-          {toast.type === 'success' ? <Check className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+          {toast.type === 'error' ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
           <span>{toast.message}</span>
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+      {/* HEADER SECTION */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#e9ebec] dark:border-[#2a2f34]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-              <Building2 className="w-3.5 h-3.5" />
-              HQ Catalog & Branch Price Overrides
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] text-[var(--color-primary,#4eb529)]">
+              <Building2 className="w-5 h-5" />
             </span>
-            <span className="text-xs text-slate-400 font-medium">|</span>
-            <span className="text-xs font-medium text-slate-500">Local-First Multi-Branch Engine</span>
+            <div>
+              <h1 className="text-xl font-bold text-[#212529] dark:text-[#ced4da] tracking-tight">
+                Branch Catalog, Pricing &amp; Visibility Overrides
+              </h1>
+              <p className="text-[12px] text-[#878a99] mt-0.5">
+                Manage branch-specific sales prices, out-of-stock statuses, and hide/show catalog items &amp; variants per branch.
+              </p>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Branch Pricing & Availability Matrix
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            HQ central catalog: Control branch price overrides, mark out-of-stock items, and audit margins per operational location.
-          </p>
         </div>
 
-        {/* Branch Context Selector in Header */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-2xl border border-slate-200">
-            <span className="text-xs font-bold text-slate-500 pl-2">Branch:</span>
+        {/* BRANCH PICKER SELECT */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <label className="text-[12px] font-semibold text-[#878a99] whitespace-nowrap">
+            Selected Branch:
+          </label>
+          <div className="relative min-w-[240px]">
+            <Building2 className="w-4 h-4 text-[var(--color-primary,#4eb529)] absolute left-3 top-1/2 -translate-y-1/2" />
             <select
               value={selectedBranchId}
               onChange={(e) => setSelectedBranchId(e.target.value)}
-              className="appearance-none pl-3 pr-8 py-1.5 bg-white text-slate-800 text-sm font-bold rounded-xl border border-slate-200 cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+              className="w-full h-10 pl-9 pr-8 text-[13px] font-semibold bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] rounded shadow-xs text-[#212529] dark:text-[#ced4da] focus:outline-none"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.isHeadquarters ? '🏢 HQ: ' : '📍 '}
-                  {b.name} ({b.code})
+                  {b.name} ({b.code}){b.isHeadquarters ? ' ★ HQ' : ''}
                 </option>
               ))}
             </select>
           </div>
 
           <button
+            type="button"
             onClick={() => refetch()}
-            className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors"
-            title="Refresh pricing"
+            className="w-10 h-10 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-white dark:bg-[#262a2f] text-[#878a99] hover:text-[#212529] flex items-center justify-center transition cursor-pointer"
+            title="Refresh Branch Data"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* KPI Cards Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Catalog Items</p>
-            <h3 className="text-2xl font-bold text-slate-900 mt-1">{totalCount}</h3>
-            <p className="text-xs text-slate-500 mt-1">Master catalog products</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-            <Package className="w-6 h-6" />
-          </div>
+      {/* METRIC STRIP */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="vz-card p-3">
+          <span className="text-[10px] uppercase font-bold text-[#878a99] tracking-wider block">Branch</span>
+          <span className="text-[14px] font-bold text-[#212529] dark:text-[#ced4da] truncate block mt-0.5">{activeBranch?.name || 'Selected Branch'}</span>
         </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Available in Branch</p>
-            <h3 className="text-2xl font-bold text-emerald-600 mt-1">{availableCount}</h3>
-            <p className="text-xs text-slate-500 mt-1">Active for POS & ordering</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
+        <div className="vz-card p-3">
+          <span className="text-[10px] uppercase font-bold text-[#878a99] tracking-wider block">Total Catalog Items</span>
+          <span className="text-[16px] font-extrabold text-[#212529] dark:text-[#ced4da] block mt-0.5">{products.length}</span>
         </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Sold Out / Offline</p>
-            <h3 className="text-2xl font-bold text-rose-600 mt-1">{soldOutCount}</h3>
-            <p className="text-xs text-slate-500 mt-1">Hidden from branch register</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-            <XCircle className="w-6 h-6" />
-          </div>
+        <div className="vz-card p-3">
+          <span className="text-[10px] uppercase font-bold text-emerald-600 tracking-wider block">Available</span>
+          <span className="text-[16px] font-extrabold text-emerald-600 block mt-0.5">{products.filter((p) => p.isAvailable && !p.isHidden).length}</span>
         </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Price Overridden</p>
-            <h3 className="text-2xl font-bold text-purple-600 mt-1">{overriddenCount}</h3>
-            <p className="text-xs text-slate-500 mt-1">Custom branch markup / promo</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-            <Tag className="w-6 h-6" />
-          </div>
+        <div className="vz-card p-3">
+          <span className="text-[10px] uppercase font-bold text-amber-600 tracking-wider block">Price Overridden</span>
+          <span className="text-[16px] font-extrabold text-amber-600 block mt-0.5">{products.filter((p) => p.isOverridden).length}</span>
+        </div>
+        <div className="vz-card p-3">
+          <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block">Hidden at Branch</span>
+          <span className="text-[16px] font-extrabold text-slate-500 block mt-0.5">{products.filter((p) => p.isHidden).length}</span>
         </div>
       </div>
 
-      {/* Filter Toolbar & Category Tabs */}
-      <div className="space-y-3">
-        {/* Category Tab Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button
-            onClick={() => setSelectedCategoryTab('ALL')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-              selectedCategoryTab === 'ALL'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-            }`}
-          >
-            All Categories ({totalCount})
-          </button>
-          {categories.map((cat: any) => (
+      {/* CATEGORY TABS (Central Menu / Reference Style) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#e9ebec] dark:border-[#2a2f34] text-[12px]">
+        <button
+          type="button"
+          onClick={() => setSelectedCategoryTab('ALL')}
+          className={`px-3 py-1.5 rounded font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+            selectedCategoryTab === 'ALL'
+              ? 'bg-[var(--color-primary,#4eb529)] text-white shadow-xs'
+              : 'text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f3f9] dark:hover:bg-[#31363c]'
+          }`}
+        >
+          <span>All Categories</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+            selectedCategoryTab === 'ALL' ? 'bg-white/20 text-white' : 'bg-[#e9ebec] dark:bg-[#31363c] text-[#878a99]'
+          }`}>
+            {products.length}
+          </span>
+        </button>
+
+        {categories.map((c: any) => {
+          const count = products.filter((p) => p.categoryId === c.id).length;
+          const isSelected = selectedCategoryTab === c.id;
+          return (
             <button
-              key={cat.id}
-              onClick={() => setSelectedCategoryTab(cat.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                selectedCategoryTab === cat.id
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+              key={c.id}
+              type="button"
+              onClick={() => setSelectedCategoryTab(c.id)}
+              className={`px-3 py-1.5 rounded font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+                isSelected
+                  ? 'bg-[var(--color-primary,#4eb529)] text-white shadow-xs'
+                  : 'text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f3f9] dark:hover:bg-[#31363c]'
               }`}
             >
-              {cat.name}
+              <span>{c.name}</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                isSelected ? 'bg-white/20 text-white' : 'bg-[#e9ebec] dark:bg-[#31363c] text-[#878a99]'
+              }`}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* FILTER CONTROLS */}
+      <div className="vz-card p-3.5 flex flex-col md:flex-row items-center justify-between gap-3 text-[12px]">
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#878a99]" />
+          <input
+            type="text"
+            placeholder="Search by product name, SKU or code..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full h-9 pl-9 pr-3 text-[12px] bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] rounded focus:outline-none"
+          />
+        </div>
+
+        {/* STATUS FILTER BUTTONS */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto">
+          {[
+            { id: 'ALL', label: 'All Items' },
+            { id: 'AVAILABLE', label: 'Available' },
+            { id: 'SOLDOUT', label: 'Sold Out' },
+            { id: 'HIDDEN', label: 'Hidden (Branch)' },
+            { id: 'OVERRIDDEN', label: 'Price Overridden' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id as any)}
+              className={`px-2.5 py-1.5 rounded text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                statusFilter === tab.id
+                  ? 'bg-[var(--color-primary,#4eb529)] text-white shadow-xs'
+                  : 'border border-[#e9ebec] dark:border-[#2a2f34] text-[#878a99] hover:bg-[#f3f3f9] dark:hover:bg-[#31363c]'
+              }`}
+            >
+              {tab.label}
             </button>
           ))}
         </div>
-
-        {/* Search, Status Filters & Batch Actions */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex flex-1 items-center gap-3 w-full sm:w-auto">
-            {/* Search */}
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search products by name, code, SKU..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-              />
-            </div>
-
-            {/* Status Pills */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-              {(['ALL', 'AVAILABLE', 'SOLDOUT', 'OVERRIDDEN'] as const).map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                    statusFilter === st
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {st === 'ALL'
-                    ? 'All'
-                    : st === 'AVAILABLE'
-                    ? 'Available'
-                    : st === 'SOLDOUT'
-                    ? 'Sold Out'
-                    : 'Overridden'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Batch Quick Controls */}
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            <button
-              onClick={() => handleBatchAvailability(true)}
-              disabled={isBatchUpdating}
-              className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors"
-            >
-              Mark All Available
-            </button>
-            <button
-              onClick={() => handleBatchAvailability(false)}
-              disabled={isBatchUpdating}
-              className="px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors"
-            >
-              Mark All Sold Out
-            </button>
-          </div>
-        </div>
       </div>
 
-      {/* Products Table */}
-      {isLoading ? (
-        <div className="flex flex-col items-center justify-center p-16 bg-white rounded-2xl border border-slate-200">
-          <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
-          <p className="text-sm font-medium text-slate-500">Fetching branch pricing & availability...</p>
-        </div>
-      ) : filteredProducts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-16 bg-white rounded-2xl border border-dashed border-slate-300 text-center">
-          <Package className="w-10 h-10 text-slate-400 mb-2" />
-          <h3 className="text-base font-bold text-slate-800">No Products Found</h3>
-          <p className="text-xs text-slate-500 mt-1">Try switching categories or clearing search filters.</p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50/80 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
+      {/* OVERRIDES DATA TABLE */}
+      <div className="vz-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="table-vz">
+            <thead>
+              <tr>
+                <th className="w-8"></th>
+                <th>Product SKU &amp; Name</th>
+                <th>Category</th>
+                <th>HQ Base Price</th>
+                <th>Branch Effective Price</th>
+                <th>Stock (Branch)</th>
+                <th>Availability</th>
+                <th>Branch Visibility</th>
+                <th className="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
                 <tr>
-                  <th className="px-5 py-3.5">Product & SKU</th>
-                  <th className="px-5 py-3.5">Category</th>
-                  <th className="px-5 py-3.5">Branch Stock</th>
-                  <th className="px-5 py-3.5">HQ Base Price</th>
-                  <th className="px-5 py-3.5">Branch Price</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <td colSpan={9} className="text-center py-10 text-[#878a99]">
+                    <div className="flex items-center justify-center gap-2">
+                      <RefreshCw className="w-4 h-4 animate-spin text-[var(--color-primary,#4eb529)]" />
+                      <span>Loading branch overrides...</span>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredProducts.map((p) => {
-                  const hasCustom = p.customPrice != null;
-                  const delta = hasCustom ? p.effectivePrice - p.baseSalePrice : 0;
-                  const deltaPercent =
-                    p.baseSalePrice > 0 ? ((delta / p.baseSalePrice) * 100).toFixed(1) : '0';
+              ) : filteredProducts.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="text-center py-10 text-[#878a99]">
+                    No catalog items found matching the selected filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredProducts.map((p) => {
+                  const hasVariants = p.variants && p.variants.length > 0;
+                  const isExpanded = !!expandedProductIds[p.productId];
+                  const diff = p.isOverridden ? p.effectivePrice - p.baseSalePrice : 0;
+                  const diffPercent = p.baseSalePrice > 0 ? (diff / p.baseSalePrice) * 100 : 0;
 
                   return (
-                    <tr
-                      key={p.productId}
-                      className={`hover:bg-slate-50/60 transition-colors ${
-                        !p.isAvailable ? 'bg-slate-50/30 opacity-70' : ''
-                      }`}
-                    >
-                      {/* Product Name & SKU */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                            {p.imageUrl ? (
-                              <img src={p.imageUrl} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <Package className="w-5 h-5 text-slate-400" />
-                            )}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-slate-900 leading-tight">
-                              {p.productName}
-                            </h4>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="font-mono text-xs text-slate-400 font-semibold">
-                                {p.sku || p.productCode}
-                              </span>
-                              <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-sm">
-                                {p.unitName}
+                    <React.Fragment key={p.productId}>
+                      {/* MAIN PRODUCT ROW */}
+                      <tr className={`${p.isHidden ? 'opacity-60 bg-slate-50/50 dark:bg-slate-900/30' : ''}`}>
+                        {/* Expand Toggle */}
+                        <td>
+                          {hasVariants ? (
+                            <button
+                              type="button"
+                              onClick={() => toggleExpand(p.productId)}
+                              className="p-1 rounded text-[#878a99] hover:text-[#212529] dark:hover:text-white transition cursor-pointer"
+                              title={isExpanded ? 'Collapse Variants' : 'Expand Attribute Variants'}
+                            >
+                              {isExpanded ? <ChevronDown className="w-4 h-4 text-[var(--color-primary,#4eb529)]" /> : <ChevronRight className="w-4 h-4" />}
+                            </button>
+                          ) : null}
+                        </td>
+
+                        {/* SKU & Name */}
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <div>
+                              <div className="font-bold text-[#212529] dark:text-[#ced4da] flex items-center gap-1.5">
+                                <span>{p.productName}</span>
+                                {hasVariants && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                    {p.variants?.length} Variants
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[11px] font-mono text-[#878a99] block">
+                                {p.sku} • {p.productCode}
                               </span>
                             </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Category */}
-                      <td className="px-5 py-4">
-                        <span className="text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-                          {p.categoryName}
-                        </span>
-                      </td>
-
-                      {/* Stock On Hand */}
-                      <td className="px-5 py-4 font-mono font-bold text-slate-800">
-                        {p.stockOnHand} {p.unitName}
-                      </td>
-
-                      {/* HQ Base Price */}
-                      <td className="px-5 py-4">
-                        <div className="text-xs">
-                          <span className="font-mono font-semibold text-slate-600">
-                            ৳{p.baseSalePrice.toLocaleString()}
+                        {/* Category */}
+                        <td>
+                          <span className="text-[11px] font-medium text-[#495057] dark:text-[#ced4da]">
+                            {p.categoryName}
                           </span>
-                          <span className="block text-[10px] text-slate-400">HQ Master Price</span>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Branch Effective Price */}
-                      <td className="px-5 py-4">
-                        <div>
+                        {/* Base Price */}
+                        <td className="font-mono text-[12px] text-[#878a99]">
+                          ৳{p.baseSalePrice.toLocaleString('en-IN')}
+                        </td>
+
+                        {/* Effective Price */}
+                        <td>
                           <div className="flex items-center gap-1.5">
-                            <span
-                              className={`font-mono font-bold text-sm ${
-                                hasCustom ? 'text-purple-700' : 'text-slate-800'
-                              }`}
-                            >
-                              ৳{p.effectivePrice.toLocaleString()}
+                            <span className={`font-mono text-[13px] font-extrabold ${
+                              p.isOverridden ? 'text-amber-600 dark:text-amber-400' : 'text-[#212529] dark:text-[#ced4da]'
+                            }`}>
+                              ৳{p.effectivePrice.toLocaleString('en-IN')}
                             </span>
-
-                            {hasCustom && (
-                              <span
-                                className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${
-                                  delta >= 0
-                                    ? 'bg-purple-100 text-purple-700'
-                                    : 'bg-emerald-100 text-emerald-700'
-                                }`}
-                              >
-                                {delta >= 0 ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
-                                {delta >= 0 ? '+' : ''}৳{delta.toLocaleString()} ({deltaPercent}%)
+                            {p.isOverridden && (
+                              <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded flex items-center gap-0.5 ${
+                                diff > 0
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                              }`}>
+                                {diff > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                                {diff > 0 ? '+' : ''}{diffPercent.toFixed(1)}%
                               </span>
                             )}
                           </div>
-
-                          <span className="text-[10px] text-slate-400">
-                            {hasCustom ? 'Branch Price Override' : 'Inheriting HQ Base Price'}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Availability Switch */}
-                      <td className="px-5 py-4">
-                        <button
-                          onClick={() => handleToggleAvailability(p)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all shadow-2xs ${
-                            p.isAvailable
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
-                              : 'bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100'
-                          }`}
-                        >
-                          <span
-                            className={`w-2 h-2 rounded-full ${
-                              p.isAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
-                            }`}
-                          />
-                          {p.isAvailable ? 'Available' : 'Sold Out'}
-                        </button>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleOpenPriceModal(p)}
-                            className="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors flex items-center gap-1"
-                          >
-                            <DollarSign className="w-3.5 h-3.5" />
-                            <span>Override</span>
-                          </button>
-
-                          {hasCustom && (
-                            <button
-                              onClick={() => handleResetPrice(p)}
-                              disabled={isResetting}
-                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors"
-                              title="Reset to HQ Base Price"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            </button>
+                          {p.isOverridden && (
+                            <span className="text-[10px] text-amber-600 block mt-0.5 font-medium">
+                              ● Custom Branch Price
+                            </span>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                        </td>
+
+                        {/* Stock on Hand */}
+                        <td className="font-mono text-[12px]">
+                          <span className={`font-bold ${p.stockOnHand <= 0 ? 'text-rose-600' : 'text-[#495057] dark:text-[#ced4da]'}`}>
+                            {p.stockOnHand} {p.unitName}
+                          </span>
+                        </td>
+
+                        {/* Availability Toggle */}
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProductAvailability(p)}
+                            className={`px-2.5 py-1 rounded text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                              p.isAvailable
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                            }`}
+                          >
+                            {p.isAvailable ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                            <span>{p.isAvailable ? 'In Stock' : 'Sold Out'}</span>
+                          </button>
+                        </td>
+
+                        {/* Visibility (Show / Hide in Branch Catalog) */}
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProductVisibility(p)}
+                            className={`px-2.5 py-1 rounded text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                              p.isHidden
+                                ? 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100'
+                            }`}
+                            title={p.isHidden ? 'Click to show product in this branch' : 'Click to hide product from this branch'}
+                          >
+                            {p.isHidden ? <EyeOff className="w-3.5 h-3.5 text-slate-500" /> : <Eye className="w-3.5 h-3.5 text-blue-600" />}
+                            <span>{p.isHidden ? 'Hidden' : 'Visible'}</span>
+                          </button>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItem(p);
+                                setCustomPriceInput(p.effectivePrice.toString());
+                              }}
+                              className="px-2.5 py-1 rounded bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] text-[var(--color-primary,#4eb529)] text-[11px] font-semibold hover:bg-[var(--color-primary,#4eb529)] hover:text-white transition cursor-pointer"
+                            >
+                              Edit Price
+                            </button>
+
+                            {p.isOverridden && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetProductPrice(p)}
+                                className="p-1 rounded text-rose-500 hover:bg-rose-50 transition cursor-pointer"
+                                title="Reset to Central Base Price"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* EXPANDED VARIANT / ATTRIBUTE ROWS */}
+                      {isExpanded && hasVariants && (
+                        <tr className="bg-[#f8f9fa] dark:bg-[#1a1d21]/60">
+                          <td colSpan={9} className="p-0 border-b border-[#e9ebec] dark:border-[#2a2f34]">
+                            <div className="p-4 pl-12 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#878a99] flex items-center gap-1.5">
+                                  <Sliders className="w-3.5 h-3.5 text-[var(--color-primary,#4eb529)]" />
+                                  <span>Attribute Variations for {p.productName} ({p.variants?.length} Items)</span>
+                                </span>
+                                <span className="text-[10px] text-[#878a99]">
+                                  Override price, availability, or hide specific variations for {activeBranch.name}
+                                </span>
+                              </div>
+
+                              <div className="vz-card overflow-hidden bg-white dark:bg-[#262a2f]">
+                                <table className="w-full text-[11px] border-collapse">
+                                  <thead>
+                                    <tr className="bg-[#f3f6f9] dark:bg-[#31363c] text-[#878a99] border-b border-[#e9ebec] dark:border-[#2a2f34]">
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">Variant Option</th>
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">SKU</th>
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">Base Price</th>
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">Branch Price</th>
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">Stock</th>
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">Availability</th>
+                                      <th className="px-3 py-2 text-left font-semibold uppercase">Branch Visibility</th>
+                                      <th className="px-3 py-2 text-right font-semibold uppercase">Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-[#e9ebec] dark:divide-[#2a2f34]">
+                                    {p.variants?.map((v) => {
+                                      const vDiff = v.isOverridden ? v.effectivePrice - v.basePrice : 0;
+                                      return (
+                                        <tr key={v.variantId} className={`${v.isHidden ? 'opacity-60 bg-slate-50 dark:bg-slate-900/40' : ''}`}>
+                                          <td className="px-3 py-2 font-bold text-[#212529] dark:text-[#ced4da]">
+                                            {v.variantName}
+                                          </td>
+                                          <td className="px-3 py-2 font-mono text-[#878a99]">
+                                            {v.sku}
+                                          </td>
+                                          <td className="px-3 py-2 font-mono text-[#878a99]">
+                                            ৳{v.basePrice.toLocaleString('en-IN')}
+                                          </td>
+                                          <td className="px-3 py-2">
+                                            <div className="flex items-center gap-1.5 font-mono font-bold">
+                                              <span className={v.isOverridden ? 'text-amber-600' : 'text-[#212529] dark:text-[#ced4da]'}>
+                                                ৳{v.effectivePrice.toLocaleString('en-IN')}
+                                              </span>
+                                              {v.isOverridden && (
+                                                <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100 text-amber-800">
+                                                  Override
+                                                </span>
+                                              )}
+                                            </div>
+                                          </td>
+                                          <td className="px-3 py-2 font-mono">
+                                            {v.currentStock}
+                                          </td>
+                                          <td className="px-3 py-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleVariantAvailability(v)}
+                                              className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                                                v.isAvailable
+                                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                  : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                              }`}
+                                            >
+                                              {v.isAvailable ? 'Available' : 'Sold Out'}
+                                            </button>
+                                          </td>
+                                          <td className="px-3 py-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleVariantVisibility(v)}
+                                              className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition flex items-center gap-1 ${
+                                                v.isHidden
+                                                  ? 'bg-slate-100 text-slate-600 border border-slate-300'
+                                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                              }`}
+                                            >
+                                              {v.isHidden ? <EyeOff className="w-3 h-3 text-slate-500" /> : <Eye className="w-3 h-3 text-blue-600" />}
+                                              <span>{v.isHidden ? 'Hidden' : 'Visible'}</span>
+                                            </button>
+                                          </td>
+                                          <td className="px-3 py-2 text-right">
+                                            <div className="flex items-center justify-end gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setEditingVariant({ product: p, variant: v });
+                                                  setCustomVariantPriceInput(v.effectivePrice.toString());
+                                                }}
+                                                className="px-2 py-0.5 rounded bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] text-[var(--color-primary,#4eb529)] text-[10px] font-semibold hover:bg-[var(--color-primary,#4eb529)] hover:text-white transition cursor-pointer"
+                                              >
+                                                Edit Price
+                                              </button>
+                                              {v.isOverridden && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleResetVariantPrice(v)}
+                                                  className="p-1 rounded text-rose-500 hover:bg-rose-50"
+                                                  title="Reset Variant Price"
+                                                >
+                                                  <RotateCcw className="w-3 h-3" />
+                                                </button>
+                                              )}
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   );
-                })}
-              </tbody>
-            </table>
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* EDIT PRODUCT PRICE MODAL */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="max-w-md w-full bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] shadow-2xl overflow-hidden">
+            <div className="p-4 border-b border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between bg-[#f3f6f9] dark:bg-[#31363c]">
+              <div>
+                <h3 className="font-bold text-[14px] text-[#212529] dark:text-[#ced4da]">
+                  Set Branch Custom Price
+                </h3>
+                <p className="text-[11px] text-[#878a99] mt-0.5">
+                  Branch: <strong className="text-[var(--color-primary,#4eb529)]">{activeBranch.name}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingItem(null)}
+                className="w-7 h-7 rounded flex items-center justify-center text-[#878a99] hover:text-[#212529] dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-[12px]">
+              <div>
+                <label className="text-[10px] font-bold text-[#878a99] uppercase tracking-wider block">Product</label>
+                <div className="font-bold text-[13px] text-[#212529] dark:text-[#ced4da] mt-0.5">{editingItem.productName}</div>
+                <div className="text-[11px] font-mono text-[#878a99]">{editingItem.sku}</div>
+              </div>
+
+              <div className="p-3 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] flex justify-between items-center">
+                <div>
+                  <span className="text-[10px] text-[#878a99] block">HQ Base Price</span>
+                  <div className="text-sm font-extrabold text-[#495057] dark:text-[#ced4da]">
+                    ৳{editingItem.baseSalePrice.toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-[#878a99] block">Current Branch Price</span>
+                  <div className="text-sm font-extrabold text-[var(--color-primary,#4eb529)]">
+                    ৳{editingItem.effectivePrice.toLocaleString('en-IN')}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-[#495057] dark:text-[#ced4da] block mb-1">
+                  New Custom Price for {activeBranch.name} (৳)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={customPriceInput}
+                  onChange={(e) => setCustomPriceInput(e.target.value)}
+                  className="w-full h-10 px-3 text-[14px] font-mono font-bold bg-white dark:bg-[#262a2f] border border-[#ced4da] dark:border-[#2a2f34] rounded focus:outline-none"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingItem(null)}
+                className="h-9 px-4 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-white dark:bg-[#262a2f] text-[12px] font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isOverriding}
+                onClick={handleSavePrice}
+                className="btn-vz-primary h-9 px-4 text-[12px]"
+              >
+                Save Branch Price
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* OVERRIDE PRICE MODAL */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                  <Tag className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Branch Price Override</h3>
-                  <p className="text-xs text-slate-500 font-mono">
-                    {editingItem.productName} ({activeBranch?.name})
-                  </p>
-                </div>
+      {/* EDIT VARIANT PRICE MODAL */}
+      {editingVariant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="max-w-md w-full bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] shadow-2xl overflow-hidden">
+            <div className="p-4 border-b border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between bg-[#f3f6f9] dark:bg-[#31363c]">
+              <div>
+                <h3 className="font-bold text-[14px] text-[#212529] dark:text-[#ced4da]">
+                  Set Branch Variant Price
+                </h3>
+                <p className="text-[11px] text-[#878a99] mt-0.5">
+                  Branch: <strong className="text-[var(--color-primary,#4eb529)]">{activeBranch.name}</strong>
+                </p>
               </div>
               <button
-                onClick={() => setEditingItem(null)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
+                type="button"
+                onClick={() => setEditingVariant(null)}
+                className="w-7 h-7 rounded flex items-center justify-center text-[#878a99] hover:text-[#212529] dark:hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitPriceOverride} className="p-6 space-y-4">
-              {/* Cost & HQ Price Reference Strip */}
-              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+            <div className="p-5 space-y-4 text-[12px]">
+              <div>
+                <label className="text-[10px] font-bold text-[#878a99] uppercase tracking-wider block">Variant Item</label>
+                <div className="font-bold text-[13px] text-[#212529] dark:text-[#ced4da] mt-0.5">{editingVariant.variant.variantName}</div>
+                <div className="text-[11px] font-mono text-[#878a99]">Parent: {editingVariant.product.productName}</div>
+              </div>
+
+              <div className="p-3 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34] flex justify-between items-center">
                 <div>
-                  <span className="text-slate-400">HQ Master Price:</span>
-                  <p className="font-mono font-bold text-slate-800 text-sm mt-0.5">
-                    ৳{editingItem.baseSalePrice.toLocaleString()}
-                  </p>
+                  <span className="text-[10px] text-[#878a99] block">Base Variant Price</span>
+                  <div className="text-sm font-extrabold text-[#495057] dark:text-[#ced4da]">
+                    ৳{editingVariant.variant.basePrice.toLocaleString('en-IN')}
+                  </div>
                 </div>
-                <div>
-                  <span className="text-slate-400">Unit Purchase Cost:</span>
-                  <p className="font-mono font-bold text-slate-800 text-sm mt-0.5">
-                    ৳{editingItem.purchasePrice.toLocaleString()}
-                  </p>
+                <div className="text-right">
+                  <span className="text-[10px] text-[#878a99] block">Current Branch Price</span>
+                  <div className="text-sm font-extrabold text-[var(--color-primary,#4eb529)]">
+                    ৳{editingVariant.variant.effectivePrice.toLocaleString('en-IN')}
+                  </div>
                 </div>
               </div>
 
-              {/* Custom Price Input */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Custom Branch Price (৳) *
+                <label className="font-semibold text-[#495057] dark:text-[#ced4da] block mb-1">
+                  New Variant Price for {activeBranch.name} (৳)
                 </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
-                    ৳
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={customPriceInput}
-                    onChange={(e) => setCustomPriceInput(e.target.value)}
-                    className="w-full pl-8 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-mono font-bold focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                    required
-                  />
-                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={customVariantPriceInput}
+                  onChange={(e) => setCustomVariantPriceInput(e.target.value)}
+                  className="w-full h-10 px-3 text-[14px] font-mono font-bold bg-white dark:bg-[#262a2f] border border-[#ced4da] dark:border-[#2a2f34] rounded focus:outline-none"
+                  autoFocus
+                />
               </div>
+            </div>
 
-              {/* Quick Markup Shortcuts */}
-              <div>
-                <span className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                  Quick Markup Shortcuts
-                </span>
-                <div className="grid grid-cols-4 gap-2">
-                  {[
-                    { label: '+5% HQ', val: (editingItem.baseSalePrice * 1.05).toFixed(2) },
-                    { label: '+10% HQ', val: (editingItem.baseSalePrice * 1.1).toFixed(2) },
-                    { label: '-5% Promo', val: (editingItem.baseSalePrice * 0.95).toFixed(2) },
-                    { label: 'Reset HQ', val: editingItem.baseSalePrice.toFixed(2) },
-                  ].map((btn, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setCustomPriceInput(btn.val)}
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-purple-50 hover:text-purple-700 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Live Preview of Variance */}
-              {customPriceInput && (
-                <div className="p-3 rounded-xl bg-purple-50/60 border border-purple-100 flex items-center justify-between text-xs">
-                  <span className="text-purple-800 font-medium">Variance from Base Price:</span>
-                  <span className="font-mono font-bold text-purple-900">
-                    {parseFloat(customPriceInput) - editingItem.baseSalePrice >= 0 ? '+' : ''}
-                    ৳{(parseFloat(customPriceInput) - editingItem.baseSalePrice).toFixed(2)} (
-                    {(
-                      ((parseFloat(customPriceInput) - editingItem.baseSalePrice) /
-                        (editingItem.baseSalePrice || 1)) *
-                      100
-                    ).toFixed(1)}
-                    %)
-                  </span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingItem(null)}
-                  className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isOverriding}
-                  className="px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-all flex items-center gap-2"
-                >
-                  {isOverriding ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                  <span>Save Override</span>
-                </button>
-              </div>
-            </form>
+            <div className="p-4 border-t border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingVariant(null)}
+                className="h-9 px-4 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-white dark:bg-[#262a2f] text-[12px] font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveVariantPrice}
+                className="btn-vz-primary h-9 px-4 text-[12px]"
+              >
+                Save Variant Price
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -47,11 +47,19 @@ public class TokenService : ITokenService
             claims.Add(new Claim("permission", permission));
         }
 
+        // Token expiration: 1 week (7 days)
+        var expiryDaysStr = _configuration["JwtSettings:ExpiryDays"] ?? _configuration["Jwt:ExpiryDays"];
+        int expiryDays = 7;
+        if (!string.IsNullOrEmpty(expiryDaysStr) && int.TryParse(expiryDaysStr, out var parsedDays))
+        {
+            expiryDays = parsedDays;
+        }
+
         var token = new JwtSecurityToken(
-            issuer: _configuration["JwtSettings:Issuer"] ?? "ERP.Api",
-            audience: _configuration["JwtSettings:Audience"] ?? "ERP.WebClient",
+            issuer: _configuration["JwtSettings:Issuer"] ?? _configuration["Jwt:Issuer"] ?? "ERP.Api",
+            audience: _configuration["JwtSettings:Audience"] ?? _configuration["Jwt:Audience"] ?? "ERP.WebClient",
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(15),
+            expires: DateTime.UtcNow.AddDays(expiryDays),
             signingCredentials: creds
         );
 

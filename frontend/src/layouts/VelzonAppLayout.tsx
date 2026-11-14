@@ -95,13 +95,14 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: Package,
         badge: 'Catalog',
         badgeClass: 'badge-soft-success',
+        moduleKey: 'Feature.ProductManagement',
         subItems: [
-          { path: '/product-management/products', label: 'Products' },
+          { path: '/product-management/catalog', label: 'Product Catalog & Master' },
           { path: '/product-management/branch-pricing', label: 'Branch Pricing & Availability' },
           { path: '/product-management/brands', label: 'Brands' },
           { path: '/product-management/categories', label: 'Categories' },
-          { path: '/product-management/attributes', label: 'Attributes' },
-          { path: '/product-management/units', label: 'Units' },
+          { path: '/product-management/attributes', label: 'Attributes & Variations' },
+          { path: '/product-management/units', label: 'Units of Measure' },
         ],
       },
       {

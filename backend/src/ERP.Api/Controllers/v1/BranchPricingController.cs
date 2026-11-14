@@ -87,6 +87,29 @@ public class BranchPricingController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, msg));
     }
 
+    [HttpPost("{branchId:guid}/toggle-visibility")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,BranchManager")]
+    public async Task<IActionResult> ToggleVisibility(
+        Guid branchId,
+        [FromBody] ToggleVisibilityRequest request,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new ToggleBranchVisibilityCommand(
+            GetTenantId(tenantId),
+            branchId,
+            request.ProductId,
+            request.IsHidden
+        );
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        var msg = request.IsHidden ? "Product HIDDEN from branch catalog and POS." : "Product VISIBLE in branch catalog.";
+        return Ok(ApiResponse<bool>.Ok(true, msg));
+    }
+
     [HttpDelete("{branchId:guid}/reset/{productId:guid}")]
     [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,BranchManager")]
     public async Task<IActionResult> ResetPrice(
@@ -105,6 +128,99 @@ public class BranchPricingController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Branch custom price removed. Product reverted to HQ catalog base price."));
     }
 
+    // =========================================================================
+    // VARIANT / ATTRIBUTE-WISE BRANCH OVERRIDES
+    // =========================================================================
+
+    [HttpPost("{branchId:guid}/variants/{variantId:guid}/override-price")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,BranchManager")]
+    public async Task<IActionResult> OverrideVariantPrice(
+        Guid branchId,
+        Guid variantId,
+        [FromBody] OverrideVariantPriceRequest request,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new OverrideBranchVariantPriceCommand(
+            GetTenantId(tenantId),
+            branchId,
+            variantId,
+            request.CustomPrice
+        );
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        return Ok(ApiResponse<bool>.Ok(true, "Branch variant price override saved successfully."));
+    }
+
+    [HttpPost("{branchId:guid}/variants/{variantId:guid}/toggle-availability")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,BranchManager")]
+    public async Task<IActionResult> ToggleVariantAvailability(
+        Guid branchId,
+        Guid variantId,
+        [FromBody] ToggleVariantAvailabilityRequest request,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new ToggleBranchVariantAvailabilityCommand(
+            GetTenantId(tenantId),
+            branchId,
+            variantId,
+            request.IsAvailable
+        );
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        var msg = request.IsAvailable ? "Variant marked AVAILABLE in branch." : "Variant marked SOLD OUT in branch.";
+        return Ok(ApiResponse<bool>.Ok(true, msg));
+    }
+
+    [HttpPost("{branchId:guid}/variants/{variantId:guid}/toggle-visibility")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,BranchManager")]
+    public async Task<IActionResult> ToggleVariantVisibility(
+        Guid branchId,
+        Guid variantId,
+        [FromBody] ToggleVariantVisibilityRequest request,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new ToggleBranchVariantVisibilityCommand(
+            GetTenantId(tenantId),
+            branchId,
+            variantId,
+            request.IsHidden
+        );
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+
+        var msg = request.IsHidden ? "Variant HIDDEN from branch catalog." : "Variant VISIBLE in branch catalog.";
+        return Ok(ApiResponse<bool>.Ok(true, msg));
+    }
+
+    [HttpDelete("{branchId:guid}/variants/{variantId:guid}/reset")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,BranchManager")]
+    public async Task<IActionResult> ResetVariantPrice(
+        Guid branchId,
+        Guid variantId,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new ResetBranchVariantPriceCommand(
+            GetTenantId(tenantId),
+            branchId,
+            variantId
+        );
+
+        var result = await _sender.Send(command, cancellationToken);
+        return Ok(ApiResponse<bool>.Ok(true, "Branch custom variant price removed. Reverted to base variant price."));
+    }
+
     [HttpPost("{branchId:guid}/batch")]
     [Authorize(Roles = "Admin,SuperAdmin,InventoryManager")]
     public async Task<IActionResult> BatchUpdatePricing(
@@ -113,7 +229,7 @@ public class BranchPricingController : ControllerBase
         [FromQuery] Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
-        var items = request.Items.Select(i => new BatchUpdateBranchPricingItem(i.ProductId, i.CustomPrice, i.IsAvailable)).ToList();
+        var items = request.Items.Select(i => new BatchUpdateBranchPricingItem(i.ProductId, i.CustomPrice, i.IsAvailable, i.IsHidden)).ToList();
         var command = new BatchUpdateBranchPricingCommand(
             GetTenantId(tenantId),
             branchId,
@@ -126,7 +242,10 @@ public class BranchPricingController : ControllerBase
 }
 
 public record OverridePriceRequest(Guid ProductId, decimal? CustomPrice);
+public record OverrideVariantPriceRequest(decimal? CustomPrice);
 public record ToggleAvailabilityRequest(Guid ProductId, bool IsAvailable);
-public record BatchPricingItemDto(Guid ProductId, decimal? CustomPrice, bool? IsAvailable);
+public record ToggleVisibilityRequest(Guid ProductId, bool IsHidden);
+public record ToggleVariantAvailabilityRequest(bool IsAvailable);
+public record ToggleVariantVisibilityRequest(bool IsHidden);
+public record BatchPricingItemDto(Guid ProductId, decimal? CustomPrice, bool? IsAvailable, bool? IsHidden);
 public record BatchUpdatePricingRequest(List<BatchPricingItemDto> Items);
-

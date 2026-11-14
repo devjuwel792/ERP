@@ -10,9 +10,32 @@ export interface ModuleState {
   version: string;
   icon: string;
   description: string;
+  dependencies?: string[];
 }
 
 const DEFAULT_MODULES: ModuleState[] = [
+  {
+    key: 'Core.Organization',
+    name: 'Organization & Branch Governance',
+    category: 'Core',
+    isEnabled: true,
+    isRequired: true,
+    isInstalled: true,
+    version: '1.0.0',
+    icon: 'Building2',
+    description: 'Multi-company hierarchy, branch operational configurations, and counter governance.',
+  },
+  {
+    key: 'Core.Security',
+    name: 'Security & Access Control (RBAC)',
+    category: 'Core',
+    isEnabled: true,
+    isRequired: true,
+    isInstalled: true,
+    version: '1.0.0',
+    icon: 'Shield',
+    description: 'User identity authentication, role permissions, audit trails, and multi-tenant security.',
+  },
   {
     key: 'Core.Finance',
     name: 'Financial Accounting & General Ledger',
@@ -25,6 +48,18 @@ const DEFAULT_MODULES: ModuleState[] = [
     description: 'Double-entry general ledger, Chart of Accounts, Journal entries, and balance sheets.',
   },
   {
+    key: 'Feature.ProductManagement',
+    name: 'Product Management & Catalog',
+    category: 'Feature',
+    isEnabled: true,
+    isRequired: false,
+    isInstalled: true,
+    version: '1.0.0',
+    icon: 'Package',
+    description: 'Universal master product catalog, brands, categories, multi-attributes/variants, units, and branch-specific pricing & visibility overrides.',
+    dependencies: ['Core.Organization', 'Core.Finance'],
+  },
+  {
     key: 'Feature.Sales',
     name: 'Sales & Distribution (O2C)',
     category: 'Feature',
@@ -34,6 +69,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'ShoppingCart',
     description: 'Sales quotations, sales orders, delivery challans, and customer master catalog.',
+    dependencies: ['Feature.ProductManagement', 'Core.Finance'],
   },
   {
     key: 'Feature.Procurement',
@@ -45,6 +81,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'ClipboardList',
     description: 'Purchase requisitions, purchase orders, RFQs, tenders, and supplier master.',
+    dependencies: ['Feature.ProductManagement', 'Core.Finance'],
   },
   {
     key: 'Feature.Inventory',
@@ -56,6 +93,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'Boxes',
     description: 'Product SKU catalog, multi-warehouse locations, bin tracking, and stock valuation.',
+    dependencies: ['Feature.ProductManagement'],
   },
   {
     key: 'Feature.Manufacturing',
@@ -67,6 +105,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'Factory',
     description: 'Bill of Materials (BOM), work orders, routing, and quality inspection QMS.',
+    dependencies: ['Feature.ProductManagement', 'Feature.Inventory'],
   },
   {
     key: 'Feature.Projects',
@@ -89,6 +128,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'Truck',
     description: 'Vehicle fleet management, dispatch challans, trip costs, and driver logs.',
+    dependencies: ['Feature.Sales'],
   },
   {
     key: 'Feature.POS',
@@ -100,6 +140,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'Store',
     description: 'Cashier POS terminal, shift opening/closing, Z-reports, and omnichannel store.',
+    dependencies: ['Feature.ProductManagement', 'Core.Organization'],
   },
   {
     key: 'Feature.HRM',
@@ -133,6 +174,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.2.0',
     icon: 'Boxes',
     description: 'Handheld scanner integration for fast stock receiving, pick-pack-ship, and cycle count.',
+    dependencies: ['Feature.Inventory'],
   },
   {
     key: 'Addon.Restaurant',
@@ -144,6 +186,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.0.0',
     icon: 'Store',
     description: 'Kitchen order tickets (KOT), dining table floor plans, and waitstaff mobile order taking.',
+    dependencies: ['Feature.ProductManagement', 'Feature.POS'],
   },
   {
     key: 'Addon.WhatsApp',
@@ -155,6 +198,7 @@ const DEFAULT_MODULES: ModuleState[] = [
     version: '1.1.0',
     icon: 'Headphones',
     description: 'Automated WhatsApp invoice delivery, dispatch challan alerts, and payment reminders.',
+    dependencies: ['Feature.Sales'],
   },
 ];
 
@@ -167,6 +211,8 @@ interface ModuleContextType {
   removeModule: (key: string) => void;
   uninstallAddon: (key: string) => void;
   installAddon: (addon: Partial<ModuleState>) => void;
+  getMissingDependencies: (key: string) => string[];
+  getDependentModules: (key: string) => ModuleState[];
 }
 
 const ModuleContext = createContext<ModuleContextType | undefined>(undefined);
@@ -176,7 +222,18 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const savedList = localStorage.getItem('erp_module_full_list');
       if (savedList) {
-        return JSON.parse(savedList) as ModuleState[];
+        const parsedList = JSON.parse(savedList) as ModuleState[];
+        // Merge missing default modules into savedList
+        const existingKeys = new Set(parsedList.map((m) => m.key.toLowerCase()));
+        const missingDefaults = DEFAULT_MODULES.filter((m) => !existingKeys.has(m.key.toLowerCase()));
+        
+        // Also update dependencies metadata on existing modules
+        const merged = parsedList.map((m) => {
+          const def = DEFAULT_MODULES.find((d) => d.key.toLowerCase() === m.key.toLowerCase());
+          return def ? { ...m, dependencies: def.dependencies, description: def.description, icon: def.icon } : m;
+        });
+
+        return [...merged, ...missingDefaults];
       }
       const saved = localStorage.getItem('erp_module_states');
       if (saved) {
@@ -207,17 +264,32 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [modules]);
 
   const isModuleEnabled = useCallback((key: string): boolean => {
-    // If no key or not a managed feature, allow by default
     if (!key) return true;
     const found = modules.find((m) => m.key.toLowerCase() === key.toLowerCase());
     return found ? (found.isInstalled && found.isEnabled) : true;
+  }, [modules]);
+
+  const getMissingDependencies = useCallback((key: string): string[] => {
+    const target = modules.find((m) => m.key.toLowerCase() === key.toLowerCase());
+    if (!target || !target.dependencies || target.dependencies.length === 0) return [];
+
+    return target.dependencies.filter((depKey) => {
+      const depMod = modules.find((m) => m.key.toLowerCase() === depKey.toLowerCase());
+      // Missing if not found, not installed, or not enabled
+      return !depMod || !depMod.isInstalled || !depMod.isEnabled;
+    });
+  }, [modules]);
+
+  const getDependentModules = useCallback((key: string): ModuleState[] => {
+    return modules.filter((m) => 
+      m.isInstalled && m.isEnabled && m.dependencies?.some((d) => d.toLowerCase() === key.toLowerCase())
+    );
   }, [modules]);
 
   const toggleModule = (key: string) => {
     setModules((prev) =>
       prev.map((mod) => {
         if (mod.key.toLowerCase() === key.toLowerCase()) {
-          // Locked core modules cannot be disabled
           if (mod.isRequired) return mod;
           return { ...mod, isEnabled: !mod.isEnabled };
         }
@@ -284,6 +356,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         version: addon.version || '1.0.0',
         icon: addon.icon || 'Boxes',
         description: addon.description || 'Custom uploaded enterprise add-on package.',
+        dependencies: addon.dependencies || [],
       };
       return [...prev, newModule];
     });
@@ -300,6 +373,8 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         removeModule,
         uninstallAddon,
         installAddon,
+        getMissingDependencies,
+        getDependentModules,
       }}
     >
       {children}

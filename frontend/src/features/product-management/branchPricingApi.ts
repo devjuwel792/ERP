@@ -1,5 +1,22 @@
 import { baseApi } from '../../services/baseApi';
 
+export interface BranchVariantPricingItem {
+  variantId: string;
+  productId: string;
+  variantName: string;
+  sku: string;
+  barcode?: string;
+  basePrice: number;
+  costPrice: number;
+  customPrice?: number | null;
+  effectivePrice: number;
+  isAvailable: boolean;
+  isHidden: boolean;
+  isOverridden: boolean;
+  currentStock: number;
+  overrideUpdatedAt?: string;
+}
+
 export interface BranchProductPricingItem {
   productId: string;
   productName: string;
@@ -14,16 +31,18 @@ export interface BranchProductPricingItem {
   customPrice?: number | null;
   effectivePrice: number;
   isAvailable: boolean;
+  isHidden: boolean;
   isOverridden: boolean;
   stockOnHand: number;
   imageUrl?: string;
   overrideUpdatedAt?: string;
+  variants?: BranchVariantPricingItem[];
 }
 
 export interface GetBranchPricingParams {
   branchId: string;
   categoryId?: string;
-  statusFilter?: 'ALL' | 'AVAILABLE' | 'SOLDOUT' | 'OVERRIDDEN';
+  statusFilter?: 'ALL' | 'AVAILABLE' | 'SOLDOUT' | 'OVERRIDDEN' | 'HIDDEN';
   search?: string;
 }
 
@@ -42,6 +61,7 @@ export const branchPricingApi = baseApi.injectEndpoints({
       providesTags: ['BranchPricing'],
     }),
 
+    // Product-level mutations
     overrideBranchPrice: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       branchId: string;
       productId: string;
@@ -68,6 +88,19 @@ export const branchPricingApi = baseApi.injectEndpoints({
       invalidatesTags: ['BranchPricing'],
     }),
 
+    toggleBranchVisibility: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      branchId: string;
+      productId: string;
+      isHidden: boolean;
+    }>({
+      query: ({ branchId, productId, isHidden }) => ({
+        url: `/branch-pricing/${branchId}/toggle-visibility`,
+        method: 'POST',
+        body: { productId, isHidden },
+      }),
+      invalidatesTags: ['BranchPricing'],
+    }),
+
     resetBranchPrice: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       branchId: string;
       productId: string;
@@ -79,9 +112,60 @@ export const branchPricingApi = baseApi.injectEndpoints({
       invalidatesTags: ['BranchPricing'],
     }),
 
+    // Variant / Attribute-level mutations
+    overrideBranchVariantPrice: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      branchId: string;
+      variantId: string;
+      customPrice: number | null;
+    }>({
+      query: ({ branchId, variantId, customPrice }) => ({
+        url: `/branch-pricing/${branchId}/variants/${variantId}/override-price`,
+        method: 'POST',
+        body: { customPrice },
+      }),
+      invalidatesTags: ['BranchPricing'],
+    }),
+
+    toggleBranchVariantAvailability: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      branchId: string;
+      variantId: string;
+      isAvailable: boolean;
+    }>({
+      query: ({ branchId, variantId, isAvailable }) => ({
+        url: `/branch-pricing/${branchId}/variants/${variantId}/toggle-availability`,
+        method: 'POST',
+        body: { isAvailable },
+      }),
+      invalidatesTags: ['BranchPricing'],
+    }),
+
+    toggleBranchVariantVisibility: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      branchId: string;
+      variantId: string;
+      isHidden: boolean;
+    }>({
+      query: ({ branchId, variantId, isHidden }) => ({
+        url: `/branch-pricing/${branchId}/variants/${variantId}/toggle-visibility`,
+        method: 'POST',
+        body: { isHidden },
+      }),
+      invalidatesTags: ['BranchPricing'],
+    }),
+
+    resetBranchVariantPrice: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      branchId: string;
+      variantId: string;
+    }>({
+      query: ({ branchId, variantId }) => ({
+        url: `/branch-pricing/${branchId}/variants/${variantId}/reset`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['BranchPricing'],
+    }),
+
     batchUpdateBranchPricing: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       branchId: string;
-      items: Array<{ productId: string; customPrice?: number | null; isAvailable?: boolean }>;
+      items: Array<{ productId: string; customPrice?: number | null; isAvailable?: boolean; isHidden?: boolean }>;
     }>({
       query: ({ branchId, items }) => ({
         url: `/branch-pricing/${branchId}/batch`,
@@ -97,7 +181,11 @@ export const {
   useGetBranchPricingQuery,
   useOverrideBranchPriceMutation,
   useToggleBranchAvailabilityMutation,
+  useToggleBranchVisibilityMutation,
   useResetBranchPriceMutation,
+  useOverrideBranchVariantPriceMutation,
+  useToggleBranchVariantAvailabilityMutation,
+  useToggleBranchVariantVisibilityMutation,
+  useResetBranchVariantPriceMutation,
   useBatchUpdateBranchPricingMutation,
 } = branchPricingApi;
-
