@@ -24,5 +24,15 @@ public class ApprovalRequest : AuditableEntity
     public Guid CurrentApproverId { get; set; }
     public string? Remarks { get; set; }
     public DateTimeOffset? ActionDate { get; set; }
-}
 
+    // Enterprise Approval Engine fields
+    public string RequestNumber { get; set; } = string.Empty;
+    public string TransactionType { get; set; } = "PurchaseRequisition";
+    public Guid TransactionId { get; set; }
+    public Guid? WorkflowId { get; set; }
+    public Guid RequestedBy { get; set; }
+    public decimal RequestedAmount { get; set; }
+    public int CurrentStep { get; set; } = 1;
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? CompletedAt { get; set; }
+}

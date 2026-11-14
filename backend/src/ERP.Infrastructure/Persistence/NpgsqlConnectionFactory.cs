@@ -24,7 +24,7 @@ public class NpgsqlConnectionFactory : IDbConnectionFactory
         return new NpgsqlConnection(_connectionString);
     }
 
-    private static string NormalizeConnectionString(string raw)
+    public static string NormalizeConnectionString(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return raw;
 

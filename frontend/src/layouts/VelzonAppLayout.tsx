@@ -47,6 +47,7 @@ import {
   Layers,
   Trash2,
   ShieldAlert,
+  CheckSquare,
 } from 'lucide-react';
 
 interface SubmenuItem {
@@ -175,6 +176,18 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/purchasing/approvals', label: 'Approval Workflows' },
           { path: '/purchasing/reports', label: 'Procurement Reports' },
           { path: '/suppliers', label: 'Suppliers & Vendors' },
+        ],
+      },
+      {
+        id: 'approval-module',
+        label: 'Central Approval',
+        icon: CheckSquare,
+        badge: 'Hub',
+        badgeClass: 'badge-soft-danger',
+        subItems: [
+          { path: '/approvals', label: 'Approval Hub' },
+          { path: '/approvals/purchase-requisitions', label: 'Purchase Requisition Approval' },
+          { path: '/approvals/center', label: 'Universal Approval Queue' },
         ],
       },
       {

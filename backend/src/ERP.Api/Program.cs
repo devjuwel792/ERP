@@ -85,6 +85,24 @@ using (var scope = app.Services.CreateScope())
 {
     var initializer = scope.ServiceProvider.GetRequiredService<ERP.Infrastructure.Persistence.DatabaseInitializer>();
     await initializer.InitializeAsync();
+
+    var seeder = scope.ServiceProvider.GetRequiredService<ERP.Infrastructure.Persistence.DemoDataSeeder>();
+
+    if (args.Contains("--reset-demo"))
+    {
+        Console.WriteLine("[CLI] Resetting demo data...");
+        await seeder.SeedDemoDataAsync(resetFirst: true);
+        Console.WriteLine("[CLI] Demo data reset and re-seeded successfully!");
+        return;
+    }
+
+    if (args.Contains("--seed-demo"))
+    {
+        Console.WriteLine("[CLI] Seeding demo data...");
+        await seeder.SeedDemoDataAsync(resetFirst: false);
+        Console.WriteLine("[CLI] Demo data seeded successfully!");
+        return;
+    }
 }
 
 app.Run();

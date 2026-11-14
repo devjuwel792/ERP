@@ -7,6 +7,7 @@ using ERP.Infrastructure.Persistence;
 using ERP.Infrastructure.Persistence.Repositories;
 using ERP.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -19,6 +20,22 @@ public static class DependencyInjection
     {
         // Register Dapper Connection Factory (PostgreSQL)
         services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
+
+        // Register Entity Framework Core DbContext
+        var rawConn = configuration.GetConnectionString("DefaultConnection")
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? configuration["DATABASE_URL"]
+            ?? "Host=localhost;Port=5432;Database=erp_core;Username=postgres;Password=postgres";
+
+        var normalizedConn = NpgsqlConnectionFactory.NormalizeConnectionString(rawConn);
+
+        services.AddDbContext<ApplicationDbContext>(options =>
+        {
+            options.UseNpgsql(normalizedConn, npgsqlOptions =>
+            {
+                npgsqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+            });
+        });
 
         // Register Dapper Repository and UnitOfWork
         services.AddScoped(typeof(IRepository<>), typeof(DapperGenericRepository<>));
@@ -58,8 +75,9 @@ public static class DependencyInjection
         services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisCacheService>());
         services.AddSingleton<IDistributedLockService>(sp => sp.GetRequiredService<RedisCacheService>());
 
-        // Database Initializer
+        // Database Initializer & Demo Data Seeder
         services.AddScoped<DatabaseInitializer>();
+        services.AddScoped<DemoDataSeeder>();
 
         // Current User & Audit Services
         services.AddHttpContextAccessor();

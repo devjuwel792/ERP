@@ -86,6 +86,8 @@ import { ProductCatalogView } from './features/product-management/ProductCatalog
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 import { AccountSettingsView } from './features/account/AccountSettingsView';
+import { CentralApprovalHubView } from './features/approvals/CentralApprovalHubView';
+import { PurchaseRequisitionApprovalView } from './features/approvals/PurchaseRequisitionApprovalView';
 
 export function App() {
   const navigate = useNavigate();
@@ -381,7 +383,10 @@ export function App() {
           </Route>
 
           {/* Workflows, Approvals, Analytics, Collaboration & Legal */}
-          <Route path="approvals" element={<ApprovalsCenterView />} />
+          <Route path="approvals" element={<CentralApprovalHubView />} />
+          <Route path="approvals/hub" element={<CentralApprovalHubView />} />
+          <Route path="approvals/purchase-requisitions" element={<PurchaseRequisitionApprovalView />} />
+          <Route path="approvals/center" element={<ApprovalsCenterView />} />
           <Route path="approvals/pending" element={<ApprovalsCenterView />} />
           <Route path="approvals/history" element={<ApprovalsCenterView />} />
           <Route path="workflows" element={<WorkflowAndBpmView />} />

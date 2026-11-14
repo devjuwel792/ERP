@@ -70,6 +70,36 @@ public class DatabaseInitializer
                 ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""DarkLogoUrl"" TEXT;
                 ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""SealUrl"" TEXT;
                 ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""SignatureUrl"" TEXT;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""Currency"" VARCHAR(10) DEFAULT 'BDT';
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""CurrencyCode"" VARCHAR(10) DEFAULT 'BDT';
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""FiscalYearStart"" INT DEFAULT 7;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""FiscalYearEnd"" INT DEFAULT 6;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""BranchId"" UUID;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""Reason"" TEXT;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""CreatedBy"" UUID;
+                ALTER TABLE ""stockitems"" ADD COLUMN IF NOT EXISTS ""CurrentStock"" NUMERIC(18,2) DEFAULT 0;
+                ALTER TABLE ""stockitems"" ADD COLUMN IF NOT EXISTS ""AllocatedStock"" NUMERIC(18,2) DEFAULT 0;
+                ALTER TABLE ""stockitems"" ADD COLUMN IF NOT EXISTS ""AvailableStock"" NUMERIC(18,2) DEFAULT 0;
+                ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""ActionDate"" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+                ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""DocumentNumber"" VARCHAR(100);
+
+                -- Extended Supplier columns on businesspartners
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""ContactPerson"" VARCHAR(150);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""City"" VARCHAR(100);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""Country"" VARCHAR(100) DEFAULT 'Bangladesh';
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""AlternativePhone"" VARCHAR(50);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""Website"" VARCHAR(255);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""TaxIdentificationNumber"" VARCHAR(100);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""VATRegistrationNumber"" VARCHAR(100);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""RegistrationNumber"" VARCHAR(100);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""CurrencyCode"" VARCHAR(10) DEFAULT 'BDT';
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""BankName"" VARCHAR(150);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""BankAccountName"" VARCHAR(150);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""BankAccountNumber"" VARCHAR(100);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""BankBranch"" VARCHAR(150);
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""Status"" VARCHAR(50) DEFAULT 'Active';
+                ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""IsVerified"" BOOLEAN DEFAULT TRUE;
 
                 -- Company Settings Table
                 CREATE TABLE IF NOT EXISTS ""company_settings"" (
@@ -356,6 +386,33 @@ public class DatabaseInitializer
                 ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""NegotiatedRate"" NUMERIC(18, 2) DEFAULT 0;
                 ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""NegotiatedTotal"" NUMERIC(18, 2) DEFAULT 0;
                 ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""IsAwarded"" BOOLEAN DEFAULT FALSE;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""TotalPrice"" NUMERIC(18, 2) DEFAULT 0;
+
+                -- RFQ Extensions
+                ALTER TABLE ""rfqsuppliers"" ADD COLUMN IF NOT EXISTS ""ResponseStatus"" VARCHAR(50) DEFAULT 'Invited';
+                ALTER TABLE ""rfqsuppliers"" ADD COLUMN IF NOT EXISTS ""InvitationDate"" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+                ALTER TABLE ""rfqsuppliers"" ADD COLUMN IF NOT EXISTS ""ResponseDate"" TIMESTAMPTZ;
+                ALTER TABLE ""rfqsuppliers"" ADD COLUMN IF NOT EXISTS ""Remarks"" TEXT;
+                ALTER TABLE ""rfqitems"" ADD COLUMN IF NOT EXISTS ""RequiredQuantity"" NUMERIC(18, 4) DEFAULT 1;
+                ALTER TABLE ""rfqitems"" ADD COLUMN IF NOT EXISTS ""TechnicalSpecification"" TEXT;
+                ALTER TABLE ""rfqitems"" ADD COLUMN IF NOT EXISTS ""Remarks"" TEXT;
+
+                -- Supplier Quotation Extensions
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""QuotationNumber"" VARCHAR(100);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""SupplierReferenceNumber"" VARCHAR(100);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""ValidUntil"" TIMESTAMPTZ;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""PaymentTerms"" VARCHAR(150);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryTerms"" VARCHAR(150);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryLocation"" VARCHAR(255);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""WarrantyTerms"" VARCHAR(150);
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""ExchangeRate"" NUMERIC(18, 4) DEFAULT 1.0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DiscountAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""VATAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""TaxAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""OtherCharges"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""GrandTotal"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryDays"" INT DEFAULT 7;
 
                 -- Schema for Comparative Statements (CS)
                 CREATE TABLE IF NOT EXISTS ""comparativestatements"" (
@@ -523,6 +580,10 @@ public class DatabaseInitializer
                 );
 
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""PurchaseOrderItemId"" UUID;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""OrderedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ReceivedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""AcceptedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""RejectedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""DeliveredQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""DamagedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""UnitCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
@@ -531,6 +592,8 @@ public class DatabaseInitializer
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ManufacturingDate"" DATE;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ExpiryDate"" DATE;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""StorageLocation"" VARCHAR(100);
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""StorageLocationId"" UUID;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""InspectionStatus"" VARCHAR(50) DEFAULT 'Passed';
 
                 -- Purchase Returns Table
                 CREATE TABLE IF NOT EXISTS ""purchasereturns"" (
@@ -550,6 +613,14 @@ public class DatabaseInitializer
                     ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE
                 );
+
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""BranchId"" UUID;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""ReturnDate"" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""Reason"" TEXT;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""CreatedBy"" UUID;
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""ReferenceNumber"" VARCHAR(100);
+                ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""DebitNoteNumber"" VARCHAR(100);
 
                 -- Three-Way Matching Audit Table
                 CREATE TABLE IF NOT EXISTS ""purchasebillmatches"" (
@@ -598,12 +669,22 @@ public class DatabaseInitializer
                     ""TenantId"" UUID NOT NULL,
                     ""WorkflowId"" UUID NOT NULL REFERENCES ""approvalworkflows""(""Id"") ON DELETE CASCADE,
                     ""StepNumber"" INT NOT NULL,
+                    ""StepName"" VARCHAR(150),
                     ""ApproverRole"" VARCHAR(50) NOT NULL,
                     ""ApproverUserId"" UUID,
                     ""TimeoutHours"" INT NOT NULL DEFAULT 48,
                     ""IsMandatory"" BOOLEAN NOT NULL DEFAULT TRUE,
                     ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
+
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""StepName"" VARCHAR(150);
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""ApproverRoleId"" UUID;
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""MinimumAmount"" NUMERIC(18, 2) DEFAULT 0;
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""MaximumAmount"" NUMERIC(18, 2) DEFAULT 999999999;
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""IsRequired"" BOOLEAN DEFAULT TRUE;
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""ApprovalMode"" VARCHAR(30) DEFAULT 'Sequential';
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""AllowDelegation"" BOOLEAN DEFAULT TRUE;
+                ALTER TABLE ""approvalworkflowsteps"" ADD COLUMN IF NOT EXISTS ""EscalationAfterHours"" INT DEFAULT 24;
 
                 CREATE TABLE IF NOT EXISTS ""approvaldelegations"" (
                     ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),

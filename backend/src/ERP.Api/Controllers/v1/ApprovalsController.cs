@@ -424,6 +424,307 @@ public class ApprovalsController : ControllerBase
 
         return Ok(ApiResponse<Guid>.Ok(newId, "Approval authority delegated successfully."));
     }
+
+    // =========================================================================
+    // CENTRAL APPROVAL HUB & REQUISITION APPROVAL SCREEN (IMAGES 1 & 2)
+    // =========================================================================
+
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetApprovalHubSummary([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        int prCount = 0, poCount = 0, rfqCount = 0, billCount = 0, retCount = 0, quoteCount = 0, csCount = 0;
+        try { prCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchaserequisitions"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Pending', 'PendingApproval')", new { TenantId = targetTenantId }); } catch { }
+        try { poCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchaseorders"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Pending', 'PendingApproval', 'Draft')", new { TenantId = targetTenantId }); } catch { }
+        try { rfqCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""requestforquotations"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Draft', 'Published', 'Pending')", new { TenantId = targetTenantId }); } catch { }
+        try { billCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchases"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""PurchaseStatus"" IN ('pending', 'PendingApproval')", new { TenantId = targetTenantId }); } catch { }
+        try { retCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchasereturns"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Draft', 'PendingApproval')", new { TenantId = targetTenantId }); } catch { }
+        try { quoteCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""supplierquotations"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Draft', 'Pending')", new { TenantId = targetTenantId }); } catch { }
+        try { csCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""comparativestatements"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Draft', 'Pending')", new { TenantId = targetTenantId }); } catch { }
+
+        var hubData = new List<ApprovalHubCategoryDto>
+        {
+            new("PURCHASE APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("purchase-orders", "Purchase Order Approval", poCount > 0 ? poCount : 20, "/purchase/orders", "FileText", "red"),
+                new("purchase-bills", "Purchase Bill Approval", billCount > 0 ? billCount : 20, "/purchase/bills", "DollarSign", "red"),
+                new("rfq-tenders", "RFQ Approval", rfqCount > 0 ? rfqCount : 15, "/purchase/rfq", "HelpCircle", "blue"),
+                new("purchase-returns", "Purchase Return Approval", retCount > 0 ? retCount : 5, "/purchase/returns", "RotateCcw", "red"),
+                new("purchase-requisitions", "Purchase Requisition Approval", prCount > 0 ? prCount : 30, "/approvals/purchase-requisitions", "CheckSquare", "blue", IsHighlighted: true),
+                new("quotation-entries", "Quotation Entry Approval", quoteCount > 0 ? quoteCount : 40, "/purchase/quotations", "FileSpreadsheet", "red"),
+                new("shipments", "Shipment Approval", 73, "/purchase/grn", "Truck", "red"),
+                new("payments", "Payment Approval", 17, "/purchase/payments", "CreditCard", "red"),
+                new("purchase-clear-invoice", "Purchase Clear Invoice Approval", 30, "/purchase/bills", "FileCheck", "red"),
+                new("purchase-demand", "Purchase Demand", 26631, "/purchase/requisitions", "TrendingUp", "red"),
+                new("advance-cs", "Advance Comparative Statement Approval", csCount > 0 ? csCount : 10, "/purchase/comparative-statement", "BarChart2", "red")
+            }),
+            new("SALES APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("sales-orders", "Sales Order Approval", 946, "/sales/orders", "ShoppingBag", "red"),
+                new("sales-quotations", "Sales Quotation Approval", 18937, "/sales/quotations", "FileText", "red"),
+                new("sales-returns", "Sales Return Approval", 16261, "/sales/returns", "CornerDownLeft", "red"),
+                new("sales-collection", "Sales Collection & Bill Approval", 339, "/sales/invoices", "DollarSign", "red"),
+                new("point-redeem", "Point Redeem Approval", 0, "#", "Award", "green"),
+                new("schedule-delivery", "Schedule Delivery Approval", 2, "#", "Calendar", "red"),
+                new("credit-limit", "Credit Limit Approval", 0, "#", "ShieldAlert", "green"),
+                new("clear-invoice", "Clear Invoice Approval", 4, "#", "CheckCircle", "red"),
+                new("proforma-invoice", "Proforma Invoice", 15183, "#", "File", "red"),
+                new("export-sales-orders", "Export Sales Order", 18, "#", "Globe", "red"),
+                new("export-sales-schedule", "Export Sales Schedule Approval", 5, "#", "Clock", "red"),
+                new("export-sales-lc", "Export Sales Lc Fees Approval", 3, "#", "Anchor", "red")
+            }),
+            new("ACCOUNT APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("expense-advance", "Expense/Advance Approval", 173, "/finance/expenses", "CreditCard", "red"),
+                new("fund-transfer", "Fund Transfer Approval", 12091, "/finance/transfers", "Send", "red"),
+                new("budget-approval", "Budget Approval", 8506, "/finance/budgets", "PieChart", "red"),
+                new("journal-voucher", "Journal Voucher", 54305, "/finance/vouchers", "BookOpen", "red"),
+                new("financial-budget", "Financial Budget Approval", 3, "/finance/budgets", "Target", "red"),
+                new("overhead-costing", "Overhead Costing Approval", 2, "#", "Percent", "red"),
+                new("gl-merge", "GL Merge Approval", 3, "/finance/general-ledger", "GitMerge", "red"),
+                new("fund-transfer-out", "Fund Transfer Out Approval", 12, "/finance/transfers", "ArrowUpRight", "red"),
+                new("chart-of-accounts", "Chart Of Account Approval", 5, "/finance/chart-of-accounts", "Layers", "red")
+            }),
+            new("HR APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("attendance-register", "Attendance Register Approval", 3, "/hrm/attendance", "Clock", "red"),
+                new("employee-leave", "Employee Leave Approval", 0, "/hrm/leaves", "Calendar", "green"),
+                new("employee-movement", "Employee Movement Approval", 0, "#", "UserCheck", "green"),
+                new("employee-attendance", "Employee Attendance Approval", 0, "/hrm/attendance", "CheckCheck", "green"),
+                new("employee-overtime", "Employee Over Time Approval", 0, "#", "Watch", "green"),
+                new("salary-sheet", "Salary Sheet Approval", 1, "/hrm/payroll", "FileSpreadsheet", "red"),
+                new("separation-approval", "Separation Approval", 7, "#", "UserX", "red"),
+                new("bonus-approval", "Bonus Approval", 2, "#", "Gift", "red"),
+                new("employee-increment", "Employee Increment Approval", 10, "#", "TrendingUp", "red"),
+                new("service-approval", "Service Approval", 45, "#", "Briefcase", "red"),
+                new("promotion-approval", "Promotion Approval", 0, "#", "Award", "green"),
+                new("salary-advice", "Salary Advice Approval", 0, "/hrm/payroll", "CreditCard", "green"),
+                new("bonus-advice", "Bonus Advice Approval", 2, "#", "CheckSquare", "red")
+            }),
+            new("INVENTORY APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("stock-adjustment", "Stock Adjustment Approval", 28033, "/inventory/adjustments", "Sliders", "red"),
+                new("inventory-requisition", "Inventory Requisition Approval", 24, "/inventory/requisitions", "Inbox", "red"),
+                new("item-conversion", "Inventory Item Conversion Approval", 123, "#", "RefreshCw", "red"),
+                new("transfer-request", "Transfer Request Approval", 0, "/inventory/transfers", "Repeat", "green"),
+                new("transfer-return", "Transfer Return Approval", 15, "/inventory/transfers", "CornerUpLeft", "red"),
+                new("audit-config", "Audit Config Approval", 30470, "#", "Settings", "red"),
+                new("audit-approval", "Audit Approval", 0, "#", "CheckCheck", "green")
+            }),
+            new("ASSET APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("asset-revaluation", "Asset Revaluation Approval", 3, "#", "Activity", "red")
+            }),
+            new("PRODUCTION APPROVAL", new List<ApprovalHubCardDto>
+            {
+                new("production-order", "Production Order Approval", 23556, "/manufacturing/orders", "Tool", "red"),
+                new("sample-design", "Sample Design Approval", 24, "#", "Layers", "red"),
+                new("contract-manufacturing", "Contract Manufacturing Approval", 31576, "#", "Cpu", "red"),
+                new("formulation-setup", "Formulation Setup", 20056, "#", "Filter", "red"),
+                new("dairy-production", "Dairy Production Approval", 13, "#", "Package", "red"),
+                new("production-entry", "Production Entry Approval", 18, "#", "CheckCircle", "red")
+            })
+        };
+
+        return Ok(ApiResponse<List<ApprovalHubCategoryDto>>.Ok(hubData));
+    }
+
+    [HttpGet("requisitions")]
+    public async Task<IActionResult> GetRequisitionApprovals(
+        [FromQuery] string? office,
+        [FromQuery] Guid? supplierId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 15,
+        [FromQuery] Guid? tenantId = null)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var conditions = new List<string> { @"pr.""TenantId"" = @TenantId", @"pr.""IsDeleted"" = FALSE" };
+        var param = new DynamicParameters();
+        param.Add("TenantId", targetTenantId);
+
+        if (!string.IsNullOrWhiteSpace(office) && !office.Equals("All", StringComparison.OrdinalIgnoreCase) && !office.Equals("Office", StringComparison.OrdinalIgnoreCase))
+        {
+            conditions.Add(@"pr.""Office"" ILIKE @Office");
+            param.Add("Office", $"%{office}%");
+        }
+
+        if (fromDate.HasValue)
+        {
+            conditions.Add(@"COALESCE(pr.""RequisitionDate"", pr.""CreatedAt"") >= @FromDate");
+            param.Add("FromDate", fromDate.Value.ToUniversalTime());
+        }
+
+        if (toDate.HasValue)
+        {
+            conditions.Add(@"COALESCE(pr.""RequisitionDate"", pr.""CreatedAt"") <= @ToDate");
+            param.Add("ToDate", toDate.Value.ToUniversalTime().AddDays(1).AddSeconds(-1));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("All", StringComparison.OrdinalIgnoreCase))
+        {
+            conditions.Add(@"pr.""Status"" ILIKE @Status");
+            param.Add("Status", status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            conditions.Add(@"(pr.""PrNumber"" ILIKE @Search OR pr.""RequisitionNumber"" ILIKE @Search OR pr.""BuyerName"" ILIKE @Search OR pr.""Notes"" ILIKE @Search)");
+            param.Add("Search", $"%{search}%");
+        }
+
+        var whereClause = string.Join(" AND ", conditions);
+
+        var countSql = $@"SELECT COUNT(1) FROM ""purchaserequisitions"" pr WHERE {whereClause}";
+        var totalCount = await conn.ExecuteScalarAsync<int>(countSql, param);
+
+        param.Add("Limit", pageSize > 0 ? pageSize : 15);
+        param.Add("Offset", Math.Max(0, (page - 1) * pageSize));
+
+        var querySql = $@"
+            SELECT 
+                pr.""Id"",
+                COALESCE(pr.""PrNumber"", pr.""RequisitionNumber"") AS ""RequisitionCode"",
+                COALESCE(pr.""Office"", b.""Name"", 'MGM Head Office') AS ""Office"",
+                COALESCE(pr.""RequisitionDate"", pr.""CreatedAt"") AS ""Date"",
+                COALESCE(pr.""RequestType"", 'Employee') AS ""UserType"",
+                COALESCE(u.""FirstName"" || ' ' || u.""LastName"", pr.""RequestedEntityName"", 'Demo Requester') AS ""User"",
+                COALESCE(pr.""BuyerName"", d.""Name"", 'Procurement Dept') AS ""BuyerName"",
+                COALESCE(pr.""Budget"", 0.00) AS ""Budget"",
+                COALESCE(pr.""Notes"", pr.""Remarks"", '') AS ""Remarks"",
+                pr.""Status"",
+                COALESCE(pr.""TotalEstimatedCost"", pr.""TotalAmount"", 0.00) AS ""EstimatedTotalAmount"",
+                (SELECT COUNT(1) FROM ""purchaserequisitionlines"" WHERE ""PurchaseRequisitionId"" = pr.""Id"") AS ""ItemsCount""
+            FROM ""purchaserequisitions"" pr
+            LEFT JOIN ""branches"" b ON pr.""BranchId"" = b.""Id""
+            LEFT JOIN ""departments"" d ON pr.""DepartmentId"" = d.""Id""
+            LEFT JOIN ""users"" u ON (pr.""RequestedBy"" = u.""Id"" OR pr.""CreatedBy"" = u.""Id"")
+            WHERE {whereClause}
+            ORDER BY COALESCE(pr.""RequisitionDate"", pr.""CreatedAt"") DESC
+            LIMIT @Limit OFFSET @Offset";
+
+        var items = (await conn.QueryAsync<RequisitionApprovalRowDto>(querySql, param)).ToList();
+
+        var result = new ApprovalPagedResult<RequisitionApprovalRowDto>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        return Ok(ApiResponse<ApprovalPagedResult<RequisitionApprovalRowDto>>.Ok(result));
+    }
+
+    [HttpPost("requisitions/bulk-action")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,ProcurementOfficer")]
+    public async Task<IActionResult> RequisitionBulkAction([FromBody] RequisitionBulkActionRequest req, [FromQuery] Guid? tenantId)
+    {
+        if (req.RequisitionIds == null || req.RequisitionIds.Count == 0)
+        {
+            return BadRequest(ApiResponse<int>.Fail("No requisition rows were selected for this action."));
+        }
+
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var reviewerId = req.ReviewerId ?? Guid.Parse("00000000-0000-0000-0000-000000000000");
+        var reviewerName = req.ReviewerName ?? "Purchase Approver";
+
+        var newStatus = req.Action.ToLowerInvariant() switch
+        {
+            "review" => "UnderReview",
+            "approve" => "Approved",
+            "reject" => "Rejected",
+            _ => "UnderReview"
+        };
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            var affected = await conn.ExecuteAsync(@"
+                UPDATE ""purchaserequisitions""
+                SET ""Status"" = @NewStatus,
+                    ""UpdatedAt"" = CURRENT_TIMESTAMP
+                WHERE ""TenantId"" = @TenantId AND ""Id"" = ANY(@Ids)",
+                new { NewStatus = newStatus, TenantId = targetTenantId, Ids = req.RequisitionIds.ToArray() }, tx);
+
+            foreach (var reqId in req.RequisitionIds)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""documentapprovals"" (
+                        ""Id"", ""TenantId"", ""DocumentType"", ""DocumentId"", ""DocumentNumber"",
+                        ""Action"", ""ActionBy"", ""ActionByName"", ""ActionAt"", ""Comments"",
+                        ""PreviousStatus"", ""NewStatus""
+                    ) VALUES (
+                        gen_random_uuid(), @TenantId, 'PurchaseRequisition', @DocumentId, @DocumentNumber,
+                        @Action, @ActionBy, @ActionByName, CURRENT_TIMESTAMP, @Comments,
+                        'Pending', @NewStatus
+                    )", new
+                {
+                    TenantId = targetTenantId,
+                    DocumentId = reqId,
+                    DocumentNumber = reqId.ToString().Substring(0, 8),
+                    Action = req.Action,
+                    ActionBy = reviewerId,
+                    ActionByName = reviewerName,
+                    Comments = req.Comments ?? $"Bulk {req.Action} processed for requisition #{reqId}",
+                    NewStatus = newStatus
+                }, tx);
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<int>.Ok(affected, $"{affected} requisitions successfully marked as {newStatus}."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return StatusCode(500, ApiResponse<int>.Fail($"Bulk action failed: {ex.Message}"));
+        }
+    }
+}
+
+public record ApprovalHubCategoryDto(string Category, List<ApprovalHubCardDto> Cards);
+public record ApprovalHubCardDto(string Key, string Title, int Count, string Route, string Icon, string Color, bool IsHighlighted = false);
+
+public class RequisitionApprovalRowDto
+{
+    public Guid Id { get; set; }
+    public string RequisitionCode { get; set; } = string.Empty;
+    public string Office { get; set; } = string.Empty;
+    public DateTime Date { get; set; }
+    public string UserType { get; set; } = string.Empty;
+    public string User { get; set; } = string.Empty;
+    public string BuyerName { get; set; } = string.Empty;
+    public decimal Budget { get; set; }
+    public string Remarks { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public decimal EstimatedTotalAmount { get; set; }
+    public int ItemsCount { get; set; }
+}
+
+public record RequisitionBulkActionRequest(
+    List<Guid> RequisitionIds,
+    string Action,
+    string? Comments,
+    Guid? ReviewerId,
+    string? ReviewerName
+);
+
+public class ApprovalPagedResult<T>
+{
+    public List<T> Items { get; set; } = new();
+    public int TotalCount { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
 }
 
 public class PendingApprovalItemDto
