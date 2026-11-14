@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Plus, Pencil, Trash2, Search, X, Package, AlertCircle, CheckCircle,
   Eye, Barcode, Tag, Layers, Scale, DollarSign, Sliders, Check, HelpCircle,
-  Building2, MapPin
+  Building2, MapPin, Factory
 } from 'lucide-react';
 import { useAppSelector } from '../../app/hooks';
 import { useGetBranchesQuery } from '../organization/organizationApi';
@@ -383,7 +383,16 @@ export function ProductsView() {
                         <div className="text-[10px] text-slate-400 font-mono">{p.code}</div>
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white max-w-xs">
-                        <div className="truncate">{p.name}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate">{p.name}</span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded uppercase shrink-0 ${
+                            p.productType === 'manufactured'
+                              ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
+                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          }`}>
+                            {p.productType === 'manufactured' ? 'Mfg' : 'Trd'}
+                          </span>
+                        </div>
                         {p.shortDescription && <div className="text-[10px] text-slate-400 font-normal truncate">{p.shortDescription}</div>}
                       </td>
                       <td className="px-4 py-3">

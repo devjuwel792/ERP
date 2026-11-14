@@ -10,6 +10,7 @@ export interface BrandColor {
 }
 
 export const BRAND_COLORS: BrandColor[] = [
+  { id: 'ecommerce', label: 'E-Commerce Royal Indigo', primary: '#4a37b3', primaryRgb: '74, 55, 179', hover: '#3d2c99' },
   { id: 'green',   label: 'Forest Green', primary: '#4eb529', primaryRgb: '78, 181, 41',   hover: '#3d9221' },
   { id: 'blue',    label: 'Ocean Blue',   primary: '#3577f1', primaryRgb: '53, 119, 241',  hover: '#2563d4' },
   { id: 'purple',  label: 'Royal Purple', primary: '#7c3aed', primaryRgb: '124, 58, 237',  hover: '#6827d1' },
@@ -22,7 +23,7 @@ export const BRAND_COLORS: BrandColor[] = [
   { id: 'amber',   label: 'Amber',        primary: '#d4800a', primaryRgb: '212, 128, 10',  hover: '#b56b06' },
 ];
 
-export const DEFAULT_BRAND_COLOR_ID = 'green';
+export const DEFAULT_BRAND_COLOR_ID = 'ecommerce';
 
 // ── Apply brand palette to CSS custom properties ───────────────────────────────
 export function applyBrandTheme(color: BrandColor) {
@@ -73,11 +74,11 @@ const DEFAULT_THEME: ThemeConfig = {
   topbarColor: 'light',
   sidebarSize: 'default',
   sidebarView: 'default',
-  sidebarColor: 'light',
+  sidebarColor: 'dark',
   sidebarBackground: 'none',
   preloader: 'disable',
   brandColorId: DEFAULT_BRAND_COLOR_ID,
-  customBrandColor: '#4eb529',
+  customBrandColor: '#4a37b3',
 };
 
 // ── Context ────────────────────────────────────────────────────────────────────
@@ -110,7 +111,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Derive active brand color object
   const activeBrandColor: BrandColor = (() => {
     if (theme.brandColorId === 'custom') {
-      const hex = theme.customBrandColor || '#4eb529';
+      const hex = theme.customBrandColor || '#4a37b3';
       const r = parseInt(hex.slice(1, 3), 16);
       const g = parseInt(hex.slice(3, 5), 16);
       const b = parseInt(hex.slice(5, 7), 16);

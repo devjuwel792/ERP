@@ -24,6 +24,7 @@ import {
   Eye,
   Check,
   X,
+  Factory,
 } from 'lucide-react';
 import {
   useGetProductsEnhancedQuery,
@@ -149,13 +150,13 @@ export function ProductCatalogView() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[#e9ebec] dark:border-[#2a2f34]">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] text-[var(--color-primary,#4eb529)] flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded bg-[var(--color-primary-soft,rgba(74,55,179,0.1))] text-[var(--color-primary,#4a37b3)] flex items-center justify-center font-bold">
               <Package className="w-5 h-5" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-[#212529] dark:text-[#ced4da] tracking-tight flex items-center gap-2">
                 Product Catalog &amp; Master
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--color-primary-soft,rgba(78,181,41,0.12))] text-[var(--color-primary,#4eb529)]">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--color-primary-soft,rgba(74,55,179,0.12))] text-[var(--color-primary,#4a37b3)]">
                   Unified Catalog &amp; SKUs
                 </span>
               </h1>
@@ -249,7 +250,7 @@ export function ProductCatalogView() {
           onClick={() => setSelectedCategoryTab('ALL')}
           className={`px-3.5 py-2 rounded font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
             selectedCategoryTab === 'ALL'
-              ? 'bg-[var(--color-primary,#4eb529)] text-white shadow-xs'
+              ? 'bg-[var(--color-primary,#4a37b3)] text-white shadow-xs'
               : 'text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f3f9] dark:hover:bg-[#31363c]'
           }`}
         >
@@ -271,7 +272,7 @@ export function ProductCatalogView() {
               onClick={() => setSelectedCategoryTab(cat.id)}
               className={`px-3.5 py-2 rounded font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
                 isSelected
-                  ? 'bg-[var(--color-primary,#4eb529)] text-white shadow-xs'
+                  ? 'bg-[var(--color-primary,#4a37b3)] text-white shadow-xs'
                   : 'text-[#878a99] hover:text-[#495057] dark:hover:text-white hover:bg-[#f3f3f9] dark:hover:bg-[#31363c]'
               }`}
             >
@@ -336,7 +337,7 @@ export function ProductCatalogView() {
               title="Visual Storefront Catalog Cards"
               className={`px-3 py-1.5 text-[11px] font-semibold rounded flex items-center gap-1.5 transition cursor-pointer ${
                 viewMode === 'GRID'
-                  ? 'bg-white dark:bg-[#262a2f] text-[var(--color-primary,#4eb529)] shadow-xs font-bold'
+                  ? 'bg-white dark:bg-[#262a2f] text-[var(--color-primary,#4a37b3)] shadow-xs font-bold'
                   : 'text-[#878a99] hover:text-[#495057] dark:hover:text-white'
               }`}
             >
@@ -349,7 +350,7 @@ export function ProductCatalogView() {
               title="Detailed Master Products Data Table"
               className={`px-3 py-1.5 text-[11px] font-semibold rounded flex items-center gap-1.5 transition cursor-pointer ${
                 viewMode === 'TABLE'
-                  ? 'bg-white dark:bg-[#262a2f] text-[var(--color-primary,#4eb529)] shadow-xs font-bold'
+                  ? 'bg-white dark:bg-[#262a2f] text-[var(--color-primary,#4a37b3)] shadow-xs font-bold'
                   : 'text-[#878a99] hover:text-[#495057] dark:hover:text-white'
               }`}
             >
@@ -387,7 +388,7 @@ export function ProductCatalogView() {
                 <div>
                   {/* Top Image / Banner placeholder */}
                   <div className="h-32 bg-[#f3f6f9] dark:bg-[#31363c] relative flex items-center justify-center border-b border-[#e9ebec] dark:border-[#2a2f34] p-4">
-                    <div className="w-16 h-16 rounded-full bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-center shadow-xs text-[var(--color-primary,#4eb529)] group-hover:scale-105 transition-transform">
+                    <div className="w-16 h-16 rounded-full bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-center shadow-xs text-[var(--color-primary,#4a37b3)] group-hover:scale-105 transition-transform">
                       <Package className="w-8 h-8" />
                     </div>
 
@@ -413,10 +414,18 @@ export function ProductCatalogView() {
 
                   {/* Body Content */}
                   <div className="p-4 space-y-2.5">
-                    {/* Category & Brand */}
+                    {/* Category, Brand & Production Type */}
                     <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border flex items-center gap-1 ${
+                        p.productType === 'manufactured'
+                          ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                      }`}>
+                        {p.productType === 'manufactured' ? <Factory className="w-3 h-3" /> : <Boxes className="w-3 h-3" />}
+                        {p.productType === 'manufactured' ? 'Manufactured' : 'Trading'}
+                      </span>
                       {p.categoryName && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] text-[var(--color-primary,#4eb529)]">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[var(--color-primary-soft,rgba(74,55,179,0.1))] text-[var(--color-primary,#4a37b3)]">
                           {p.categoryName}
                         </span>
                       )}
@@ -430,7 +439,7 @@ export function ProductCatalogView() {
                     {/* Product Title */}
                     <h3
                       onClick={() => setPreviewProduct(p)}
-                      className="text-[14px] font-bold text-[#212529] dark:text-[#ced4da] line-clamp-1 hover:text-[var(--color-primary,#4eb529)] cursor-pointer transition"
+                      className="text-[14px] font-bold text-[#212529] dark:text-[#ced4da] line-clamp-1 hover:text-[var(--color-primary,#4a37b3)] cursor-pointer transition"
                       title={p.name}
                     >
                       {p.name}
@@ -444,7 +453,7 @@ export function ProductCatalogView() {
                     <div className="pt-2 border-t border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between">
                       <div>
                         <span className="text-[10px] text-[#878a99] block">Base Price</span>
-                        <div className="text-[15px] font-extrabold text-[var(--color-primary,#4eb529)]">
+                        <div className="text-[15px] font-extrabold text-[var(--color-primary,#4a37b3)]">
                           ৳{p.salePrice.toLocaleString('en-IN')}
                           <span className="text-[10px] text-[#878a99] font-normal ml-0.5">/{p.unitSymbol || 'unit'}</span>
                         </div>
@@ -471,7 +480,7 @@ export function ProductCatalogView() {
                   <button
                     type="button"
                     onClick={() => navigate('/product-management/branch-pricing')}
-                    className="text-[11px] font-semibold text-[var(--color-primary,#4eb529)] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-[11px] font-semibold text-[var(--color-primary,#4a37b3)] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Building2 className="w-3.5 h-3.5" />
                     <span>Branch Overrides</span>
@@ -528,7 +537,16 @@ export function ProductCatalogView() {
                         <span className="text-[10px] text-[#878a99]">{p.code}</span>
                       </td>
                       <td>
-                        <div className="font-semibold text-[#212529] dark:text-[#ced4da]">{p.name}</div>
+                        <div className="font-semibold text-[#212529] dark:text-[#ced4da] flex items-center gap-1.5">
+                          <span>{p.name}</span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded uppercase ${
+                            p.productType === 'manufactured'
+                              ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
+                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          }`}>
+                            {p.productType === 'manufactured' ? 'Mfg' : 'Trd'}
+                          </span>
+                        </div>
                         {p.shortDescription && (
                           <div className="text-[11px] text-[#878a99] truncate max-w-xs">{p.shortDescription}</div>
                         )}
@@ -538,7 +556,7 @@ export function ProductCatalogView() {
                         <span className="text-[10px] text-[#878a99]">{p.brandName || 'Unbranded'}</span>
                       </td>
                       <td className="font-mono">৳{(p.purchasePrice || 0).toLocaleString('en-IN')}</td>
-                      <td className="font-mono font-bold text-[var(--color-primary,#4eb529)]">৳{(p.salePrice || 0).toLocaleString('en-IN')}</td>
+                      <td className="font-mono font-bold text-[var(--color-primary,#4a37b3)]">৳{(p.salePrice || 0).toLocaleString('en-IN')}</td>
                       <td>
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${
                           qty <= 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
@@ -570,7 +588,7 @@ export function ProductCatalogView() {
                           <button
                             type="button"
                             onClick={() => navigate('/product-management/branch-pricing')}
-                            className="p-1 rounded text-[var(--color-primary,#4eb529)] hover:bg-[var(--color-primary-soft,rgba(78,181,41,0.1))] transition"
+                            className="p-1 rounded text-[var(--color-primary,#4a37b3)] hover:bg-[var(--color-primary-soft,rgba(74,55,179,0.1))] transition"
                             title="Branch Pricing Overrides"
                           >
                             <Building2 className="w-4 h-4" />
@@ -608,7 +626,7 @@ export function ProductCatalogView() {
           <div className="max-w-lg w-full bg-white dark:bg-[#262a2f] rounded border border-[#e9ebec] dark:border-[#2a2f34] shadow-2xl overflow-hidden">
             <div className="p-4 border-b border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-between bg-[#f3f6f9] dark:bg-[#31363c]">
               <div className="flex items-center gap-2">
-                <Package className="w-5 h-5 text-[var(--color-primary,#4eb529)]" />
+                <Package className="w-5 h-5 text-[var(--color-primary,#4a37b3)]" />
                 <h3 className="font-bold text-[14px] text-[#212529] dark:text-[#ced4da]">Product Catalog Details</h3>
               </div>
               <button
@@ -630,7 +648,7 @@ export function ProductCatalogView() {
               <div className="grid grid-cols-2 gap-3 p-3 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34]">
                 <div>
                   <span className="text-[10px] text-[#878a99]">Base Sale Price</span>
-                  <div className="text-lg font-bold text-[var(--color-primary,#4eb529)]">৳{previewProduct.salePrice.toLocaleString('en-IN')}</div>
+                  <div className="text-lg font-bold text-[var(--color-primary,#4a37b3)]">৳{previewProduct.salePrice.toLocaleString('en-IN')}</div>
                 </div>
                 <div>
                   <span className="text-[10px] text-[#878a99]">Purchase / Cost</span>
@@ -643,6 +661,12 @@ export function ProductCatalogView() {
                 <div>
                   <span className="text-[10px] text-[#878a99]">Brand</span>
                   <div className="font-semibold text-[#495057] dark:text-[#ced4da]">{previewProduct.brandName || 'Unbranded'}</div>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#878a99]">Operational Type</span>
+                  <div className="font-semibold text-[#495057] dark:text-[#ced4da] capitalize">
+                    {previewProduct.productType === 'manufactured' ? '🏭 Manufactured (BOM)' : '📦 Unmanufactured (Trading)'}
+                  </div>
                 </div>
               </div>
             </div>
