@@ -53,6 +53,7 @@ public class DatabaseInitializer
             // Ensure backward compatibility columns exist
             await connection.ExecuteAsync(@"
                 ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""City"" VARCHAR(100);
+                ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""ProductType"" VARCHAR(30) NOT NULL DEFAULT 'unmanufactured';
                 ALTER TABLE ""employees"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""employees"" ADD COLUMN IF NOT EXISTS ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE;
                 ALTER TABLE ""fixedassets"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;

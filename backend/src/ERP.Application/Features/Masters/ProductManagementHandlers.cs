@@ -908,6 +908,28 @@ public class DeleteUnitCommandHandler : IRequestHandler<DeleteUnitCommand, Resul
 // ENHANCED PRODUCT DTOs & HANDLERS
 // ============================================================
 
+public class ProductVariantDto
+{
+    public Guid Id { get; init; }
+    public Guid ProductId { get; init; }
+    public string VariantName { get; init; } = string.Empty;
+    public string Sku { get; init; } = string.Empty;
+    public string? Barcode { get; init; }
+    public decimal Price { get; init; }
+    public decimal CostPrice { get; init; }
+    public decimal CurrentStock { get; init; }
+    public bool IsActive { get; init; } = true;
+}
+
+public record CreateProductVariantDto(
+    string VariantName,
+    string Sku,
+    string? Barcode,
+    decimal Price,
+    decimal CostPrice,
+    decimal CurrentStock
+);
+
 public class ProductEnhancedDto
 {
     public Guid Id { get; init; }
@@ -924,6 +946,7 @@ public class ProductEnhancedDto
     public string? BrandName { get; init; }
     public Guid? UnitId { get; init; }
     public string? UnitSymbol { get; init; }
+    public string ProductType { get; init; } = "unmanufactured";
     public decimal PurchasePrice { get; init; }
     public decimal SalePrice { get; init; }
     public decimal StandardCost { get; init; }
@@ -937,6 +960,7 @@ public class ProductEnhancedDto
     public decimal Quantity { get; init; }
     public bool IsActive { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public List<ProductVariantDto>? Variants { get; set; }
 }
 
 public record GetProductsEnhancedQuery(
@@ -974,6 +998,7 @@ public class GetProductsEnhancedQueryHandler : IRequestHandler<GetProductsEnhanc
             $@"SELECT p.""Id"", p.""Code"", p.""SKU"", p.""Barcode"", p.""Name"", p.""Description"",
                       p.""ShortDescription"", p.""Slug"", p.""CategoryId"", c.""Name"" AS ""CategoryName"",
                       p.""BrandId"", b.""Name"" AS ""BrandName"", p.""UnitId"", u.""Symbol"" AS ""UnitSymbol"",
+                      COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
                       p.""PurchasePrice"", p.""SalePrice"", p.""StandardCost"",
                       p.""MinStock"", p.""MaxStock"", p.""ReorderPoint"",
                       p.""PublishStatus"", p.""ManageStock"", p.""SoldIndividually"",
@@ -1005,6 +1030,7 @@ public class GetProductByIdEnhancedQueryHandler : IRequestHandler<GetProductById
             @"SELECT p.""Id"", p.""Code"", p.""SKU"", p.""Barcode"", p.""Name"", p.""Description"",
                      p.""ShortDescription"", p.""Slug"", p.""CategoryId"", c.""Name"" AS ""CategoryName"",
                      p.""BrandId"", b.""Name"" AS ""BrandName"", p.""UnitId"", u.""Symbol"" AS ""UnitSymbol"",
+                     COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
                      p.""PurchasePrice"", p.""SalePrice"", p.""StandardCost"",
                      p.""MinStock"", p.""MaxStock"", p.""ReorderPoint"",
                      p.""PublishStatus"", p.""ManageStock"", p.""SoldIndividually"",
@@ -1015,6 +1041,18 @@ public class GetProductByIdEnhancedQueryHandler : IRequestHandler<GetProductById
               LEFT JOIN ""units"" u ON u.""Id"" = p.""UnitId"" AND u.""IsDeleted"" = FALSE
               WHERE p.""TenantId"" = @TenantId AND p.""Id"" = @Id AND p.""IsDeleted"" = FALSE",
             new { q.TenantId, q.Id });
+
+        if (item != null)
+        {
+            var variants = await conn.QueryAsync<ProductVariantDto>(
+                @"SELECT ""Id"", ""ProductId"", ""VariantName"", ""Sku"", ""Barcode"", ""Price"", ""CostPrice"", ""CurrentStock"", ""IsActive""
+                  FROM ""productvariants""
+                  WHERE ""ProductId"" = @Id AND ""TenantId"" = @TenantId
+                  ORDER BY ""CreatedAt"" ASC",
+                new { q.Id, q.TenantId });
+            item.Variants = variants.ToList();
+        }
+
         return Result<ProductEnhancedDto?>.Success(item);
     }
 }
@@ -1027,7 +1065,9 @@ public record CreateProductEnhancedCommand(
     int MinStock, int MaxStock, int ReorderPoint,
     string PublishStatus, bool ManageStock, bool SoldIndividually,
     decimal LowStockThreshold, decimal Quantity,
-    Guid CreatedBy
+    Guid CreatedBy,
+    string ProductType = "unmanufactured",
+    List<CreateProductVariantDto>? Variants = null
 ) : IRequest<Result<Guid>>;
 
 public class CreateProductEnhancedCommandHandler : IRequestHandler<CreateProductEnhancedCommand, Result<Guid>>
@@ -1049,11 +1089,11 @@ public class CreateProductEnhancedCommandHandler : IRequestHandler<CreateProduct
         await conn.ExecuteAsync(
             @"INSERT INTO ""products""
                 (""Id"",""TenantId"",""CompanyId"",""Code"",""SKU"",""Barcode"",""Name"",""Description"",""ShortDescription"",""Slug"",
-                 ""CategoryId"",""BrandId"",""UnitId"",""PurchasePrice"",""SalePrice"",""StandardCost"",
+                 ""CategoryId"",""BrandId"",""UnitId"",""ProductType"",""PurchasePrice"",""SalePrice"",""StandardCost"",
                  ""MinStock"",""MaxStock"",""ReorderPoint"",""PublishStatus"",""ManageStock"",""SoldIndividually"",
                  ""LowStockThreshold"",""Quantity"",""CreatedBy"")
               VALUES (@Id,@TenantId,@CompanyId,@Code,@SKU,@Barcode,@Name,@Description,@ShortDescription,@Slug,
-                 @CategoryId,@BrandId,@UnitId,@PurchasePrice,@SalePrice,@StandardCost,
+                 @CategoryId,@BrandId,@UnitId,@ProductType,@PurchasePrice,@SalePrice,@StandardCost,
                  @MinStock,@MaxStock,@ReorderPoint,@PublishStatus,@ManageStock,@SoldIndividually,
                  @LowStockThreshold,@Quantity,@CreatedBy)",
             new
@@ -1061,11 +1101,35 @@ public class CreateProductEnhancedCommandHandler : IRequestHandler<CreateProduct
                 Id = id, cmd.TenantId, cmd.CompanyId, cmd.Code, cmd.SKU, cmd.Barcode,
                 cmd.Name, cmd.Description, cmd.ShortDescription, Slug = slug,
                 cmd.CategoryId, cmd.BrandId, cmd.UnitId,
+                ProductType = string.IsNullOrWhiteSpace(cmd.ProductType) ? "unmanufactured" : cmd.ProductType,
                 cmd.PurchasePrice, cmd.SalePrice, cmd.StandardCost,
                 cmd.MinStock, cmd.MaxStock, cmd.ReorderPoint,
                 cmd.PublishStatus, cmd.ManageStock, cmd.SoldIndividually,
                 cmd.LowStockThreshold, cmd.Quantity, cmd.CreatedBy
             });
+
+        if (cmd.Variants != null && cmd.Variants.Count > 0)
+        {
+            foreach (var v in cmd.Variants)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""productvariants""
+                    (""Id"", ""TenantId"", ""ProductId"", ""VariantName"", ""Sku"", ""Barcode"", ""Price"", ""CostPrice"", ""CurrentStock"", ""IsActive"")
+                    VALUES (gen_random_uuid(), @TenantId, @ProductId, @VariantName, @Sku, @Barcode, @Price, @CostPrice, @CurrentStock, TRUE);
+                ", new
+                {
+                    cmd.TenantId,
+                    ProductId = id,
+                    v.VariantName,
+                    Sku = string.IsNullOrWhiteSpace(v.Sku) ? $"{cmd.SKU}-{Guid.NewGuid().ToString("N")[..4].ToUpper()}" : v.Sku,
+                    v.Barcode,
+                    Price = v.Price > 0 ? v.Price : cmd.SalePrice,
+                    CostPrice = v.CostPrice > 0 ? v.CostPrice : cmd.PurchasePrice,
+                    v.CurrentStock
+                });
+            }
+        }
+
         return Result<Guid>.Success(id);
     }
 }
@@ -1078,7 +1142,9 @@ public record UpdateProductEnhancedCommand(
     int? MinStock, int? MaxStock, int? ReorderPoint,
     string? PublishStatus, bool? ManageStock, bool? SoldIndividually,
     decimal? LowStockThreshold, decimal? Quantity, bool? IsActive,
-    Guid UpdatedBy
+    Guid UpdatedBy,
+    string? ProductType = null,
+    List<CreateProductVariantDto>? Variants = null
 ) : IRequest<Result<bool>>;
 
 public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProductEnhancedCommand, Result<bool>>
@@ -1092,6 +1158,7 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
         var current = await conn.QueryFirstOrDefaultAsync<ProductEnhancedDto>(
             @"SELECT p.""Id"",p.""Code"",p.""SKU"",p.""Barcode"",p.""Name"",p.""Description"",p.""ShortDescription"",p.""Slug"",
                      p.""CategoryId"",null AS ""CategoryName"",p.""BrandId"",null AS ""BrandName"",p.""UnitId"",null AS ""UnitSymbol"",
+                     COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
                      p.""PurchasePrice"",p.""SalePrice"",p.""StandardCost"",p.""MinStock"",p.""MaxStock"",p.""ReorderPoint"",
                      p.""PublishStatus"",p.""ManageStock"",p.""SoldIndividually"",p.""LowStockThreshold"",p.""Quantity"",p.""IsActive"",p.""CreatedAt""
               FROM ""products"" p WHERE p.""Id"" = @Id AND p.""TenantId"" = @TenantId AND p.""IsDeleted"" = FALSE",
@@ -1104,6 +1171,7 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
                 ""Name"" = @Name, ""Code"" = @Code, ""SKU"" = @SKU, ""Barcode"" = @Barcode,
                 ""Description"" = @Description, ""ShortDescription"" = @ShortDescription, ""Slug"" = @Slug,
                 ""CategoryId"" = @CategoryId, ""BrandId"" = @BrandId, ""UnitId"" = @UnitId,
+                ""ProductType"" = COALESCE(@ProductType, ""ProductType""),
                 ""PurchasePrice"" = @PurchasePrice, ""SalePrice"" = @SalePrice, ""StandardCost"" = @StandardCost,
                 ""MinStock"" = @MinStock, ""MaxStock"" = @MaxStock, ""ReorderPoint"" = @ReorderPoint,
                 ""PublishStatus"" = @PublishStatus, ""ManageStock"" = @ManageStock, ""SoldIndividually"" = @SoldIndividually,
@@ -1118,6 +1186,7 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
                 ShortDescription = cmd.ShortDescription ?? current.ShortDescription, Slug = newSlug,
                 CategoryId = cmd.CategoryId ?? current.CategoryId, BrandId = cmd.BrandId ?? current.BrandId,
                 UnitId = cmd.UnitId ?? current.UnitId,
+                ProductType = cmd.ProductType ?? current.ProductType,
                 PurchasePrice = cmd.PurchasePrice ?? current.PurchasePrice,
                 SalePrice = cmd.SalePrice ?? current.SalePrice,
                 StandardCost = cmd.StandardCost ?? current.StandardCost,
@@ -1130,6 +1199,30 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
                 Quantity = cmd.Quantity ?? current.Quantity, IsActive = cmd.IsActive ?? current.IsActive,
                 cmd.UpdatedBy, cmd.Id, cmd.TenantId
             });
+
+        if (cmd.Variants != null)
+        {
+            await conn.ExecuteAsync(@"DELETE FROM ""productvariants"" WHERE ""ProductId"" = @Id AND ""TenantId"" = @TenantId", new { cmd.Id, cmd.TenantId });
+            foreach (var v in cmd.Variants)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""productvariants""
+                    (""Id"", ""TenantId"", ""ProductId"", ""VariantName"", ""Sku"", ""Barcode"", ""Price"", ""CostPrice"", ""CurrentStock"", ""IsActive"")
+                    VALUES (gen_random_uuid(), @TenantId, @ProductId, @VariantName, @Sku, @Barcode, @Price, @CostPrice, @CurrentStock, TRUE);
+                ", new
+                {
+                    cmd.TenantId,
+                    ProductId = cmd.Id,
+                    v.VariantName,
+                    Sku = string.IsNullOrWhiteSpace(v.Sku) ? $"{cmd.SKU ?? current.SKU}-{Guid.NewGuid().ToString("N")[..4].ToUpper()}" : v.Sku,
+                    v.Barcode,
+                    Price = v.Price > 0 ? v.Price : (cmd.SalePrice ?? current.SalePrice),
+                    CostPrice = v.CostPrice > 0 ? v.CostPrice : (cmd.PurchasePrice ?? current.PurchasePrice),
+                    v.CurrentStock
+                });
+            }
+        }
+
         return affected > 0 ? Result<bool>.Success(true) : Result<bool>.Failure("Product not found.");
     }
 }

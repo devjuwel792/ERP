@@ -56,6 +56,18 @@ export interface UnitItem {
   createdAt: string;
 }
 
+export interface ProductVariantItem {
+  id?: string;
+  productId?: string;
+  variantName: string;
+  sku: string;
+  barcode?: string;
+  price: number;
+  costPrice: number;
+  currentStock: number;
+  isActive?: boolean;
+}
+
 export interface ProductEnhancedItem {
   id: string;
   code: string;
@@ -71,6 +83,7 @@ export interface ProductEnhancedItem {
   brandName?: string;
   unitId?: string;
   unitSymbol?: string;
+  productType?: 'unmanufactured' | 'manufactured';
   purchasePrice: number;
   salePrice: number;
   standardCost: number;
@@ -84,6 +97,7 @@ export interface ProductEnhancedItem {
   quantity: number;
   isActive: boolean;
   createdAt: string;
+  variants?: ProductVariantItem[];
 }
 
 export interface DropdownItem {
@@ -494,11 +508,20 @@ export const productManagementApi = baseApi.injectEndpoints({
     createProductEnhanced: builder.mutation<{ id: string }, {
       code: string; sku: string; name: string; barcode?: string;
       description?: string; shortDescription?: string;
-      categoryId?: string; brandId?: string; unitId?: string; branchId?: string;
+      categoryId?: string; brandId?: string; unitId?: string;
+      productType?: 'unmanufactured' | 'manufactured';
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
       lowStockThreshold?: number; quantity?: number; isActive?: boolean;
+      variants?: Array<{
+        variantName: string;
+        sku: string;
+        barcode?: string;
+        price: number;
+        costPrice: number;
+        currentStock: number;
+      }>;
     }>({
       query: (body) => ({
         url: '/product-management/products',
@@ -512,11 +535,20 @@ export const productManagementApi = baseApi.injectEndpoints({
     updateProductEnhanced: builder.mutation<boolean, {
       id: string; name?: string; code?: string; sku?: string; barcode?: string;
       description?: string; shortDescription?: string;
-      categoryId?: string; brandId?: string; unitId?: string; branchId?: string;
+      categoryId?: string; brandId?: string; unitId?: string;
+      productType?: 'unmanufactured' | 'manufactured';
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
       lowStockThreshold?: number; quantity?: number; isActive?: boolean;
+      variants?: Array<{
+        variantName: string;
+        sku: string;
+        barcode?: string;
+        price: number;
+        costPrice: number;
+        currentStock: number;
+      }>;
     }>({
       query: ({ id, ...body }) => ({
         url: `/product-management/products/${id}`,

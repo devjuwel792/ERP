@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Save,
   X,
-  Building2,
   Package,
   Layers,
   DollarSign,
@@ -24,6 +23,11 @@ import {
   FileText,
   Calendar,
   ExternalLink,
+  Factory,
+  Check,
+  Plus,
+  Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import {
   useGetProductByIdEnhancedQuery,
@@ -34,8 +38,6 @@ import {
   useGetUnitsQuery,
   useGetAttributesQuery,
 } from './productManagementApi';
-import { useGetBranchesQuery } from '../organization/organizationApi';
-import { useAppSelector } from '../../app/hooks';
 
 // Fallback seed data in case editing an offline/demo product
 const SEED_FALLBACK_PRODUCTS: Record<string, any> = {
