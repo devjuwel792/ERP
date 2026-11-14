@@ -32,8 +32,25 @@ public class CreateCompanyCommandHandler : IRequestHandler<CreateCompanyCommand,
         {
             TenantId = request.TenantId,
             Name = request.Name,
+            TradeName = request.TradeName,
             Code = request.Code,
             TaxNumber = request.TaxNumber,
+            BinVatNumber = request.BinVatNumber,
+            RegistrationNumber = request.RegistrationNumber,
+            TradeLicenseNo = request.TradeLicenseNo,
+            Email = request.Email,
+            Phone = request.Phone,
+            Website = request.Website,
+            AddressLine1 = request.AddressLine1,
+            AddressLine2 = request.AddressLine2,
+            City = request.City,
+            Division = request.Division,
+            PostalCode = request.PostalCode,
+            Country = request.Country ?? "Bangladesh",
+            LogoUrl = request.LogoUrl,
+            DarkLogoUrl = request.DarkLogoUrl,
+            SealUrl = request.SealUrl,
+            SignatureUrl = request.SignatureUrl,
             CurrencyCode = request.CurrencyCode ?? "BDT"
         };
 
@@ -43,4 +60,3 @@ public class CreateCompanyCommandHandler : IRequestHandler<CreateCompanyCommand,
         return Result<Guid>.Success(company.Id);
     }
 }
-

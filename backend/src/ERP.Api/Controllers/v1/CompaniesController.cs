@@ -40,6 +40,32 @@ public class CompaniesController : ControllerBase
         return Ok(ApiResponse<CompanyDto>.Ok(result.Value));
     }
 
+    [HttpGet("{id:guid}/settings")]
+    public async Task<IActionResult> GetSettings(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var result = await _sender.Send(new GetCompanySettingsQuery(targetTenantId, id), cancellationToken);
+        return Ok(ApiResponse<CompanySettingsDto>.Ok(result.Value));
+    }
+
+    [HttpPut("{id:guid}/settings")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> UpdateSettings(Guid id, [FromBody] UpdateCompanySettingsCommand command, CancellationToken cancellationToken)
+    {
+        if (id != command.CompanyId)
+        {
+            return BadRequest(ApiResponse<bool>.Fail("Route ID does not match command CompanyId."));
+        }
+
+        var result = await _sender.Send(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+        }
+
+        return Ok(ApiResponse<bool>.Ok(result.Value, "Company settings updated successfully."));
+    }
+
     [HttpPost]
     [Authorize(Roles = "Admin,SuperAdmin")]
     public async Task<IActionResult> Create([FromBody] CreateCompanyCommand command, CancellationToken cancellationToken)
@@ -87,4 +113,3 @@ public class CompaniesController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(result.Value, "Company deleted successfully."));
     }
 }
-

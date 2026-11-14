@@ -91,13 +91,13 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
       },
       {
         id: 'organization-management-module',
-        label: 'Organization Management',
+        label: 'Company Management',
         icon: Building2,
         badge: 'Core',
         badgeClass: 'badge-soft-primary',
         moduleKey: 'Core.Organization',
         subItems: [
-          { path: '/organization/company', label: 'Company Profile & Entities' },
+          { path: '/organization/company', label: 'Company Profile & Settings' },
           { path: '/organization/branches', label: 'Branches' },
           { path: '/organization/warehouses', label: 'Warehouses' },
           { path: '/organization/users', label: 'Users' },
@@ -896,7 +896,7 @@ export const VelzonAppLayout: React.FC = () => {
                       onClick={() => setIsUserMenuOpen(false)}
                       className="flex items-center gap-2.5 px-4 py-2 hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] text-[#495057] dark:text-[#ced4da]"
                     >
-                      <Building2 className="w-4 h-4 text-[#878a99]" /> Organization Management
+                      <Building2 className="w-4 h-4 text-[#878a99]" /> Company Management
                     </NavLink>
                     <button
                       type="button"

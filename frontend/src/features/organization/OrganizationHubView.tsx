@@ -41,10 +41,10 @@ export const OrganizationHubView: React.FC<OrganizationHubViewProps> = ({ initia
   const tabs = [
     {
       id: 'company' as OrganizationTab,
-      label: 'Company Entities',
+      label: 'Company Profile & Settings',
       path: '/organization/company',
       icon: Building2,
-      description: 'Corporate profile & legal entities',
+      description: 'Business profile & ERP global settings',
     },
     {
       id: 'branches' as OrganizationTab,

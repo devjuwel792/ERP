@@ -4,11 +4,47 @@ export interface Company {
   id: string;
   tenantId?: string;
   name: string;
+  tradeName?: string;
   code: string;
   taxNumber?: string;
+  binVatNumber?: string;
+  registrationNumber?: string;
+  tradeLicenseNo?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  division?: string;
+  postalCode?: string;
+  country?: string;
+  logoUrl?: string;
+  darkLogoUrl?: string;
+  sealUrl?: string;
+  signatureUrl?: string;
   currencyCode?: string;
   isActive: boolean;
   branchCount?: number;
+}
+
+export interface CompanySettings {
+  id?: string;
+  tenantId?: string;
+  companyId: string;
+  functionalCurrency: string;
+  currencySymbol: string;
+  timeZone: string;
+  dateFormat: string;
+  fiscalYearStart: number;
+  fiscalYearEnd: number;
+  inventoryCostingMethod: string;
+  invoicePrefix: string;
+  poPrefix: string;
+  challanPrefix: string;
+  startingSequence: number;
+  allowMultiBranch: boolean;
+  enforceMfa: boolean;
 }
 
 export interface BranchItem {
@@ -124,35 +160,38 @@ export const organizationApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['Company'],
     }),
-    createCompany: builder.mutation<{ success: boolean; data: string; message: string }, {
-      tenantId?: string;
-      name: string;
-      code: string;
-      taxNumber?: string;
-      currencyCode?: string;
-    }>({
+    createCompany: builder.mutation<{ success: boolean; data: string; message: string }, Partial<Company> & { name: string; code: string }>({
       query: (body) => ({
         url: '/companies',
         method: 'POST',
         body: {
           tenantId: body.tenantId || '00000000-0000-0000-0000-000000000001',
           name: body.name,
+          tradeName: body.tradeName || '',
           code: body.code,
           taxNumber: body.taxNumber || '',
+          binVatNumber: body.binVatNumber || '',
+          registrationNumber: body.registrationNumber || '',
+          tradeLicenseNo: body.tradeLicenseNo || '',
+          email: body.email || '',
+          phone: body.phone || '',
+          website: body.website || '',
+          addressLine1: body.addressLine1 || '',
+          addressLine2: body.addressLine2 || '',
+          city: body.city || '',
+          division: body.division || '',
+          postalCode: body.postalCode || '',
+          country: body.country || 'Bangladesh',
+          logoUrl: body.logoUrl || '',
+          darkLogoUrl: body.darkLogoUrl || '',
+          sealUrl: body.sealUrl || '',
+          signatureUrl: body.signatureUrl || '',
           currencyCode: body.currencyCode || 'BDT',
         },
       }),
       invalidatesTags: ['Company'],
     }),
-    updateCompany: builder.mutation<{ success: boolean; data: boolean; message: string }, {
-      id: string;
-      tenantId?: string;
-      name: string;
-      taxNumber?: string;
-      currencyCode?: string;
-      isActive: boolean;
-      updatedBy?: string;
-    }>({
+    updateCompany: builder.mutation<{ success: boolean; data: boolean; message: string }, Partial<Company> & { id: string; name: string }>({
       query: ({ id, ...body }) => ({
         url: `/companies/${id}`,
         method: 'PUT',
@@ -160,10 +199,43 @@ export const organizationApi = baseApi.injectEndpoints({
           id,
           tenantId: body.tenantId || '00000000-0000-0000-0000-000000000001',
           name: body.name,
-          taxNumber: body.taxNumber,
+          tradeName: body.tradeName || '',
+          taxNumber: body.taxNumber || '',
+          binVatNumber: body.binVatNumber || '',
+          registrationNumber: body.registrationNumber || '',
+          tradeLicenseNo: body.tradeLicenseNo || '',
+          email: body.email || '',
+          phone: body.phone || '',
+          website: body.website || '',
+          addressLine1: body.addressLine1 || '',
+          addressLine2: body.addressLine2 || '',
+          city: body.city || '',
+          division: body.division || '',
+          postalCode: body.postalCode || '',
+          country: body.country || 'Bangladesh',
+          logoUrl: body.logoUrl || '',
+          darkLogoUrl: body.darkLogoUrl || '',
+          sealUrl: body.sealUrl || '',
+          signatureUrl: body.signatureUrl || '',
           currencyCode: body.currencyCode || 'BDT',
-          isActive: body.isActive,
-          updatedBy: body.updatedBy || '00000000-0000-0000-0000-000000000001',
+          isActive: body.isActive !== undefined ? body.isActive : true,
+          updatedBy: '00000000-0000-0000-0000-000000000001',
+        },
+      }),
+      invalidatesTags: ['Company'],
+    }),
+    getCompanySettings: builder.query<CompanySettings, string>({
+      query: (companyId) => `/companies/${companyId}/settings`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Company'],
+    }),
+    updateCompanySettings: builder.mutation<{ success: boolean; data: boolean; message: string }, CompanySettings>({
+      query: (body) => ({
+        url: `/companies/${body.companyId}/settings`,
+        method: 'PUT',
+        body: {
+          ...body,
+          tenantId: body.tenantId || '00000000-0000-0000-0000-000000000001',
         },
       }),
       invalidatesTags: ['Company'],
@@ -496,6 +568,8 @@ export const {
   useCreateCompanyMutation,
   useUpdateCompanyMutation,
   useDeleteCompanyMutation,
+  useGetCompanySettingsQuery,
+  useUpdateCompanySettingsMutation,
   useGetBranchesQuery,
   useGetBranchByIdQuery,
   useCreateBranchMutation,

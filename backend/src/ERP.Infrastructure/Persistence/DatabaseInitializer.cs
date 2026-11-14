@@ -52,7 +52,90 @@ public class DatabaseInitializer
 
             // Ensure backward compatibility columns exist
             await connection.ExecuteAsync(@"
+                -- Extended Company Profile columns
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""TradeName"" VARCHAR(255);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""BinVatNumber"" VARCHAR(100);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""RegistrationNumber"" VARCHAR(100);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""TradeLicenseNo"" VARCHAR(100);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""Email"" VARCHAR(150);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""Phone"" VARCHAR(50);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""Website"" VARCHAR(255);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""AddressLine1"" TEXT;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""AddressLine2"" TEXT;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""City"" VARCHAR(100);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""Division"" VARCHAR(100);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""PostalCode"" VARCHAR(50);
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""Country"" VARCHAR(100) DEFAULT 'Bangladesh';
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""LogoUrl"" TEXT;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""DarkLogoUrl"" TEXT;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""SealUrl"" TEXT;
+                ALTER TABLE ""companies"" ADD COLUMN IF NOT EXISTS ""SignatureUrl"" TEXT;
+
+                -- Company Settings Table
+                CREATE TABLE IF NOT EXISTS ""company_settings"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL UNIQUE REFERENCES ""companies""(""Id"") ON DELETE CASCADE,
+                    ""FunctionalCurrency"" VARCHAR(10) NOT NULL DEFAULT 'BDT',
+                    ""CurrencySymbol"" VARCHAR(10) NOT NULL DEFAULT '৳',
+                    ""TimeZone"" VARCHAR(50) NOT NULL DEFAULT 'Asia/Dhaka',
+                    ""DateFormat"" VARCHAR(20) NOT NULL DEFAULT 'DD/MM/YYYY',
+                    ""FiscalYearStart"" INT NOT NULL DEFAULT 7,
+                    ""FiscalYearEnd"" INT NOT NULL DEFAULT 6,
+                    ""InventoryCostingMethod"" VARCHAR(50) NOT NULL DEFAULT 'FIFO',
+                    ""InvoicePrefix"" VARCHAR(20) NOT NULL DEFAULT 'INV-',
+                    ""PoPrefix"" VARCHAR(20) NOT NULL DEFAULT 'PO-',
+                    ""ChallanPrefix"" VARCHAR(20) NOT NULL DEFAULT 'DC-',
+                    ""StartingSequence"" INT NOT NULL DEFAULT 1,
+                    ""AllowMultiBranch"" BOOLEAN NOT NULL DEFAULT TRUE,
+                    ""EnforceMfa"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedAt"" TIMESTAMPTZ
+                );
+
+                -- Extended Branch Profile columns
                 ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""City"" VARCHAR(100);
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""BranchType"" VARCHAR(50) DEFAULT 'RetailShowroom';
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""ManagerName"" VARCHAR(150);
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""Email"" VARCHAR(150);
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""PostalCode"" VARCHAR(50);
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""Division"" VARCHAR(100);
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""IsHeadquarters"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""branches"" ADD COLUMN IF NOT EXISTS ""DefaultWarehouseId"" UUID;
+
+                -- Seed default company settings for seed company
+                INSERT INTO ""company_settings"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""FunctionalCurrency"", ""CurrencySymbol"",
+                    ""TimeZone"", ""DateFormat"", ""FiscalYearStart"", ""FiscalYearEnd"",
+                    ""InventoryCostingMethod"", ""InvoicePrefix"", ""PoPrefix"", ""ChallanPrefix"",
+                    ""StartingSequence"", ""AllowMultiBranch"", ""EnforceMfa""
+                )
+                VALUES (
+                    '88888888-1111-2222-3333-111111111111',
+                    '00000000-0000-0000-0000-000000000001',
+                    '11111111-1111-1111-1111-111111111111',
+                    'BDT', '৳', 'Asia/Dhaka', 'DD/MM/YYYY', 7, 6, 'FIFO', 'INV-', 'PO-', 'DC-', 1001, TRUE, TRUE
+                )
+                ON CONFLICT (""CompanyId"") DO UPDATE 
+                SET ""FunctionalCurrency"" = EXCLUDED.""FunctionalCurrency"",
+                    ""CurrencySymbol"" = EXCLUDED.""CurrencySymbol"";
+
+                -- Update demo company with rich profile details
+                UPDATE ""companies""
+                SET ""TradeName"" = COALESCE(""TradeName"", 'Dhaka Enterprise Retail & Solutions'),
+                    ""BinVatNumber"" = COALESCE(""BinVatNumber"", 'BIN-9988776655'),
+                    ""RegistrationNumber"" = COALESCE(""RegistrationNumber"", 'C-89241/2020'),
+                    ""TradeLicenseNo"" = COALESCE(""TradeLicenseNo"", 'TL-DCC-NORTH-049182'),
+                    ""Email"" = COALESCE(""Email"", 'corporate@dhaka-enterprise.com'),
+                    ""Phone"" = COALESCE(""Phone"", '+88029881122'),
+                    ""Website"" = COALESCE(""Website"", 'https://dhaka-enterprise.com'),
+                    ""AddressLine1"" = COALESCE(""AddressLine1"", 'Plot 42, Road 11, Block D, Banani'),
+                    ""City"" = COALESCE(""City"", 'Dhaka'),
+                    ""Division"" = COALESCE(""Division"", 'Dhaka'),
+                    ""PostalCode"" = COALESCE(""PostalCode"", '1213'),
+                    ""Country"" = COALESCE(""Country"", 'Bangladesh')
+                WHERE ""Id"" = '11111111-1111-1111-1111-111111111111';
+
                 ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""ProductType"" VARCHAR(30) NOT NULL DEFAULT 'unmanufactured';
                 ALTER TABLE ""employees"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""employees"" ADD COLUMN IF NOT EXISTS ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE;
