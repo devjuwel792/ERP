@@ -104,6 +104,11 @@ export interface ProductEnhancedItem {
 export interface DropdownItem {
   id: string;
   name: string;
+  code?: string;
+  sku?: string;
+  price?: number;
+  costPrice?: number;
+  unitId?: string;
 }
 
 export interface BrandDropdownItem extends DropdownItem {

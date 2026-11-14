@@ -41,7 +41,15 @@ import {
   BranchListView,
   DepartmentListView,
 } from './features/organization';
-import { PurchaseRequisitionListView, RfqTenderView, SupplierQuotationsView } from './features/purchasing';
+import {
+  PurchaseRequisitionListView,
+  RfqTenderView,
+  SupplierQuotationsView,
+  PurchasesListView,
+  PurchaseCreateEditView,
+  PurchaseDetailsView,
+  SuppliersView
+} from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
 import { WarehousesListView, StockBalancesView } from './features/operations';
 import { PosTerminalView, PosShiftsView, PosCountersView } from './features/pos';
@@ -227,7 +235,15 @@ export function App() {
 
           {/* Procurement & Purchasing */}
           <Route element={<ModuleRouteGuard moduleKey="Feature.Procurement"><Outlet /></ModuleRouteGuard>}>
-            <Route path="purchasing" element={<PurchasingView />} />
+            <Route path="purchasing" element={<PurchasesListView />} />
+            <Route path="purchasing/purchases" element={<PurchasesListView />} />
+            <Route path="purchasing/purchases/all" element={<PurchasesListView />} />
+            <Route path="purchases" element={<PurchasesListView />} />
+            <Route path="purchasing/purchases/create" element={<PurchaseCreateEditView />} />
+            <Route path="purchasing/create" element={<PurchaseCreateEditView />} />
+            <Route path="purchasing/purchases/:id/edit" element={<PurchaseCreateEditView />} />
+            <Route path="purchasing/purchases/:id" element={<PurchaseDetailsView />} />
+            <Route path="purchases/:id" element={<PurchaseDetailsView />} />
             <Route path="purchasing/orders" element={<PurchasingView />} />
             <Route path="purchase-orders" element={<PurchasingView />} />
             <Route path="purchasing/requisitions" element={<PurchaseRequisitionListView />} />
@@ -242,9 +258,10 @@ export function App() {
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />
             <Route path="purchasing/tenders" element={<RfqTenderView />} />
             <Route path="rfqs" element={<RfqTenderView />} />
-            <Route path="suppliers" element={<SupplierMasterView />} />
-            <Route path="masters/suppliers" element={<SupplierMasterView />} />
-            <Route path="vendors" element={<SupplierMasterView />} />
+            <Route path="purchasing/suppliers" element={<SuppliersView />} />
+            <Route path="suppliers" element={<SuppliersView />} />
+            <Route path="masters/suppliers" element={<SuppliersView />} />
+            <Route path="vendors" element={<SuppliersView />} />
           </Route>
 
           {/* Operations & Logistics TMS */}

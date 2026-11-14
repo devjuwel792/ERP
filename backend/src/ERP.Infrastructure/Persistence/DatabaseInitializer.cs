@@ -149,6 +149,149 @@ public class DatabaseInitializer
                 ALTER TABLE ""warehouses"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""chartofaccounts"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""budgets"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""purchasepayments"" ADD COLUMN IF NOT EXISTS ""CreatedBy"" UUID;
+
+                -- Direct Purchases Table (Purchase Invoices)
+                CREATE TABLE IF NOT EXISTS ""purchases"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""BranchId"" UUID,
+                    ""WarehouseId"" UUID,
+                    ""SupplierId"" UUID NOT NULL,
+                    ""InvoiceNo"" VARCHAR(100) NOT NULL,
+                    ""PurchaseDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""SubTotal"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""TotalDiscount"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""TotalTax"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""ShippingCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""GrandTotal"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""TotalQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""PurchaseStatus"" VARCHAR(50) NOT NULL DEFAULT 'pending',
+                    ""PaymentStatus"" VARCHAR(50) NOT NULL DEFAULT 'unpaid',
+                    ""PaidAmount"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""DueAmount"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""Notes"" TEXT,
+                    ""DocumentUrl"" TEXT,
+                    ""CreatedBy"" UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedAt"" TIMESTAMPTZ,
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""DeletedAt"" TIMESTAMPTZ,
+                    ""DeletedBy"" UUID
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS ""idx_purchases_tenant_invoice"" ON ""purchases"" (""TenantId"", ""InvoiceNo"") WHERE (""IsDeleted"" = FALSE);
+
+                -- Purchase Items Table
+                CREATE TABLE IF NOT EXISTS ""purchaseitems"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""PurchaseId"" UUID NOT NULL REFERENCES ""purchases""(""Id"") ON DELETE CASCADE,
+                    ""WarehouseId"" UUID,
+                    ""ProductId"" UUID NOT NULL,
+                    ""ProductVariantId"" UUID,
+                    ""Quantity"" DECIMAL(12, 3) NOT NULL DEFAULT 1,
+                    ""UnitCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""UnitId"" UUID,
+                    ""DiscountType"" VARCHAR(20) DEFAULT 'percentage',
+                    ""DiscountValue"" DECIMAL(12, 2) DEFAULT 0,
+                    ""TotalDiscount"" DECIMAL(12, 2) DEFAULT 0,
+                    ""TaxType"" VARCHAR(20) DEFAULT 'percentage',
+                    ""TaxValue"" DECIMAL(12, 2) DEFAULT 0,
+                    ""TotalTax"" DECIMAL(12, 2) DEFAULT 0,
+                    ""Total"" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    ""BatchNumber"" VARCHAR(100),
+                    ""ExpiryDate"" DATE,
+                    ""IsWarranty"" BOOLEAN DEFAULT FALSE,
+                    ""WarrantyMonths"" INT DEFAULT 0,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Purchase Payments Table
+                CREATE TABLE IF NOT EXISTS ""purchasepayments"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""PurchaseId"" UUID NOT NULL REFERENCES ""purchases""(""Id"") ON DELETE CASCADE,
+                    ""SupplierId"" UUID NOT NULL,
+                    ""PaymentMethod"" VARCHAR(50) NOT NULL DEFAULT 'Cash',
+                    ""PaymentDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""Amount"" DECIMAL(12, 2) NOT NULL,
+                    ""ReferenceNo"" VARCHAR(100),
+                    ""Note"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                -- Seed Additional Enterprise Suppliers
+                INSERT INTO ""businesspartners"" (""Id"", ""TenantId"", ""CompanyId"", ""Code"", ""Name"", ""Type"", ""Email"", ""Phone"", ""Address"", ""CreditLimit"", ""CreatedBy"")
+                VALUES
+                ('88888888-8888-8888-8888-888888888883', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'SUPP-002', 'HP Enterprise Solutions BD', 2, 'support@hp-bangladesh.com', '+8801711223399', 'Gulshan-1, Dhaka', 3000000.00, '33333333-3333-3333-3333-333333333333'),
+                ('88888888-8888-8888-8888-888888888884', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'SUPP-003', 'Universal Tech Importers Ltd', 2, 'procurement@universaltech.com.bd', '+8801911445566', 'Motijheel C/A, Dhaka', 1500000.00, '33333333-3333-3333-3333-333333333333')
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Real Purchases (Direct Invoices)
+                INSERT INTO ""purchases"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
+                    ""InvoiceNo"", ""PurchaseDate"", ""SubTotal"", ""TotalDiscount"", ""TotalTax"",
+                    ""ShippingCost"", ""GrandTotal"", ""TotalQty"", ""PurchaseStatus"", ""PaymentStatus"",
+                    ""PaidAmount"", ""DueAmount"", ""Notes"", ""CreatedBy""
+                )
+                VALUES
+                (
+                    '33334444-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999991', '88888888-8888-8888-8888-888888888882',
+                    'PUR-2026-0001', CURRENT_TIMESTAMP - INTERVAL '3 days', 420000.00, 10000.00, 15000.00, 0.00, 425000.00, 5, 'completed', 'paid',
+                    425000.00, 0.00, 'Procurement of Dell PowerEdge Enterprise Servers for Central DC.', '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '33334444-1111-2222-3333-444444444442', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999991', '88888888-8888-8888-8888-888888888883',
+                    'PUR-2026-0002', CURRENT_TIMESTAMP - INTERVAL '1 day', 270000.00, 5000.00, 10000.00, 0.00, 275000.00, 10, 'received', 'partial',
+                    150000.00, 125000.00, 'HP ProDesk Mini Workstations shipment received at Central Depot.', '33333333-3333-3333-3333-333333333333'
+                ),
+                (
+                    '33334444-1111-2222-3333-444444444443', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222', '99999999-9999-9999-9999-999999999992', '88888888-8888-8888-8888-888888888884',
+                    'PUR-2026-0003', CURRENT_TIMESTAMP, 85000.00, 0.00, 0.00, 0.00, 85000.00, 20, 'pending', 'unpaid',
+                    0.00, 85000.00, 'Cisco Gigabit Managed Network Switches pending delivery verification.', '33333333-3333-3333-3333-333333333333'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Purchase Items
+                INSERT INTO ""purchaseitems"" (
+                    ""Id"", ""TenantId"", ""PurchaseId"", ""WarehouseId"", ""ProductId"",
+                    ""Quantity"", ""UnitCost"", ""TotalDiscount"", ""TotalTax"", ""Total"", ""BatchNumber""
+                )
+                VALUES
+                (
+                    '22223333-1111-2222-3333-444444444441', '00000000-0000-0000-0000-000000000001',
+                    '33334444-1111-2222-3333-444444444441', '99999999-9999-9999-9999-999999999991',
+                    '11112222-1111-1111-1111-111111111111', 5, 84000.00, 10000.00, 15000.00, 425000.00, 'BATCH-DELL-2026-01'
+                ),
+                (
+                    '22223333-1111-2222-3333-444444444442', '00000000-0000-0000-0000-000000000001',
+                    '33334444-1111-2222-3333-444444444442', '99999999-9999-9999-9999-999999999991',
+                    '11112222-1111-1111-1111-111111111111', 10, 27000.00, 5000.00, 10000.00, 275000.00, 'BATCH-HP-2026-04'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
+
+                -- Seed Purchase Payments
+                INSERT INTO ""purchasepayments"" (
+                    ""Id"", ""TenantId"", ""PurchaseId"", ""SupplierId"", ""PaymentMethod"",
+                    ""Amount"", ""ReferenceNo"", ""Note""
+                )
+                VALUES
+                (
+                    '11112222-3333-4444-5555-666677778881', '00000000-0000-0000-0000-000000000001',
+                    '33334444-1111-2222-3333-444444444441', '88888888-8888-8888-8888-888888888882',
+                    'Bank Transfer', 425000.00, 'EFTN-TRX-99881122', 'Full settlement via City Bank Corporate Account.'
+                ),
+                (
+                    '11112222-3333-4444-5555-666677778882', '00000000-0000-0000-0000-000000000001',
+                    '33334444-1111-2222-3333-444444444442', '88888888-8888-8888-8888-888888888883',
+                    'Cheque', 150000.00, 'CHQ-889021', 'Advance payment against partial delivery.'
+                )
+                ON CONFLICT (""Id"") DO NOTHING;
 
                 -- Seed Real Enterprise Budgets
                 INSERT INTO ""budgets"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Code"", ""Name"", ""FiscalYear"", ""PeriodType"", ""Department"", ""CostCenterCode"", ""TotalAllocated"", ""TotalUtilized"", ""Status"", ""CreatedBy"")

@@ -159,7 +159,8 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         icon: ClipboardList,
         moduleKey: 'Feature.Procurement',
         subItems: [
-          { path: '/purchasing', label: 'Purchase Orders' },
+          { path: '/purchasing/purchases', label: 'Purchases (Bills & Invoices)' },
+          { path: '/purchasing/orders', label: 'Purchase Orders (PO)' },
           { path: '/purchase-requisitions', label: 'Purchase Requisitions' },
           { path: '/purchasing/quotations', label: 'Supplier Quotations & Bids' },
           { path: '/rfqs', label: 'RFQs & Tenders' },

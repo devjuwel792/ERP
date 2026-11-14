@@ -71,7 +71,7 @@ export const baseApi = createApi({
     'FixedAsset', 'Lead', 'Opportunity', 'Project', 'PosSale', 'Consignment',
     'SupportTicket', 'Warehouse', 'Contract', 'Risk', 'Ecommerce',
     'Brand', 'ProductCategory', 'ProductAttribute', 'AttributeValue', 'Unit',
-    'PosCounter', 'PosMovement', 'BranchPricing'
+    'PosCounter', 'PosMovement', 'BranchPricing', 'Purchase', 'Supplier'
   ],
   endpoints: () => ({})
 });
