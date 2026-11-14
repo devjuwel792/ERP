@@ -73,3 +73,4 @@ This document tracks the phased implementation, modifications, database changes,
   - **Resolution:** Explicitly cast parameters in SQL query: `CAST(@FromDate AS TIMESTAMPTZ)`.
 - **Issue:** Process locking on backend rebuild.
   - **Resolution:** Terminate running task gracefully before building.
+

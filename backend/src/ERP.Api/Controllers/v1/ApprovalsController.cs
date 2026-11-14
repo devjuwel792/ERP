@@ -258,6 +258,172 @@ public class ApprovalsController : ControllerBase
 
         return Ok(ApiResponse<bool>.Ok(true, $"Document {req.DocumentNumber} {action.ToLower()} successfully."));
     }
+
+    // =========================================================================
+    // CONFIGURABLE APPROVAL WORKFLOWS & DELEGATIONS (PHASE 12)
+    // =========================================================================
+
+    [HttpGet("workflows")]
+    public async Task<IActionResult> GetWorkflows([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        const string sql = @"
+            SELECT 
+                w.""Id"", w.""TenantId"", w.""CompanyId"", w.""WorkflowName"", w.""WorkflowCode"",
+                w.""TransactionType"", w.""ApprovalMode"", w.""MinAmount"", w.""MaxAmount"",
+                w.""RequiredApprovals"", w.""IsActive"", w.""CreatedAt""
+            FROM ""approvalworkflows"" w
+            WHERE w.""TenantId"" = @TenantId
+            ORDER BY w.""CreatedAt"" DESC";
+
+        var workflows = (await conn.QueryAsync<ApprovalWorkflowDto>(sql, new { TenantId = targetTenantId })).ToList();
+
+        const string stepSql = @"
+            SELECT 
+                s.""Id"", s.""WorkflowId"", s.""StepNumber"", s.""ApproverRole"",
+                s.""ApproverUserId"", s.""TimeoutHours"", s.""IsMandatory"", s.""CreatedAt""
+            FROM ""approvalworkflowsteps"" s
+            WHERE s.""TenantId"" = @TenantId
+            ORDER BY s.""StepNumber"" ASC";
+
+        var allSteps = (await conn.QueryAsync<ApprovalWorkflowStepDto>(stepSql, new { TenantId = targetTenantId })).ToList();
+        foreach (var wf in workflows)
+        {
+            wf.Steps = allSteps.Where(s => s.WorkflowId == wf.Id).ToList();
+        }
+
+        return Ok(ApiResponse<List<ApprovalWorkflowDto>>.Ok(workflows));
+    }
+
+    [HttpPost("workflows")]
+    [Authorize(Roles = "Admin,SuperAdmin,ProcessArchitect")]
+    public async Task<IActionResult> CreateWorkflow([FromBody] CreateApprovalWorkflowRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var newWfId = Guid.NewGuid();
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            const string insertWf = @"
+                INSERT INTO ""approvalworkflows"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""WorkflowName"", ""WorkflowCode"",
+                    ""TransactionType"", ""ApprovalMode"", ""MinAmount"", ""MaxAmount"",
+                    ""RequiredApprovals"", ""IsActive""
+                ) VALUES (
+                    @Id, @TenantId, @CompanyId, @WorkflowName, @WorkflowCode,
+                    @TransactionType, @ApprovalMode, @MinAmount, @MaxAmount,
+                    @RequiredApprovals, TRUE
+                )";
+
+            await conn.ExecuteAsync(insertWf, new
+            {
+                Id = newWfId,
+                TenantId = targetTenantId,
+                CompanyId = targetCompanyId,
+                req.WorkflowName,
+                req.WorkflowCode,
+                req.TransactionType,
+                ApprovalMode = req.ApprovalMode ?? "Sequential",
+                req.MinAmount,
+                req.MaxAmount,
+                RequiredApprovals = req.Steps?.Count ?? 1
+            }, tx);
+
+            if (req.Steps != null && req.Steps.Count > 0)
+            {
+                for (int i = 0; i < req.Steps.Count; i++)
+                {
+                    var step = req.Steps[i];
+                    const string insertStep = @"
+                        INSERT INTO ""approvalworkflowsteps"" (
+                            ""Id"", ""TenantId"", ""WorkflowId"", ""StepNumber"", ""ApproverRole"",
+                            ""TimeoutHours"", ""IsMandatory""
+                        ) VALUES (
+                            @Id, @TenantId, @WorkflowId, @StepNumber, @ApproverRole,
+                            @TimeoutHours, @IsMandatory
+                        )";
+
+                    await conn.ExecuteAsync(insertStep, new
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = targetTenantId,
+                        WorkflowId = newWfId,
+                        StepNumber = i + 1,
+                        step.ApproverRole,
+                        TimeoutHours = step.TimeoutHours > 0 ? step.TimeoutHours : 48,
+                        IsMandatory = step.IsMandatory
+                    }, tx);
+                }
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<Guid>.Ok(newWfId, "Approval workflow rule registered successfully."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return StatusCode(500, ApiResponse<Guid>.Fail($"Failed to register workflow: {ex.Message}"));
+        }
+    }
+
+    [HttpGet("delegations")]
+    public async Task<IActionResult> GetDelegations([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        const string sql = @"
+            SELECT 
+                d.""Id"", d.""TenantId"", d.""OriginalApproverId"",
+                COALESCE(u1.""FirstName"" || ' ' || u1.""LastName"", 'Super Admin') AS ""OriginalApproverName"",
+                d.""DelegateUserId"",
+                COALESCE(u2.""FirstName"" || ' ' || u2.""LastName"", 'Delegate Officer') AS ""DelegateUserName"",
+                d.""StartDate"", d.""EndDate"", d.""Reason"", d.""Status"", d.""CreatedAt""
+            FROM ""approvaldelegations"" d
+            LEFT JOIN ""users"" u1 ON d.""OriginalApproverId"" = u1.""Id""
+            LEFT JOIN ""users"" u2 ON d.""DelegateUserId"" = u2.""Id""
+            WHERE d.""TenantId"" = @TenantId
+            ORDER BY d.""CreatedAt"" DESC";
+
+        var list = (await conn.QueryAsync<ApprovalDelegationDto>(sql, new { TenantId = targetTenantId })).ToList();
+        return Ok(ApiResponse<List<ApprovalDelegationDto>>.Ok(list));
+    }
+
+    [HttpPost("delegations")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,FinanceDirector")]
+    public async Task<IActionResult> CreateDelegation([FromBody] CreateApprovalDelegationRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var newId = Guid.NewGuid();
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        const string sql = @"
+            INSERT INTO ""approvaldelegations"" (
+                ""Id"", ""TenantId"", ""OriginalApproverId"", ""DelegateUserId"",
+                ""StartDate"", ""EndDate"", ""Reason"", ""Status""
+            ) VALUES (
+                @Id, @TenantId, @OriginalApproverId, @DelegateUserId,
+                @StartDate, @EndDate, @Reason, 'Active'
+            )";
+
+        await conn.ExecuteAsync(sql, new
+        {
+            Id = newId,
+            TenantId = targetTenantId,
+            req.OriginalApproverId,
+            req.DelegateUserId,
+            req.StartDate,
+            req.EndDate,
+            req.Reason
+        });
+
+        return Ok(ApiResponse<Guid>.Ok(newId, "Approval authority delegated successfully."));
+    }
 }
 
 public class PendingApprovalItemDto
@@ -296,5 +462,74 @@ public record ApprovalDecisionRequest(
     string? Comments,
     Guid? ApproverId,
     string? ApproverName
+);
+
+public class ApprovalWorkflowDto
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public string WorkflowName { get; set; } = string.Empty;
+    public string WorkflowCode { get; set; } = string.Empty;
+    public string TransactionType { get; set; } = string.Empty;
+    public string ApprovalMode { get; set; } = "Sequential";
+    public decimal MinAmount { get; set; }
+    public decimal MaxAmount { get; set; }
+    public int RequiredApprovals { get; set; }
+    public bool IsActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public List<ApprovalWorkflowStepDto> Steps { get; set; } = new();
+}
+
+public class ApprovalWorkflowStepDto
+{
+    public Guid Id { get; set; }
+    public Guid WorkflowId { get; set; }
+    public int StepNumber { get; set; }
+    public string ApproverRole { get; set; } = string.Empty;
+    public Guid? ApproverUserId { get; set; }
+    public int TimeoutHours { get; set; } = 48;
+    public bool IsMandatory { get; set; } = true;
+    public DateTime CreatedAt { get; set; }
+}
+
+public record CreateApprovalWorkflowRequest(
+    Guid? CompanyId,
+    string WorkflowName,
+    string WorkflowCode,
+    string TransactionType,
+    string? ApprovalMode,
+    decimal MinAmount,
+    decimal MaxAmount,
+    List<CreateWorkflowStepDto>? Steps
+);
+
+public record CreateWorkflowStepDto(
+    string ApproverRole,
+    int TimeoutHours,
+    bool IsMandatory
+);
+
+public class ApprovalDelegationDto
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid OriginalApproverId { get; set; }
+    public string OriginalApproverName { get; set; } = string.Empty;
+    public Guid DelegateUserId { get; set; }
+    public string DelegateUserName { get; set; } = string.Empty;
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public string? Reason { get; set; }
+    public string Status { get; set; } = "Active";
+    public DateTime CreatedAt { get; set; }
+}
+
+public record CreateApprovalDelegationRequest(
+    Guid OriginalApproverId,
+    Guid DelegateUserId,
+    DateTime StartDate,
+    DateTime EndDate,
+    string? Reason
 );
 

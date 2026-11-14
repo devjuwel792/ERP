@@ -55,7 +55,14 @@ import {
   PurchasesListView,
   PurchaseCreateEditView,
   PurchaseDetailsView,
-  SuppliersView
+  SuppliersView,
+  ProcurementDashboardView,
+  GoodsReceivedNoteListView,
+  ThreeWayMatchingView,
+  SupplierPerformanceEvaluationView,
+  ImportProcurementView,
+  ApprovalWorkflowBuilderView,
+  ProcurementReportsView
 } from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
 import { WarehousesListView, StockBalancesView } from './features/operations';
@@ -287,6 +294,27 @@ export function App() {
             <Route path="suppliers" element={<SuppliersView />} />
             <Route path="masters/suppliers" element={<SuppliersView />} />
             <Route path="vendors" element={<SuppliersView />} />
+
+            {/* Extended Enterprise Procurement Modules (Phases 2-14) */}
+            <Route path="purchasing/dashboard" element={<ProcurementDashboardView />} />
+            <Route path="procurement/dashboard" element={<ProcurementDashboardView />} />
+            <Route path="purchasing/grn" element={<GoodsReceivedNoteListView />} />
+            <Route path="procurement/grn" element={<GoodsReceivedNoteListView />} />
+            <Route path="purchasing/receiving" element={<GoodsReceivedNoteListView />} />
+            <Route path="purchasing/3-way-match" element={<ThreeWayMatchingView />} />
+            <Route path="procurement/3-way-match" element={<ThreeWayMatchingView />} />
+            <Route path="purchasing/matching" element={<ThreeWayMatchingView />} />
+            <Route path="purchasing/evaluations" element={<SupplierPerformanceEvaluationView />} />
+            <Route path="procurement/evaluations" element={<SupplierPerformanceEvaluationView />} />
+            <Route path="purchasing/supplier-performance" element={<SupplierPerformanceEvaluationView />} />
+            <Route path="purchasing/imports" element={<ImportProcurementView />} />
+            <Route path="procurement/imports" element={<ImportProcurementView />} />
+            <Route path="purchasing/lc" element={<ImportProcurementView />} />
+            <Route path="purchasing/approvals" element={<ApprovalWorkflowBuilderView />} />
+            <Route path="procurement/approvals" element={<ApprovalWorkflowBuilderView />} />
+            <Route path="purchasing/approval-workflows" element={<ApprovalWorkflowBuilderView />} />
+            <Route path="purchasing/reports" element={<ProcurementReportsView />} />
+            <Route path="procurement/reports" element={<ProcurementReportsView />} />
           </Route>
 
           {/* Operations & Logistics TMS */}

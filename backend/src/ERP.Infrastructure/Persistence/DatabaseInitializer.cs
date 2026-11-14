@@ -473,6 +473,33 @@ public class DatabaseInitializer
                     ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE
                 );
 
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""SupplierId"" UUID;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""SupplierInvoiceNo"" VARCHAR(100);
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ReceivedByName"" VARCHAR(150);
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""TotalReceivedQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""TotalAcceptedQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""TotalRejectedQty"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""InspectionStatus"" VARCHAR(50) NOT NULL DEFAULT 'Passed';
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""Notes"" TEXT;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+                -- Standard Document Approvals Audit History
+                CREATE TABLE IF NOT EXISTS ""documentapprovals"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""DocumentType"" VARCHAR(50) NOT NULL,
+                    ""DocumentId"" UUID NOT NULL,
+                    ""DocumentNumber"" VARCHAR(100) NOT NULL,
+                    ""Action"" VARCHAR(30) NOT NULL,
+                    ""ActionBy"" UUID NOT NULL,
+                    ""ActionByName"" VARCHAR(150),
+                    ""ActionAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""Comments"" TEXT,
+                    ""PreviousStatus"" VARCHAR(30),
+                    ""NewStatus"" VARCHAR(30)
+                );
+
                 -- GRN Line Items
                 CREATE TABLE IF NOT EXISTS ""goodsreceivednotelines"" (
                     ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -493,6 +520,35 @@ public class DatabaseInitializer
                     ""StorageLocation"" VARCHAR(100),
                     ""Remarks"" TEXT,
                     ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""PurchaseOrderItemId"" UUID;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""DeliveredQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""DamagedQuantity"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""UnitCost"" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""BatchNumber"" VARCHAR(100);
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""LotNumber"" VARCHAR(100);
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ManufacturingDate"" DATE;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ExpiryDate"" DATE;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""StorageLocation"" VARCHAR(100);
+
+                -- Purchase Returns Table
+                CREATE TABLE IF NOT EXISTS ""purchasereturns"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""CompanyId"" UUID NOT NULL,
+                    ""ReturnNumber"" VARCHAR(100) NOT NULL,
+                    ""PurchaseOrderId"" UUID,
+                    ""SupplierId"" UUID NOT NULL,
+                    ""ReturnType"" VARCHAR(50) NOT NULL DEFAULT 'refund',
+                    ""TotalAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+                    ""Status"" VARCHAR(30) NOT NULL DEFAULT 'Draft',
+                    ""ApprovalStatus"" VARCHAR(30) NOT NULL DEFAULT 'Draft',
+                    ""ApprovedBy"" UUID,
+                    ""RejectionReason"" TEXT,
+                    ""Notes"" TEXT,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE
                 );
 
                 -- Three-Way Matching Audit Table

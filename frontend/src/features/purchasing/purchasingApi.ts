@@ -525,6 +525,169 @@ export interface PurchaseDetail extends PurchaseListItem {
   payments: PurchasePaymentRecord[];
 }
 
+// --- EXTENDED ENTERPRISE PROCUREMENT TYPES (PHASES 8-14) ---
+export interface GrnLineItem {
+  id: string;
+  tenantId: string;
+  goodsReceivedNoteId: string;
+  purchaseOrderItemId?: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  orderedQuantity: number;
+  deliveredQuantity: number;
+  acceptedQuantity: number;
+  rejectedQuantity: number;
+  damagedQuantity: number;
+  unitCost: number;
+  batchNumber?: string;
+  lotNumber?: string;
+  manufacturingDate?: string;
+  expiryDate?: string;
+  storageLocation?: string;
+  remarks?: string;
+  createdAt: string;
+}
+
+export interface GrnHeaderItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  branchId: string;
+  warehouseId: string;
+  warehouseName: string;
+  supplierId?: string;
+  supplierName: string;
+  purchaseOrderId?: string;
+  poNumber: string;
+  grnNumber: string;
+  challanNumber?: string;
+  supplierInvoiceNo?: string;
+  receivedDate: string;
+  receivedBy: string;
+  receivedByName?: string;
+  totalReceivedQty: number;
+  totalAcceptedQty: number;
+  totalRejectedQty: number;
+  inspectionStatus: string;
+  status: string;
+  notes?: string;
+  createdAt: string;
+  lines?: GrnLineItem[];
+}
+
+export interface ThreeWayMatchItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  purchaseOrderId: string;
+  poNumber: string;
+  goodsReceivedNoteId?: string;
+  grnNumber: string;
+  purchaseBillId: string;
+  billNumber: string;
+  supplierName: string;
+  matchStatus: string;
+  poQuantity: number;
+  grnQuantity: number;
+  invoicedQuantity: number;
+  poUnitCost: number;
+  invoicedUnitCost: number;
+  poTotalAmount: number;
+  invoicedTotalAmount: number;
+  varianceAmount: number;
+  toleranceAllowed: number;
+  isVarianceApproved: boolean;
+  auditNotes?: string;
+  createdAt: string;
+}
+
+export interface SupplierEvaluationItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string;
+  evaluationPeriod: string;
+  qualityScore: number;
+  deliveryScore: number;
+  pricingScore: number;
+  complianceScore: number;
+  overallRating: number;
+  status: string;
+  evaluatorName: string;
+  remarks?: string;
+  createdAt: string;
+}
+
+export interface ImportLcItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  lcNumber: string;
+  bankName: string;
+  supplierId: string;
+  supplierName: string;
+  issueDate: string;
+  expiryDate: string;
+  amount: number;
+  currency: string;
+  status: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface ProcurementDashboardSummary {
+  totalPurchaseThisMonth: number;
+  totalPurchaseThisYear: number;
+  pendingRequisitions: number;
+  pendingPurchaseOrders: number;
+  pendingApprovals: number;
+  totalSupplierOutstanding: number;
+  totalGoodsReceivedQty: number;
+  purchaseReturnValue: number;
+  monthlySpendTrend: { month: string; amount: number }[];
+  categoryDistribution: { category: string; percentage: number; total: number }[];
+}
+
+export interface ApprovalWorkflowItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  workflowName: string;
+  workflowCode: string;
+  transactionType: string;
+  approvalMode: string;
+  minAmount: number;
+  maxAmount: number;
+  requiredApprovals: number;
+  isActive: boolean;
+  createdAt: string;
+  steps: {
+    id: string;
+    workflowId: string;
+    stepNumber: number;
+    approverRole: string;
+    timeoutHours: number;
+    isMandatory: boolean;
+  }[];
+}
+
+export interface ApprovalDelegationItem {
+  id: string;
+  tenantId: string;
+  originalApproverId: string;
+  originalApproverName: string;
+  delegateUserId: string;
+  delegateUserName: string;
+  startDate: string;
+  endDate: string;
+  reason?: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface CreatePurchaseItemPayload {
   productId: string;
   productVariantId?: string;
@@ -1051,6 +1214,130 @@ export const purchasingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['Purchase'],
     }),
+
+    // Dashboard Summary (Phase 14)
+    getProcurementDashboardSummary: builder.query<ProcurementDashboardSummary, { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/dashboard/summary',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase'],
+    }),
+
+    // Goods Received Notes (GRN) (Phase 8)
+    getGrnList: builder.query<GrnHeaderItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/grn',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    getGrnDetails: builder.query<GrnHeaderItem, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/grn/${id}`,
+        params: tenantId ? { tenantId } : {},
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase'],
+    }),
+    createGrnFull: builder.mutation<any, any>({
+      query: (body) => ({
+        url: '/purchasing/grn',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+
+    // Three-Way Matching (Phase 9)
+    getThreeWayMatches: builder.query<ThreeWayMatchItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/bills/3-way-match',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    approveMatchVariance: builder.mutation<any, { id: string }>({
+      query: (body) => ({
+        url: '/purchasing/bills/match-approve',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+
+    // Supplier Performance & Evaluation (Phase 13)
+    getSupplierEvaluations: builder.query<SupplierEvaluationItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/suppliers/evaluations',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    createSupplierEvaluation: builder.mutation<any, any>({
+      query: (body) => ({
+        url: '/purchasing/suppliers/evaluations',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+
+    // Import Procurement (LC) (Phase 8 / 14)
+    getImportLcs: builder.query<ImportLcItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/imports/lcs',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    createImportLc: builder.mutation<any, any>({
+      query: (body) => ({
+        url: '/purchasing/imports/lcs',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+
+    // Configurable Approval Workflows & Delegations (Phase 12)
+    getApprovalWorkflows: builder.query<ApprovalWorkflowItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/approvals/workflows',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    createApprovalWorkflow: builder.mutation<any, any>({
+      query: (body) => ({
+        url: '/approvals/workflows',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    getApprovalDelegations: builder.query<ApprovalDelegationItem[], { tenantId?: string } | void>({
+      query: (params) => ({
+        url: '/approvals/delegations',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    createApprovalDelegation: builder.mutation<any, any>({
+      query: (body) => ({
+        url: '/approvals/delegations',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
   }),
 });
 
@@ -1106,4 +1393,19 @@ export const {
   useSaveAdvanceCsMutation,
   useCreatePoFromCsMutation,
   useGetComparativeStatementsQuery,
+  // Extended Modules Hooks (Phases 8-14)
+  useGetProcurementDashboardSummaryQuery,
+  useGetGrnListQuery,
+  useGetGrnDetailsQuery,
+  useCreateGrnFullMutation,
+  useGetThreeWayMatchesQuery,
+  useApproveMatchVarianceMutation,
+  useGetSupplierEvaluationsQuery,
+  useCreateSupplierEvaluationMutation,
+  useGetImportLcsQuery,
+  useCreateImportLcMutation,
+  useGetApprovalWorkflowsQuery,
+  useCreateApprovalWorkflowMutation,
+  useGetApprovalDelegationsQuery,
+  useCreateApprovalDelegationMutation,
 } = purchasingApi;
