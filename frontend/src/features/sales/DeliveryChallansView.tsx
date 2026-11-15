@@ -1,6 +1,21 @@
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useGetDeliveryChallansQuery } from './salesApi';
-import { Truck, Plus, X, Search, Printer, CheckCircle2, AlertCircle, Clock, Package } from 'lucide-react';
+import {
+  Truck,
+  Plus,
+  X,
+  Search,
+  Printer,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Package,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  AlertTriangle,
+} from 'lucide-react';
 
 export interface DeliveryChallan {
   id: string;
@@ -25,13 +40,6 @@ const SEED_CHALLANS: DeliveryChallan[] = [
   { id: 'CH005', challanNo: 'DC-2026-0105', soReference: 'SO-2026-0499', customerName: 'Chittagong Port Authority', dispatchDate: '2026-11-12', vehicleNo: 'CTG-BA-44-2210', driverName: 'Jalal Uddin', driverPhone: '01812-678901', itemsCount: 15, totalWeight: '800 kg', podStatus: 'Returned', destination: 'CPA Headquarters, Chittagong' },
 ];
 
-const POD_STYLES: Record<string, { cls: string; label: string; icon: React.ReactNode }> = {
-  Signed: { cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300', label: '✓ POD Signed', icon: <CheckCircle2 className="w-3 h-3" /> },
-  InTransit: { cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300', label: '🚚 In Transit', icon: <Truck className="w-3 h-3" /> },
-  Pending: { cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300', label: '⏳ Pending', icon: <Clock className="w-3 h-3" /> },
-  Returned: { cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300', label: '↩ Returned', icon: <Package className="w-3 h-3" /> },
-};
-
 interface CreateChallanForm {
   soReference: string;
   customerName: string;
@@ -43,17 +51,42 @@ interface CreateChallanForm {
 }
 
 export function DeliveryChallansView() {
-  const { data: remoteChallans } = useGetDeliveryChallansQuery();
+  const { data: remoteChallans, isLoading, refetch } = useGetDeliveryChallansQuery();
   const [localChallans, setLocalChallans] = useState<DeliveryChallan[]>(SEED_CHALLANS);
+
+  // Tabs
+  const [activeTab, setActiveTab] = useState<'ALL' | 'IN_TRANSIT' | 'SIGNED' | 'PENDING' | 'RETURNED'>('ALL');
+
+  // Filters
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
+  const [fromDate, setFromDate] = useState('2026-10-02');
+  const [toDate, setToDate] = useState('2026-11-02');
+
+  // Pagination
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Modals & Toast
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<CreateChallanForm>({
-    soReference: '', customerName: '', vehicleNo: '', driverName: '', driverPhone: '', destination: '', dispatchDate: ''
+    soReference: '',
+    customerName: '',
+    vehicleNo: '',
+    driverName: '',
+    driverPhone: '',
+    destination: '',
+    dispatchDate: '',
   });
+  const [toastMessage, setToastMessage] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  const showToast = (text: string, isError = false) => {
+    setToastMessage({ text, isError });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
 
   const displayChallans = useMemo(() => {
-    const remapped: DeliveryChallan[] = (remoteChallans || []).map(rc => ({
+    const remapped: DeliveryChallan[] = (remoteChallans || []).map((rc) => ({
       id: rc.id,
       challanNo: rc.challanNumber,
       soReference: `SO-${(rc.salesOrderId || '').slice(0, 8)}`,
@@ -71,19 +104,49 @@ export function DeliveryChallansView() {
   }, [remoteChallans, localChallans]);
 
   const filtered = useMemo(() => {
-    return displayChallans.filter(c => {
-      const matchSearch = (c.challanNo + ' ' + c.customerName + ' ' + c.soReference + ' ' + c.vehicleNo).toLowerCase().includes(search.toLowerCase());
-      const matchStatus = filterStatus === 'All' || c.podStatus === filterStatus;
-      return matchSearch && matchStatus;
+    return displayChallans.filter((c) => {
+      const matchSearch = (c.challanNo + ' ' + c.customerName + ' ' + c.soReference + ' ' + c.vehicleNo)
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+      let matchesTab = true;
+      if (activeTab === 'IN_TRANSIT') matchesTab = c.podStatus === 'InTransit';
+      if (activeTab === 'SIGNED') matchesTab = c.podStatus === 'Signed';
+      if (activeTab === 'PENDING') matchesTab = c.podStatus === 'Pending';
+      if (activeTab === 'RETURNED') matchesTab = c.podStatus === 'Returned';
+
+      let matchesStatus = true;
+      if (filterStatus !== 'All') matchesStatus = c.podStatus === filterStatus;
+
+      return matchSearch && matchesTab && matchesStatus;
     });
-  }, [displayChallans, search, filterStatus]);
+  }, [displayChallans, search, activeTab, filterStatus]);
+
+  // Paginated Slice
+  const totalItems = filtered.length;
+  const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
+  const startIndex = (currentPage - 1) * rowsPerPage;
+  const paginatedChallans = filtered.slice(startIndex, startIndex + rowsPerPage);
 
   const handleMarkDelivered = (id: string) => {
-    setLocalChallans(prev => prev.map(c => c.id === id ? { ...c, podStatus: 'Signed' as const } : c));
+    setLocalChallans((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, podStatus: 'Signed' as const } : c))
+    );
+    showToast('Delivery challan marked as Signed (POD received).');
+  };
+
+  const handleDispatch = (id: string) => {
+    setLocalChallans((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, podStatus: 'InTransit' as const } : c))
+    );
+    showToast('Delivery challan dispatched (In Transit).');
   };
 
   const handleCreate = () => {
-    if (!form.customerName || !form.vehicleNo) return;
+    if (!form.customerName || !form.vehicleNo) {
+      showToast('Customer Name and Vehicle Number are required.', true);
+      return;
+    }
     const newC: DeliveryChallan = {
       id: `CH${Date.now()}`,
       challanNo: `DC-2026-${String(localChallans.length + 106).padStart(4, '0')}`,
@@ -91,173 +154,401 @@ export function DeliveryChallansView() {
       customerName: form.customerName,
       dispatchDate: form.dispatchDate || new Date().toISOString().split('T')[0],
       vehicleNo: form.vehicleNo,
-      driverName: form.driverName,
-      driverPhone: form.driverPhone,
-      itemsCount: 0,
+      driverName: form.driverName || 'Designated Driver',
+      driverPhone: form.driverPhone || '—',
+      itemsCount: 1,
       totalWeight: 'TBD',
       podStatus: 'Pending',
-      destination: form.destination,
+      destination: form.destination || 'Customer Warehouse',
     };
-    setLocalChallans(prev => [newC, ...prev]);
+    setLocalChallans((prev) => [newC, ...prev]);
     setForm({ soReference: '', customerName: '', vehicleNo: '', driverName: '', driverPhone: '', destination: '', dispatchDate: '' });
     setShowModal(false);
+    showToast('Delivery challan generated successfully.');
   };
 
-  const inTransitCount = displayChallans.filter(c => c.podStatus === 'InTransit').length;
-  const signedCount = displayChallans.filter(c => c.podStatus === 'Signed').length;
+  const handleExcelExport = () => {
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      ['SL,Challan No,SO Ref,Customer Name,Destination,Dispatch Date,Vehicle No,Driver Name,Driver Phone,Items,Status']
+        .concat(
+          filtered.map((c, idx) =>
+            [
+              idx + 1,
+              c.challanNo,
+              c.soReference,
+              `"${c.customerName}"`,
+              `"${c.destination}"`,
+              c.dispatchDate,
+              c.vehicleNo,
+              c.driverName,
+              c.driverPhone,
+              c.itemsCount,
+              c.podStatus,
+            ].join(',')
+          )
+        )
+        .join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Delivery_Challans_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const renderPodBadge = (status: DeliveryChallan['podStatus']) => {
+    switch (status) {
+      case 'Signed':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+            ✓ Signed (POD)
+          </span>
+        );
+      case 'InTransit':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
+            🚚 In Transit
+          </span>
+        );
+      case 'Returned':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+            ↩ Returned
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
+            ⏳ Pending
+          </span>
+        );
+    }
+  };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <Truck className="w-6 h-6 text-blue-500" />
-            Delivery Challans
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Outward gate passes, dispatch notes, vehicle tracking, and proof of delivery
-          </p>
-        </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition cursor-pointer shadow"
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+      {/* Toast */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
+            toastMessage.isError
+              ? 'bg-rose-50 border-rose-300 text-rose-800'
+              : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+          }`}
         >
-          <Plus className="w-4 h-4" /> Create Delivery Challan
+          {toastMessage.isError ? (
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          )}
+          <span>{toastMessage.text}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Title & Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Delivery Challans</h1>
+        <div className="flex items-center gap-2">
+          {/* Live Search Box */}
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search...."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+            />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          </div>
+
+          {/* Excel Export Button */}
+          <button
+            onClick={handleExcelExport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Excel</span>
+          </button>
+
+          {/* Create Challan Button */}
+          <button
+            onClick={() => setShowModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Create Challan</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs Row */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+        <button
+          onClick={() => setActiveTab('ALL')}
+          className={`pb-2 transition ${
+            activeTab === 'ALL'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          ALL CHALLANS
+        </button>
+        <button
+          onClick={() => setActiveTab('IN_TRANSIT')}
+          className={`pb-2 transition ${
+            activeTab === 'IN_TRANSIT'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          IN TRANSIT
+        </button>
+        <button
+          onClick={() => setActiveTab('SIGNED')}
+          className={`pb-2 transition ${
+            activeTab === 'SIGNED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          DELIVERED (POD)
+        </button>
+        <button
+          onClick={() => setActiveTab('PENDING')}
+          className={`pb-2 transition ${
+            activeTab === 'PENDING'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          PENDING DISPATCH
+        </button>
+        <button
+          onClick={() => setActiveTab('RETURNED')}
+          className={`pb-2 transition ${
+            activeTab === 'RETURNED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          RETURNED
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Total Challans', value: displayChallans.length, color: 'text-slate-900 dark:text-white' },
-          { label: 'In Transit', value: inTransitCount, color: 'text-blue-600 dark:text-blue-400' },
-          { label: 'Delivered (POD)', value: signedCount, color: 'text-emerald-600 dark:text-emerald-400' },
-          { label: 'Pending Dispatch', value: displayChallans.filter(c => c.podStatus === 'Pending').length, color: 'text-amber-600 dark:text-amber-400' },
-        ].map(card => (
-          <div key={card.label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">{card.label}</div>
-            <div className={`text-2xl font-extrabold ${card.color}`}>{card.value}</div>
+      {/* Filter Bar Card */}
+      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">POD Status</label>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            >
+              {['All', 'Pending', 'InTransit', 'Signed', 'Returned'].map((s) => (
+                <option key={s} value={s}>
+                  {s === 'All' ? 'All Statuses' : s}
+                </option>
+              ))}
+            </select>
           </div>
-        ))}
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search by challan no., customer, vehicle..."
-            className="w-full pl-9 pr-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-          />
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+
+          <div className="flex items-end">
+            <button
+              onClick={() => refetch()}
+              className="w-full sm:w-auto px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+            >
+              View
+            </button>
+          </div>
         </div>
-        <select
-          value={filterStatus}
-          onChange={e => setFilterStatus(e.target.value)}
-          className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
-        >
-          {['All', 'Pending', 'InTransit', 'Signed', 'Returned'].map(s => (
-            <option key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</option>
-          ))}
-        </select>
       </div>
 
-      {/* Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+      {/* Main Table */}
+      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[11px]">
-                <th className="px-4 py-3 text-left font-semibold">Challan #</th>
-                <th className="px-4 py-3 text-left font-semibold">SO Ref</th>
-                <th className="px-4 py-3 text-left font-semibold">Customer</th>
-                <th className="px-4 py-3 text-left font-semibold">Destination</th>
-                <th className="px-4 py-3 text-left font-semibold">Dispatch Date</th>
-                <th className="px-4 py-3 text-left font-semibold">Vehicle / Driver</th>
-                <th className="px-4 py-3 text-left font-semibold">Items</th>
-                <th className="px-4 py-3 text-left font-semibold">Status</th>
-                <th className="px-4 py-3 text-left font-semibold">Actions</th>
+              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                <th className="px-3 py-2.5 text-center w-10">SL</th>
+                <th className="px-3 py-2.5 text-center w-28">Actions</th>
+                <th className="px-3 py-2.5">Dispatch Date</th>
+                <th className="px-3 py-2.5">Challan #</th>
+                <th className="px-3 py-2.5">SO Reference</th>
+                <th className="px-3 py-2.5">Customer Name</th>
+                <th className="px-3 py-2.5">Destination</th>
+                <th className="px-3 py-2.5">Vehicle / Driver</th>
+                <th className="px-3 py-2.5">Items & Weight</th>
+                <th className="px-3 py-2.5 text-center">POD Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.length === 0 ? (
+            <tbody className="divide-y divide-slate-200">
+              {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
-                    <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                    No challans found
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                      Loading delivery challans...
+                    </div>
                   </td>
                 </tr>
-              ) : filtered.map(ch => {
-                const pod = POD_STYLES[ch.podStatus] || POD_STYLES.Pending;
-                return (
-                  <tr key={ch.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                    <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{ch.challanNo}</td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 font-mono">{ch.soReference}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">{ch.customerName}</td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 max-w-[120px] truncate">{ch.destination}</td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-mono">{ch.dispatchDate}</td>
-                    <td className="px-4 py-3">
-                      <div className="text-slate-700 dark:text-slate-300 font-semibold">{ch.vehicleNo}</div>
-                      <div className="text-[11px] text-slate-400">{ch.driverName} · {ch.driverPhone}</div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {ch.itemsCount} items · {ch.totalWeight}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`flex items-center gap-1 w-fit px-2 py-0.5 rounded-full text-[10px] font-bold ${pod.cls}`}>
-                        {pod.icon} {pod.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={() => window.print()}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-semibold transition cursor-pointer"
-                        >
-                          <Printer className="w-3 h-3" /> Print
-                        </button>
-                        {ch.podStatus === 'InTransit' && (
+              ) : paginatedChallans.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    No delivery challans found matching the filter criteria.
+                  </td>
+                </tr>
+              ) : (
+                paginatedChallans.map((ch, idx) => {
+                  const sl = startIndex + idx + 1;
+
+                  return (
+                    <tr key={ch.id} className="hover:bg-blue-50/40 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                      <td className="px-3 py-2 text-center">
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                          {ch.podStatus === 'InTransit' && (
+                            <button
+                              onClick={() => handleMarkDelivered(ch.id)}
+                              title="Mark Delivered (POD Signed)"
+                              className="hover:text-emerald-600 transition"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            </button>
+                          )}
+                          {ch.podStatus === 'Pending' && (
+                            <button
+                              onClick={() => handleDispatch(ch.id)}
+                              title="Dispatch Vehicle"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Truck className="w-3.5 h-3.5 text-blue-600" />
+                            </button>
+                          )}
                           <button
-                            onClick={() => handleMarkDelivered(ch.id)}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer"
+                            onClick={() => window.print()}
+                            title="Print Delivery Challan"
+                            className="hover:text-slate-800 transition"
                           >
-                            <CheckCircle2 className="w-3 h-3" /> POD
+                            <Printer className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        {ch.podStatus === 'Pending' && (
-                          <button
-                            onClick={() => setLocalChallans(prev => prev.map(c => c.id === ch.id ? { ...c, podStatus: 'InTransit' as const } : c))}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer"
-                          >
-                            <Truck className="w-3 h-3" /> Dispatch
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{ch.dispatchDate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 font-mono">
+                        {ch.challanNo}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                        {ch.soReference}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[180px] truncate" title={ch.customerName}>
+                        {ch.customerName}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600 max-w-[160px] truncate" title={ch.destination}>
+                        {ch.destination}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">
+                        <div className="font-medium text-slate-800">{ch.vehicleNo}</div>
+                        <div className="text-[11px] text-slate-500">{ch.driverName} · {ch.driverPhone}</div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">
+                        {ch.itemsCount} items · {ch.totalWeight}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        {renderPodBadge(ch.podStatus)}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
+        </div>
+
+        {/* Footer Pagination */}
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </div>
+          <span>
+            {totalItems === 0
+              ? '0-0 of 0'
+              : `${startIndex + 1}-${Math.min(startIndex + rowsPerPage, totalItems)} of ${totalItems}`}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Create Challan Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Truck className="w-5 h-5 text-blue-500" /> New Delivery Challan
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded border border-slate-200 shadow-2xl p-5 w-full max-w-md text-slate-800 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Truck className="w-4 h-4 text-blue-600" /> New Delivery Challan
               </h2>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">
-                <X className="w-5 h-5" />
+              <button
+                onClick={() => setShowModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3 text-xs">
               {[
                 { label: 'Sales Order Reference', key: 'soReference', placeholder: 'SO-2026-0501' },
                 { label: 'Customer Name *', key: 'customerName', placeholder: 'Customer name...' },
@@ -265,40 +556,40 @@ export function DeliveryChallansView() {
                 { label: 'Driver Name', key: 'driverName', placeholder: 'Driver full name...' },
                 { label: 'Driver Phone', key: 'driverPhone', placeholder: '01711-xxxxxx' },
                 { label: 'Destination', key: 'destination', placeholder: 'Delivery address...' },
-              ].map(f => (
+              ].map((f) => (
                 <div key={f.key}>
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">{f.label}</label>
+                  <label className="text-[11px] font-medium text-slate-600 block mb-1">{f.label}</label>
                   <input
                     value={form[f.key as keyof CreateChallanForm]}
-                    onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                    onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
                     placeholder={f.placeholder}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-800 focus:outline-hidden focus:border-blue-500"
                   />
                 </div>
               ))}
               <div>
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">Dispatch Date</label>
+                <label className="text-[11px] font-medium text-slate-600 block mb-1">Dispatch Date</label>
                 <input
                   type="date"
                   value={form.dispatchDate}
-                  onChange={e => setForm(p => ({ ...p, dispatchDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  onChange={(e) => setForm((p) => ({ ...p, dispatchDate: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-800 focus:outline-hidden focus:border-blue-500"
                 />
               </div>
             </div>
 
-            <div className="flex gap-3 mt-5">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 onClick={() => setShowModal(false)}
-                className="flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="px-3.5 py-1.5 border border-slate-300 text-slate-600 rounded text-xs font-semibold hover:bg-slate-50 transition"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreate}
-                className="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition cursor-pointer shadow"
+                className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold shadow-xs transition"
               >
-                Create & Print
+                Create Challan
               </button>
             </div>
           </div>
@@ -307,3 +598,5 @@ export function DeliveryChallansView() {
     </div>
   );
 }
+
+export default DeliveryChallansView;

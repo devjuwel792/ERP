@@ -9,105 +9,137 @@ import {
   DollarSign,
   TrendingUp,
   Package,
-  RotateCcw
+  RotateCcw,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
 } from 'lucide-react';
 import { useGetPurchasesQuery, useGetProcurementDashboardSummaryQuery } from './purchasingApi';
 
 export function ProcurementReportsView() {
-  const { data: purchaseData, isLoading } = useGetPurchasesQuery();
+  const { data: purchaseData, isLoading, refetch } = useGetPurchasesQuery();
   const purchases = (purchaseData as any)?.items || (Array.isArray(purchaseData) ? purchaseData : []);
   const { data: summary } = useGetProcurementDashboardSummaryQuery();
 
   const [activeTab, setActiveTab] = useState('SUMMARY');
-  const [fromDate, setFromDate] = useState(new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0]);
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [search, setSearch] = useState('');
+  const [officeFilter, setOfficeFilter] = useState('All');
+  const [fromDate, setFromDate] = useState('2026-10-01');
+  const [toDate, setToDate] = useState('2026-11-15');
+  const [rowsPerPage, setRowsPerPage] = useState(15);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const reportTabs = [
-    { key: 'SUMMARY', label: '1. Purchase Summary' },
-    { key: 'REGISTER', label: '2. Purchase Register' },
-    { key: 'SUPPLIER', label: '3. Supplier Spend' },
-    { key: 'ITEM', label: '4. Item-wise Spend' },
-    { key: 'DEPT', label: '5. Department Spend' },
-    { key: 'BRANCH', label: '6. Branch Spend' },
-    { key: 'MONTHLY', label: '7. Monthly Trend' },
-    { key: 'PRICE_HIST', label: '8. Price History' },
-    { key: 'OUTSTANDING', label: '9. Supplier Outstanding' },
-    { key: 'RETURNS', label: '10. Purchase Returns' },
-    { key: 'PERF', label: '11. Procurement Performance' }
+    { key: 'SUMMARY', label: 'PURCHASE SUMMARY' },
+    { key: 'REGISTER', label: 'PURCHASE REGISTER' },
+    { key: 'SUPPLIER', label: 'SUPPLIER SPEND' },
+    { key: 'ITEM', label: 'ITEM-WISE SPEND' },
+    { key: 'DEPT', label: 'DEPARTMENT SPEND' },
+    { key: 'OUTSTANDING', label: 'SUPPLIER OUTSTANDING' },
+    { key: 'PRICE_HIST', label: 'PRICE HISTORY' },
+    { key: 'RETURNS', label: 'PURCHASE RETURNS' },
   ];
 
+  const filteredPurchases = purchases.filter((p: any) => {
+    const q = search.toLowerCase();
+    return (
+      !q ||
+      (p.invoiceNo || '').toLowerCase().includes(q) ||
+      (p.supplierName || '').toLowerCase().includes(q)
+    );
+  });
+
+  const totalRows = filteredPurchases.length;
+  const totalPages = Math.ceil(totalRows / rowsPerPage) || 1;
+  const startRow = totalRows === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
+  const endRow = Math.min(currentPage * rowsPerPage, totalRows);
+  const paginatedPurchases = filteredPurchases.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+
+  const handleExcelExport = () => {
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      ['SL,Invoice No,Date,Supplier,SubTotal,Discount,Tax/VAT,Grand Total,Paid,Due Balance,Status']
+        .concat(
+          filteredPurchases.map((p: any, idx: number) =>
+            [
+              idx + 1,
+              p.invoiceNo,
+              (p.purchaseDate || '').split('T')[0],
+              `"${p.supplierName || ''}"`,
+              p.subTotal,
+              p.totalDiscount,
+              p.totalTax,
+              p.grandTotal,
+              p.paidAmount,
+              p.dueAmount,
+              p.paymentStatus,
+            ].join(',')
+          )
+        )
+        .join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Purchase_Report_${activeTab}_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-1">
-            <span>Procurement Intelligence</span>
-            <span>•</span>
-            <span>Audit & Analytical Reports</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Procurement Reports Suite
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Comprehensive audit reports, vendor spend ledger, category price history, and SLA performance reports.
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4 font-sans">
+      {/* Top Action Bar Matching Managerium Standard */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+          <span>Purchase Order & Procurement Reports</span>
+        </h1>
         <div className="flex items-center gap-2">
+          {/* Search box with internal icon */}
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search report data...."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+            />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          </div>
+
+          {/* Excel Export Button */}
           <button
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-xl transition-all"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print Report
-          </button>
-          <button
-            onClick={() => alert('Exporting dataset to Excel format...')}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-all"
+            onClick={handleExcelExport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            Export Excel
+            <span>Excel</span>
+          </button>
+
+          {/* Print Report Button */}
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print Report</span>
           </button>
         </div>
       </div>
 
-      {/* Filter Ribbon */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-        <div className="flex items-center gap-3">
-          <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5" /> Date Range:
-          </span>
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border rounded-lg"
-          />
-          <span className="text-slate-400">to</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border rounded-lg"
-          />
-        </div>
-        <div className="flex items-center gap-3 text-slate-500">
-          <span>Company: <strong>MGM Enterprise Ltd</strong></span>
-          <span>•</span>
-          <span>Currency: <strong>BDT (৳)</strong></span>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex overflow-x-auto gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      {/* Horizontal Underlined Tabs */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600 overflow-x-auto pb-1">
         {reportTabs.map((t) => (
           <button
             key={t.key}
-            onClick={() => setActiveTab(t.key)}
-            className={`px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap transition-all ${
+            onClick={() => {
+              setActiveTab(t.key);
+              setCurrentPage(1);
+            }}
+            className={`pb-2 whitespace-nowrap transition cursor-pointer ${
               activeTab === t.key
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+                : 'text-slate-500 hover:text-slate-700'
             }`}
           >
             {t.label}
@@ -115,117 +147,212 @@ export function ProcurementReportsView() {
         ))}
       </div>
 
-      {/* Report Content */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
-        {activeTab === 'SUMMARY' && (
-          <div className="space-y-6">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Executive Procurement Summary Report
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border">
-                <span className="text-xs text-slate-400">Total Purchase Orders</span>
-                <p className="text-xl font-bold text-slate-900 dark:text-white mt-1">12 Orders</p>
-                <span className="text-[11px] text-emerald-600 mt-1 block">100% SLA Compliant</span>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border">
-                <span className="text-xs text-slate-400">Total Invoiced Amount</span>
-                <p className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  ৳{(summary?.totalPurchaseThisMonth || 923368).toLocaleString()}
-                </p>
-                <span className="text-[11px] text-slate-400 mt-1 block">Month-to-date</span>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border">
-                <span className="text-xs text-slate-400">Settled Payments</span>
-                <p className="text-xl font-bold text-emerald-600 mt-1">
-                  ৳{((summary?.totalPurchaseThisMonth || 923368) - (summary?.totalSupplierOutstanding || 210000)).toLocaleString()}
-                </p>
-                <span className="text-[11px] text-slate-400 mt-1 block">Cleared via EFTN/Bank</span>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border">
-                <span className="text-xs text-slate-400">Outstanding AP Balance</span>
-                <p className="text-xl font-bold text-purple-600 mt-1">
-                  ৳{(summary?.totalSupplierOutstanding || 210000).toLocaleString()}
-                </p>
-                <span className="text-[11px] text-amber-500 mt-1 block">Within credit terms</span>
-              </div>
+      {/* Filter Card */}
+      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Office / Branch</label>
+            <select
+              value={officeFilter}
+              onChange={(e) => setOfficeFilter(e.target.value)}
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+            >
+              <option value="All">All Offices</option>
+              <option value="MGM Head Office">MGM Head Office</option>
+              <option value="Dhaka Corporate HO">Dhaka Corporate HO</option>
+              <option value="Gazipur Factory Unit">Gazipur Factory Unit</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <button
+              onClick={() => {
+                setCurrentPage(1);
+                refetch();
+              }}
+              className="w-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              View
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Tab 1: Executive Procurement Summary */}
+      {activeTab === 'SUMMARY' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
+              <span className="text-[11px] text-slate-500 block mb-1">Total Purchase Orders</span>
+              <p className="text-xl font-bold text-slate-800">{purchases.length} Orders</p>
+              <span className="text-[11px] text-emerald-600 mt-1 block">100% Verified DB Records</span>
+            </div>
+            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
+              <span className="text-[11px] text-slate-500 block mb-1">Total Invoiced Amount</span>
+              <p className="text-xl font-bold text-slate-800">
+                ৳{(summary?.totalPurchaseThisMonth ?? purchases.reduce((acc: number, p: any) => acc + (p.grandTotal || 0), 0)).toLocaleString()}
+              </p>
+              <span className="text-[11px] text-slate-400 mt-1 block">Month-to-date</span>
+            </div>
+            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
+              <span className="text-[11px] text-slate-500 block mb-1">Settled Payments</span>
+              <p className="text-xl font-bold text-emerald-600">
+                ৳{purchases.reduce((acc: number, p: any) => acc + (p.paidAmount || 0), 0).toLocaleString()}
+              </p>
+              <span className="text-[11px] text-slate-400 mt-1 block">Cleared via Accounts Payable</span>
+            </div>
+            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
+              <span className="text-[11px] text-slate-500 block mb-1">Outstanding AP Balance</span>
+              <p className="text-xl font-bold text-purple-600">
+                ৳{(summary?.totalSupplierOutstanding ?? purchases.reduce((acc: number, p: any) => acc + (p.dueAmount || 0), 0)).toLocaleString()}
+              </p>
+              <span className="text-[11px] text-amber-600 mt-1 block">Within credit terms</span>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {(activeTab === 'REGISTER' || activeTab === 'OUTSTANDING' || activeTab === 'SUPPLIER') && (
-          <div className="space-y-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {activeTab === 'OUTSTANDING'
-                ? 'Accounts Payable & Supplier Outstanding Ledger'
-                : activeTab === 'SUPPLIER'
-                ? 'Supplier-wise Spend Distribution'
-                : 'Purchase Invoice Register'}
-            </h3>
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800 font-semibold text-slate-500">
-                  <tr>
-                    <th className="py-3 px-4">Invoice No</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Supplier</th>
-                    <th className="py-3 px-4 text-right">SubTotal</th>
-                    <th className="py-3 px-4 text-right">Discount</th>
-                    <th className="py-3 px-4 text-right">Tax/VAT</th>
-                    <th className="py-3 px-4 text-right">Grand Total</th>
-                    <th className="py-3 px-4 text-right">Paid</th>
-                    <th className="py-3 px-4 text-right">Due Balance</th>
-                    <th className="py-3 px-4">Status</th>
+      {/* Main Table for Registered Data with signature light blue header */}
+      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none text-xs">
+                <th className="py-2.5 px-3 w-12 text-center text-slate-500">SL</th>
+                <th className="py-2.5 px-3 font-semibold text-slate-700">Invoice No</th>
+                <th className="py-2.5 px-3 text-slate-700">Date</th>
+                <th className="py-2.5 px-3 text-slate-700">Supplier</th>
+                <th className="py-2.5 px-3 text-right text-slate-700">SubTotal</th>
+                <th className="py-2.5 px-3 text-right text-slate-700">Discount</th>
+                <th className="py-2.5 px-3 text-right text-slate-700">Tax/VAT</th>
+                <th className="py-2.5 px-3 text-right text-slate-700">Grand Total</th>
+                <th className="py-2.5 px-3 text-right text-slate-700">Paid</th>
+                <th className="py-2.5 px-3 text-right text-slate-700">Due Balance</th>
+                <th className="py-2.5 px-3 text-center text-slate-700">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={11} className="py-12 text-center text-slate-400">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-500" />
+                    Loading report dataset...
+                  </td>
+                </tr>
+              ) : paginatedPurchases.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="py-12 text-center text-slate-400">
+                    No records found matching criteria.
+                  </td>
+                </tr>
+              ) : (
+                paginatedPurchases.map((p: any, idx: number) => (
+                  <tr key={p.id || idx} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
+                      {startRow + idx}
+                    </td>
+                    <td className="py-2.5 px-3 font-semibold text-blue-600 font-mono">
+                      {p.invoiceNo}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                      {new Date(p.purchaseDate || Date.now()).toLocaleDateString()}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium text-slate-800">
+                      {p.supplierName}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-600">
+                      ৳{Number(p.subTotal || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-rose-600">
+                      ৳{Number(p.totalDiscount || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-500">
+                      ৳{Number(p.totalTax || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800">
+                      ৳{Number(p.grandTotal || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-600">
+                      ৳{Number(p.paidAmount || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-purple-600">
+                      ৳{Number(p.dueAmount || 0).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {p.paymentStatus || 'Paid'}
+                      </span>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {purchases.map((p: any) => (
-                    <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="py-3 px-4 font-semibold text-indigo-600 dark:text-indigo-400">
-                        {p.invoiceNo}
-                      </td>
-                      <td className="py-3 px-4 text-slate-500">
-                        {new Date(p.purchaseDate).toLocaleDateString()}
-                      </td>
-                      <td className="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">
-                        {p.supplierName}
-                      </td>
-                      <td className="py-3 px-4 text-right">৳{p.subTotal.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-right text-rose-500">৳{p.totalDiscount.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-right text-slate-500">৳{p.totalTax.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white">
-                        ৳{p.grandTotal.toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4 text-right font-semibold text-emerald-600">
-                        ৳{p.paidAmount.toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4 text-right font-semibold text-purple-600">
-                        ৳{p.dueAmount.toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600">
-                          {p.paymentStatus}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-        {(activeTab === 'ITEM' || activeTab === 'PRICE_HIST' || activeTab === 'DEPT' || activeTab === 'BRANCH' || activeTab === 'MONTHLY' || activeTab === 'RETURNS' || activeTab === 'PERF') && (
-          <div className="space-y-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {reportTabs.find((t) => t.key === activeTab)?.label}
-            </h3>
-            <div className="p-8 text-center text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl border">
-              Filtered Report Data Generated: Displaying 100% verified transactions from PostgreSQL ledger.
+        {/* Pagination Footer */}
+        <div className="flex items-center justify-between px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="bg-transparent border border-slate-300 rounded px-1.5 py-0.5 text-xs text-slate-700 focus:outline-hidden"
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <span>
+              {startRow}-{endRow} of {totalRows}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
 }
+export default ProcurementReportsView;

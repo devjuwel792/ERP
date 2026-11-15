@@ -1,6 +1,25 @@
-import { useState, useEffect } from 'react';
-import { type ColumnDef } from '@tanstack/react-table';
-import { DataTable } from '../../components/data-table/DataTable';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  FileText,
+  Plus,
+  Search,
+  Eye,
+  Edit,
+  Trash2,
+  Printer,
+  Download,
+  X,
+  AlertTriangle,
+  CheckCircle2,
+  Package,
+  Calendar,
+  DollarSign,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  Send,
+  Truck,
+} from 'lucide-react';
 import {
   useGetSalesOrdersQuery,
   useCreateSalesOrderMutation,
@@ -57,7 +76,7 @@ const DEFAULT_ORDERS: SalesOrderItem[] = [
 ];
 
 export function SalesOrdersList() {
-  const { data: apiOrders, isLoading } = useGetSalesOrdersQuery({});
+  const { data: apiOrders, isLoading, refetch } = useGetSalesOrdersQuery({});
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
   const [deleteOrderMutation] = useDeleteSalesOrderMutation();
@@ -69,10 +88,28 @@ export function SalesOrdersList() {
     }
   }, [apiOrders]);
 
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<'ALL' | 'CONFIRMED' | 'PROCESSING' | 'DELIVERED' | 'CANCELLED'>('ALL');
+
+  // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [fromDate, setFromDate] = useState('2026-10-02');
+  const [toDate, setToDate] = useState('2026-11-02');
+
+  // Pagination
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<SalesOrderItem | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+    setToastMessage({ type, text });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
 
   // Form State for new Order
   const [newCustomerName, setNewCustomerName] = useState('');
@@ -85,14 +122,31 @@ export function SalesOrdersList() {
   const [newStatus, setNewStatus] = useState<'Confirmed' | 'Processing' | 'Delivered'>('Confirmed');
   const [newItemCount, setNewItemCount] = useState('3');
 
-  const filteredOrders = orders.filter((order) => {
-    const custName = (order?.customerName || '').toLowerCase();
-    const ordNum = (order?.orderNumber || '').toLowerCase();
-    const query = (searchQuery || '').toLowerCase();
-    const matchesSearch = custName.includes(query) || ordNum.includes(query);
-    const matchesStatus = statusFilter === 'All' || order?.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filteredOrders = useMemo(() => {
+    return orders.filter((order) => {
+      const custName = (order?.customerName || '').toLowerCase();
+      const ordNum = (order?.orderNumber || '').toLowerCase();
+      const query = (searchQuery || '').toLowerCase();
+      const matchesSearch = custName.includes(query) || ordNum.includes(query);
+
+      let matchesTab = true;
+      if (activeTab === 'CONFIRMED') matchesTab = order.status === 'Confirmed';
+      if (activeTab === 'PROCESSING') matchesTab = order.status === 'Processing';
+      if (activeTab === 'DELIVERED') matchesTab = order.status === 'Delivered';
+      if (activeTab === 'CANCELLED') matchesTab = order.status === 'Cancelled';
+
+      let matchesStatus = true;
+      if (statusFilter !== 'All') matchesStatus = order.status === statusFilter;
+
+      return matchesSearch && matchesTab && matchesStatus;
+    });
+  }, [orders, searchQuery, activeTab, statusFilter]);
+
+  // Paginated Slice
+  const totalItems = filteredOrders.length;
+  const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
+  const startIndex = (currentPage - 1) * rowsPerPage;
+  const paginatedOrders = filteredOrders.slice(startIndex, startIndex + rowsPerPage);
 
   const handleCreateOrder = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,6 +168,7 @@ export function SalesOrdersList() {
     setIsCreateModalOpen(false);
     setNewCustomerName('');
     setNewOrderNumber(`SO-2026-000${orders.length + 2}`);
+    showToast('Sales order created successfully.');
 
     try {
       createOrderMutation({
@@ -129,14 +184,14 @@ export function SalesOrdersList() {
     }
   };
 
-  const handleUpdateStatus = async (id: string, newStatus: SalesOrderItem['status']) => {
+  const handleUpdateStatus = async (id: string, newSt: SalesOrderItem['status']) => {
     const target = orders.find((o) => o.id === id);
     if (target) {
       try {
         await updateOrderMutation({
           tenantId: '00000000-0000-0000-0000-000000000001',
           id,
-          status: newStatus,
+          status: newSt,
           totalAmount: target.totalAmount,
           updatedBy: '00000000-0000-0000-0000-000000000001',
         });
@@ -145,8 +200,9 @@ export function SalesOrdersList() {
       }
     }
     setOrders((prev) =>
-      prev.map((order) => (order.id === id ? { ...order, status: newStatus } : order))
+      prev.map((order) => (order.id === id ? { ...order, status: newSt } : order))
     );
+    showToast(`Order status updated to ${newSt}.`);
   };
 
   const handleDeleteOrder = async (id: string) => {
@@ -161,6 +217,7 @@ export function SalesOrdersList() {
         // Fallback
       }
       setOrders((prev) => prev.filter((order) => order.id !== id));
+      showToast('Sales order deleted.');
     }
   };
 
@@ -180,255 +237,422 @@ export function SalesOrdersList() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `sales_orders_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `Sales_Orders_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-  const deliveredCount = orders.filter((o) => o.status === 'Delivered').length;
-  const processingCount = orders.filter((o) => o.status === 'Processing').length;
-
-  const columns: ColumnDef<SalesOrderItem>[] = [
-    {
-      accessorKey: 'orderNumber',
-      header: 'SO Number',
-      cell: ({ row }) => (
-        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-          {row.original.orderNumber}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'customerName',
-      header: 'Customer',
-      cell: ({ row }) => (
-        <div>
-          <div className="font-semibold text-slate-900 dark:text-white">{row.original.customerName}</div>
-          <div className="text-[11px] text-slate-400">{row.original.itemCount} items ordered</div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'orderDate',
-      header: 'Order / Delivery Date',
-      cell: ({ row }) => (
-        <div className="text-xs">
-          <div className="text-slate-700 dark:text-slate-300">📅 {row.original.orderDate}</div>
-          <div className="text-[11px] text-slate-400">Due: {row.original.deliveryDate}</div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'totalAmount',
-      header: 'Total Amount',
-      cell: ({ row }) => (
-        <div>
-          <div className="font-bold text-slate-900 dark:text-white">
-            ৳ {row.original.totalAmount.toLocaleString()}
-          </div>
-          <span
-            className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full ${
-              row.original.paymentStatus === 'Paid'
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                : row.original.paymentStatus === 'Partial'
-                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-            }`}
-          >
-            ● {row.original.paymentStatus}
-          </span>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'status',
-      header: 'Status',
-      cell: ({ row }) => {
-        const s = row.original.status;
+  const renderStatusBadge = (status: string) => {
+    const s = (status || '').toLowerCase();
+    switch (s) {
+      case 'delivered':
         return (
-          <select
-            value={s}
-            onChange={(e) => handleUpdateStatus(row.original.id, e.target.value as any)}
-            className={`text-xs font-semibold px-2 py-1 rounded-lg border focus:outline-none transition cursor-pointer ${
-              s === 'Delivered'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
-                : s === 'Confirmed'
-                ? 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800'
-                : s === 'Processing'
-                ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
-                : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800'
-            }`}
-          >
-            <option value="Confirmed">Confirmed</option>
-            <option value="Processing">Processing</option>
-            <option value="Delivered">Delivered</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+            Delivered
+          </span>
         );
-      },
-    },
-    {
-      id: 'actions',
-      header: 'Actions',
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setSelectedOrderForInvoice(row.original)}
-            className="p-1 px-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
-            title="View Invoice"
-          >
-            📄 View
-          </button>
-          <button
-            onClick={() => handleDeleteOrder(row.original.id)}
-            className="p-1 px-2 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition"
-            title="Delete Order"
-          >
-            🗑️
-          </button>
-        </div>
-      ),
-    },
-  ];
+      case 'processing':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
+            Processing
+          </span>
+        );
+      case 'confirmed':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-teal-100 text-teal-700 border border-teal-200">
+            Confirmed
+          </span>
+        );
+      case 'cancelled':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+            Cancelled
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            {status}
+          </span>
+        );
+    }
+  };
+
+  const renderPaymentBadge = (payment: string) => {
+    const p = (payment || '').toLowerCase();
+    switch (p) {
+      case 'paid':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+            Paid
+          </span>
+        );
+      case 'partial':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
+            Partial
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+            Pending
+          </span>
+        );
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Top Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-medium">
-            <span>Total Sales Revenue</span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600">৳</span>
-          </div>
-          <div className="mt-2 text-xl font-black text-slate-900 dark:text-white">
-            ৳ {totalRevenue.toLocaleString()}
-          </div>
-          <div className="mt-1 text-[11px] text-emerald-600 font-semibold">
-            ▲ +18.4% vs last billing cycle
-          </div>
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
+            toastMessage.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              : 'bg-rose-50 border-rose-300 text-rose-800'
+          }`}
+        >
+          {toastMessage.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          ) : (
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+          )}
+          <span>{toastMessage.text}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      )}
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-medium">
-            <span>Total Orders</span>
-            <span className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600">📦</span>
+      {/* Main Title & Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Sales Orders</h1>
+        <div className="flex items-center gap-2">
+          {/* Live Search Box */}
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search...."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+            />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="mt-2 text-xl font-black text-slate-900 dark:text-white">
-            {orders.length} Orders
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">100% tracked in real-time</div>
-        </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-medium">
-            <span>Processing / Dispatch</span>
-            <span className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-600">🚚</span>
-          </div>
-          <div className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">
-            {processingCount} Orders
-          </div>
-          <div className="mt-1 text-[11px] text-amber-600">Awaiting dispatch fulfillment</div>
-        </div>
+          {/* Excel Export Button */}
+          <button
+            onClick={handleExportCSV}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Excel</span>
+          </button>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <div className="flex justify-between items-center text-slate-500 text-xs font-medium">
-            <span>Delivered & Closed</span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600">✅</span>
-          </div>
-          <div className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400">
-            {deliveredCount} Orders
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">Proof of Delivery logged</div>
+          {/* New Sales Order Button */}
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Create Sales Order</span>
+          </button>
         </div>
       </div>
 
-      {/* Main Table Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
-        {/* Header & Controls */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      {/* Tabs Row */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+        <button
+          onClick={() => setActiveTab('ALL')}
+          className={`pb-2 transition ${
+            activeTab === 'ALL'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          ALL ORDERS
+        </button>
+        <button
+          onClick={() => setActiveTab('CONFIRMED')}
+          className={`pb-2 transition ${
+            activeTab === 'CONFIRMED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          CONFIRMED
+        </button>
+        <button
+          onClick={() => setActiveTab('PROCESSING')}
+          className={`pb-2 transition ${
+            activeTab === 'PROCESSING'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          PROCESSING
+        </button>
+        <button
+          onClick={() => setActiveTab('DELIVERED')}
+          className={`pb-2 transition ${
+            activeTab === 'DELIVERED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          DELIVERED
+        </button>
+        <button
+          onClick={() => setActiveTab('CANCELLED')}
+          className={`pb-2 transition ${
+            activeTab === 'CANCELLED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          CANCELLED
+        </button>
+      </div>
+
+      {/* Filter Bar Card */}
+      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           <div>
-            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
-              Sales & Order Pipeline (Section 10)
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Interactive Order-to-Cash, real-time status transitions, and instant invoice printing.
-            </p>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Status Filter</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Processing">Processing</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={handleExportCSV}
-              className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>📥</span> Export CSV
-            </button>
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>＋</span> New Sales Order
-            </button>
-          </div>
-        </div>
-
-        {/* Filters Bar */}
-        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 pt-2">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
             <input
-              type="text"
-              placeholder="Search by customer name or SO number..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3.5 py-2 pl-9 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 transition"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
             />
-            <span className="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
           </div>
 
-          {/* Status Filter Tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 text-xs">
-            {['All', 'Confirmed', 'Processing', 'Delivered', 'Cancelled'].map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-xl font-medium transition cursor-pointer shrink-0 ${
-                  statusFilter === st
-                    ? 'bg-emerald-500 text-white font-semibold'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+
+          <div className="flex items-end">
+            <button
+              onClick={() => refetch()}
+              className="w-full sm:w-auto px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+            >
+              View
+            </button>
           </div>
         </div>
+      </div>
 
-        {/* Data Table */}
-        <DataTable columns={columns} data={filteredOrders} />
+      {/* Main Table */}
+      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                <th className="px-3 py-2.5 text-center w-10">SL</th>
+                <th className="px-3 py-2.5 text-center w-28">Actions</th>
+                <th className="px-3 py-2.5">Order Date</th>
+                <th className="px-3 py-2.5">Delivery Due</th>
+                <th className="px-3 py-2.5">SO Number</th>
+                <th className="px-3 py-2.5">Customer Name</th>
+                <th className="px-3 py-2.5 text-center">Items</th>
+                <th className="px-3 py-2.5 text-right">Amount (BDT)</th>
+                <th className="px-3 py-2.5 text-center">Payment</th>
+                <th className="px-3 py-2.5 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                      Loading sales orders...
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    No sales orders found matching the filter criteria.
+                  </td>
+                </tr>
+              ) : (
+                paginatedOrders.map((order, idx) => {
+                  const sl = startIndex + idx + 1;
+
+                  return (
+                    <tr key={order.id} className="hover:bg-blue-50/40 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                      <td className="px-3 py-2 text-center">
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                          {/* View Invoice */}
+                          <button
+                            onClick={() => setSelectedOrderForInvoice(order)}
+                            title="View / Print Tax Invoice"
+                            className="hover:text-indigo-600 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Transition to processing or delivered */}
+                          {order.status === 'Confirmed' && (
+                            <button
+                              onClick={() => handleUpdateStatus(order.id, 'Processing')}
+                              title="Process Order"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {order.status === 'Processing' && (
+                            <button
+                              onClick={() => handleUpdateStatus(order.id, 'Delivered')}
+                              title="Deliver Goods (POD)"
+                              className="hover:text-emerald-600 transition"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {/* Delete */}
+                          <button
+                            onClick={() => handleDeleteOrder(order.id)}
+                            title="Delete Order"
+                            className="hover:text-rose-600 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Print */}
+                          <button
+                            onClick={() => setSelectedOrderForInvoice(order)}
+                            title="Print Invoice"
+                            className="hover:text-slate-800 transition"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{order.orderDate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{order.deliveryDate}</td>
+                      <td
+                        className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
+                        onClick={() => setSelectedOrderForInvoice(order)}
+                      >
+                        {order.orderNumber}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[200px] truncate" title={order.customerName}>
+                        {order.customerName}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-700">
+                        {order.itemCount} items
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800">
+                        {order.totalAmount.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        {renderPaymentBadge(order.paymentStatus)}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        {renderStatusBadge(order.status)}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Footer Pagination */}
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </div>
+          <span>
+            {totalItems === 0
+              ? '0-0 of 0'
+              : `${startIndex + 1}-${Math.min(startIndex + rowsPerPage, totalItems)} of ${totalItems}`}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* CREATE ORDER MODAL */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h4 className="font-extrabold text-base text-slate-900 dark:text-white">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded border border-slate-200 max-w-lg w-full p-5 shadow-2xl space-y-4 text-slate-800">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+              <h4 className="font-bold text-sm text-slate-900">
                 Create New Sales Order
               </h4>
               <button
                 onClick={() => setIsCreateModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-lg cursor-pointer"
+                className="text-slate-400 hover:text-slate-600"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleCreateOrder} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Customer / Enterprise Client
+                <label className="font-medium text-slate-600 block mb-1">
+                  Customer / Enterprise Client *
                 </label>
                 <input
                   type="text"
@@ -436,31 +660,31 @@ export function SalesOrdersList() {
                   placeholder="e.g. Walton Hi-Tech Industries PLC"
                   value={newCustomerName}
                   onChange={(e) => setNewCustomerName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-emerald-500 text-slate-900 dark:text-white"
+                  className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 focus:outline-hidden focus:border-blue-500 text-slate-800"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Order Reference
+                  <label className="font-medium text-slate-600 block mb-1">
+                    Order Reference *
                   </label>
                   <input
                     type="text"
                     required
                     value={newOrderNumber}
                     onChange={(e) => setNewOrderNumber(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 font-mono text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="font-medium text-slate-600 block mb-1">
                     Initial Status
                   </label>
                   <select
                     value={newStatus}
                     onChange={(e) => setNewStatus(e.target.value as any)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 text-slate-800"
                   >
                     <option value="Confirmed">Confirmed</option>
                     <option value="Processing">Processing</option>
@@ -471,7 +695,7 @@ export function SalesOrdersList() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="font-medium text-slate-600 block mb-1">
                     Order Date
                   </label>
                   <input
@@ -479,11 +703,11 @@ export function SalesOrdersList() {
                     required
                     value={newOrderDate}
                     onChange={(e) => setNewOrderDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="font-medium text-slate-600 block mb-1">
                     Target Delivery Date
                   </label>
                   <input
@@ -491,15 +715,15 @@ export function SalesOrdersList() {
                     required
                     value={newDeliveryDate}
                     onChange={(e) => setNewDeliveryDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 text-slate-800"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Total Amount (BDT)
+                  <label className="font-medium text-slate-600 block mb-1">
+                    Total Amount (BDT) *
                   </label>
                   <input
                     type="number"
@@ -507,11 +731,11 @@ export function SalesOrdersList() {
                     min="1000"
                     value={newAmount}
                     onChange={(e) => setNewAmount(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="font-medium text-slate-600 block mb-1">
                     Line Items Count
                   </label>
                   <input
@@ -519,22 +743,22 @@ export function SalesOrdersList() {
                     min="1"
                     value={newItemCount}
                     onChange={(e) => setNewItemCount(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-2.5 py-1.5 bg-white rounded border border-slate-300 text-slate-800"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded border border-slate-300 text-slate-600 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                  className="px-4 py-1.5 rounded bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold transition"
                 >
                   Save & Confirm Order
                 </button>
@@ -546,70 +770,70 @@ export function SalesOrdersList() {
 
       {/* VIEW INVOICE MODAL */}
       {selectedOrderForInvoice && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex justify-between items-start border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded border border-slate-200 max-w-lg w-full p-5 shadow-2xl space-y-4 text-slate-800">
+            <div className="flex justify-between items-start border-b border-slate-200 pb-3">
               <div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 border border-emerald-200">
                   OFFICIAL TAX INVOICE
                 </span>
-                <h4 className="font-extrabold text-lg text-slate-900 dark:text-white mt-1">
+                <h4 className="font-bold text-base text-slate-900 mt-1">
                   {selectedOrderForInvoice.orderNumber}
                 </h4>
               </div>
               <button
                 onClick={() => setSelectedOrderForInvoice(null)}
-                className="text-slate-400 hover:text-slate-600 text-lg cursor-pointer"
+                className="text-slate-400 hover:text-slate-600"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-4 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
+              <div className="grid grid-cols-2 gap-4 p-3 bg-slate-50 rounded border border-slate-200">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Billed To:</span>
-                  <div className="font-bold text-slate-900 dark:text-white">
+                  <span className="text-slate-500 block text-[11px]">Billed To:</span>
+                  <div className="font-bold text-slate-900">
                     {selectedOrderForInvoice.customerName}
                   </div>
-                  <div className="text-[11px] text-slate-500">Dhaka Corporate Hub</div>
+                  <div className="text-[11px] text-slate-500">Corporate Client Hub</div>
                 </div>
                 <div className="text-right">
-                  <span className="text-slate-400 block text-[11px]">Invoice Date:</span>
-                  <div className="font-bold text-slate-900 dark:text-white">
+                  <span className="text-slate-500 block text-[11px]">Invoice Date:</span>
+                  <div className="font-bold text-slate-900">
                     {selectedOrderForInvoice.orderDate}
                   </div>
-                  <div className="text-[11px] text-emerald-600 font-semibold">
+                  <div className="text-[11px] text-emerald-700 font-semibold">
                     Payment: {selectedOrderForInvoice.paymentStatus}
                   </div>
                 </div>
               </div>
 
-              <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-2">
-                <div className="font-bold text-slate-800 dark:text-slate-200 border-b pb-1">
+              <div className="border border-slate-200 rounded p-3 space-y-2">
+                <div className="font-bold text-slate-700 border-b pb-1">
                   Ordered Items Summary
                 </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                <div className="flex justify-between text-slate-600">
                   <span>Line Items:</span>
                   <span className="font-semibold">{selectedOrderForInvoice.itemCount} items</span>
                 </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                <div className="flex justify-between text-slate-600">
                   <span>Delivery Schedule:</span>
                   <span className="font-semibold">{selectedOrderForInvoice.deliveryDate}</span>
                 </div>
-                <div className="flex justify-between font-bold text-base text-slate-900 dark:text-white pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex justify-between font-bold text-sm text-slate-900 pt-2 border-t border-slate-100">
                   <span>Invoice Total:</span>
-                  <span className="text-emerald-600">
-                    ৳ {selectedOrderForInvoice.totalAmount.toLocaleString()}
+                  <span className="text-emerald-700">
+                    ৳ {selectedOrderForInvoice.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 onClick={() => setSelectedOrderForInvoice(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer text-xs"
+                className="px-3.5 py-1.5 rounded border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs"
               >
                 Close
               </button>
@@ -617,9 +841,10 @@ export function SalesOrdersList() {
                 onClick={() => {
                   window.print();
                 }}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer text-xs flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold text-xs flex items-center gap-1.5 transition"
               >
-                <span>🖨️</span> Print Invoice
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Invoice</span>
               </button>
             </div>
           </div>

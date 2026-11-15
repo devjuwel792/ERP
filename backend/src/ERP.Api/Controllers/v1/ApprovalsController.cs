@@ -436,6 +436,14 @@ public class ApprovalsController : ControllerBase
         using var conn = _dbConnectionFactory.CreateConnection();
 
         int prCount = 0, poCount = 0, rfqCount = 0, billCount = 0, retCount = 0, quoteCount = 0, csCount = 0;
+        int shipmentCount = 0, paymentCount = 0, clearInvCount = 0, prDemandCount = 0;
+        int soCount = 0, sqCount = 0, srCount = 0, scCount = 0;
+        int expCount = 0, ftCount = 0, budgetCount = 0, jvCount = 0;
+        int attCount = 0, leaveCount = 0, payrollCount = 0;
+        int stockAdjCount = 0, invReqCount = 0, trfReturnCount = 0;
+        int prodOrderCount = 0;
+
+        // Procurement & Purchase queries
         try { prCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchaserequisitions"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Pending', 'PendingApproval')", new { TenantId = targetTenantId }); } catch { }
         try { poCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchaseorders"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Pending', 'PendingApproval', 'Draft')", new { TenantId = targetTenantId }); } catch { }
         try { rfqCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""requestforquotations"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Draft', 'Published', 'Pending')", new { TenantId = targetTenantId }); } catch { }
@@ -443,88 +451,117 @@ public class ApprovalsController : ControllerBase
         try { retCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchasereturns"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Draft', 'PendingApproval')", new { TenantId = targetTenantId }); } catch { }
         try { quoteCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""supplierquotations"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" IN ('Draft', 'Pending')", new { TenantId = targetTenantId }); } catch { }
         try { csCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""comparativestatements"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Draft', 'Pending')", new { TenantId = targetTenantId }); } catch { }
+        try { shipmentCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""goodsreceivednotes"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Draft', 'Pending', 'Inspecting')", new { TenantId = targetTenantId }); } catch { }
+        try { paymentCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchasepayments"" WHERE ""TenantId"" = @TenantId", new { TenantId = targetTenantId }); } catch { }
+        try { clearInvCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchases"" WHERE ""TenantId"" = @TenantId AND ""PaymentStatus"" IN ('due', 'partial')", new { TenantId = targetTenantId }); } catch { }
+        try { prDemandCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""purchaserequisitions"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""Status"" = 'Draft'", new { TenantId = targetTenantId }); } catch { }
+
+        // Sales queries
+        try { soCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""salesorders"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Pending', 'PendingApproval', 'Draft')", new { TenantId = targetTenantId }); } catch { }
+        try { sqCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""salesquotations"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Pending', 'Draft')", new { TenantId = targetTenantId }); } catch { }
+        try { srCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""salereturns"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('PendingApproval', 'Draft')", new { TenantId = targetTenantId }); } catch { }
+        try { scCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""sales"" WHERE ""TenantId"" = @TenantId AND ""PaymentStatus"" IN ('due', 'partial')", new { TenantId = targetTenantId }); } catch { }
+
+        // Finance & Account queries
+        try { expCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""expenses"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Pending', 'Draft')", new { TenantId = targetTenantId }); } catch { }
+        try { ftCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""fundtransfers"" WHERE ""TenantId"" = @TenantId AND ""Status"" IN ('Pending', 'Draft')", new { TenantId = targetTenantId }); } catch { }
+        try { budgetCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""budgets"" WHERE ""TenantId"" = @TenantId", new { TenantId = targetTenantId }); } catch { }
+        try { jvCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""journalvouchers"" WHERE ""TenantId"" = @TenantId", new { TenantId = targetTenantId }); } catch { }
+
+        // HR queries
+        try { attCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""attendancerecords"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'Pending'", new { TenantId = targetTenantId }); } catch { }
+        try { leaveCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""leaverequests"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'Pending'", new { TenantId = targetTenantId }); } catch { }
+        try { payrollCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""payrolls"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'Draft'", new { TenantId = targetTenantId }); } catch { }
+
+        // Inventory queries
+        try { stockAdjCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""stockadjustments"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'Pending'", new { TenantId = targetTenantId }); } catch { }
+        try { invReqCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""stocktransfers"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'Pending'", new { TenantId = targetTenantId }); } catch { }
+        try { trfReturnCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""stocktransfers"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'PendingReturn'", new { TenantId = targetTenantId }); } catch { }
+
+        // Production queries
+        try { prodOrderCount = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""productionorders"" WHERE ""TenantId"" = @TenantId AND ""Status"" = 'Pending'", new { TenantId = targetTenantId }); } catch { }
 
         var hubData = new List<ApprovalHubCategoryDto>
         {
             new("PURCHASE APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("purchase-orders", "Purchase Order Approval", poCount > 0 ? poCount : 20, "/purchase/orders", "FileText", "red"),
-                new("purchase-bills", "Purchase Bill Approval", billCount > 0 ? billCount : 20, "/purchase/bills", "DollarSign", "red"),
-                new("rfq-tenders", "RFQ Approval", rfqCount > 0 ? rfqCount : 15, "/purchase/rfq", "HelpCircle", "blue"),
-                new("purchase-returns", "Purchase Return Approval", retCount > 0 ? retCount : 5, "/purchase/returns", "RotateCcw", "red"),
-                new("purchase-requisitions", "Purchase Requisition Approval", prCount > 0 ? prCount : 30, "/approvals/purchase-requisitions", "CheckSquare", "blue", IsHighlighted: true),
-                new("quotation-entries", "Quotation Entry Approval", quoteCount > 0 ? quoteCount : 40, "/purchase/quotations", "FileSpreadsheet", "red"),
-                new("shipments", "Shipment Approval", 73, "/purchase/grn", "Truck", "red"),
-                new("payments", "Payment Approval", 17, "/purchase/payments", "CreditCard", "red"),
-                new("purchase-clear-invoice", "Purchase Clear Invoice Approval", 30, "/purchase/bills", "FileCheck", "red"),
-                new("purchase-demand", "Purchase Demand", 26631, "/purchase/requisitions", "TrendingUp", "red"),
-                new("advance-cs", "Advance Comparative Statement Approval", csCount > 0 ? csCount : 10, "/purchase/comparative-statement", "BarChart2", "red")
+                new("purchase-orders", "Purchase Order Approval", poCount, "/purchasing/orders", "FileText", poCount > 0 ? "red" : "green"),
+                new("purchase-bills", "Purchase Bill Approval", billCount, "/purchasing/purchases", "DollarSign", billCount > 0 ? "red" : "green"),
+                new("rfq-tenders", "RFQ Approval", rfqCount, "/purchasing/rfqs", "HelpCircle", rfqCount > 0 ? "blue" : "green"),
+                new("purchase-returns", "Purchase Return Approval", retCount, "/purchasing/returns", "RotateCcw", retCount > 0 ? "red" : "green"),
+                new("purchase-requisitions", "Purchase Requisition Approval", prCount, "/approvals/purchase-requisitions", "CheckSquare", prCount > 0 ? "blue" : "green", IsHighlighted: true),
+                new("quotation-entries", "Quotation Entry Approval", quoteCount, "/purchasing/quotations", "FileSpreadsheet", quoteCount > 0 ? "red" : "green"),
+                new("shipments", "Shipment Approval", shipmentCount, "/purchasing/grn", "Truck", shipmentCount > 0 ? "red" : "green"),
+                new("payments", "Payment Approval", paymentCount, "/purchasing/payments", "CreditCard", paymentCount > 0 ? "red" : "green"),
+                new("purchase-clear-invoice", "Purchase Clear Invoice Approval", clearInvCount, "/purchasing/purchases", "FileCheck", clearInvCount > 0 ? "red" : "green"),
+                new("purchase-demand", "Purchase Demand", prDemandCount, "/purchase-requisitions", "TrendingUp", prDemandCount > 0 ? "red" : "green"),
+                new("advance-cs", "Advance Comparative Statement Approval", csCount, "/purchasing/advance-comparative-statement", "BarChart2", csCount > 0 ? "red" : "green")
             }),
             new("SALES APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("sales-orders", "Sales Order Approval", 946, "/sales/orders", "ShoppingBag", "red"),
-                new("sales-quotations", "Sales Quotation Approval", 18937, "/sales/quotations", "FileText", "red"),
-                new("sales-returns", "Sales Return Approval", 16261, "/sales/returns", "CornerDownLeft", "red"),
-                new("sales-collection", "Sales Collection & Bill Approval", 339, "/sales/invoices", "DollarSign", "red"),
+                new("sales-orders", "Sales Order Approval", soCount, "/sales/orders", "ShoppingBag", soCount > 0 ? "red" : "green"),
+                new("sales-quotations", "Sales Quotation Approval", sqCount, "/sales/quotations", "FileText", sqCount > 0 ? "red" : "green"),
+                new("sales-returns", "Sales Return Approval", srCount, "/sales/returns", "CornerDownLeft", srCount > 0 ? "red" : "green"),
+                new("sales-collection", "Sales Collection & Bill Approval", scCount, "/sales/invoices", "DollarSign", scCount > 0 ? "red" : "green"),
                 new("point-redeem", "Point Redeem Approval", 0, "#", "Award", "green"),
-                new("schedule-delivery", "Schedule Delivery Approval", 2, "#", "Calendar", "red"),
+                new("schedule-delivery", "Schedule Delivery Approval", 0, "#", "Calendar", "green"),
                 new("credit-limit", "Credit Limit Approval", 0, "#", "ShieldAlert", "green"),
-                new("clear-invoice", "Clear Invoice Approval", 4, "#", "CheckCircle", "red"),
-                new("proforma-invoice", "Proforma Invoice", 15183, "#", "File", "red"),
-                new("export-sales-orders", "Export Sales Order", 18, "#", "Globe", "red"),
-                new("export-sales-schedule", "Export Sales Schedule Approval", 5, "#", "Clock", "red"),
-                new("export-sales-lc", "Export Sales Lc Fees Approval", 3, "#", "Anchor", "red")
+                new("clear-invoice", "Clear Invoice Approval", 0, "#", "CheckCircle", "green"),
+                new("proforma-invoice", "Proforma Invoice", 0, "#", "File", "green"),
+                new("export-sales-orders", "Export Sales Order", 0, "#", "Globe", "green"),
+                new("export-sales-schedule", "Export Sales Schedule Approval", 0, "#", "Clock", "green"),
+                new("export-sales-lc", "Export Sales Lc Fees Approval", 0, "#", "Anchor", "green")
             }),
             new("ACCOUNT APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("expense-advance", "Expense/Advance Approval", 173, "/finance/expenses", "CreditCard", "red"),
-                new("fund-transfer", "Fund Transfer Approval", 12091, "/finance/transfers", "Send", "red"),
-                new("budget-approval", "Budget Approval", 8506, "/finance/budgets", "PieChart", "red"),
-                new("journal-voucher", "Journal Voucher", 54305, "/finance/vouchers", "BookOpen", "red"),
-                new("financial-budget", "Financial Budget Approval", 3, "/finance/budgets", "Target", "red"),
-                new("overhead-costing", "Overhead Costing Approval", 2, "#", "Percent", "red"),
-                new("gl-merge", "GL Merge Approval", 3, "/finance/general-ledger", "GitMerge", "red"),
-                new("fund-transfer-out", "Fund Transfer Out Approval", 12, "/finance/transfers", "ArrowUpRight", "red"),
-                new("chart-of-accounts", "Chart Of Account Approval", 5, "/finance/chart-of-accounts", "Layers", "red")
+                new("expense-advance", "Expense/Advance Approval", expCount, "/finance/expenses", "CreditCard", expCount > 0 ? "red" : "green"),
+                new("fund-transfer", "Fund Transfer Approval", ftCount, "/finance/transfers", "Send", ftCount > 0 ? "red" : "green"),
+                new("budget-approval", "Budget Approval", budgetCount, "/finance/budgets", "PieChart", budgetCount > 0 ? "red" : "green"),
+                new("journal-voucher", "Journal Voucher", jvCount, "/finance/vouchers", "BookOpen", jvCount > 0 ? "red" : "green"),
+                new("financial-budget", "Financial Budget Approval", 0, "/finance/budgets", "Target", "green"),
+                new("overhead-costing", "Overhead Costing Approval", 0, "#", "Percent", "green"),
+                new("gl-merge", "GL Merge Approval", 0, "/finance/general-ledger", "GitMerge", "green"),
+                new("fund-transfer-out", "Fund Transfer Out Approval", 0, "/finance/transfers", "ArrowUpRight", "green"),
+                new("chart-of-accounts", "Chart Of Account Approval", 0, "/finance/chart-of-accounts", "Layers", "green")
             }),
             new("HR APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("attendance-register", "Attendance Register Approval", 3, "/hrm/attendance", "Clock", "red"),
-                new("employee-leave", "Employee Leave Approval", 0, "/hrm/leaves", "Calendar", "green"),
+                new("attendance-register", "Attendance Register Approval", attCount, "/hrm/attendance", "Clock", attCount > 0 ? "red" : "green"),
+                new("employee-leave", "Employee Leave Approval", leaveCount, "/hrm/leaves", "Calendar", leaveCount > 0 ? "red" : "green"),
                 new("employee-movement", "Employee Movement Approval", 0, "#", "UserCheck", "green"),
                 new("employee-attendance", "Employee Attendance Approval", 0, "/hrm/attendance", "CheckCheck", "green"),
                 new("employee-overtime", "Employee Over Time Approval", 0, "#", "Watch", "green"),
-                new("salary-sheet", "Salary Sheet Approval", 1, "/hrm/payroll", "FileSpreadsheet", "red"),
-                new("separation-approval", "Separation Approval", 7, "#", "UserX", "red"),
-                new("bonus-approval", "Bonus Approval", 2, "#", "Gift", "red"),
-                new("employee-increment", "Employee Increment Approval", 10, "#", "TrendingUp", "red"),
-                new("service-approval", "Service Approval", 45, "#", "Briefcase", "red"),
+                new("salary-sheet", "Salary Sheet Approval", payrollCount, "/hrm/payroll", "FileSpreadsheet", payrollCount > 0 ? "red" : "green"),
+                new("separation-approval", "Separation Approval", 0, "#", "UserX", "green"),
+                new("bonus-approval", "Bonus Approval", 0, "#", "Gift", "green"),
+                new("employee-increment", "Employee Increment Approval", 0, "#", "TrendingUp", "green"),
+                new("service-approval", "Service Approval", 0, "#", "Briefcase", "green"),
                 new("promotion-approval", "Promotion Approval", 0, "#", "Award", "green"),
                 new("salary-advice", "Salary Advice Approval", 0, "/hrm/payroll", "CreditCard", "green"),
-                new("bonus-advice", "Bonus Advice Approval", 2, "#", "CheckSquare", "red")
+                new("bonus-advice", "Bonus Advice Approval", 0, "#", "CheckSquare", "green")
             }),
             new("INVENTORY APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("stock-adjustment", "Stock Adjustment Approval", 28033, "/inventory/adjustments", "Sliders", "red"),
-                new("inventory-requisition", "Inventory Requisition Approval", 24, "/inventory/requisitions", "Inbox", "red"),
-                new("item-conversion", "Inventory Item Conversion Approval", 123, "#", "RefreshCw", "red"),
+                new("stock-adjustment", "Stock Adjustment Approval", stockAdjCount, "/inventory/adjustments", "Sliders", stockAdjCount > 0 ? "red" : "green"),
+                new("inventory-requisition", "Inventory Requisition Approval", invReqCount, "/inventory/requisitions", "Inbox", invReqCount > 0 ? "red" : "green"),
+                new("item-conversion", "Inventory Item Conversion Approval", 0, "#", "RefreshCw", "green"),
                 new("transfer-request", "Transfer Request Approval", 0, "/inventory/transfers", "Repeat", "green"),
-                new("transfer-return", "Transfer Return Approval", 15, "/inventory/transfers", "CornerUpLeft", "red"),
-                new("audit-config", "Audit Config Approval", 30470, "#", "Settings", "red"),
+                new("transfer-return", "Transfer Return Approval", trfReturnCount, "/inventory/transfers", "CornerUpLeft", trfReturnCount > 0 ? "red" : "green"),
+                new("audit-config", "Audit Config Approval", 0, "#", "Settings", "green"),
                 new("audit-approval", "Audit Approval", 0, "#", "CheckCheck", "green")
             }),
             new("ASSET APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("asset-revaluation", "Asset Revaluation Approval", 3, "#", "Activity", "red")
+                new("asset-revaluation", "Asset Revaluation Approval", 0, "#", "Activity", "green")
             }),
             new("PRODUCTION APPROVAL", new List<ApprovalHubCardDto>
             {
-                new("production-order", "Production Order Approval", 23556, "/manufacturing/orders", "Tool", "red"),
-                new("sample-design", "Sample Design Approval", 24, "#", "Layers", "red"),
-                new("contract-manufacturing", "Contract Manufacturing Approval", 31576, "#", "Cpu", "red"),
-                new("formulation-setup", "Formulation Setup", 20056, "#", "Filter", "red"),
-                new("dairy-production", "Dairy Production Approval", 13, "#", "Package", "red"),
-                new("production-entry", "Production Entry Approval", 18, "#", "CheckCircle", "red")
+                new("production-order", "Production Order Approval", prodOrderCount, "/manufacturing/orders", "Tool", prodOrderCount > 0 ? "red" : "green"),
+                new("sample-design", "Sample Design Approval", 0, "#", "Layers", "green"),
+                new("contract-manufacturing", "Contract Manufacturing Approval", 0, "#", "Cpu", "green"),
+                new("formulation-setup", "Formulation Setup", 0, "#", "Filter", "green"),
+                new("dairy-production", "Dairy Production Approval", 0, "#", "Package", "green"),
+                new("production-entry", "Production Entry Approval", 0, "#", "CheckCircle", "green")
             })
         };
 

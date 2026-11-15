@@ -1,6 +1,22 @@
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useGetQuotationsQuery } from './salesApi';
-import { FileText, Plus, X, Search, ArrowRight, AlertCircle, Send, CheckCircle2, Clock } from 'lucide-react';
+import {
+  FileText,
+  Plus,
+  X,
+  Search,
+  ArrowRight,
+  AlertCircle,
+  Send,
+  CheckCircle2,
+  Clock,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Printer,
+  Eye,
+  AlertTriangle,
+} from 'lucide-react';
 
 export interface QuotationItem {
   id: string;
@@ -24,14 +40,6 @@ const SEED_QUOTES: QuotationItem[] = [
   { id: 'Q005', quotationNo: 'QT-2026-0055', customerName: 'Chittagong Port Authority', date: '2026-10-15', validUntil: '2026-11-15', amount: 320000, discount: 20000, taxAmount: 45000, status: 'Expired', items: 7, salesPerson: 'Sakib Ahmed' },
 ];
 
-const STATUS_CONFIG: Record<string, { label: string; cls: string; icon: React.ReactNode }> = {
-  Draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: <Clock className="w-3 h-3" /> },
-  Sent: { label: 'Sent', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300', icon: <Send className="w-3 h-3" /> },
-  Accepted: { label: 'Accepted', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300', icon: <CheckCircle2 className="w-3 h-3" /> },
-  ConvertedToSO: { label: 'Converted to SO', cls: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300', icon: <ArrowRight className="w-3 h-3" /> },
-  Expired: { label: 'Expired', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300', icon: <AlertCircle className="w-3 h-3" /> },
-};
-
 interface CreateQuoteForm {
   customerName: string;
   validUntil: string;
@@ -41,15 +49,34 @@ interface CreateQuoteForm {
 }
 
 export function QuotationsListView() {
-  const { data: remoteQuotes } = useGetQuotationsQuery();
+  const { data: remoteQuotes, isLoading, refetch } = useGetQuotationsQuery();
   const [localQuotes, setLocalQuotes] = useState<QuotationItem[]>(SEED_QUOTES);
+
+  // Tabs
+  const [activeTab, setActiveTab] = useState<'ALL' | 'DRAFT' | 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'EXPIRED'>('ALL');
+
+  // Filters
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
+  const [fromDate, setFromDate] = useState('2026-10-02');
+  const [toDate, setToDate] = useState('2026-11-02');
+
+  // Pagination
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Modal
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<CreateQuoteForm>({ customerName: '', validUntil: '', discount: '', salesPerson: '', notes: '' });
+  const [toastMessage, setToastMessage] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  const showToast = (text: string, isError = false) => {
+    setToastMessage({ text, isError });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
 
   const displayQuotes = useMemo(() => {
-    const remapped: QuotationItem[] = (remoteQuotes || []).map(rq => ({
+    const remapped: QuotationItem[] = (remoteQuotes || []).map((rq) => ({
       id: rq.id,
       quotationNo: rq.quotationNumber || `QT-${rq.id.slice(0, 6)}`,
       customerName: rq.customerName || 'Valued Enterprise Client',
@@ -66,240 +93,521 @@ export function QuotationsListView() {
   }, [remoteQuotes, localQuotes]);
 
   const filtered = useMemo(() => {
-    return displayQuotes.filter(q => {
+    return displayQuotes.filter((q) => {
       const matchSearch = (q.quotationNo + ' ' + q.customerName + ' ' + q.salesPerson).toLowerCase().includes(search.toLowerCase());
-      const matchStatus = filterStatus === 'All' || q.status === filterStatus;
-      return matchSearch && matchStatus;
+
+      let matchesTab = true;
+      if (activeTab === 'DRAFT') matchesTab = q.status === 'Draft';
+      if (activeTab === 'SENT') matchesTab = q.status === 'Sent';
+      if (activeTab === 'ACCEPTED') matchesTab = q.status === 'Accepted';
+      if (activeTab === 'CONVERTED') matchesTab = q.status === 'ConvertedToSO';
+      if (activeTab === 'EXPIRED') matchesTab = q.status === 'Expired';
+
+      let matchesStatus = true;
+      if (filterStatus !== 'All') matchesStatus = q.status === filterStatus;
+
+      return matchSearch && matchesTab && matchesStatus;
     });
-  }, [displayQuotes, search, filterStatus]);
+  }, [displayQuotes, search, activeTab, filterStatus]);
+
+  // Paginated Slice
+  const totalItems = filtered.length;
+  const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
+  const startIndex = (currentPage - 1) * rowsPerPage;
+  const paginatedQuotes = filtered.slice(startIndex, startIndex + rowsPerPage);
 
   const handleConvert = (id: string) => {
-    setLocalQuotes(prev => prev.map(q =>
-      q.id === id && q.status === 'Accepted'
-        ? { ...q, status: 'ConvertedToSO' as const }
-        : q
-    ));
+    setLocalQuotes((prev) =>
+      prev.map((q) =>
+        q.id === id && q.status === 'Accepted'
+          ? { ...q, status: 'ConvertedToSO' as const }
+          : q
+      )
+    );
+    showToast('Quotation converted to Sales Order successfully.');
   };
 
   const handleCreate = () => {
-    if (!form.customerName || !form.validUntil) return;
+    if (!form.customerName || !form.validUntil) {
+      showToast('Please fill in required fields.', true);
+      return;
+    }
     const newQ: QuotationItem = {
       id: `Q${Date.now()}`,
       quotationNo: `QT-2026-${String(localQuotes.length + 56).padStart(4, '0')}`,
       customerName: form.customerName,
       date: new Date().toISOString().split('T')[0],
       validUntil: form.validUntil,
-      amount: 0,
+      amount: 150000,
       discount: Number(form.discount) || 0,
-      taxAmount: 0,
+      taxAmount: 7500,
       status: 'Draft',
-      items: 0,
+      items: 2,
       salesPerson: form.salesPerson || 'Sales Rep',
     };
-    setLocalQuotes(prev => [newQ, ...prev]);
+    setLocalQuotes((prev) => [newQ, ...prev]);
     setForm({ customerName: '', validUntil: '', discount: '', salesPerson: '', notes: '' });
     setShowModal(false);
+    showToast('Sales quotation drafted successfully.');
   };
 
-  const totalAmount = filtered.reduce((s, q) => s + q.amount, 0);
-  const acceptedCount = filtered.filter(q => q.status === 'Accepted').length;
-  const convertedCount = filtered.filter(q => q.status === 'ConvertedToSO').length;
+  const handleExcelExport = () => {
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      ['SL,Quotation No,Customer Name,Sales Person,Date,Valid Until,Amount (BDT),Discount (BDT),Status']
+        .concat(
+          filtered.map((q, idx) =>
+            [
+              idx + 1,
+              q.quotationNo,
+              `"${q.customerName}"`,
+              `"${q.salesPerson}"`,
+              q.date,
+              q.validUntil,
+              q.amount,
+              q.discount,
+              q.status,
+            ].join(',')
+          )
+        )
+        .join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Sales_Quotations_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const renderStatusBadge = (status: QuotationItem['status']) => {
+    switch (status) {
+      case 'Accepted':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+            Accepted
+          </span>
+        );
+      case 'ConvertedToSO':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-purple-100 text-purple-700 border border-purple-200">
+            Converted to SO
+          </span>
+        );
+      case 'Sent':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
+            Sent
+          </span>
+        );
+      case 'Expired':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+            Expired
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            Draft
+          </span>
+        );
+    }
+  };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <FileText className="w-6 h-6 text-emerald-500" />
-            Sales Quotations
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Formal sales proposals, item pricing, validity tracking, and SO conversion
-          </p>
-        </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition cursor-pointer shadow"
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+      {/* Toast */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
+            toastMessage.isError
+              ? 'bg-rose-50 border-rose-300 text-rose-800'
+              : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+          }`}
         >
-          <Plus className="w-4 h-4" /> Create Quotation
+          {toastMessage.isError ? (
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          )}
+          <span>{toastMessage.text}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Title & Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Sales Quotations</h1>
+        <div className="flex items-center gap-2">
+          {/* Live Search Box */}
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search...."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+            />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          </div>
+
+          {/* Excel Export Button */}
+          <button
+            onClick={handleExcelExport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Excel</span>
+          </button>
+
+          {/* Create Quotation Button */}
+          <button
+            onClick={() => setShowModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Create Quotation</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs Row */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+        <button
+          onClick={() => setActiveTab('ALL')}
+          className={`pb-2 transition ${
+            activeTab === 'ALL'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          ALL QUOTATIONS
+        </button>
+        <button
+          onClick={() => setActiveTab('DRAFT')}
+          className={`pb-2 transition ${
+            activeTab === 'DRAFT'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          DRAFT
+        </button>
+        <button
+          onClick={() => setActiveTab('SENT')}
+          className={`pb-2 transition ${
+            activeTab === 'SENT'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          SENT
+        </button>
+        <button
+          onClick={() => setActiveTab('ACCEPTED')}
+          className={`pb-2 transition ${
+            activeTab === 'ACCEPTED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          ACCEPTED
+        </button>
+        <button
+          onClick={() => setActiveTab('CONVERTED')}
+          className={`pb-2 transition ${
+            activeTab === 'CONVERTED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          CONVERTED TO SO
+        </button>
+        <button
+          onClick={() => setActiveTab('EXPIRED')}
+          className={`pb-2 transition ${
+            activeTab === 'EXPIRED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          EXPIRED
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Total Quotations', value: displayQuotes.length, color: 'text-slate-900 dark:text-white' },
-          { label: 'Accepted', value: acceptedCount, color: 'text-emerald-600 dark:text-emerald-400' },
-          { label: 'Converted to SO', value: convertedCount, color: 'text-purple-600 dark:text-purple-400' },
-          { label: 'Total Value (Filtered)', value: `৳${(totalAmount / 1000).toFixed(0)}K`, color: 'text-blue-600 dark:text-blue-400' },
-        ].map(card => (
-          <div key={card.label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-4">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">{card.label}</div>
-            <div className={`text-2xl font-extrabold ${card.color}`}>{card.value}</div>
+      {/* Filter Bar Card */}
+      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Status</label>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            >
+              {['All', 'Draft', 'Sent', 'Accepted', 'ConvertedToSO', 'Expired'].map((s) => (
+                <option key={s} value={s}>
+                  {s === 'All' ? 'All Statuses' : s}
+                </option>
+              ))}
+            </select>
           </div>
-        ))}
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search quotations by number, customer..."
-            className="w-full pl-9 pr-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-          />
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+
+          <div className="flex items-end">
+            <button
+              onClick={() => refetch()}
+              className="w-full sm:w-auto px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+            >
+              View
+            </button>
+          </div>
         </div>
-        <select
-          value={filterStatus}
-          onChange={e => setFilterStatus(e.target.value)}
-          className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
-        >
-          {['All', 'Draft', 'Sent', 'Accepted', 'ConvertedToSO', 'Expired'].map(s => (
-            <option key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</option>
-          ))}
-        </select>
       </div>
 
-      {/* Quotations Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+      {/* Main Table */}
+      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[11px]">
-                <th className="px-4 py-3 text-left font-semibold">Quotation #</th>
-                <th className="px-4 py-3 text-left font-semibold">Customer</th>
-                <th className="px-4 py-3 text-left font-semibold">Sales Person</th>
-                <th className="px-4 py-3 text-left font-semibold">Date</th>
-                <th className="px-4 py-3 text-left font-semibold">Valid Until</th>
-                <th className="px-4 py-3 text-right font-semibold">Amount (৳)</th>
-                <th className="px-4 py-3 text-right font-semibold">Discount (৳)</th>
-                <th className="px-4 py-3 text-left font-semibold">Status</th>
-                <th className="px-4 py-3 text-left font-semibold">Actions</th>
+              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                <th className="px-3 py-2.5 text-center w-10">SL</th>
+                <th className="px-3 py-2.5 text-center w-28">Actions</th>
+                <th className="px-3 py-2.5">Date</th>
+                <th className="px-3 py-2.5">Quotation #</th>
+                <th className="px-3 py-2.5">Customer</th>
+                <th className="px-3 py-2.5">Sales Person</th>
+                <th className="px-3 py-2.5">Valid Until</th>
+                <th className="px-3 py-2.5 text-right">Amount (BDT)</th>
+                <th className="px-3 py-2.5 text-right">Discount (BDT)</th>
+                <th className="px-3 py-2.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.length === 0 ? (
+            <tbody className="divide-y divide-slate-200">
+              {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
-                    <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                    No quotations found
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                      Loading sales quotations...
+                    </div>
                   </td>
                 </tr>
-              ) : filtered.map(q => {
-                const cfg = STATUS_CONFIG[q.status] || STATUS_CONFIG.Draft;
-                return (
-                  <tr key={q.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                    <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">{q.quotationNo}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">{q.customerName}</td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{q.salesPerson}</td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-mono">{q.date}</td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-mono">{q.validUntil}</td>
-                    <td className="px-4 py-3 text-right font-bold text-slate-900 dark:text-white">{q.amount.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right text-rose-600 dark:text-rose-400">{q.discount > 0 ? `-${q.discount.toLocaleString()}` : '—'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`flex items-center gap-1 w-fit px-2 py-0.5 rounded-full text-[10px] font-bold ${cfg.cls}`}>
-                        {cfg.icon} {cfg.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1.5">
-                        {q.status === 'Accepted' && (
+              ) : paginatedQuotes.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    No sales quotations found matching the filter criteria.
+                  </td>
+                </tr>
+              ) : (
+                paginatedQuotes.map((q, idx) => {
+                  const sl = startIndex + idx + 1;
+
+                  return (
+                    <tr key={q.id} className="hover:bg-blue-50/40 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                      <td className="px-3 py-2 text-center">
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                          {q.status === 'Accepted' && (
+                            <button
+                              onClick={() => handleConvert(q.id)}
+                              title="Convert to Sales Order"
+                              className="hover:text-purple-600 transition"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5 text-purple-600" />
+                            </button>
+                          )}
+                          {q.status === 'Draft' && (
+                            <button
+                              onClick={() =>
+                                setLocalQuotes((prev) =>
+                                  prev.map((x) => (x.id === q.id ? { ...x, status: 'Sent' as const } : x))
+                                )
+                              }
+                              title="Send to Customer"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Send className="w-3.5 h-3.5 text-blue-600" />
+                            </button>
+                          )}
+                          {q.status === 'Sent' && (
+                            <button
+                              onClick={() =>
+                                setLocalQuotes((prev) =>
+                                  prev.map((x) => (x.id === q.id ? { ...x, status: 'Accepted' as const } : x))
+                                )
+                              }
+                              title="Mark Accepted"
+                              className="hover:text-emerald-600 transition"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            </button>
+                          )}
                           <button
-                            onClick={() => handleConvert(q.id)}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer"
+                            onClick={() => window.print()}
+                            title="Print Quotation"
+                            className="hover:text-slate-800 transition"
                           >
-                            Convert to SO <ArrowRight className="w-3 h-3" />
+                            <Printer className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        {q.status === 'Draft' && (
-                          <button
-                            onClick={() => setLocalQuotes(prev => prev.map(x => x.id === q.id ? { ...x, status: 'Sent' as const } : x))}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer"
-                          >
-                            <Send className="w-3 h-3" /> Send
-                          </button>
-                        )}
-                        {q.status === 'Sent' && (
-                          <button
-                            onClick={() => setLocalQuotes(prev => prev.map(x => x.id === q.id ? { ...x, status: 'Accepted' as const } : x))}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-3 h-3" /> Accept
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{q.date}</td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono">
+                        {q.quotationNo}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[200px] truncate" title={q.customerName}>
+                        {q.customerName}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">{q.salesPerson}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">{q.validUntil}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800">
+                        {q.amount.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap text-rose-600 font-medium">
+                        {q.discount > 0 ? `-${q.discount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        {renderStatusBadge(q.status)}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
+        </div>
+
+        {/* Footer Pagination */}
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </div>
+          <span>
+            {totalItems === 0
+              ? '0-0 of 0'
+              : `${startIndex + 1}-${Math.min(startIndex + rowsPerPage, totalItems)} of ${totalItems}`}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Create Quotation Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-md mx-4">
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-500" /> New Quotation
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded border border-slate-200 shadow-2xl p-5 w-full max-w-md text-slate-800 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-600" /> New Sales Quotation
               </h2>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">
-                <X className="w-5 h-5" />
+              <button
+                onClick={() => setShowModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3 text-xs">
               {[
                 { label: 'Customer Name *', key: 'customerName', placeholder: 'Select or type customer...' },
                 { label: 'Sales Person', key: 'salesPerson', placeholder: 'Assigned sales rep...' },
                 { label: 'Discount Amount (৳)', key: 'discount', placeholder: '0' },
-              ].map(f => (
+              ].map((f) => (
                 <div key={f.key}>
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">{f.label}</label>
+                  <label className="text-[11px] font-medium text-slate-600 block mb-1">{f.label}</label>
                   <input
                     value={form[f.key as keyof CreateQuoteForm]}
-                    onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                    onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
                     placeholder={f.placeholder}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-800 focus:outline-hidden focus:border-blue-500"
                   />
                 </div>
               ))}
               <div>
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">Valid Until *</label>
+                <label className="text-[11px] font-medium text-slate-600 block mb-1">Valid Until *</label>
                 <input
                   type="date"
                   value={form.validUntil}
-                  onChange={e => setForm(p => ({ ...p, validUntil: e.target.value }))}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                  onChange={(e) => setForm((p) => ({ ...p, validUntil: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-800 focus:outline-hidden focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">Internal Notes</label>
+                <label className="text-[11px] font-medium text-slate-600 block mb-1">Internal Notes</label>
                 <textarea
                   value={form.notes}
-                  onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
+                  onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
                   placeholder="Add internal notes or special terms..."
                   rows={2}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
+                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white text-slate-800 focus:outline-hidden focus:border-blue-500 resize-none"
                 />
               </div>
             </div>
 
-            <div className="flex gap-3 mt-5">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 onClick={() => setShowModal(false)}
-                className="flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="px-3.5 py-1.5 border border-slate-300 text-slate-600 rounded text-xs font-semibold hover:bg-slate-50 transition"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreate}
-                className="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition cursor-pointer shadow"
+                className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold shadow-xs transition"
               >
                 Create Quotation
               </button>
@@ -310,3 +618,5 @@ export function QuotationsListView() {
     </div>
   );
 }
+
+export default QuotationsListView;

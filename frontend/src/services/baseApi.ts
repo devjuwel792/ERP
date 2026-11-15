@@ -72,7 +72,7 @@ export const baseApi = createApi({
     'SupportTicket', 'Warehouse', 'Contract', 'Risk', 'Ecommerce',
     'Brand', 'ProductCategory', 'ProductAttribute', 'AttributeValue', 'Unit',
     'PosCounter', 'PosMovement', 'BranchPricing', 'Purchase', 'Supplier',
-    'PurchaseRequisition', 'SupplierQuotation'
+    'PurchaseRequisition', 'SupplierQuotation', 'PurchasePayment'
   ],
   endpoints: () => ({})
 });

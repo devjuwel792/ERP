@@ -14,6 +14,7 @@ import {
   ShoppingCart,
   Save,
   Check,
+  ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
   Info,
@@ -123,39 +124,175 @@ function StatementsListView({
   setToDate,
   onSelectRfq,
 }: ListViewProps) {
+  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'CLOSED'>('ALL');
+  const [rowsPerPage, setRowsPerPage] = useState(15);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Tab filtering
+  const filteredByTab = useMemo(() => {
+    return statements.filter((st) => {
+      if (activeTab === 'PENDING') return st.csStatus?.toLowerCase().includes('pending') || st.csStatus?.toLowerCase().includes('review');
+      if (activeTab === 'APPROVED') return st.csStatus === 'Approved';
+      if (activeTab === 'CLOSED') return st.rfqStatus === 'Closed' || st.csStatus === 'Closed';
+      return true;
+    });
+  }, [statements, activeTab]);
+
+  const totalRows = filteredByTab.length;
+  const totalPages = Math.ceil(totalRows / rowsPerPage) || 1;
+  const startRow = totalRows === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
+  const endRow = Math.min(currentPage * rowsPerPage, totalRows);
+  const paginatedStatements = filteredByTab.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+
+  const handleExcelExport = () => {
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      ['SL,Office,RFQ No,RFQ Date,Expected Date,Quotations,Items,RFQ Status,CS Status,Review Comment']
+        .concat(
+          filteredByTab.map((st, idx) =>
+            [
+              idx + 1,
+              st.office || 'MGM Head Office',
+              st.rfqCode,
+              st.rfqDate?.split('T')[0] || '',
+              st.expectedReceiveDate?.split('T')[0] || '',
+              st.quotationsCount,
+              st.itemsCount,
+              st.rfqStatus,
+              st.csStatus,
+              `"${st.reviewComment || '-'}"`,
+            ].join(',')
+          )
+        )
+        .join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Advance_Comparative_Statements_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-1">
-            <span>Procurement Evaluation</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span>Multi-Vendor Decision Support</span>
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4 font-sans">
+      {/* Top Action Bar Matching Managerium Standard */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+          <span>Advance Comparative Statement (ACS)</span>
+        </h1>
+        <div className="flex items-center gap-2">
+          {/* Search box with internal icon */}
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search RFQ / Remarks...."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+            />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400">
-              <GitCompareArrows className="w-6 h-6" />
-            </span>
-            Advance Comparative Statement (ACS)
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Line-by-line multi-vendor price comparison matrix, rate negotiation, and direct purchase order allocation.
-          </p>
+
+          {/* Excel Export Button */}
+          <button
+            onClick={handleExcelExport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
+          >
+            <span>Excel</span>
+          </button>
+
+          {/* Primary Action Button */}
+          {statements.length > 0 && (
+            <button
+              onClick={() => onSelectRfq(statements[0].rfqId)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition cursor-pointer"
+            >
+              <GitCompareArrows className="w-3.5 h-3.5" />
+              <span>+ Open Matrix Analysis</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Filter Bar (Matching Screenshot 1) */}
-      <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4">
+      {/* Horizontal Underlined Tabs */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+        <button
+          onClick={() => {
+            setActiveTab('ALL');
+            setCurrentPage(1);
+          }}
+          className={`pb-2 transition cursor-pointer ${
+            activeTab === 'ALL'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          ALL CS
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab('PENDING');
+            setCurrentPage(1);
+          }}
+          className={`pb-2 transition cursor-pointer ${
+            activeTab === 'PENDING'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          PENDING EVALUATION
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab('APPROVED');
+            setCurrentPage(1);
+          }}
+          className={`pb-2 transition cursor-pointer ${
+            activeTab === 'APPROVED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          APPROVED CS
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab('CLOSED');
+            setCurrentPage(1);
+          }}
+          className={`pb-2 transition cursor-pointer ${
+            activeTab === 'CLOSED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          CLOSED
+        </button>
+      </div>
+
+      {/* Filter Card */}
+      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-end">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              CS Status
-            </label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Office</label>
+            <select
+              value={officeFilter}
+              onChange={(e) => setOfficeFilter(e.target.value)}
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+            >
+              <option value="all">All Offices</option>
+              <option value="MGM Head Office">MGM Head Office</option>
+              <option value="Central Branch">Central Branch</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">CS Status</label>
             <select
               value={csStatusFilter}
               onChange={(e) => setCsStatusFilter(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500/20 text-slate-900 dark:text-white"
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
             >
               <option value="all">All CS Status</option>
               <option value="Under Review">Under Review</option>
@@ -165,165 +302,166 @@ function StatementsListView({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              RFQ Status
-            </label>
-            <select
-              value={rfqStatusFilter}
-              onChange={(e) => setRfqStatusFilter(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500/20 text-slate-900 dark:text-white"
-            >
-              <option value="all">All RFQ Status</option>
-              <option value="Approved">Approved</option>
-              <option value="Closed">Closed</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              Office
-            </label>
-            <select
-              value={officeFilter}
-              onChange={(e) => setOfficeFilter(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500/20 text-slate-900 dark:text-white"
-            >
-              <option value="all">All Offices</option>
-              <option value="MGM Head Office">MGM Head Office</option>
-              <option value="Central Branch">Central Branch</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              From Date
-            </label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500/20 text-slate-900 dark:text-white"
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              To Date
-            </label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500/20 text-slate-900 dark:text-white"
+              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              Search RFQ / Remarks
-            </label>
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search..."
-                className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500/20 text-slate-900 dark:text-white"
-              />
-            </div>
+            <button
+              onClick={() => setCurrentPage(1)}
+              className="w-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1 cursor-pointer"
+            >
+              View
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Statements Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+      {/* Statements Table with signature light blue header */}
+      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-3.5 px-4 w-12 text-center">SL</th>
-                <th className="py-3.5 px-4 text-center">Actions</th>
-                <th className="py-3.5 px-4">Office</th>
-                <th className="py-3.5 px-4">RFQ No</th>
-                <th className="py-3.5 px-4">RFQ Date</th>
-                <th className="py-3.5 px-4">Expected Rece. Date</th>
-                <th className="py-3.5 px-4 text-center">Quotations</th>
-                <th className="py-3.5 px-4 text-center">Items</th>
-                <th className="py-3.5 px-4 text-center">RFQ Status</th>
-                <th className="py-3.5 px-4 text-center">CS Status</th>
-                <th className="py-3.5 px-4">Review Comment</th>
+              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none text-xs">
+                <th className="py-2.5 px-3 w-12 text-center text-slate-500">SL</th>
+                <th className="py-2.5 px-3 font-semibold text-slate-700">Office</th>
+                <th className="py-2.5 px-3 font-semibold text-slate-700">RFQ No</th>
+                <th className="py-2.5 px-3 text-slate-700">RFQ Date</th>
+                <th className="py-2.5 px-3 text-slate-700">Expected Rece. Date</th>
+                <th className="py-2.5 px-3 text-center text-slate-700">Quotations</th>
+                <th className="py-2.5 px-3 text-center text-slate-700">Items</th>
+                <th className="py-2.5 px-3 text-center text-slate-700">RFQ Status</th>
+                <th className="py-2.5 px-3 text-center text-slate-700">CS Status</th>
+                <th className="py-2.5 px-3 text-slate-700">Review Comment</th>
+                <th className="py-2.5 px-3 text-center text-slate-700">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs text-slate-700 dark:text-slate-300">
+            <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
                   <td colSpan={11} className="py-12 text-center text-slate-400">
                     Loading Advance Comparative Statements...
                   </td>
                 </tr>
-              ) : statements.length === 0 ? (
+              ) : paginatedStatements.length === 0 ? (
                 <tr>
                   <td colSpan={11} className="py-12 text-center text-slate-400">
                     No comparative statements found.
                   </td>
                 </tr>
               ) : (
-                statements.map((st, idx) => (
+                paginatedStatements.map((st, idx) => (
                   <tr
                     key={st.rfqId}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                    className="hover:bg-blue-50/40 transition-colors"
                   >
-                    <td className="py-3.5 px-4 text-center font-medium text-slate-400">{idx + 1}</td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        onClick={() => onSelectRfq(st.rfqId)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-                      >
-                        <GitCompareArrows className="w-3.5 h-3.5" />
-                        View Matrix
-                      </button>
+                    <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
+                      {startRow + idx}
                     </td>
-                    <td className="py-3.5 px-4 font-medium">{st.office}</td>
-                    <td className="py-3.5 px-4 font-bold text-purple-600 dark:text-purple-400">
+                    <td className="py-2.5 px-3 text-slate-600">{st.office}</td>
+                    <td className="py-2.5 px-3 font-semibold text-blue-600 font-mono">
                       {st.rfqCode}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                       {new Date(st.rfqDate).toLocaleDateString()}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                       {new Date(st.expectedReceiveDate).toLocaleDateString()}
                     </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/60 px-2 py-0.5 rounded-full text-[11px]">
-                        {st.quotationsCount} Bids
-                      </span>
+                    <td className="py-2.5 px-3 text-center font-bold text-purple-700">
+                      {st.quotationsCount} Bids
                     </td>
-                    <td className="py-3.5 px-4 text-center font-bold">{st.itemsCount}</td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    <td className="py-2.5 px-3 text-center font-bold text-slate-700">{st.itemsCount}</td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {st.rfqStatus}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-2.5 px-3 text-center">
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${
                           st.csStatus === 'Approved'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
                         }`}
                       >
                         {st.csStatus}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-500 max-w-xs truncate">
+                    <td className="py-2.5 px-3 text-slate-500 max-w-xs truncate" title={st.reviewComment}>
                       {st.reviewComment || '-'}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <button
+                        onClick={() => onSelectRfq(st.rfqId)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-medium transition cursor-pointer shadow-2xs"
+                        title="Open Comparison Matrix"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View Matrix</span>
+                      </button>
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="flex items-center justify-between px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="bg-transparent border border-slate-300 rounded px-1.5 py-0.5 text-xs text-slate-700 focus:outline-hidden"
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <span>
+              {startRow}-{endRow} of {totalRows}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

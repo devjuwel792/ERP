@@ -526,6 +526,170 @@ export interface PurchaseDetail extends PurchaseListItem {
 }
 
 // --- EXTENDED ENTERPRISE PROCUREMENT TYPES (PHASES 8-14) ---
+// --- PURCHASE ORDER (100% REPLICATED FROM E-COMMERCE & INVENTORY SYSTEM) ---
+export interface PurchaseOrderListItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  branchId: string;
+  warehouseId?: string;
+  supplierId: string;
+  supplierName: string;
+  supplierPhone?: string;
+  supplierEmail?: string;
+  poNumber: string;
+  orderDate: string;
+  expectedDeliveryDate?: string;
+  requisitionId?: string;
+  requisitionNo?: string;
+  subTotal: number;
+  discountAmount: number;
+  taxAmount: number;
+  shippingCost: number;
+  totalAmount: number;
+  status: string;
+  itemsCount: number;
+  totalOrderedQty: number;
+  totalReceivedQty: number;
+  notes?: string;
+  termsAndConditions?: string;
+  createdAt: string;
+}
+
+export interface PurchaseOrderKpi {
+  totalOrders: number;
+  draftCount: number;
+  sentCount: number;
+  partialCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  totalValue: number;
+}
+
+export interface PurchaseOrderListResponse {
+  items: PurchaseOrderListItem[];
+  kpi: PurchaseOrderKpi;
+}
+
+export interface PurchaseOrderLineItem {
+  id: string;
+  purchaseOrderId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  imageUrl?: string;
+  quantity: number;
+  unitPrice: number;
+  unitId?: string;
+  unitName?: string;
+  discountAmount: number;
+  taxAmount: number;
+  taxPercent: number;
+  totalLineAmount: number;
+  receivedQuantity: number;
+  remainingQuantity: number;
+  notes?: string;
+}
+
+export interface PurchaseOrderDetail extends PurchaseOrderListItem {
+  supplierAddress?: string;
+  lines: PurchaseOrderLineItem[];
+}
+
+export interface CreatePurchaseOrderFullPayload {
+  companyId?: string;
+  branchId?: string;
+  supplierId: string;
+  poNumber?: string;
+  orderDate?: string;
+  expectedDeliveryDate?: string;
+  requisitionId?: string;
+  subTotal: number;
+  discountAmount: number;
+  taxAmount: number;
+  shippingCost: number;
+  totalAmount: number;
+  status?: string;
+  notes?: string;
+  termsAndConditions?: string;
+  lines: {
+    productId: string;
+    quantity: number;
+    unitPrice: number;
+    unitId?: string;
+    discountAmount: number;
+    taxAmount: number;
+    taxPercent: number;
+    totalLineAmount: number;
+    notes?: string;
+  }[];
+}
+
+// --- PURCHASE PAYMENTS INTERFACES ---
+export interface PurchasePaymentVoucher {
+  id: string;
+  tenantId: string;
+  purchaseId: string;
+  invoiceNo: string;
+  purchaseDate: string;
+  supplierId: string;
+  supplierName: string;
+  paymentMethod: string;
+  paymentDate: string;
+  amount: number;
+  referenceNo?: string;
+  note?: string;
+  invoiceGrandTotal: number;
+  invoicePaidAmount: number;
+  invoiceDueAmount: number;
+  invoicePaymentStatus: string;
+  createdAt: string;
+}
+
+export interface PurchasePaymentsListResponse {
+  items: PurchasePaymentVoucher[];
+  kpi: {
+    totalInvoiced: number;
+    totalPaid: number;
+    totalDue: number;
+    totalVouchers: number;
+  };
+}
+
+export interface DueInvoiceItem {
+  id: string;
+  invoiceNo: string;
+  purchaseDate: string;
+  supplierId: string;
+  supplierName: string;
+  grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
+  paymentStatus: string;
+}
+
+export interface SupplierDueSummaryItem {
+  supplierId: string;
+  supplierCode: string;
+  supplierName: string;
+  mobileNo: string;
+  totalAmount: number;
+  returnAmount: number;
+  paymentAmount: number;
+  dueAmount: number;
+  billsCount: number;
+}
+
+export interface CreateStandalonePaymentPayload {
+  purchaseId: string;
+  supplierId?: string;
+  amount: number;
+  paymentMethod?: string;
+  paymentDate?: string;
+  referenceNo?: string;
+  note?: string;
+}
+
 export interface GrnLineItem {
   id: string;
   tenantId: string;
@@ -911,13 +1075,29 @@ export const purchasingApi = baseApi.injectEndpoints({
       invalidatesTags: ['Supplier'],
     }),
 
-    // Purchase Orders (Existing CQRS)
+    // Purchase Orders (100% Replicated from e-commerce & inventory system)
     getPurchaseOrders: builder.query<PurchaseOrderViewItem[], { tenantId?: string; companyId?: string } | void>({
       query: (params) => ({
         url: '/purchasing/orders',
         params: params || {},
       }),
-      transformResponse: (response: any) => response?.data || response || [],
+      transformResponse: (response: any) => response?.data?.items || response?.data || response || [],
+      providesTags: ['PurchaseOrder'],
+    }),
+    getPurchaseOrdersList: builder.query<PurchaseOrderListResponse, {
+      tenantId?: string;
+      companyId?: string;
+      search?: string;
+      status?: string;
+      supplierId?: string;
+      fromDate?: string;
+      toDate?: string;
+    } | void>({
+      query: (params) => ({
+        url: '/purchasing/orders',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || { items: [], kpi: { totalOrders: 0, draftCount: 0, sentCount: 0, partialCount: 0, completedCount: 0, cancelledCount: 0, totalValue: 0 } },
       providesTags: ['PurchaseOrder'],
     }),
     getPurchaseOrderById: builder.query<PurchaseOrderViewItem, { id: string; tenantId?: string }>({
@@ -928,7 +1108,31 @@ export const purchasingApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['PurchaseOrder'],
     }),
+    getPurchaseOrderFullById: builder.query<PurchaseOrderDetail, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/orders/${id}`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['PurchaseOrder'],
+    }),
+    getPurchaseOrderRemainingLines: builder.query<PurchaseOrderLineItem[], { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/orders/${id}/remaining-lines`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['PurchaseOrder'],
+    }),
     createPurchaseOrder: builder.mutation<{ success: boolean; data: string; message: string }, CreatePurchaseOrderRequest>({
+      query: (body) => ({
+        url: '/purchasing/orders',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    createPurchaseOrderFull: builder.mutation<{ success: boolean; data: string; message: string }, CreatePurchaseOrderFullPayload>({
       query: (body) => ({
         url: '/purchasing/orders',
         method: 'POST',
@@ -944,6 +1148,35 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrder'],
     }),
+    updatePurchaseOrderFull: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string } & CreatePurchaseOrderFullPayload>({
+      query: ({ id, ...body }) => ({
+        url: `/purchasing/orders/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    sendPurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/orders/${id}/send`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    completePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/orders/${id}/complete`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    cancelPurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/orders/${id}/cancel`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
     deletePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string; deletedBy?: string }>({
       query: ({ id, tenantId, deletedBy }) => ({
         url: `/purchasing/orders/${id}`,
@@ -951,6 +1184,59 @@ export const purchasingApi = baseApi.injectEndpoints({
         params: { tenantId, deletedBy },
       }),
       invalidatesTags: ['PurchaseOrder'],
+    }),
+    deletePurchaseOrderFull: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/orders/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+
+    // --- PURCHASE PAYMENTS & VOUCHERS ---
+    getPurchasePayments: builder.query<PurchasePaymentsListResponse, {
+      tenantId?: string;
+      search?: string;
+      supplierId?: string;
+      paymentMethod?: string;
+      fromDate?: string;
+      toDate?: string;
+    } | void>({
+      query: (params) => ({
+        url: '/purchasing/payments',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || { items: [], kpi: { totalInvoiced: 0, totalPaid: 0, totalDue: 0, totalVouchers: 0 } },
+      providesTags: ['PurchasePayment', 'Purchase'],
+    }),
+    getDueInvoices: builder.query<DueInvoiceItem[], { supplierId?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/payments/due-invoices',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['PurchasePayment', 'Purchase'],
+    }),
+    getSupplierDues: builder.query<SupplierDueSummaryItem[], { search?: string; fromDate?: string; toDate?: string } | void>({
+      query: (params) => ({
+        url: '/purchasing/payments/supplier-dues',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['PurchasePayment', 'Purchase'],
+    }),
+    createPurchasePayment: builder.mutation<{ success: boolean; data: boolean; message: string }, CreateStandalonePaymentPayload>({
+      query: (body) => ({
+        url: '/purchasing/payments',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['PurchasePayment', 'Purchase'],
+    }),
+    getPurchasePaymentById: builder.query<PurchasePaymentVoucher, string>({
+      query: (id) => `/purchasing/payments/${id}`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['PurchasePayment', 'Purchase'],
     }),
     // --- PURCHASE REQUISITIONS (100% REPLICATED) ---
     getPurchaseRequisitionsList: builder.query<PurchaseRequisitionListResponse, {
@@ -1356,10 +1642,24 @@ export const {
   useUpdateSupplierMutation,
   useDeleteSupplierMutation,
   useGetPurchaseOrdersQuery,
+  useGetPurchaseOrdersListQuery,
   useGetPurchaseOrderByIdQuery,
+  useGetPurchaseOrderFullByIdQuery,
+  useGetPurchaseOrderRemainingLinesQuery,
   useCreatePurchaseOrderMutation,
+  useCreatePurchaseOrderFullMutation,
   useUpdatePurchaseOrderMutation,
+  useUpdatePurchaseOrderFullMutation,
+  useSendPurchaseOrderMutation,
+  useCompletePurchaseOrderMutation,
+  useCancelPurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+  useDeletePurchaseOrderFullMutation,
+  useGetPurchasePaymentsQuery,
+  useGetDueInvoicesQuery,
+  useGetSupplierDuesQuery,
+  useCreatePurchasePaymentMutation,
+  useGetPurchasePaymentByIdQuery,
   useGetPurchaseRequisitionsListQuery,
   useGetPurchaseRequisitionByIdQuery,
   useCreatePurchaseRequisitionFullMutation,

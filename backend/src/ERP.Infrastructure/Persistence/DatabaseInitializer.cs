@@ -180,6 +180,17 @@ public class DatabaseInitializer
                 ALTER TABLE ""chartofaccounts"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""budgets"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""purchasepayments"" ADD COLUMN IF NOT EXISTS ""CreatedBy"" UUID;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""RequisitionId"" UUID;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""DiscountAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""Notes"" TEXT;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""TermsAndConditions"" TEXT;
+
+                ALTER TABLE ""purchaseorderlines"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
+                ALTER TABLE ""purchaseorderlines"" ADD COLUMN IF NOT EXISTS ""DiscountAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00;
+                ALTER TABLE ""purchaseorderlines"" ADD COLUMN IF NOT EXISTS ""TaxAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00;
+                ALTER TABLE ""purchaseorderlines"" ADD COLUMN IF NOT EXISTS ""TaxPercent"" NUMERIC(5, 2) NOT NULL DEFAULT 0.00;
+                ALTER TABLE ""purchaseorderlines"" ADD COLUMN IF NOT EXISTS ""Notes"" TEXT;
 
                 -- Schema for Purchase Requisitions
                 CREATE TABLE IF NOT EXISTS ""purchaserequisitions"" (

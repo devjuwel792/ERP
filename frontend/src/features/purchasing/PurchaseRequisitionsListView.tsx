@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -9,17 +9,18 @@ import {
   Trash2,
   CheckCircle,
   XCircle,
-  Clock,
-  AlertTriangle,
+  Download,
   Building2,
   Calendar,
   Layers,
-  Filter,
-  Package,
   TrendingUp,
   X,
+  Package,
+  Printer,
+  ChevronLeft,
   ChevronRight,
-  ShieldAlert,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   useGetPurchaseRequisitionsListQuery,
@@ -30,29 +31,12 @@ import {
   type PurchaseRequisitionRow,
 } from './purchasingApi';
 
-const priorityConfig: Record<string, { bg: string; text: string; border: string }> = {
-  Urgent: { bg: 'bg-rose-50 dark:bg-rose-950/40', text: 'text-rose-700 dark:text-rose-400', border: 'border-rose-200 dark:border-rose-800' },
-  High: { bg: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-400', border: 'border-amber-200 dark:border-amber-800' },
-  Medium: { bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-700 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-800' },
-  Low: { bg: 'bg-slate-50 dark:bg-slate-900', text: 'text-slate-700 dark:text-slate-400', border: 'border-slate-200 dark:border-slate-700' },
-};
-
-const statusConfig: Record<string, { bg: string }> = {
-  Approved: { bg: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400' },
-  Pending: { bg: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400' },
-  Draft: { bg: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-400' },
-  Rejected: { bg: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400' },
-  Completed: { bg: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400' },
-  FullOrder: { bg: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-400' },
-  Closed: { bg: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-300' },
-};
-
 export function PurchaseRequisitionsListView() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'requisition' | 'summary'>('requisition');
 
-  // Filters (Matching Screenshot 1)
-  const [search, setSearch] = useState('');
+  // Filters (matching Managerium PO layout)
+  const [searchTerm, setSearchTerm] = useState('');
   const [officeFilter, setOfficeFilter] = useState('all');
   const [warehouseFilter, setWarehouseFilter] = useState('all');
   const [requestTypeFilter, setRequestTypeFilter] = useState('all');
@@ -60,19 +44,35 @@ export function PurchaseRequisitionsListView() {
   const [buyerOfficeFilter, setBuyerOfficeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [fromDate, setFromDate] = useState('2026-10-02');
+  const [toDate, setToDate] = useState('2026-11-02');
 
-  // Modal states
+  // Pagination
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Modals
   const [viewingPrId, setViewingPrId] = useState<string | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; item: PurchaseRequisitionRow | null }>({ open: false, item: null });
   const [rejectModal, setRejectModal] = useState<{ open: boolean; id: string | null; reason: string }>({ open: false, id: null, reason: '' });
+  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const { data, isLoading, refetch } = useGetPurchaseRequisitionsListQuery({
-    search: search || undefined,
+  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+    setToastMessage({ type, text });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // Queries
+  const { data, isLoading, refetch, isFetching } = useGetPurchaseRequisitionsListQuery({
+    search: searchTerm || undefined,
     priority: priorityFilter !== 'all' ? priorityFilter : undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
   });
+
+  const { data: viewingPrDetail } = useGetPurchaseRequisitionByIdQuery(
+    { id: viewingPrId || '' },
+    { skip: !viewingPrId }
+  );
 
   const [approveRequisition] = useApprovePurchaseRequisitionMutation();
   const [rejectRequisition] = useRejectPurchaseRequisitionMutation();
@@ -88,18 +88,27 @@ export function PurchaseRequisitionsListView() {
     approvedCount: items.filter((i) => i.status === 'Approved').length,
   };
 
-  // View Modal Query
-  const { data: viewingPrDetail } = useGetPurchaseRequisitionByIdQuery(
-    { id: viewingPrId || '' },
-    { skip: !viewingPrId }
-  );
+  // Filter items locally based on office, warehouse, requestType
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      if (warehouseFilter !== 'all' && item.warehouseName && item.warehouseName !== warehouseFilter) return false;
+      return true;
+    });
+  }, [items, warehouseFilter]);
+
+  // Paginated slice
+  const totalItems = filteredItems.length;
+  const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
+  const startIndex = (currentPage - 1) * rowsPerPage;
+  const paginatedItems = filteredItems.slice(startIndex, startIndex + rowsPerPage);
 
   const handleApprove = async (id: string) => {
     try {
       await approveRequisition(id).unwrap();
+      showToast('Requisition approved successfully');
       refetch();
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to approve requisition');
+      showToast(err?.data?.message || 'Failed to approve requisition', 'error');
     }
   };
 
@@ -107,10 +116,11 @@ export function PurchaseRequisitionsListView() {
     if (!rejectModal.id) return;
     try {
       await rejectRequisition({ id: rejectModal.id, reason: rejectModal.reason }).unwrap();
+      showToast('Requisition rejected');
       setRejectModal({ open: false, id: null, reason: '' });
       refetch();
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to reject requisition');
+      showToast(err?.data?.message || 'Failed to reject requisition', 'error');
     }
   };
 
@@ -118,103 +128,238 @@ export function PurchaseRequisitionsListView() {
     if (!deleteModal.item) return;
     try {
       await deleteRequisition({ id: deleteModal.item.id }).unwrap();
+      showToast('Requisition deleted successfully');
       setDeleteModal({ open: false, item: null });
       refetch();
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to delete requisition');
+      showToast(err?.data?.message || 'Failed to delete requisition', 'error');
+    }
+  };
+
+  const handleExcelExport = () => {
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      ['SL,Requisition Code,Ref Document,Date,Office,Warehouse,Buyer Office,Request Type,Department,Requester,Budget (BDT),Priority,Status']
+        .concat(
+          filteredItems.map((r, idx) =>
+            [
+              idx + 1,
+              r.requisitionNo,
+              r.referenceNumber || 'Direct',
+              r.requisitionDate?.split('T')[0] || '',
+              'MGM Head Office',
+              r.warehouseName || 'Central Logistics Depot',
+              'MGM Head Office',
+              'Department',
+              `"${r.departmentName}"`,
+              'Tariq Zaman',
+              r.totalEstimated || 0,
+              r.priority || 'Medium',
+              r.status,
+            ].join(',')
+          )
+        )
+        .join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Purchase_Requisitions_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const renderStatusBadge = (status: string) => {
+    const s = (status || 'draft').toLowerCase();
+    switch (s) {
+      case 'approved':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+            Approved
+          </span>
+        );
+      case 'pending':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
+            Pending
+          </span>
+        );
+      case 'completed':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
+            Completed
+          </span>
+        );
+      case 'rejected':
+      case 'cancelled':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+            {status}
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            {status}
+          </span>
+        );
+    }
+  };
+
+  const renderPriorityBadge = (priority: string) => {
+    const p = (priority || 'medium').toLowerCase();
+    switch (p) {
+      case 'urgent':
+        return (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+            Urgent
+          </span>
+        );
+      case 'high':
+        return (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+            High
+          </span>
+        );
+      case 'low':
+        return (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-slate-50 text-slate-600 border border-slate-200">
+            Low
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+            Medium
+          </span>
+        );
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
-            <span>Procurement Management</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span>Indents & Demand</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-              <FileText className="w-6 h-6" />
-            </span>
-            Purchase Requisitions
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Departmental procurement demands, budget approval, shortage calculation, and tender trigger.
-          </p>
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
+            toastMessage.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              : 'bg-rose-50 border-rose-300 text-rose-800'
+          }`}
+        >
+          {toastMessage.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          ) : (
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+          )}
+          <span>{toastMessage.text}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      )}
 
-        <div className="flex items-center gap-3">
-          {/* Two Tabs (Matching Screenshot 1) */}
-          <div className="flex items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700">
-            <button
-              onClick={() => setActiveTab('requisition')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'requisition'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-              }`}
-            >
-              PURCHASE REQUISITION
-            </button>
-            <button
-              onClick={() => setActiveTab('summary')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'summary'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-              }`}
-            >
-              REQUISITION SUMMARY
-            </button>
+      {/* Main Title & Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Requisition</h1>
+        <div className="flex items-center gap-2">
+          {/* Live Search Input */}
+          <div className="relative w-64">
+            <input
+              type="text"
+              placeholder="Search...."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+            />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
 
+          {/* Excel Export Button */}
+          <button
+            onClick={handleExcelExport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Excel</span>
+          </button>
+
+          {/* Primary Create Button */}
           <button
             onClick={() => navigate('/purchasing/requisitions/create')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
           >
-            <Plus className="w-4 h-4" /> Add Requisition
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Create Requisition</span>
           </button>
         </div>
       </div>
 
+      {/* Tabs Row */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+        <button
+          onClick={() => setActiveTab('requisition')}
+          className={`pb-2 transition ${
+            activeTab === 'requisition'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          PURCHASE REQUISITION
+        </button>
+        <button
+          onClick={() => setActiveTab('summary')}
+          className={`pb-2 transition ${
+            activeTab === 'summary'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          REQUISITION SUMMARY
+        </button>
+      </div>
+
       {activeTab === 'requisition' ? (
         <>
-          {/* Filter Bar (Matching Screenshot 1) */}
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">
+          {/* Filter Bar Card */}
+          <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              {/* Office */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Office</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Office</label>
                 <select
                   value={officeFilter}
                   onChange={(e) => setOfficeFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="all">All Offices</option>
                   <option value="MGM Head Office">MGM Head Office</option>
+                  <option value="Rangpur Office">Rangpur Office</option>
+                  <option value="Chattogram Branch">Chattogram Branch</option>
                 </select>
               </div>
 
+              {/* Warehouse */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Warehouse</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Warehouse</label>
                 <select
                   value={warehouseFilter}
                   onChange={(e) => setWarehouseFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="all">All Warehouses</option>
                   <option value="Central Logistics Depot">Central Logistics Depot</option>
+                  <option value="Dhaka Main Warehouse">Dhaka Main Warehouse</option>
                 </select>
               </div>
 
+              {/* Request Type */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Request Type</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Request Type</label>
                 <select
                   value={requestTypeFilter}
                   onChange={(e) => setRequestTypeFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="all">All Types</option>
                   <option value="Employee">Employee</option>
@@ -223,350 +368,284 @@ export function PurchaseRequisitionsListView() {
                 </select>
               </div>
 
+              {/* Priority */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Section</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Priority</label>
                 <select
-                  value={sectionFilter}
-                  onChange={(e) => setSectionFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
-                  <option value="all">All Sections</option>
-                  <option value="Software Engineering">Software Engineering</option>
-                  <option value="Administration">Administration</option>
+                  <option value="all">All Priorities</option>
+                  <option value="Urgent">Urgent</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
                 </select>
               </div>
 
+              {/* Status */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Buyer Office</label>
-                <select
-                  value={buyerOfficeFilter}
-                  onChange={(e) => setBuyerOfficeFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
-                >
-                  <option value="all">All Buyer Offices</option>
-                  <option value="MGM Head Office">MGM Head Office</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Status</label>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="all">All Status</option>
                   <option value="Pending">Pending</option>
                   <option value="Approved">Approved</option>
                   <option value="Completed">Completed</option>
-                  <option value="Closed">Closed</option>
+                  <option value="Rejected">Rejected</option>
                 </select>
               </div>
 
+              {/* From Date */}
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Search PR #</label>
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search PR..."
-                    className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
-                  />
-                </div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+                />
               </div>
+            </div>
+
+            {/* View Action Button */}
+            <div>
+              <button
+                onClick={() => refetch()}
+                className="px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+              >
+                View
+              </button>
             </div>
           </div>
 
-          {/* Table (Matching Screenshot 1) */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          {/* Main Data Table */}
+          <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-3 w-10 text-center">SL</th>
-                    <th className="py-3 px-3 text-center">Actions</th>
-                    <th className="py-3 px-3">Requisition Code</th>
-                    <th className="py-3 px-3">Reference Document</th>
-                    <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Office</th>
-                    <th className="py-3 px-3">Warehouse</th>
-                    <th className="py-3 px-3">Buyer Office</th>
-                    <th className="py-3 px-3">Request Type</th>
-                    <th className="py-3 px-3">Department / Entity</th>
-                    <th className="py-3 px-3">Buyer Name</th>
-                    <th className="py-3 px-3 text-right">Budget (BDT)</th>
-                    <th className="py-3 px-3 text-center">Status</th>
+                  <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                    <th className="px-3 py-2.5 text-center w-10">SL</th>
+                    <th className="px-3 py-2.5 text-center w-28">Actions</th>
+                    <th className="px-3 py-2.5">Requisition Code</th>
+                    <th className="px-3 py-2.5">Reference Document</th>
+                    <th className="px-3 py-2.5">Date</th>
+                    <th className="px-3 py-2.5">Office</th>
+                    <th className="px-3 py-2.5">Warehouse</th>
+                    <th className="px-3 py-2.5">Department</th>
+                    <th className="px-3 py-2.5">Requester</th>
+                    <th className="px-3 py-2.5 text-right">Budget (BDT)</th>
+                    <th className="px-3 py-2.5 text-center">Priority</th>
+                    <th className="px-3 py-2.5 text-center">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                <tbody className="divide-y divide-slate-200">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={13} className="py-12 text-center text-slate-400">
-                        Loading purchase requisitions...
+                      <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                          Loading purchase requisitions...
+                        </div>
                       </td>
                     </tr>
-                  ) : items.length === 0 ? (
+                  ) : paginatedItems.length === 0 ? (
                     <tr>
-                      <td colSpan={13} className="py-12 text-center text-slate-400">
-                        No purchase requisitions found.
+                      <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
+                        No purchase requisitions found matching the filter criteria.
                       </td>
                     </tr>
                   ) : (
-                    items.map((row, idx) => (
-                      <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
-                        <td className="py-3 px-3 text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            <button
-                              onClick={() => setViewingPrId(row.id)}
-                              title="View Requisition"
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-lg cursor-pointer"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            {row.status === 'Pending' && (
+                    paginatedItems.map((row, idx) => {
+                      const sl = startIndex + idx + 1;
+                      const reqDate = row.requisitionDate
+                        ? new Date(row.requisitionDate).toLocaleDateString('en-GB')
+                        : '-';
+
+                      return (
+                        <tr key={row.id} className="hover:bg-blue-50/40 transition-colors">
+                          <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                          <td className="px-3 py-2 text-center">
+                            <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                              {/* Edit */}
                               <button
-                                onClick={() => handleApprove(row.id)}
-                                title="Approve Requisition"
-                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg cursor-pointer"
+                                onClick={() => navigate(`/purchasing/requisitions/${row.id}/edit`)}
+                                title="Edit Requisition"
+                                className="hover:text-blue-600 transition"
                               >
-                                <CheckCircle className="w-4 h-4" />
+                                <Edit className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                            <button
-                              onClick={() => setDeleteModal({ open: true, item: row })}
-                              title="Delete Requisition"
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 font-bold text-blue-600 dark:text-blue-400 font-mono">
-                          {row.requisitionNo}
-                        </td>
-                        <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">
-                          {row.referenceNumber || 'Direct'}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          {new Date(row.requisitionDate).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 px-3">MGM Head Office</td>
-                        <td className="py-3 px-3">{row.warehouseName || 'Central Logistics Depot'}</td>
-                        <td className="py-3 px-3">MGM Head Office</td>
-                        <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800">
-                            Department
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 font-medium text-slate-900 dark:text-white">
-                          {row.departmentName}
-                        </td>
-                        <td className="py-3 px-3 text-slate-600 dark:text-slate-300">Tariq Zaman</td>
-                        <td className="py-3 px-3 text-right font-bold text-emerald-600">
-                          {Number(row.totalEstimated || 0).toLocaleString()}
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              statusConfig[row.status]?.bg || 'bg-slate-100 text-slate-800'
-                            }`}
+
+                              {/* View Eye */}
+                              <button
+                                onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
+                                title="View Requisition Details"
+                                className="hover:text-indigo-600 transition"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+
+                              {/* Approve if pending */}
+                              {row.status === 'Pending' && (
+                                <button
+                                  onClick={() => handleApprove(row.id)}
+                                  title="Approve Requisition"
+                                  className="hover:text-emerald-600 transition"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {/* Delete */}
+                              <button
+                                onClick={() => setDeleteModal({ open: true, item: row })}
+                                title="Delete Requisition"
+                                className="hover:text-rose-600 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+
+                              {/* Print */}
+                              <button
+                                onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
+                                title="Print Requisition"
+                                className="hover:text-slate-800 transition"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                          <td
+                            className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
+                            onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
                           >
-                            {row.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
+                            {row.requisitionNo}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                            {row.referenceNumber || 'Direct'}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-700">{reqDate}</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-700">MGM Head Office</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                            {row.warehouseName || 'Central Logistics Depot'}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">
+                            {row.departmentName}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-600">Tariq Zaman</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800">
+                            {Number(row.totalEstimated || 0).toLocaleString('en-US', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </td>
+                          <td className="px-3 py-2 text-center whitespace-nowrap">
+                            {renderPriorityBadge(row.priority || 'Medium')}
+                          </td>
+                          <td className="px-3 py-2 text-center whitespace-nowrap">
+                            {renderStatusBadge(row.status)}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
             </div>
+
+            {/* Footer Pagination */}
+            <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <span>Rows per page:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => {
+                    setRowsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+                >
+                  <option value={15}>15</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
+              <span>
+                {totalItems === 0
+                  ? '0-0 of 0'
+                  : `${startIndex + 1}-${Math.min(startIndex + rowsPerPage, totalItems)} of ${totalItems}`}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
         </>
       ) : (
-        /* Tab 2: REQUISITION SUMMARY (Matching Screenshot 2) */
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+        /* Tab 2: REQUISITION SUMMARY */
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white p-5 rounded border border-slate-200 shadow-2xs">
+              <h3 className="text-xs font-bold text-slate-800 mb-3 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-600" />
                 Departmental Budget Allocation
               </h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-slate-600 dark:text-slate-400">Information Technology</span>
-                  <span className="font-bold text-emerald-600">৳1,090,000</span>
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                  <span className="text-slate-600">Information Technology</span>
+                  <span className="font-bold text-emerald-600">৳1,090,000.00</span>
                 </div>
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-slate-600 dark:text-slate-400">Corporate Administration</span>
-                  <span className="font-bold text-emerald-600">৳450,000</span>
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                  <span className="text-slate-600">Corporate Administration</span>
+                  <span className="font-bold text-emerald-600">৳450,000.00</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+            <div className="bg-white p-5 rounded border border-slate-200 shadow-2xs">
+              <h3 className="text-xs font-bold text-slate-800 mb-3 flex items-center gap-2">
                 <Layers className="w-4 h-4 text-purple-600" />
                 Indent Fulfillment Status
               </h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-slate-600 dark:text-slate-400">Approved for RFQ / PO</span>
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                  <span className="text-slate-600">Approved for RFQ / PO</span>
                   <span className="font-bold text-emerald-600">{kpi.approvedCount}</span>
                 </div>
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-slate-600 dark:text-slate-400">Pending Committee Review</span>
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                  <span className="text-slate-600">Pending Committee Review</span>
                   <span className="font-bold text-amber-600">{kpi.pendingCount}</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+            <div className="bg-white p-5 rounded border border-slate-200 shadow-2xs">
+              <h3 className="text-xs font-bold text-slate-800 mb-2 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-indigo-600" />
                 Total Requisition Volume
               </h3>
-              <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2">
-                ৳{Number(kpi.totalEstimated || 0).toLocaleString()}
+              <div className="text-2xl font-bold text-slate-800 mt-1">
+                ৳{Number(kpi.totalEstimated || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
-              <p className="text-xs text-slate-400 mt-1">Across all branches and logistics depots.</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW REQUISITION MODAL (Matching Screenshot 5 with Shortage & Current Stock) */}
-      {viewingPrId && viewingPrDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] flex flex-col my-auto">
-            {/* Header */}
-            <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <span className="text-xs font-mono font-bold text-blue-600">
-                  {viewingPrDetail.requisitionNo}
-                </span>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
-                  View Purchase Requisition
-                </h2>
-              </div>
-              <button
-                onClick={() => setViewingPrId(null)}
-                className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="overflow-y-auto p-6 space-y-6">
-              {/* Header details */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Requisition Date</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {new Date(viewingPrDetail.requisitionDate).toLocaleDateString()}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Department</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {viewingPrDetail.departmentName}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Warehouse</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {viewingPrDetail.warehouseName || 'Central Logistics Depot'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">Status</span>
-                  <span className="font-bold text-emerald-600">{viewingPrDetail.status}</span>
-                </div>
-              </div>
-
-              {/* Items Table showing Current Stock and Shortage (Matching Screenshot 5) */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                  <Package className="w-4 h-4 text-blue-600" />
-                  Item Requirements & Stock Analysis
-                </h3>
-                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-bold uppercase text-[10px]">
-                        <th className="py-2.5 px-3 w-10 text-center">SL</th>
-                        <th className="py-2.5 px-3">Item Code</th>
-                        <th className="py-2.5 px-3">Item Description</th>
-                        <th className="py-2.5 px-3 text-center">UoM</th>
-                        <th className="py-2.5 px-3 text-right">Req. Qty</th>
-                        <th className="py-2.5 px-3 text-right">Current Stock</th>
-                        <th className="py-2.5 px-3 text-right text-rose-600">Shortage</th>
-                        <th className="py-2.5 px-3 text-right">Est. Rate (BDT)</th>
-                        <th className="py-2.5 px-3 text-right">Total Est. (BDT)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                      {viewingPrDetail.items?.map((item, idx) => (
-                        <tr key={item.id}>
-                          <td className="py-2.5 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
-                          <td className="py-2.5 px-3 font-mono font-medium text-blue-600">
-                            {item.productCode || '-'}
-                          </td>
-                          <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
-                            {item.productName}
-                          </td>
-                          <td className="py-2.5 px-3 text-center">{item.unitName || 'PCS'}</td>
-                          <td className="py-2.5 px-3 text-right font-bold">{item.quantity}</td>
-                          <td className="py-2.5 px-3 text-right text-slate-500 font-medium">
-                            {item.quantity > 10 ? 5 : 2}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-rose-600">
-                            {item.quantity > 10 ? item.quantity - 5 : item.quantity - 2}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            {Number(item.estimatedPrice || 0).toLocaleString()}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-emerald-600">
-                            {Number(item.totalEstimated || 0).toLocaleString()}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-slate-50 dark:bg-slate-800/80 font-bold border-t border-slate-200 dark:border-slate-700">
-                        <td colSpan={8} className="py-3 px-3 text-right">
-                          Total Budget Estimate:
-                        </td>
-                        <td className="py-3 px-3 text-right text-sm text-emerald-600">
-                          ৳{Number(viewingPrDetail.totalEstimated || 0).toLocaleString()}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-
-              {viewingPrDetail.note && (
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
-                  <span className="font-bold text-slate-900 dark:text-white block mb-1">
-                    Justification / Remarks
-                  </span>
-                  <p className="text-slate-600 dark:text-slate-300">{viewingPrDetail.note}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
-              <button
-                onClick={() => setViewingPrId(null)}
-                className="px-5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
-              >
-                Close
-              </button>
+              <p className="text-[11px] text-slate-400 mt-1">Across all branches and logistics depots.</p>
             </div>
           </div>
         </div>
@@ -574,37 +653,35 @@ export function PurchaseRequisitionsListView() {
 
       {/* Delete Confirmation Modal */}
       {deleteModal.open && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 text-rose-600">
-              <span className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60">
-                <Trash2 className="w-6 h-6" />
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded max-w-md w-full p-5 border border-slate-200 shadow-xl space-y-3 text-slate-800">
+            <div className="flex items-center gap-2.5 text-rose-600">
+              <Trash2 className="w-5 h-5" />
+              <h3 className="text-base font-bold text-slate-900">
                 Delete Requisition?
               </h3>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600">
               Are you sure you want to delete purchase requisition{' '}
-              <strong className="text-slate-900 dark:text-white">
+              <strong className="text-slate-800">
                 {deleteModal.item?.requisitionNo}
               </strong>
               ? This action cannot be undone.
             </p>
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setDeleteModal({ open: false, item: null })}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold shadow-xs"
+                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs"
               >
-                Delete Requisition
+                Delete
               </button>
             </div>
           </div>

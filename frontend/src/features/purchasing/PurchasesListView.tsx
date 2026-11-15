@@ -7,21 +7,23 @@ import {
   Eye,
   Edit,
   Trash2,
-  MoreVertical,
   CheckCircle,
   XCircle,
   DollarSign,
   Package,
   FileText,
-  Building2,
   Calendar,
   AlertCircle,
-  ArrowUpDown,
   CreditCard,
   RefreshCw,
   Clock,
   CheckCircle2,
-  RotateCcw
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Printer,
+  X,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   useGetPurchasesQuery,
@@ -30,12 +32,15 @@ import {
   useCancelPurchaseMutation,
   useRecordPurchasePaymentMutation,
   useGetSuppliersQuery,
-  type PurchaseListItem
+  type PurchaseListItem,
 } from './purchasingApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
 
 export function PurchasesListView() {
   const navigate = useNavigate();
+
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'DUE' | 'PAID'>('ALL');
 
   // Filters state
   const [searchTerm, setSearchTerm] = useState('');
@@ -43,17 +48,26 @@ export function PurchasesListView() {
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('all');
   const [warehouseFilter, setWarehouseFilter] = useState('all');
   const [supplierFilter, setSupplierFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('2026-10-02');
+  const [toDate, setToDate] = useState('2026-11-02');
+
+  // Pagination
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modal states
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [paymentModalItem, setPaymentModalItem] = useState<PurchaseListItem | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
   const [paymentReference, setPaymentReference] = useState<string>('');
   const [paymentNote, setPaymentNote] = useState<string>('');
-  const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
-  const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+    setToastMessage({ type, text });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
 
   // Queries
   const { data, isLoading, refetch, isFetching } = useGetPurchasesQuery({
@@ -74,54 +88,54 @@ export function PurchasesListView() {
   const [recordPayment, { isLoading: isRecordingPayment }] = useRecordPurchasePaymentMutation();
 
   const purchases = data?.items || [];
-  const kpi = data?.kpi || {
-    totalPurchases: purchases.length,
-    totalGrandTotal: purchases.reduce((sum, p) => sum + (p.grandTotal || 0), 0),
-    totalPaid: purchases.reduce((sum, p) => sum + (p.paidAmount || 0), 0),
-    totalDue: purchases.reduce((sum, p) => sum + (p.dueAmount || 0), 0),
-    completedCount: purchases.filter(p => p.purchaseStatus === 'completed').length,
-    pendingCount: purchases.filter(p => p.purchaseStatus === 'pending').length,
-    inProgressCount: purchases.filter(p => p.purchaseStatus === 'received' || p.purchaseStatus === 'ordered').length,
-  };
 
-  const showNotification = (msg: string, isError = false) => {
-    if (isError) {
-      setActionErrorMessage(msg);
-      setTimeout(() => setActionErrorMessage(null), 4000);
-    } else {
-      setActionSuccessMessage(msg);
-      setTimeout(() => setActionSuccessMessage(null), 4000);
-    }
-  };
+  // Tab Filtering
+  const filteredPurchases = useMemo(() => {
+    return purchases.filter((p) => {
+      if (activeTab === 'COMPLETED') return p.purchaseStatus === 'completed';
+      if (activeTab === 'PENDING') return p.purchaseStatus === 'pending' || p.purchaseStatus === 'received';
+      if (activeTab === 'DUE') return p.dueAmount > 0;
+      if (activeTab === 'PAID') return p.paymentStatus?.toLowerCase() === 'paid';
+      return true;
+    });
+  }, [purchases, activeTab]);
+
+  // Paginated Slice
+  const totalItems = filteredPurchases.length;
+  const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
+  const startIndex = (currentPage - 1) * rowsPerPage;
+  const paginatedPurchases = filteredPurchases.slice(startIndex, startIndex + rowsPerPage);
 
   const handleDelete = async () => {
     if (!deleteId) return;
     try {
       await deletePurchase({ id: deleteId }).unwrap();
-      showNotification('Purchase invoice deleted successfully.');
+      showToast('Purchase invoice deleted successfully.');
       setDeleteId(null);
+      refetch();
     } catch (err: any) {
-      showNotification(err?.data?.message || 'Failed to delete purchase invoice.', true);
+      showToast(err?.data?.message || 'Failed to delete purchase invoice.', 'error');
     }
   };
 
   const handleComplete = async (id: string) => {
     try {
       await completePurchase(id).unwrap();
-      showNotification('Purchase marked as completed.');
-      setActiveMenuId(null);
+      showToast('Purchase invoice marked as completed.');
+      refetch();
     } catch (err: any) {
-      showNotification(err?.data?.message || 'Failed to complete purchase.', true);
+      showToast(err?.data?.message || 'Failed to mark as completed.', 'error');
     }
   };
 
   const handleCancel = async (id: string) => {
+    if (!window.confirm('Are you sure you want to cancel this purchase invoice?')) return;
     try {
       await cancelPurchase(id).unwrap();
-      showNotification('Purchase cancelled.');
-      setActiveMenuId(null);
+      showToast('Purchase invoice cancelled.');
+      refetch();
     } catch (err: any) {
-      showNotification(err?.data?.message || 'Failed to cancel purchase.', true);
+      showToast(err?.data?.message || 'Failed to cancel invoice.', 'error');
     }
   };
 
@@ -130,16 +144,16 @@ export function PurchasesListView() {
     setPaymentAmount(item.dueAmount > 0 ? item.dueAmount.toString() : '');
     setPaymentMethod('Cash');
     setPaymentReference('');
-    setPaymentNote(`Payment for invoice ${item.invoiceNo}`);
-    setActiveMenuId(null);
+    setPaymentNote('');
   };
 
   const handleSavePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paymentModalItem) return;
+
     const amountNum = parseFloat(paymentAmount);
     if (isNaN(amountNum) || amountNum <= 0) {
-      showNotification('Please enter a valid payment amount.', true);
+      showToast('Please enter a valid payment amount greater than zero.', 'error');
       return;
     }
 
@@ -153,64 +167,96 @@ export function PurchasesListView() {
           referenceNo: paymentReference || undefined,
           note: paymentNote || undefined,
           paymentDate: new Date().toISOString(),
-        }
+        },
       }).unwrap();
 
-      showNotification(`Payment of ৳${amountNum.toLocaleString()} recorded successfully.`);
+      showToast(`Payment of ৳${amountNum.toLocaleString()} recorded successfully.`);
       setPaymentModalItem(null);
+      refetch();
     } catch (err: any) {
-      showNotification(err?.data?.message || 'Failed to record payment.', true);
+      showToast(err?.data?.message || 'Failed to record payment.', 'error');
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const handleExcelExport = () => {
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      ['SL,Bill Date,Invoice No,Supplier,Warehouse,Qty,Grand Total (BDT),Paid (BDT),Due (BDT),Payment Status,Status']
+        .concat(
+          filteredPurchases.map((p, idx) =>
+            [
+              idx + 1,
+              p.purchaseDate?.split('T')[0] || '',
+              p.invoiceNo,
+              `"${p.supplierName}"`,
+              p.warehouseName || 'Main Warehouse',
+              p.totalQty,
+              p.grandTotal || 0,
+              p.paidAmount || 0,
+              p.dueAmount || 0,
+              p.paymentStatus,
+              p.purchaseStatus,
+            ].join(',')
+          )
+        )
+        .join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Purchase_Invoices_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const renderStatusBadge = (status: string) => {
     const s = (status || '').toLowerCase();
     switch (s) {
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
-            <CheckCircle2 className="w-3 h-3" /> Completed
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+            Completed
           </span>
         );
       case 'received':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400">
-            <Package className="w-3 h-3" /> Received
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
+            Received
           </span>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
-            <Clock className="w-3 h-3" /> Pending
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
+            Pending
           </span>
         );
       case 'cancelled':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-400">
-            <XCircle className="w-3 h-3" /> Cancelled
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+            Cancelled
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
             {status}
           </span>
         );
     }
   };
 
-  const getPaymentStatusBadge = (status: string) => {
+  const renderPaymentStatusBadge = (status: string) => {
     const s = (status || '').toLowerCase();
     switch (s) {
       case 'paid':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
             Paid
           </span>
         );
       case 'partial':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
             Partial
           </span>
         );
@@ -218,7 +264,7 @@ export function PurchasesListView() {
       case 'due':
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-400">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
             Unpaid
           </span>
         );
@@ -226,197 +272,145 @@ export function PurchasesListView() {
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Toast Notifications */}
-      {actionSuccessMessage && (
-        <div className="flex items-center gap-2 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg shadow-sm dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-200 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-          <span className="text-sm font-medium">{actionSuccessMessage}</span>
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
+            toastMessage.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              : 'bg-rose-50 border-rose-300 text-rose-800'
+          }`}
+        >
+          {toastMessage.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          ) : (
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+          )}
+          <span>{toastMessage.text}</span>
+          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
-      {actionErrorMessage && (
-        <div className="flex items-center gap-2 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg shadow-sm dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-200 animate-in fade-in slide-in-from-top-2">
-          <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
-          <span className="text-sm font-medium">{actionErrorMessage}</span>
-        </div>
-      )}
 
-      {/* Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 uppercase tracking-wider font-semibold">
-            <span>Procurement (P2P)</span>
-            <span>/</span>
-            <span className="text-indigo-600 dark:text-indigo-400">Purchases & Bills</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mt-1">
-            Purchase Management
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Direct purchase invoices, vendor bills, inventory receiving, and payment tracking.
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="p-2 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-            title="Refresh purchases"
-          >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            onClick={() => navigate('/purchasing/orders')}
-            className="px-3.5 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-          >
-            Purchase Orders (PO)
-          </button>
-          <button
-            onClick={() => navigate('/purchasing/purchases/create')}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Purchase</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 4 KPI Summary Cards (Matching Reference Project) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Purchases */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Total Purchases
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-              <FileText className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-2xl font-bold text-slate-900 dark:text-white">
-              {kpi.totalPurchases}
-            </span>
-            <span className="text-xs font-medium text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-              {kpi.completedCount} Completed
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {kpi.pendingCount} pending / in-transit
-          </p>
-        </div>
-
-        {/* Card 2: Grand Total */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Total Amount
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center text-blue-600 dark:text-blue-400">
-              <DollarSign className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <span className="text-2xl font-bold text-slate-900 dark:text-white">
-              ৳{kpi.totalGrandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Total invoice procurement value
-          </p>
-        </div>
-
-        {/* Card 3: Total Paid */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Total Paid
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <CreditCard className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              ৳{kpi.totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Disbursed to suppliers
-          </p>
-        </div>
-
-        {/* Card 4: Total Due */}
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Total Due
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400">
-              <AlertCircle className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <span className={`text-2xl font-bold ${kpi.totalDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
-              ৳{kpi.totalDue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Outstanding accounts payable
-          </p>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-slate-900 p-4 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-          {/* Search Box */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Main Title & Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Bills & Invoices</h1>
+        <div className="flex items-center gap-2">
+          {/* Live Search Input */}
+          <div className="relative w-64">
             <input
               type="text"
-              placeholder="Search invoice or supplier..."
+              placeholder="Search...."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
             />
+            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
 
-          {/* Status Filter */}
+          {/* Excel Export Button */}
+          <button
+            onClick={handleExcelExport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Excel</span>
+          </button>
+
+          {/* Create Purchase Bill Button */}
+          <button
+            onClick={() => navigate('/purchasing/purchases/create')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Create Purchase Bill</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+        <button
+          onClick={() => setActiveTab('ALL')}
+          className={`pb-2 transition ${
+            activeTab === 'ALL'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          ALL PURCHASES
+        </button>
+        <button
+          onClick={() => setActiveTab('COMPLETED')}
+          className={`pb-2 transition ${
+            activeTab === 'COMPLETED'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          COMPLETED
+        </button>
+        <button
+          onClick={() => setActiveTab('PENDING')}
+          className={`pb-2 transition ${
+            activeTab === 'PENDING'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          PENDING / RECEIVING
+        </button>
+        <button
+          onClick={() => setActiveTab('DUE')}
+          className={`pb-2 transition ${
+            activeTab === 'DUE'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          DUE / UNPAID
+        </button>
+        <button
+          onClick={() => setActiveTab('PAID')}
+          className={`pb-2 transition ${
+            activeTab === 'PAID'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          PAID INVOICES
+        </button>
+      </div>
+
+      {/* Filter Bar Card */}
+      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          {/* Supplier */}
           <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Select Supplier</label>
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={supplierFilter}
+              onChange={(e) => setSupplierFilter(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
             >
-              <option value="all">All Purchase Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="received">Received</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="all">All Suppliers</option>
+              {suppliers?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* Payment Status Filter */}
+          {/* Warehouse */}
           <div>
-            <select
-              value={paymentStatusFilter}
-              onChange={(e) => setPaymentStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">All Payment Statuses</option>
-              <option value="paid">Paid</option>
-              <option value="partial">Partial</option>
-              <option value="unpaid">Unpaid</option>
-            </select>
-          </div>
-
-          {/* Warehouse Filter */}
-          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Warehouse</label>
             <select
               value={warehouseFilter}
               onChange={(e) => setWarehouseFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
             >
               <option value="all">All Warehouses</option>
               {warehouses?.map((w) => (
@@ -426,234 +420,321 @@ export function PurchasesListView() {
               ))}
             </select>
           </div>
+
+          {/* Purchase Status */}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Purchase Status</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="received">Received</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+
+          {/* Payment Status */}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Payment Status</label>
+            <select
+              value={paymentStatusFilter}
+              onChange={(e) => setPaymentStatusFilter(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            >
+              <option value="all">All Payments</option>
+              <option value="paid">Paid</option>
+              <option value="partial">Partial</option>
+              <option value="unpaid">Unpaid</option>
+            </select>
+          </div>
+
+          {/* From Date */}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+
+          {/* To Date */}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* View Action Button */}
+        <div>
+          <button
+            onClick={() => refetch()}
+            className="px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+          >
+            View
+          </button>
         </div>
       </div>
 
-      {/* Purchases Data Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+      {/* Main Data Table */}
+      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-            <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-3.5">Invoice No</th>
-                <th className="px-4 py-3.5">Date</th>
-                <th className="px-4 py-3.5">Supplier</th>
-                <th className="px-4 py-3.5">Warehouse</th>
-                <th className="px-4 py-3.5 text-right">Qty</th>
-                <th className="px-4 py-3.5 text-right">Grand Total</th>
-                <th className="px-4 py-3.5 text-right">Paid</th>
-                <th className="px-4 py-3.5 text-right">Due</th>
-                <th className="px-4 py-3.5 text-center">Payment</th>
-                <th className="px-4 py-3.5 text-center">Status</th>
-                <th className="px-4 py-3.5 text-center">Actions</th>
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                <th className="px-3 py-2.5 text-center w-10">SL</th>
+                <th className="px-3 py-2.5 text-center w-28">Actions</th>
+                <th className="px-3 py-2.5">Date</th>
+                <th className="px-3 py-2.5">Invoice No</th>
+                <th className="px-3 py-2.5">Supplier</th>
+                <th className="px-3 py-2.5">Warehouse</th>
+                <th className="px-3 py-2.5 text-right">Qty</th>
+                <th className="px-3 py-2.5 text-right">Grand Total (BDT)</th>
+                <th className="px-3 py-2.5 text-right">Paid (BDT)</th>
+                <th className="px-3 py-2.5 text-right">Due (BDT)</th>
+                <th className="px-3 py-2.5 text-center">Payment</th>
+                <th className="px-3 py-2.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-200">
               {isLoading ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-500">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-600" />
-                    <span>Loading purchase invoices...</span>
+                  <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                      Loading purchase invoices...
+                    </div>
                   </td>
                 </tr>
-              ) : purchases.length === 0 ? (
+              ) : paginatedPurchases.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-500">
-                    <Package className="w-8 h-8 mx-auto mb-2 text-slate-400" />
-                    <p className="font-medium text-slate-700 dark:text-slate-300">No purchase records found</p>
-                    <p className="text-xs text-slate-400 mt-1">Try adjusting your search criteria or create a new purchase.</p>
+                  <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
+                    No purchase records found matching the filter criteria.
                   </td>
                 </tr>
               ) : (
-                purchases.map((purchase) => (
-                  <tr
-                    key={purchase.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
-                  >
-                    {/* Invoice No */}
-                    <td className="px-4 py-3.5 font-medium text-indigo-600 dark:text-indigo-400">
-                      <button
-                        onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
-                        className="hover:underline font-mono text-xs font-semibold cursor-pointer"
-                      >
-                        {purchase.invoiceNo}
-                      </button>
-                    </td>
+                paginatedPurchases.map((purchase, idx) => {
+                  const sl = startIndex + idx + 1;
+                  const billDate = purchase.purchaseDate
+                    ? new Date(purchase.purchaseDate).toLocaleDateString('en-GB')
+                    : '-';
 
-                    {/* Date */}
-                    <td className="px-4 py-3.5 whitespace-nowrap text-xs text-slate-500">
-                      {new Date(purchase.purchaseDate).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </td>
-
-                    {/* Supplier */}
-                    <td className="px-4 py-3.5">
-                      <div className="font-medium text-slate-900 dark:text-white">
-                        {purchase.supplierName}
-                      </div>
-                      {purchase.supplierPhone && (
-                        <div className="text-xs text-slate-400">{purchase.supplierPhone}</div>
-                      )}
-                    </td>
-
-                    {/* Warehouse */}
-                    <td className="px-4 py-3.5 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-                      {purchase.warehouseName || 'Main Warehouse'}
-                    </td>
-
-                    {/* Qty */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
-                      {purchase.totalQty} items
-                    </td>
-
-                    {/* Grand Total */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap font-semibold text-slate-900 dark:text-white">
-                      ৳{purchase.grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                    </td>
-
-                    {/* Paid */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap font-medium text-emerald-600 dark:text-emerald-400">
-                      ৳{purchase.paidAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                    </td>
-
-                    {/* Due */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap font-medium">
-                      <span className={purchase.dueAmount > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-400'}>
-                        ৳{purchase.dueAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </span>
-                    </td>
-
-                    {/* Payment Status */}
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      {getPaymentStatusBadge(purchase.paymentStatus)}
-                    </td>
-
-                    {/* Status */}
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      {getStatusBadge(purchase.purchaseStatus)}
-                    </td>
-
-                    {/* Actions Menu */}
-                    <td className="px-4 py-3.5 text-center relative whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
-                          title="View Invoice"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => navigate(`/purchasing/purchases/${purchase.id}/edit`)}
-                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
-                          title="Edit Purchase"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-
-                        <div className="relative">
+                  return (
+                    <tr key={purchase.id} className="hover:bg-blue-50/40 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                      <td className="px-3 py-2 text-center">
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                          {/* View Invoice */}
                           <button
-                            onClick={() => setActiveMenuId(activeMenuId === purchase.id ? null : purchase.id)}
-                            className="p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+                            onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
+                            title="View Invoice"
+                            className="hover:text-indigo-600 transition"
                           >
-                            <MoreVertical className="w-4 h-4" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          {activeMenuId === purchase.id && (
-                            <div className="absolute right-0 top-full mt-1 w-44 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-20 py-1 text-xs">
-                              {purchase.dueAmount > 0 && (
-                                <button
-                                  onClick={() => handleOpenPaymentModal(purchase)}
-                                  className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200"
-                                >
-                                  <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>Record Payment</span>
-                                </button>
-                              )}
-                              {purchase.purchaseStatus !== 'completed' && (
-                                <button
-                                  onClick={() => handleComplete(purchase.id)}
-                                  className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200"
-                                >
-                                  <CheckCircle className="w-3.5 h-3.5 text-blue-600" />
-                                  <span>Mark Completed</span>
-                                </button>
-                              )}
-                              {purchase.purchaseStatus !== 'cancelled' && (
-                                <button
-                                  onClick={() => handleCancel(purchase.id)}
-                                  className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200"
-                                >
-                                  <XCircle className="w-3.5 h-3.5 text-amber-600" />
-                                  <span>Cancel Invoice</span>
-                                </button>
-                              )}
-                              <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
-                              <button
-                                onClick={() => {
-                                  setDeleteId(purchase.id);
-                                  setActiveMenuId(null);
-                                }}
-                                className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Delete Purchase</span>
-                              </button>
-                            </div>
+                          {/* Edit Invoice */}
+                          <button
+                            onClick={() => navigate(`/purchasing/purchases/${purchase.id}/edit`)}
+                            title="Edit Purchase"
+                            className="hover:text-blue-600 transition"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Record Payment */}
+                          {purchase.dueAmount > 0 && (
+                            <button
+                              onClick={() => handleOpenPaymentModal(purchase)}
+                              title="Record Payment"
+                              className="hover:text-emerald-600 transition"
+                            >
+                              <CreditCard className="w-3.5 h-3.5" />
+                            </button>
                           )}
+
+                          {/* Mark Complete */}
+                          {purchase.purchaseStatus !== 'completed' && (
+                            <button
+                              onClick={() => handleComplete(purchase.id)}
+                              title="Mark Completed"
+                              className="hover:text-teal-600 transition"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {/* Cancel */}
+                          {purchase.purchaseStatus !== 'cancelled' && (
+                            <button
+                              onClick={() => handleCancel(purchase.id)}
+                              title="Cancel Invoice"
+                              className="hover:text-amber-600 transition"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {/* Delete */}
+                          <button
+                            onClick={() => setDeleteId(purchase.id)}
+                            title="Delete Purchase"
+                            className="hover:text-rose-600 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Print */}
+                          <button
+                            onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
+                            title="Print Invoice"
+                            className="hover:text-slate-800 transition"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{billDate}</td>
+                      <td
+                        className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
+                        onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
+                      >
+                        {purchase.invoiceNo}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[180px] truncate" title={purchase.supplierName}>
+                        {purchase.supplierName}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                        {purchase.warehouseName || 'Main Warehouse'}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap text-slate-700">
+                        {purchase.totalQty} items
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800">
+                        {purchase.grandTotal.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-emerald-700">
+                        {purchase.paidAmount.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium">
+                        <span className={purchase.dueAmount > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}>
+                          {purchase.dueAmount.toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        {renderPaymentStatusBadge(purchase.paymentStatus)}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        {renderStatusBadge(purchase.purchaseStatus)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Footer Pagination */}
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </div>
+          <span>
+            {totalItems === 0
+              ? '0-0 of 0'
+              : `${startIndex + 1}-${Math.min(startIndex + rowsPerPage, totalItems)} of ${totalItems}`}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Record Payment Modal */}
       {paymentModalItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded border border-slate-200 shadow-xl w-full max-w-md overflow-hidden text-slate-800">
+            <div className="px-5 py-3.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white">Record Purchase Payment</h3>
-                <p className="text-xs text-slate-500">Invoice: {paymentModalItem.invoiceNo}</p>
+                <h3 className="font-bold text-sm text-slate-900">Record Purchase Payment</h3>
+                <p className="text-[11px] text-slate-500">Invoice: {paymentModalItem.invoiceNo}</p>
               </div>
               <button
                 onClick={() => setPaymentModalItem(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="text-slate-400 hover:text-slate-600"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSavePayment} className="p-6 space-y-4">
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg space-y-1 text-xs">
+            <form onSubmit={handleSavePayment} className="p-4 space-y-3 text-xs">
+              <div className="p-3 bg-slate-50 rounded border border-slate-200 space-y-1.5 text-[11px]">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Supplier:</span>
-                  <span className="font-medium text-slate-900 dark:text-white">{paymentModalItem.supplierName}</span>
+                  <span className="font-semibold text-slate-800">{paymentModalItem.supplierName}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Total Invoice:</span>
-                  <span className="font-medium text-slate-900 dark:text-white">৳{paymentModalItem.grandTotal.toLocaleString()}</span>
+                  <span className="font-semibold text-slate-800">৳{paymentModalItem.grandTotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Currently Paid:</span>
-                  <span className="font-medium text-emerald-600">৳{paymentModalItem.paidAmount.toLocaleString()}</span>
+                  <span className="font-semibold text-emerald-700">৳{paymentModalItem.paidAmount.toLocaleString()}</span>
                 </div>
-                <div className="flex justify-between font-semibold">
-                  <span className="text-slate-700 dark:text-slate-300">Remaining Due:</span>
+                <div className="flex justify-between font-bold">
+                  <span className="text-slate-700">Remaining Due:</span>
                   <span className="text-rose-600">৳{paymentModalItem.dueAmount.toLocaleString()}</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
                   Payment Amount (৳) *
                 </label>
                 <input
@@ -662,18 +743,18 @@ export function PurchasesListView() {
                   required
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
                   Payment Method *
                 </label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="Cash">Cash</option>
                   <option value="Bank Transfer">Bank Transfer (EFTN/RTGS)</option>
@@ -684,7 +765,7 @@ export function PurchasesListView() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
                   Reference No / Cheque No / Trx ID
                 </label>
                 <input
@@ -692,34 +773,34 @@ export function PurchasesListView() {
                   placeholder="e.g. CHQ-998822 or TRX-5544"
                   value={paymentReference}
                   onChange={(e) => setPaymentReference(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
                   Payment Note
                 </label>
                 <textarea
                   rows={2}
                   value={paymentNote}
                   onChange={(e) => setPaymentNote(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setPaymentModalItem(null)}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isRecordingPayment}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold transition disabled:opacity-50"
                 >
                   {isRecordingPayment ? 'Recording...' : 'Record Payment'}
                 </button>
@@ -731,20 +812,20 @@ export function PurchasesListView() {
 
       {/* Delete Confirmation Modal */}
       {deleteId && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl w-full max-w-sm p-6 text-center animate-in fade-in zoom-in-95">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 mx-auto flex items-center justify-center mb-4">
-              <Trash2 className="w-6 h-6" />
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-3 text-slate-800">
+            <div className="flex items-center gap-2 text-rose-600">
+              <Trash2 className="w-5 h-5" />
+              <h3 className="font-bold text-sm text-slate-900">Delete Purchase Invoice?</h3>
             </div>
-            <h3 className="font-semibold text-lg text-slate-900 dark:text-white">Delete Purchase Invoice?</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-              Are you sure you want to delete this purchase? This will soft-delete the record and adjust accounts payable.
+            <p className="text-xs text-slate-600">
+              Are you sure you want to delete this purchase invoice? This will soft-delete the record and adjust accounts payable.
             </p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setDeleteId(null)}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -752,7 +833,7 @@ export function PurchasesListView() {
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs disabled:opacity-50"
               >
                 {isDeleting ? 'Deleting...' : 'Delete'}
               </button>
@@ -764,3 +845,4 @@ export function PurchasesListView() {
   );
 }
 
+export default PurchasesListView;
