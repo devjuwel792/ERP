@@ -480,10 +480,10 @@ export function PurchaseRequisitionsListView() {
                                 <Edit className="w-3.5 h-3.5" />
                               </button>
 
-                              {/* View Eye */}
+                              {/* View Eye (Popup Modal) */}
                               <button
-                                onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
-                                title="View Requisition Details"
+                                onClick={() => setViewingPrId(row.id)}
+                                title="View Requisition Details (Popup Modal)"
                                 className="hover:text-indigo-600 transition"
                               >
                                 <Eye className="w-3.5 h-3.5" />
@@ -509,10 +509,10 @@ export function PurchaseRequisitionsListView() {
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
 
-                              {/* Print */}
+                              {/* Print (Full Details Page) */}
                               <button
                                 onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
-                                title="Print Requisition"
+                                title="Print Requisition Voucher (Details Page)"
                                 className="hover:text-slate-800 transition"
                               >
                                 <Printer className="w-3.5 h-3.5" />
@@ -521,7 +521,7 @@ export function PurchaseRequisitionsListView() {
                           </td>
                           <td
                             className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                            onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
+                            onClick={() => setViewingPrId(row.id)}
                           >
                             {row.requisitionNo}
                           </td>
@@ -646,6 +646,150 @@ export function PurchaseRequisitionsListView() {
                 ৳{Number(kpi.totalEstimated || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">Across all branches and logistics depots.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VIEW REQUISITION POPUP MODAL */}
+      {/* ========================================================================= */}
+      {viewingPrId && viewingPrDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col my-auto text-slate-800 dark:text-slate-200 text-xs">
+            {/* Header */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-slate-800 dark:text-white">Purchase Requisition Details</span>
+                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                  {viewingPrDetail.requisitionNo}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/requisitions/${viewingPrDetail.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition"
+                  title="Open Printable Details Page"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setViewingPrId(null)}
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="overflow-y-auto p-5 space-y-4">
+              {/* Header details */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Requisition Date</span>
+                  <span className="font-bold text-slate-800 dark:text-white">
+                    {new Date(viewingPrDetail.requisitionDate).toLocaleDateString('en-GB')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Department</span>
+                  <span className="font-bold text-slate-800 dark:text-white">
+                    {viewingPrDetail.departmentName}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Warehouse</span>
+                  <span className="font-bold text-slate-800 dark:text-white">
+                    {viewingPrDetail.warehouseName || 'Central Logistics Depot'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Status</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{viewingPrDetail.status}</span>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-blue-600" />
+                  Item Requirements & Stock Analysis
+                </h3>
+                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#e9f2fb] dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-slate-700">
+                        <th className="py-2 px-3 w-10 text-center">SL</th>
+                        <th className="py-2 px-3">Item Code</th>
+                        <th className="py-2 px-3">Item Description</th>
+                        <th className="py-2 px-3 text-center">UoM</th>
+                        <th className="py-2 px-3 text-right">Req. Qty</th>
+                        <th className="py-2 px-3 text-right">Est. Rate</th>
+                        <th className="py-2 px-3 text-right">Total Est.</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {viewingPrDetail.items?.map((item, idx) => (
+                        <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="py-2 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
+                          <td className="py-2 px-3 font-mono font-medium text-blue-700 dark:text-blue-400">
+                            {item.sku || '-'}
+                          </td>
+                          <td className="py-2 px-3 font-medium text-slate-800 dark:text-slate-200">
+                            {item.productName}
+                          </td>
+                          <td className="py-2 px-3 text-center text-slate-600 dark:text-slate-400">{item.unitName || 'PCS'}</td>
+                          <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">{item.quantity}</td>
+                          <td className="py-2 px-3 text-right text-slate-700 dark:text-slate-300">
+                            ৳{Number(item.estimatedPrice || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">
+                            ৳{Number(item.totalEstimated || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 dark:bg-slate-800/60 font-bold border-t border-slate-200 dark:border-slate-800">
+                        <td colSpan={6} className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300">
+                          Total Budget Estimate:
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-sm text-emerald-700 dark:text-emerald-400">
+                          ৳{Number(viewingPrDetail.totalEstimated || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {viewingPrDetail.note && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
+                  <span className="font-bold text-slate-700 dark:text-slate-300 block mb-0.5">
+                    Justification / Remarks
+                  </span>
+                  <p className="text-slate-600 dark:text-slate-400">{viewingPrDetail.note}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <button
+                onClick={() => navigate(`/purchasing/requisitions/${viewingPrDetail.id}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Go to Print Voucher Details Page</span>
+              </button>
+              <button
+                onClick={() => setViewingPrId(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 transition"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

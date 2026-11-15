@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   useGetSupplierQuotationsListQuery,
+  useGetSupplierQuotationByIdQuery,
   useSelectSupplierQuotationMutation,
   useRejectSupplierQuotationMutation,
   useDeleteSupplierQuotationMutation,
@@ -48,6 +49,7 @@ export function SupplierQuotationsListView() {
 
   // Modals & Feedback
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; item: SupplierQuotationRow | null }>({ open: false, item: null });
+  const [viewingQuotationId, setViewingQuotationId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -59,6 +61,11 @@ export function SupplierQuotationsListView() {
     search: searchTerm || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
   });
+
+  const { data: viewingQuotationDetail, isLoading: isLoadingViewingQuotation } = useGetSupplierQuotationByIdQuery(
+    { id: viewingQuotationId || '' },
+    { skip: !viewingQuotationId }
+  );
 
   const [selectQuotation] = useSelectSupplierQuotationMutation();
   const [rejectQuotation] = useRejectSupplierQuotationMutation();
@@ -394,10 +401,10 @@ export function SupplierQuotationsListView() {
                       <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
                       <td className="px-3 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          {/* View */}
+                          {/* View Modal */}
                           <button
-                            onClick={() => navigate(`/purchasing/quotations/${row.id}`)}
-                            title="View Voucher"
+                            onClick={() => setViewingQuotationId(row.id)}
+                            title="View Quotation Modal"
                             className="hover:text-indigo-600 transition"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -456,7 +463,7 @@ export function SupplierQuotationsListView() {
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{quoteDate}</td>
                       <td
                         className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                        onClick={() => navigate(`/purchasing/quotations/${row.id}`)}
+                        onClick={() => setViewingQuotationId(row.id)}
                       >
                         {row.quotationNo}
                       </td>
@@ -563,6 +570,174 @@ export function SupplierQuotationsListView() {
                 className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs"
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SUPPLIER QUOTATION DETAIL MODAL POPUP */}
+      {/* ========================================================================= */}
+      {viewingQuotationId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-4xl w-full flex flex-col overflow-hidden text-xs">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-slate-800">
+                  Supplier Quotation Details - <span className="font-mono text-blue-700">{viewingQuotationDetail?.quotationNo || 'QT-DETAILS'}</span>
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/quotations/${viewingQuotationId}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold rounded shadow-xs transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setViewingQuotationId(null)}
+                  className="p-1 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {isLoadingViewingQuotation ? (
+                <div className="py-12 text-center text-slate-400">Loading supplier quotation details...</div>
+              ) : viewingQuotationDetail ? (
+                <>
+                  {/* Info Header */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded border border-slate-200">
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Quotation No</div>
+                      <div className="font-mono font-bold text-blue-700">{viewingQuotationDetail.quotationNo}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Quotation Date</div>
+                      <div className="font-medium text-slate-800">
+                        {viewingQuotationDetail.quotationDate ? new Date(viewingQuotationDetail.quotationDate).toLocaleDateString('en-GB') : '-'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Supplier Name</div>
+                      <div className="font-semibold text-slate-800 truncate">{viewingQuotationDetail.supplierName}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Status</div>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
+                        viewingQuotationDetail.status === 'Selected'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : viewingQuotationDetail.status === 'Rejected'
+                          ? 'bg-rose-100 text-rose-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {viewingQuotationDetail.status}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Commercial Matrix */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border border-slate-200 p-3 rounded bg-blue-50/20 text-xs">
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Valid Until:</span>
+                      <span className="font-medium text-slate-800">
+                        {viewingQuotationDetail.validUntil ? new Date(viewingQuotationDetail.validUntil).toLocaleDateString('en-GB') : '30 Days'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Lead Time:</span>
+                      <span className="font-medium text-slate-800">{viewingQuotationDetail.leadTimeDays || 7} Days</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Payment Terms:</span>
+                      <span className="font-medium text-slate-800">{viewingQuotationDetail.paymentTerms || 'Net 30 Days'}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Delivery Terms:</span>
+                      <span className="font-medium text-slate-800">{viewingQuotationDetail.deliveryTerms || 'FOB Warehouse'}</span>
+                    </div>
+                  </div>
+
+                  {/* Line Items Table */}
+                  <div className="border border-slate-200 rounded overflow-hidden">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300">
+                          <th className="px-2.5 py-2 text-center w-8">SL</th>
+                          <th className="px-2.5 py-2">Item & Description</th>
+                          <th className="px-2.5 py-2 text-center">Unit</th>
+                          <th className="px-2.5 py-2 text-right">Quantity</th>
+                          <th className="px-2.5 py-2 text-right">Unit Price</th>
+                          <th className="px-2.5 py-2 text-right">Tax</th>
+                          <th className="px-2.5 py-2 text-right">Total Price</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {viewingQuotationDetail.items && viewingQuotationDetail.items.length > 0 ? (
+                          viewingQuotationDetail.items.map((item: any, idx: number) => (
+                            <tr key={item.id || idx} className="hover:bg-slate-50">
+                              <td className="px-2.5 py-1.5 text-center text-slate-500">{idx + 1}</td>
+                              <td className="px-2.5 py-1.5 font-medium text-slate-800">{item.productName || item.itemDescription || 'Quotation Line Item'}</td>
+                              <td className="px-2.5 py-1.5 text-center text-slate-600">{item.unit || item.unitName || 'Pcs'}</td>
+                              <td className="px-2.5 py-1.5 text-right font-medium text-slate-700">{item.quantity}</td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-700">{Number(item.unitPrice || 0).toFixed(2)}</td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-500">{Number(item.taxAmount || 0).toFixed(2)}</td>
+                              <td className="px-2.5 py-1.5 text-right font-bold text-slate-900">{Number(item.totalPrice || (item.quantity * item.unitPrice) || 0).toFixed(2)}</td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={7} className="px-3 py-4 text-center text-slate-400">No line items available.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Financial Summary */}
+                  <div className="flex justify-end">
+                    <div className="w-72 bg-slate-50 border border-slate-200 rounded p-3 space-y-1.5 text-xs">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Subtotal:</span>
+                        <span className="font-medium text-slate-800">{(viewingQuotationDetail.subTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Tax Amount:</span>
+                        <span className="font-medium text-slate-800">{((viewingQuotationDetail as any).taxAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-slate-900 border-t border-slate-300 pt-1 text-sm">
+                        <span>Grand Total:</span>
+                        <span className="text-blue-700">{(viewingQuotationDetail.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="py-8 text-center text-slate-500">Quotation details not found.</div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+              <button
+                onClick={() => setViewingQuotationId(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => navigate(`/purchasing/quotations/${viewingQuotationId}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold rounded shadow-xs transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Go to Print Quotation Voucher Details Page</span>
               </button>
             </div>
           </div>

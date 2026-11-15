@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   useGetPurchasesQuery,
+  useGetPurchaseByIdQuery,
   useDeletePurchaseMutation,
   useCompletePurchaseMutation,
   useCancelPurchaseMutation,
@@ -58,6 +59,7 @@ export function PurchasesListView() {
   // Modal states
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [paymentModalItem, setPaymentModalItem] = useState<PurchaseListItem | null>(null);
+  const [viewingPurchaseId, setViewingPurchaseId] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
   const [paymentReference, setPaymentReference] = useState<string>('');
@@ -80,6 +82,10 @@ export function PurchasesListView() {
 
   const { data: warehouses } = useGetWarehousesQuery();
   const { data: suppliers } = useGetSuppliersQuery();
+  const { data: viewingPurchaseDetail, isLoading: isLoadingViewingPurchase } = useGetPurchaseByIdQuery(
+    { id: viewingPurchaseId || '' },
+    { skip: !viewingPurchaseId }
+  );
 
   // Mutations
   const [deletePurchase, { isLoading: isDeleting }] = useDeletePurchaseMutation();
@@ -534,10 +540,10 @@ export function PurchasesListView() {
                       <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
                       <td className="px-3 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          {/* View Invoice */}
+                          {/* View Invoice Modal */}
                           <button
-                            onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
-                            title="View Invoice"
+                            onClick={() => setViewingPurchaseId(purchase.id)}
+                            title="View Invoice Modal"
                             className="hover:text-indigo-600 transition"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -607,7 +613,7 @@ export function PurchasesListView() {
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{billDate}</td>
                       <td
                         className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                        onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
+                        onClick={() => setViewingPurchaseId(purchase.id)}
                       >
                         {purchase.invoiceNo}
                       </td>
@@ -836,6 +842,178 @@ export function PurchasesListView() {
                 className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs disabled:opacity-50"
               >
                 {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* PURCHASE INVOICE DETAIL MODAL POPUP */}
+      {/* ========================================================================= */}
+      {viewingPurchaseId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-4xl w-full flex flex-col overflow-hidden text-xs">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-slate-800">
+                  Purchase Invoice Details - <span className="font-mono text-blue-700">{viewingPurchaseDetail?.invoiceNo || 'INV-DETAILS'}</span>
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/purchases/${viewingPurchaseId}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold rounded shadow-xs transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setViewingPurchaseId(null)}
+                  className="p-1 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {isLoadingViewingPurchase ? (
+                <div className="py-12 text-center text-slate-400">Loading purchase invoice details...</div>
+              ) : viewingPurchaseDetail ? (
+                <>
+                  {/* Info Header */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded border border-slate-200">
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Invoice No</div>
+                      <div className="font-mono font-bold text-blue-700">{viewingPurchaseDetail.invoiceNo}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Date</div>
+                      <div className="font-medium text-slate-800">
+                        {viewingPurchaseDetail.purchaseDate ? new Date(viewingPurchaseDetail.purchaseDate).toLocaleDateString('en-GB') : '-'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Supplier</div>
+                      <div className="font-semibold text-slate-800 truncate">{viewingPurchaseDetail.supplierName}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Warehouse</div>
+                      <div className="text-slate-700">{viewingPurchaseDetail.warehouseName || 'Main Warehouse'}</div>
+                    </div>
+                  </div>
+
+                  {/* Status Badges */}
+                  <div className="flex items-center gap-4 text-xs font-semibold">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-slate-500">Purchase Status:</span>
+                      <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 capitalize">
+                        {viewingPurchaseDetail.purchaseStatus || 'completed'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-slate-500">Payment Status:</span>
+                      <span className={`px-2 py-0.5 rounded ${
+                        viewingPurchaseDetail.paymentStatus === 'paid'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : viewingPurchaseDetail.paymentStatus === 'partial'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-rose-100 text-rose-800'
+                      } capitalize`}>
+                        {viewingPurchaseDetail.paymentStatus || 'due'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Line Items Table */}
+                  <div className="border border-slate-200 rounded overflow-hidden">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300">
+                          <th className="px-2.5 py-2 text-center w-8">SL</th>
+                          <th className="px-2.5 py-2">Item / Description</th>
+                          <th className="px-2.5 py-2">SKU</th>
+                          <th className="px-2.5 py-2 text-right">Quantity</th>
+                          <th className="px-2.5 py-2 text-right">Unit Price</th>
+                          <th className="px-2.5 py-2 text-right">Tax</th>
+                          <th className="px-2.5 py-2 text-right">Line Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {viewingPurchaseDetail.items && viewingPurchaseDetail.items.length > 0 ? (
+                          viewingPurchaseDetail.items.map((item: any, idx: number) => (
+                            <tr key={item.id || idx} className="hover:bg-slate-50">
+                              <td className="px-2.5 py-1.5 text-center text-slate-500">{idx + 1}</td>
+                              <td className="px-2.5 py-1.5 font-medium text-slate-800">{item.productName}</td>
+                              <td className="px-2.5 py-1.5 font-mono text-[11px] text-slate-500">{item.productSku || item.sku || '-'}</td>
+                              <td className="px-2.5 py-1.5 text-right font-medium text-slate-700">{item.quantity}</td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-700">{Number(item.unitCost || 0).toFixed(2)}</td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-500">{Number(item.taxAmount || 0).toFixed(2)}</td>
+                              <td className="px-2.5 py-1.5 text-right font-bold text-slate-900">{Number(item.lineTotal || (item.quantity * item.unitCost) || 0).toFixed(2)}</td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={7} className="px-3 py-4 text-center text-slate-400">No items available.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Financial Summary */}
+                  <div className="flex justify-end">
+                    <div className="w-72 bg-slate-50 border border-slate-200 rounded p-3 space-y-1.5 text-xs">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Subtotal:</span>
+                        <span className="font-medium text-slate-800">{(viewingPurchaseDetail.subTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Tax Amount:</span>
+                        <span className="font-medium text-slate-800">{((viewingPurchaseDetail as any).taxAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Discount:</span>
+                        <span className="font-medium text-slate-800">{((viewingPurchaseDetail as any).discountAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-slate-900 border-t border-slate-300 pt-1 text-sm">
+                        <span>Grand Total:</span>
+                        <span className="text-blue-700">{(viewingPurchaseDetail.grandTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold text-emerald-700">
+                        <span>Paid Amount:</span>
+                        <span>{(viewingPurchaseDetail.paidAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-rose-700 border-t border-slate-200 pt-1">
+                        <span>Due Amount:</span>
+                        <span>{(viewingPurchaseDetail.dueAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="py-8 text-center text-slate-500">Invoice not found.</div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+              <button
+                onClick={() => setViewingPurchaseId(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => navigate(`/purchasing/purchases/${viewingPurchaseId}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold rounded shadow-xs transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Go to Print Invoice Details Page</span>
               </button>
             </div>
           </div>

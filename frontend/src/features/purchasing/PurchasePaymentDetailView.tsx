@@ -12,13 +12,20 @@ import {
   Truck,
   Hash,
 } from 'lucide-react';
-import { useGetPurchasePaymentByIdQuery } from './purchasingApi';
+import {
+  useGetPurchasePaymentByIdQuery,
+  useGetPurchasePaymentsQuery,
+} from './purchasingApi';
 
 export function PurchasePaymentDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
 
-  const { data: voucher, isLoading } = useGetPurchasePaymentByIdQuery(id!, { skip: !id });
+  const { data: voucherSingle, isLoading } = useGetPurchasePaymentByIdQuery(id!, { skip: !id });
+  const { data: paymentsData } = useGetPurchasePaymentsQuery({});
+
+  const listVoucher = paymentsData?.items?.find((p) => p.id === id);
+  const voucher = voucherSingle || listVoucher;
 
   const handlePrint = () => {
     window.print();

@@ -56,6 +56,7 @@ export function RfqTenderView() {
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingRfqId, setEditingRfqId] = useState<string | null>(null);
+  const [viewingRfqId, setViewingRfqId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const showToast = (text: string, isError = false) => {
@@ -342,6 +343,11 @@ export function RfqTenderView() {
     document.body.removeChild(link);
   };
 
+  // View Modal Query
+  const { data: viewRfqDetail } = useGetRfqByIdQuery(viewingRfqId || '', {
+    skip: !viewingRfqId,
+  });
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
       {/* Toast */}
@@ -555,8 +561,8 @@ export function RfqTenderView() {
                       <td className="px-3 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500">
                           <button
-                            onClick={() => navigate(`/purchasing/rfqs/${rfq.id}`)}
-                            title="View Details"
+                            onClick={() => setViewingRfqId(rfq.id)}
+                            title="View Details (Popup Modal)"
                             className="hover:text-indigo-600 transition"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -588,7 +594,7 @@ export function RfqTenderView() {
                           </button>
                           <button
                             onClick={() => navigate(`/purchasing/rfqs/${rfq.id}`)}
-                            title="Print RFQ"
+                            title="Print RFQ Voucher (Details Page)"
                             className="hover:text-slate-800 transition"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -597,7 +603,7 @@ export function RfqTenderView() {
                       </td>
                       <td
                         className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                        onClick={() => navigate(`/purchasing/rfqs/${rfq.id}`)}
+                        onClick={() => setViewingRfqId(rfq.id)}
                       >
                         {rfq.rfqCode}
                       </td>
@@ -1104,6 +1110,175 @@ export function RfqTenderView() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VIEW RFQ POPUP MODAL */}
+      {/* ========================================================================= */}
+      {viewingRfqId && viewRfqDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col my-auto text-slate-800 dark:text-slate-200 text-xs">
+            {/* Header */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-slate-800 dark:text-white">Request For Quotation Details</span>
+                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                  {viewRfqDetail.rfqCode}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/rfqs/${viewRfqDetail.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition"
+                  title="Open Printable Details Page"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setViewingRfqId(null)}
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="overflow-y-auto p-5 space-y-4">
+              {/* Top Details Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-500 block text-[11px]">RFQ Date</span>
+                  <span className="font-bold text-slate-800 dark:text-white">
+                    {new Date(viewRfqDetail.rfqDate).toLocaleDateString('en-GB')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Expected Delivery</span>
+                  <span className="font-bold text-slate-800 dark:text-white">
+                    {viewRfqDetail.expectedDate ? new Date(viewRfqDetail.expectedDate).toLocaleDateString('en-GB') : '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Tender Method</span>
+                  <span className="font-bold text-blue-700 dark:text-blue-400">{viewRfqDetail.rfqType}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Issuing Office</span>
+                  <span className="font-bold text-slate-800 dark:text-white">{viewRfqDetail.office}</span>
+                </div>
+              </div>
+
+              {/* Invited Suppliers Table */}
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-blue-600" />
+                  Invited Supplier Bidders ({viewRfqDetail.suppliers?.length || 0})
+                </h3>
+                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#e9f2fb] dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-slate-700 text-[10px]">
+                        <th className="py-2 px-3 w-10 text-center">SL</th>
+                        <th className="py-2 px-3">Supplier Name</th>
+                        <th className="py-2 px-3">Email</th>
+                        <th className="py-2 px-3">Phone</th>
+                        <th className="py-2 px-3">Address</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {viewRfqDetail.suppliers?.map((s, idx) => (
+                        <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="py-2 px-3 text-center text-slate-400">{idx + 1}</td>
+                          <td className="py-2 px-3 font-semibold text-slate-800 dark:text-white">
+                            {s.supplierName}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.email || '-'}</td>
+                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.phone || '-'}</td>
+                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.address || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Requested Items Table */}
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-blue-600" />
+                  Item Requirements & Specifications ({viewRfqDetail.items?.length || 0})
+                </h3>
+                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#e9f2fb] dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-slate-700 text-[10px]">
+                        <th className="py-2 px-3 w-10 text-center">SL</th>
+                        <th className="py-2 px-3">Product Code</th>
+                        <th className="py-2 px-3">Product Name</th>
+                        <th className="py-2 px-3">Specification</th>
+                        <th className="py-2 px-3 text-right">Quantity</th>
+                        <th className="py-2 px-3 text-center">UoM</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {viewRfqDetail.items?.map((item, idx) => (
+                        <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="py-2 px-3 text-center text-slate-400">{idx + 1}</td>
+                          <td className="py-2 px-3 font-mono font-medium text-blue-700 dark:text-blue-400">{item.productCode}</td>
+                          <td className="py-2 px-3 font-semibold text-slate-800 dark:text-white">
+                            {item.productName}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{item.specification || item.description || '-'}</td>
+                          <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">{item.quantity}</td>
+                          <td className="py-2 px-3 text-center text-slate-600 dark:text-slate-400">{item.uom}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Terms and Acceptance */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">
+                  <span className="font-bold text-slate-800 dark:text-white block mb-0.5">
+                    Terms & Conditions
+                  </span>
+                  <p className="text-slate-600 dark:text-slate-400 whitespace-pre-line">
+                    {viewRfqDetail.termsAndConditions || 'Standard tender commercial terms apply.'}
+                  </p>
+                </div>
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">
+                  <span className="font-bold text-slate-800 dark:text-white block mb-0.5">
+                    Acceptance Criteria
+                  </span>
+                  <p className="text-slate-600 dark:text-slate-400 whitespace-pre-line">
+                    {viewRfqDetail.acceptanceCriteria || 'Standard quality and compliance inspection applies.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <button
+                onClick={() => navigate(`/purchasing/rfqs/${viewRfqDetail.id}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Go to Print RFQ Voucher Details Page</span>
+              </button>
+              <button
+                onClick={() => setViewingRfqId(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 transition"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

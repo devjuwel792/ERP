@@ -68,6 +68,8 @@ export function PurchasePaymentsListView() {
   // Modals & Drawers
   const [isBillPaymentOpen, setIsBillPaymentOpen] = useState(false);
   const [selectedSupplierForPayment, setSelectedSupplierForPayment] = useState<SupplierDueSummaryItem | null>(null);
+  const [viewingVoucher, setViewingVoucher] = useState<PurchasePaymentVoucher | null>(null);
+  const [viewingBill, setViewingBill] = useState<DueInvoiceItem | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Bill Payment Modal Form State (matching Screenshot 5)
@@ -670,13 +672,24 @@ export function PurchasePaymentsListView() {
                           </td>
                           <td className="px-3 py-2 text-center text-slate-500">{idx + 1}</td>
                           <td className="px-3 py-2 text-center">
-                            {/* Action icons matching Screenshot 1: Edit, View, Cash/Bank Pay, Delete */}
+                            {/* Action icons matching Screenshot 1: Edit, View, Print, Cash/Bank Pay, Delete */}
                             <div className="flex items-center justify-center gap-1.5 text-slate-500">
                               <button title="Edit Bill" className="hover:text-blue-600">
                                 <Edit className="w-3.5 h-3.5" />
                               </button>
-                              <button title="View Bill" className="hover:text-indigo-600">
+                              <button
+                                onClick={() => setViewingBill(inv)}
+                                title="View Bill Modal"
+                                className="hover:text-indigo-600 transition"
+                              >
                                 <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => navigate(`/purchasing/purchases/${inv.id}`)}
+                                title="Print Bill Voucher"
+                                className="hover:text-slate-800 transition"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => {
@@ -707,7 +720,10 @@ export function PurchasePaymentsListView() {
                           <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">
                             <div className="flex items-center gap-1.5">
                               <Truck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                              <span className="font-mono text-[11px] text-blue-700 hover:underline cursor-pointer">
+                              <span
+                                onClick={() => setViewingBill(inv)}
+                                className="font-mono text-[11px] text-blue-700 hover:underline cursor-pointer"
+                              >
                                 {sbNo}
                               </span>
                             </div>
@@ -806,8 +822,8 @@ export function PurchasePaymentsListView() {
                         <td className="px-3 py-2 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
-                              onClick={() => navigate(`/purchasing/payments/${v.id}`)}
-                              title="View Voucher"
+                              onClick={() => setViewingVoucher(v)}
+                              title="View Voucher Modal"
                               className="p-1 text-slate-500 hover:text-indigo-600 transition"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -824,7 +840,7 @@ export function PurchasePaymentsListView() {
                         <td className="px-3 py-2 text-slate-700">{v.paymentDate?.split('T')[0]}</td>
                         <td 
                           className="px-3 py-2 font-mono text-[11px] text-blue-700 font-medium hover:underline cursor-pointer"
-                          onClick={() => navigate(`/purchasing/payments/${v.id}`)}
+                          onClick={() => setViewingVoucher(v)}
                         >
                           {v.referenceNo || 'PAY-REF'}
                         </td>
@@ -1182,6 +1198,211 @@ export function PurchasePaymentsListView() {
                 className="px-6 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-bold rounded shadow-xs transition"
               >
                 {isRecording ? 'Processing...' : 'SAVE & CONFIRM PAYMENT'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 1. PAYMENT VOUCHER DETAIL MODAL POPUP */}
+      {/* ========================================================================= */}
+      {viewingVoucher && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-3xl w-full flex flex-col overflow-hidden text-xs">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-slate-800">
+                  Payment Voucher Details - <span className="font-mono text-blue-700">{viewingVoucher.referenceNo || 'PAY-VOUCHER'}</span>
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/payments/${viewingVoucher.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold rounded shadow-xs transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setViewingVoucher(null)}
+                  className="p-1 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4">
+              {/* Info Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded border border-slate-200">
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Voucher Ref</div>
+                  <div className="font-mono font-bold text-blue-700">{viewingVoucher.referenceNo || 'PAY-REF'}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Payment Date</div>
+                  <div className="font-medium text-slate-800">{viewingVoucher.paymentDate?.split('T')[0] || '-'}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Payment Method</div>
+                  <div className="font-semibold text-slate-800">{viewingVoucher.paymentMethod}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Status</div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Settled / Confirmed
+                  </span>
+                </div>
+              </div>
+
+              {/* Commercial Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3 border border-slate-200 rounded space-y-1.5">
+                  <h4 className="font-bold text-slate-700 border-b pb-1 text-xs">Supplier Information</h4>
+                  <div className="flex justify-between"><span className="text-slate-500">Supplier Name:</span> <span className="font-semibold text-slate-800">{viewingVoucher.supplierName}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Bill / Invoice No:</span> <span className="font-mono font-medium text-blue-700">{viewingVoucher.invoiceNo}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Invoice Date:</span> <span className="text-slate-700">{viewingVoucher.purchaseDate?.split('T')[0] || '-'}</span></div>
+                </div>
+
+                <div className="p-3 border border-slate-200 rounded space-y-1.5 bg-blue-50/30">
+                  <h4 className="font-bold text-slate-700 border-b pb-1 text-xs">Financial Summary</h4>
+                  <div className="flex justify-between"><span className="text-slate-500">Invoice Total:</span> <span className="font-medium text-slate-800">{(viewingVoucher.invoiceGrandTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Amount Paid Here:</span> <span className="font-bold text-emerald-700">{(viewingVoucher.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Remaining Due:</span> <span className="font-bold text-rose-700">{(viewingVoucher.invoiceDueAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
+                </div>
+              </div>
+
+              {viewingVoucher.note && (
+                <div className="p-3 bg-amber-50/60 border border-amber-200 rounded text-slate-700">
+                  <span className="font-semibold text-amber-900">Narration / Note:</span> {viewingVoucher.note}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+              <button
+                onClick={() => setViewingVoucher(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => navigate(`/purchasing/payments/${viewingVoucher.id}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold rounded shadow-xs transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Go to Print Voucher Details Page</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 2. PENDING BILL DETAIL MODAL POPUP */}
+      {/* ========================================================================= */}
+      {viewingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-3xl w-full flex flex-col overflow-hidden text-xs">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-slate-800">
+                  Purchase Bill Details - <span className="font-mono text-blue-700">{viewingBill.invoiceNo}</span>
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/purchases/${viewingBill.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold rounded shadow-xs transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setViewingBill(null)}
+                  className="p-1 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded border border-slate-200">
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Bill / Invoice No</div>
+                  <div className="font-mono font-bold text-blue-700">{viewingBill.invoiceNo}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Invoice Date</div>
+                  <div className="font-medium text-slate-800">{viewingBill.purchaseDate?.split('T')[0] || '-'}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Supplier</div>
+                  <div className="font-semibold text-slate-800 truncate">{viewingBill.supplierName}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500 uppercase font-semibold">Payment Status</div>
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
+                    viewingBill.dueAmount <= 0
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : viewingBill.paidAmount > 0
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-rose-100 text-rose-800'
+                  }`}>
+                    {viewingBill.dueAmount <= 0 ? 'Paid' : viewingBill.paidAmount > 0 ? 'Partial' : 'Due'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Financial Box */}
+              <div className="p-4 border border-slate-200 rounded-lg bg-blue-50/20 space-y-2">
+                <h4 className="font-bold text-slate-700 text-xs border-b pb-1.5">Bill Financial Summary</h4>
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div className="p-2.5 bg-white rounded border border-slate-200 shadow-2xs">
+                    <div className="text-[11px] text-slate-500">Bill Grand Total</div>
+                    <div className="text-sm font-bold text-slate-800">
+                      {(viewingBill.grandTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                  <div className="p-2.5 bg-white rounded border border-slate-200 shadow-2xs">
+                    <div className="text-[11px] text-slate-500">Paid Amount</div>
+                    <div className="text-sm font-bold text-emerald-700">
+                      {(viewingBill.paidAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                  <div className="p-2.5 bg-white rounded border border-slate-200 shadow-2xs">
+                    <div className="text-[11px] text-slate-500">Remaining Due</div>
+                    <div className="text-sm font-bold text-rose-700">
+                      {(viewingBill.dueAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+              <button
+                onClick={() => setViewingBill(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => navigate(`/purchasing/purchases/${viewingBill.id}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold rounded shadow-xs transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Go to Print Bill Voucher Details Page</span>
               </button>
             </div>
           </div>

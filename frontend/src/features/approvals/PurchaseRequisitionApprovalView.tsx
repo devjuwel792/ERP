@@ -59,6 +59,9 @@ export function PurchaseRequisitionApprovalView() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Detail Modal
+  const [activeItem, setActiveItem] = useState<RequisitionRow | null>(null);
+
   const fetchRequisitions = async () => {
     setLoading(true);
     try {
@@ -384,9 +387,9 @@ export function PurchaseRequisitionApprovalView() {
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <button
-                          onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
+                          onClick={() => setActiveItem(row)}
                           className="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition"
-                          title="View Requisition Details"
+                          title="View Requisition Details (Popup Modal)"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -449,6 +452,120 @@ export function PurchaseRequisitionApprovalView() {
           <span className="text-[10px] text-blue-200 ml-1">Select multiple rows using checkboxes for bulk Review, Approve, or Reject</span>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* REQUISITION DETAIL POPUP MODAL */}
+      {/* ========================================================================= */}
+      {activeItem && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4 z-50 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+                  Requisition #{activeItem.requisitionCode}
+                </h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  &bull; {activeItem.office}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/purchasing/requisitions/${activeItem.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-2xs transition"
+                  title="Open Printable Details Page"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Print Voucher (Details Page)</span>
+                </button>
+                <button
+                  onClick={() => setActiveItem(null)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Requested By</span>
+                  <span className="font-semibold text-slate-800 dark:text-white">{activeItem.user} ({activeItem.userType})</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Buyer / Department</span>
+                  <span className="font-semibold text-slate-800 dark:text-white">{activeItem.buyerName || 'General Procurement'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Budget Allocation</span>
+                  <span className="font-mono font-semibold text-slate-800 dark:text-white">BDT {Number(activeItem.budget).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[11px]">Estimated Total</span>
+                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">BDT {Number(activeItem.estimatedTotalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+              </div>
+
+              <div>
+                <span className="text-slate-500 block text-[11px] mb-1">Remarks / Purpose</span>
+                <p className="bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                  {activeItem.remarks || 'No detailed remarks recorded for this requisition.'}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  onClick={() => navigate(`/purchasing/requisitions/${activeItem.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition"
+                >
+                  <span>Open Full Voucher Page &rarr;</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={async () => {
+                      await apiClient.post('/approvals/requisitions/bulk-action', {
+                        requisitionIds: [activeItem.id],
+                        action: 'Reject',
+                      });
+                      setActiveItem(null);
+                      fetchRequisitions();
+                    }}
+                    className="px-3 py-1.5 border border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-400 rounded-lg text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await apiClient.post('/approvals/requisitions/bulk-action', {
+                        requisitionIds: [activeItem.id],
+                        action: 'Review',
+                      });
+                      setActiveItem(null);
+                      fetchRequisitions();
+                    }}
+                    className="px-3 py-1.5 border border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-400 rounded-lg text-xs font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                  >
+                    Review
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await apiClient.post('/approvals/requisitions/bulk-action', {
+                        requisitionIds: [activeItem.id],
+                        action: 'Approve',
+                      });
+                      setActiveItem(null);
+                      fetchRequisitions();
+                    }}
+                    className="px-4 py-1.5 bg-[#0070ba] hover:bg-[#005f9e] text-white rounded-lg text-xs font-semibold shadow-xs"
+                  >
+                    Approve
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
