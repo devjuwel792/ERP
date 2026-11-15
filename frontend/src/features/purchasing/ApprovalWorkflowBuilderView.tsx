@@ -18,8 +18,10 @@ import {
   useCreateApprovalDelegationMutation,
   type ApprovalWorkflowItem
 } from './purchasingApi';
+import { useToast } from '../../context/ToastContext';
 
 export function ApprovalWorkflowBuilderView() {
+  const toast = useToast();
   const { data: workflows = [], isLoading, refetch } = useGetApprovalWorkflowsQuery();
   const { data: delegations = [], refetch: refetchDelegations } = useGetApprovalDelegationsQuery();
   const [createWf, { isLoading: isCreatingWf }] = useCreateApprovalWorkflowMutation();
@@ -55,9 +57,9 @@ export function ApprovalWorkflowBuilderView() {
       }).unwrap();
       setIsWfModalOpen(false);
       refetch();
-      alert('Approval workflow policy created successfully.');
+      toast.success('Approval workflow policy created successfully.');
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to create workflow.');
+      toast.error(err?.data?.message || 'Failed to create workflow.');
     }
   };
 

@@ -31,8 +31,12 @@ import {
   type AdvanceCsListItem,
   type AdvanceCsMatrix,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function AdvanceComparativeStatementView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [search, setSearch] = useState('');
   const [officeFilter, setOfficeFilter] = useState('all');
   const [rfqStatusFilter, setRfqStatusFilter] = useState('all');
@@ -577,10 +581,10 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
         reviewComment,
         items: itemsPayload,
       }).unwrap();
-      alert('Advance Comparative Statement saved successfully!');
+      toast.success('Advance Comparative Statement saved successfully!');
       refetch();
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to save statement');
+      toast.error(err?.data?.message || 'Failed to save statement');
     }
   };
 
@@ -594,19 +598,28 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
     });
 
     if (!hasAwarded) {
-      alert(`No items have been ticked/awarded to ${supplierName}. Please tick at least one item row.`);
+      toast.warning(`No items have been ticked/awarded to ${supplierName}. Please tick at least one item row.`);
       return;
     }
 
-    if (confirm(`Generate Purchase Order directly for ${supplierName} for all awarded items?`)) {
+    const confirmed = await confirm({
+      title: 'Generate Purchase Order?',
+      message: `Generate Purchase Order directly for ${supplierName} for all awarded items?`,
+      recordName: supplierName,
+      type: 'success',
+      confirmText: 'Generate PO',
+      cancelText: 'Cancel',
+    });
+
+    if (confirmed) {
       try {
         // Save state first to ensure awards and rates are persisted
         await handleSaveStatement();
         const res = await createPo({ rfqId, supplierId }).unwrap();
-        alert(res.message || `Purchase Order generated successfully for ${supplierName}!`);
+        toast.success(res.message || `Purchase Order generated successfully for ${supplierName}!`);
         refetch();
       } catch (err: any) {
-        alert(err?.data?.message || 'Failed to create Purchase Order');
+        toast.error(err?.data?.message || 'Failed to create Purchase Order');
       }
     }
   };

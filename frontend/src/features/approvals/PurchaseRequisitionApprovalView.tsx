@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 import {
   ArrowLeft,
   Search,
@@ -41,6 +43,8 @@ interface PagedData {
 
 export function PurchaseRequisitionApprovalView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
+  const toast = useToast();
 
   // Filters
   const [office, setOffice] = useState('Office');
@@ -106,12 +110,18 @@ export function PurchaseRequisitionApprovalView() {
 
   const handleBulkAction = async (action: 'Review' | 'Approve' | 'Reject') => {
     if (selectedIds.length === 0) {
-      alert('Please tick one or more rows to perform this action.');
+      toast.warning('Please tick one or more rows to perform this action.');
       return;
     }
 
-    const confirmMsg = `Are you sure you want to ${action.toUpperCase()} the selected ${selectedIds.length} requisition(s)?`;
-    if (!window.confirm(confirmMsg)) return;
+    const confirmed = await confirm({
+      title: `Bulk ${action} Requisitions?`,
+      message: `Are you sure you want to ${action.toLowerCase()} the ${selectedIds.length} selected requisition(s)?`,
+      type: action === 'Reject' ? 'danger' : action === 'Approve' ? 'success' : 'info',
+      confirmText: `Yes, ${action}`,
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
 
     setActionLoading(true);
     try {
@@ -121,9 +131,10 @@ export function PurchaseRequisitionApprovalView() {
         comments: `Bulk ${action} executed by Procurement Approver`,
       });
       setSelectedIds([]);
+      toast.success(`Successfully processed ${selectedIds.length} requisition(s) as ${action}.`);
       await fetchRequisitions();
     } catch (err: any) {
-      alert(`Action failed: ${err.message || 'Error occurred'}`);
+      toast.error(`Action failed: ${err.message || 'Error occurred'}`);
     } finally {
       setActionLoading(false);
     }

@@ -6,6 +6,7 @@ import { store } from './app/store';
 import { ThemeProvider } from './context/ThemeContext';
 import { ModuleProvider } from './context/ModuleContext';
 import { ToastProvider } from './context/ToastContext';
+import { GlobalConfirmProvider } from './context/ConfirmContext';
 import './i18n/config';
 import App from './App.tsx';
 import './index.css';
@@ -16,9 +17,11 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <ModuleProvider>
           <ToastProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
+            <GlobalConfirmProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </GlobalConfirmProvider>
           </ToastProvider>
         </ModuleProvider>
       </ThemeProvider>

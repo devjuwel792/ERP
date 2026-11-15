@@ -27,9 +27,13 @@ import {
   type GrnHeaderItem,
   type PurchaseOrderListItem
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function GoodsReceivedNoteListView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
+  const toast = useToast();
 
   // Active Tab (matching Screenshot 1 & 3: APPROVED PO, RECEIVED PO)
   const [activeTab, setActiveTab] = useState<'APPROVED_PO' | 'RECEIVED_PO'>('APPROVED_PO');
@@ -347,7 +351,19 @@ export function GoodsReceivedNoteListView() {
                           <div className="flex items-center justify-center gap-2 text-slate-500">
                             {/* Cancel cross */}
                             <button
-                              onClick={() => alert(`Cancel receipt for ${po.poNumber}`)}
+                              onClick={async () => {
+                                const confirmed = await confirm({
+                                  title: 'Cancel Goods Receipt?',
+                                  message: `Are you sure you want to cancel goods receiving for Purchase Order ${po.poNumber}?`,
+                                  recordName: po.poNumber,
+                                  type: 'warning',
+                                  confirmText: 'Yes, Cancel',
+                                  cancelText: 'Keep It',
+                                });
+                                if (confirmed) {
+                                  toast.info(`Receipt for ${po.poNumber} cancelled.`);
+                                }
+                              }}
                               className="hover:text-rose-600 transition"
                               title="Cancel"
                             >

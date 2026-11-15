@@ -16,8 +16,10 @@ import {
   useCreateImportLcMutation,
   useGetSuppliersQuery
 } from './purchasingApi';
+import { useToast } from '../../context/ToastContext';
 
 export function ImportProcurementView() {
+  const toast = useToast();
   const { data: lcs = [], isLoading, refetch } = useGetImportLcsQuery();
   const { data: suppliers = [] } = useGetSuppliersQuery();
   const [createLc, { isLoading: isSubmitting }] = useCreateImportLcMutation();
@@ -43,9 +45,9 @@ export function ImportProcurementView() {
       }).unwrap();
       setIsModalOpen(false);
       refetch();
-      alert('Letter of Credit registered successfully.');
+      toast.success('Letter of Credit registered successfully.');
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to register Letter of Credit.');
+      toast.error(err?.data?.message || 'Failed to register Letter of Credit.');
     }
   };
 
