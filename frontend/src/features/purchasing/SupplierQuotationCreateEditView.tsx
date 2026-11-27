@@ -29,6 +29,7 @@ import {
   useGetProductsDropdownQuery,
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
+import { useToast } from '../../context/ToastContext';
 
 interface FormItem {
   id?: string;
@@ -50,6 +51,7 @@ interface FormItem {
 export function SupplierQuotationCreateEditView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const toast = useToast();
   const isEditing = Boolean(id);
 
   // Queries
@@ -298,17 +300,17 @@ export function SupplierQuotationCreateEditView() {
     e.preventDefault();
 
     if (!quotationNo.trim()) {
-      alert('Please enter or generate a quotation number.');
+      toast.warning('Please enter or generate a quotation number.');
       return;
     }
     if (!supplierId) {
-      alert('Please select a supplier.');
+      toast.warning('Please select a supplier.');
       return;
     }
 
     const validItems = items.filter((i) => i.productId && Number(i.quantity) > 0);
     if (validItems.length === 0) {
-      alert('Please add at least one valid line item with product and quantity.');
+      toast.warning('Please add at least one valid line item with product and quantity.');
       return;
     }
 
@@ -349,14 +351,14 @@ export function SupplierQuotationCreateEditView() {
     try {
       if (isEditing) {
         await updateQuotation({ id: id!, data: payload }).unwrap();
-        alert('Supplier quotation updated successfully!');
+        toast.success('Supplier quotation updated successfully!');
       } else {
         await createQuotation(payload).unwrap();
-        alert('Supplier quotation created successfully!');
+        toast.success('Supplier quotation created successfully!');
       }
       navigate('/purchasing/quotations');
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to save supplier quotation');
+      toast.error(err?.data?.message || 'Failed to save supplier quotation');
     }
   };
 

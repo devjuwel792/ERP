@@ -1,4 +1,4 @@
-import { ConfirmOptions, PromptOptions } from '../context/ConfirmContext';
+import type { ConfirmOptions, PromptOptions } from '../context/ConfirmContext';
 import {
   Trash2,
   CheckCircle2,

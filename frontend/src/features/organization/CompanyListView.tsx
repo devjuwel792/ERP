@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useGetCompaniesQuery, useDeleteCompanyMutation } from './organizationApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface CompanyItem {
   id: string;
@@ -12,6 +14,8 @@ export interface CompanyItem {
 }
 
 export function CompanyListView({ onNewCompany }: { onNewCompany?: () => void }) {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [search, setSearch] = useState('');
   const { data: apiCompanies, isLoading, refetch } = useGetCompaniesQuery();
   const [deleteCompanyApi] = useDeleteCompanyMutation();
@@ -33,16 +37,26 @@ export function CompanyListView({ onNewCompany }: { onNewCompany?: () => void })
   );
 
   const handleDelete = async (id: string) => {
-    if (window.confirm('Delete this company entity from the registry?')) {
-      try {
-        await deleteCompanyApi({
-          id,
-          tenantId: '00000000-0000-0000-0000-000000000001',
-        }).unwrap();
-        refetch();
-      } catch {
-        // Fallback
-      }
+    const target = displayCompanies.find((c) => c.id === id);
+    const confirmed = await confirm({
+      title: 'Delete Company Entity?',
+      message: `Are you sure you want to delete company "${target?.name || id}" from the enterprise registry? This action cannot be undone.`,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      identifier: target?.code || id,
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteCompanyApi({
+        id,
+        tenantId: '00000000-0000-0000-0000-000000000001',
+      }).unwrap();
+      refetch();
+      toast.success('Company entity deleted successfully');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.message || 'Failed to delete company');
     }
   };
 

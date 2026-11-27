@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useModules } from '../../context/ModuleContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useToggleModuleMutation, useUploadModuleBundleMutation } from './modulesApi';
 import {
   Puzzle,
@@ -42,6 +43,7 @@ export interface SystemModuleItem {
 }
 
 export function ModulesMarketplace() {
+  const { confirm } = useConfirm();
   const {
     modules,
     toggleModule: toggleContextModule,
@@ -160,15 +162,31 @@ export function ModulesMarketplace() {
     showToast(`Module '${name}' (${moduleKey}) installed and enabled.`);
   };
 
-  const handleUninstall = (moduleKey: string, name: string) => {
-    if (window.confirm(`Are you sure you want to uninstall '${name}' (${moduleKey})?`)) {
+  const handleUninstall = async (moduleKey: string, name: string) => {
+    const confirmed = await confirm({
+      title: 'Uninstall Module?',
+      message: `Are you sure you want to uninstall '${name}'? Its features will be disabled but it can be re-installed at any time.`,
+      type: 'warning',
+      confirmText: 'Yes, Uninstall',
+      cancelText: 'Keep Installed',
+      identifier: moduleKey,
+    });
+    if (confirmed) {
       uninstallModule(moduleKey);
       showToast(`Module '${name}' uninstalled. It can be re-installed at any time.`);
     }
   };
 
-  const handleRemove = (moduleKey: string, name: string) => {
-    if (window.confirm(`Are you sure you want to purge and remove '${name}' (${moduleKey}) from catalog?`)) {
+  const handleRemove = async (moduleKey: string, name: string) => {
+    const confirmed = await confirm({
+      title: 'Purge Module from Catalog?',
+      message: `Are you sure you want to purge and remove '${name}' (${moduleKey}) from catalog? This action is permanent.`,
+      type: 'danger',
+      confirmText: 'Yes, Purge Module',
+      cancelText: 'Cancel',
+      identifier: moduleKey,
+    });
+    if (confirmed) {
       removeModule(moduleKey);
       showToast(`Module '${name}' purged and removed from catalog.`);
     }

@@ -19,6 +19,7 @@ export interface ConfirmOptions {
   message: string | React.ReactNode;
   recordName?: string;
   recordId?: string | number;
+  identifier?: string | number;
   type?: ConfirmType;
   icon?: LucideIcon;
   confirmText?: string;
@@ -56,7 +57,7 @@ interface DialogState {
   inputValue: string;
   inputError: string | null;
   isLoading: boolean;
-  resolve?: (value: any) => void;
+  resolve?: (value?: any) => void;
 }
 
 interface ConfirmContextType {
@@ -265,7 +266,7 @@ export const GlobalConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
       if (dialog.mode === 'prompt') {
         dialog.resolve(null);
       } else if (dialog.mode === 'alert') {
-        dialog.resolve();
+        (dialog.resolve as any)();
       } else {
         dialog.resolve(false);
       }
@@ -310,7 +311,7 @@ export const GlobalConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
       if (mode === 'prompt') {
         dialog.resolve(inputValue.trim());
       } else if (mode === 'alert') {
-        dialog.resolve();
+        (dialog.resolve as any)();
       } else {
         dialog.resolve(true);
       }
@@ -414,11 +415,11 @@ export const GlobalConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
                 </div>
 
                 {/* Optional Record / Target Identifier Badge */}
-                {(dialog.options.recordName || dialog.options.recordId) && (
+                {(dialog.options.recordName || dialog.options.recordId || dialog.options.identifier) && (
                   <div className="mt-2.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-mono font-medium text-slate-800 dark:text-slate-200 flex items-center gap-1.5 truncate">
                     <span className="text-slate-400 dark:text-slate-500 font-sans text-[11px] uppercase tracking-wider">Target:</span>
                     <span className="font-bold truncate">
-                      {dialog.options.recordName || dialog.options.recordId}
+                      {dialog.options.recordName || dialog.options.recordId || dialog.options.identifier}
                     </span>
                   </div>
                 )}

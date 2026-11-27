@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -17,6 +19,8 @@ import {
 } from 'lucide-react';
 
 export function ApprovalsCenterView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'pending' | 'history'>('pending');
   const [loading, setLoading] = useState(false);
   const [pendingItems, setPendingItems] = useState<any[]>([]);
@@ -54,9 +58,16 @@ export function ApprovalsCenterView() {
   }, []);
 
   const handleApprove = async (item: any) => {
-    if (!window.confirm(`Are you sure you want to approve ${item.documentType} #${item.documentNumber}?`)) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: 'Approve Request?',
+      message: `Are you sure you want to approve ${item.documentType} #${item.documentNumber}?`,
+      type: 'success',
+      confirmText: 'Yes, Approve',
+      cancelText: 'Cancel',
+      identifier: item.documentNumber,
+    });
+    if (!confirmed) return;
+
     try {
       await apiClient.post('/approvals/decision', {
         documentId: item.documentId,
@@ -65,9 +76,10 @@ export function ApprovalsCenterView() {
         decision: 'Approve',
         comments: 'Approved via Universal Standard Approval Center',
       });
+      toast.success(`${item.documentType} #${item.documentNumber} approved successfully`);
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.message || 'Failed to approve request');
     }
   };
 
@@ -81,11 +93,12 @@ export function ApprovalsCenterView() {
         decision: 'Reject',
         comments: rejectReason || 'Rejected by reviewer',
       });
+      toast.warning(`${rejectingItem.documentType} #${rejectingItem.documentNumber} rejected`);
       setRejectingItem(null);
       setRejectReason('');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.message || 'Failed to reject request');
     }
   };
 

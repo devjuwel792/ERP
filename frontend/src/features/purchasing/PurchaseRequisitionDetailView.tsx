@@ -19,10 +19,14 @@ import {
   useApprovePurchaseRequisitionMutation,
   useRejectPurchaseRequisitionMutation,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function PurchaseRequisitionDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { confirm, prompt } = useConfirm();
+  const toast = useToast();
 
   const { data: req, isLoading, refetch } = useGetPurchaseRequisitionByIdQuery(
     { id: id! },
@@ -38,23 +42,46 @@ export function PurchaseRequisitionDetailView() {
 
   const handleApprove = async () => {
     if (!id) return;
+    const confirmed = await confirm({
+      title: 'Approve Requisition?',
+      message: 'Are you sure you want to approve this purchase requisition? It will be cleared for quotation and tendering.',
+      recordName: req?.requisitionNo,
+      type: 'success',
+      confirmText: 'Yes, Approve',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
     try {
       await approveRequisition(id).unwrap();
+      toast.success('Purchase requisition approved successfully.');
       refetch();
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to approve requisition');
+      toast.error(err?.data?.message || 'Failed to approve requisition');
     }
   };
 
   const handleReject = async () => {
     if (!id) return;
-    const reason = prompt('Please enter rejection reason:');
+    const reason = await prompt({
+      title: 'Reject Requisition?',
+      message: 'Please provide a justification for rejecting this purchase requisition:',
+      recordName: req?.requisitionNo,
+      type: 'danger',
+      inputPrompt: 'Rejection Reason',
+      inputPlaceholder: 'Enter reason for rejection...',
+      inputRequired: true,
+      confirmText: 'Reject Requisition',
+      cancelText: 'Cancel',
+    });
     if (reason === null) return;
+
     try {
       await rejectRequisition({ id, reason }).unwrap();
+      toast.success('Purchase requisition rejected.');
       refetch();
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to reject requisition');
+      toast.error(err?.data?.message || 'Failed to reject requisition');
     }
   };
 

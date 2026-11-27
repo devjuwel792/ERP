@@ -20,10 +20,14 @@ import {
   useSelectSupplierQuotationMutation,
   useRejectSupplierQuotationMutation,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function SupplierQuotationDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { confirm } = useConfirm();
+  const toast = useToast();
 
   const { data: q, isLoading, refetch } = useGetSupplierQuotationByIdQuery(
     { id: id! },
@@ -39,25 +43,43 @@ export function SupplierQuotationDetailView() {
 
   const handleSelect = async () => {
     if (!id) return;
-    if (confirm('Award procurement tender and mark this supplier quotation as Selected?')) {
-      try {
-        await selectQuotation(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to select quotation');
-      }
+    const confirmed = await confirm({
+      title: 'Award Procurement Tender?',
+      message: 'Award procurement tender and mark this supplier quotation as Selected?',
+      recordName: q?.quotationNo,
+      type: 'success',
+      confirmText: 'Award Tender',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await selectQuotation(id).unwrap();
+      toast.success('Quotation selected and awarded successfully.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to select quotation');
     }
   };
 
   const handleReject = async () => {
     if (!id) return;
-    if (confirm('Mark this quotation as Rejected?')) {
-      try {
-        await rejectQuotation(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to reject quotation');
-      }
+    const confirmed = await confirm({
+      title: 'Reject Supplier Quotation?',
+      message: 'Mark this quotation as Rejected? The vendor will be notified that their bid was not selected.',
+      recordName: q?.quotationNo,
+      type: 'danger',
+      confirmText: 'Reject Quotation',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await rejectQuotation(id).unwrap();
+      toast.success('Quotation marked as Rejected.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to reject quotation');
     }
   };
 

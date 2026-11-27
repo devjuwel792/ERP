@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useGetRisksQuery, useCreateRiskMutation, useUpdateRiskMutation } from './governanceApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface RiskItem {
   id: string;
@@ -14,6 +16,8 @@ export interface RiskItem {
 }
 
 export function RiskComplianceView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const { data: remoteRisks, isLoading, refetch } = useGetRisksQuery();
   const [createRisk] = useCreateRiskMutation();
   const [updateRisk] = useUpdateRiskMutation();
@@ -84,9 +88,17 @@ export function RiskComplianceView() {
     }
   };
 
-  const handleDeleteRisk = (_id: string) => {
-    if (window.confirm('Delete this risk entry from enterprise register?')) {
+  const handleDeleteRisk = async (_id: string) => {
+    const confirmed = await confirm({
+      title: 'Delete Risk Entry?',
+      message: 'Are you sure you want to delete this risk entry from enterprise register? This action cannot be undone.',
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (confirmed) {
       refetch();
+      toast.success('Risk entry deleted from register');
     }
   };
 

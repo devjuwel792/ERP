@@ -36,9 +36,11 @@ import {
   type PurchaseListItem,
 } from './purchasingApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function PurchasesListView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'DUE' | 'PAID'>('ALL');
@@ -134,8 +136,17 @@ export function PurchasesListView() {
     }
   };
 
-  const handleCancel = async (id: string) => {
-    if (!window.confirm('Are you sure you want to cancel this purchase invoice?')) return;
+  const handleCancel = async (id: string, invoiceNo?: string) => {
+    const confirmed = await confirm({
+      title: 'Cancel Purchase Invoice?',
+      message: 'Are you sure you want to cancel this purchase invoice? Linked inventory valuation and payables will be reversed.',
+      recordName: invoiceNo,
+      type: 'warning',
+      confirmText: 'Yes, Cancel Invoice',
+      cancelText: 'Keep It',
+    });
+    if (!confirmed) return;
+
     try {
       await cancelPurchase(id).unwrap();
       showToast('Purchase invoice cancelled.');
@@ -583,7 +594,7 @@ export function PurchasesListView() {
                           {/* Cancel */}
                           {purchase.purchaseStatus !== 'cancelled' && (
                             <button
-                              onClick={() => handleCancel(purchase.id)}
+                              onClick={() => handleCancel(purchase.id, purchase.invoiceNo)}
                               title="Cancel Invoice"
                               className="hover:text-amber-600 transition"
                             >

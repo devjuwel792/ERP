@@ -44,8 +44,10 @@ import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useGetCategoriesQuery } from './productManagementApi';
 import { useAppSelector } from '../../app/hooks';
 import { toast as toastService } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function BranchPricingOverridesView() {
+  const { confirm } = useConfirm();
   const currentBranchId = useAppSelector((state) => state.auth.currentBranchId);
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: categoriesData } = useGetCategoriesQuery({});
@@ -234,14 +236,22 @@ export function BranchPricingOverridesView() {
 
   // Reset Product Price
   const handleResetProductPrice = async (p: BranchProductPricingItem) => {
-    if (window.confirm(`Revert "${p.productName}" to central base price (৳${p.baseSalePrice.toLocaleString('en-IN')}) for ${activeBranch.name}?`)) {
-      try {
-        await resetPrice({ branchId: selectedBranchId, productId: p.productId }).unwrap();
-        showToast(`Reverted "${p.productName}" to central catalog base price.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to reset price.', 'error');
-      }
+    const confirmed = await confirm({
+      title: 'Revert to Base Price?',
+      message: `Revert "${p.productName}" to central base price (৳${p.baseSalePrice.toLocaleString('en-IN')}) for ${activeBranch.name}?`,
+      type: 'warning',
+      confirmText: 'Yes, Revert Price',
+      cancelText: 'Cancel',
+      identifier: p.sku || p.productCode,
+    });
+    if (!confirmed) return;
+
+    try {
+      await resetPrice({ branchId: selectedBranchId, productId: p.productId }).unwrap();
+      showToast(`Reverted "${p.productName}" to central catalog base price.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to reset price.', 'error');
     }
   };
 
@@ -279,14 +289,22 @@ export function BranchPricingOverridesView() {
 
   // Reset Variant Price
   const handleResetVariantPrice = async (v: BranchVariantPricingItem) => {
-    if (window.confirm(`Revert variant "${v.variantName}" to central base price (৳${v.basePrice.toLocaleString('en-IN')})?`)) {
-      try {
-        await resetVariantPrice({ branchId: selectedBranchId, variantId: v.variantId }).unwrap();
-        showToast(`Variant "${v.variantName}" price reverted to central catalog.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to reset variant price.', 'error');
-      }
+    const confirmed = await confirm({
+      title: 'Revert Variant Price?',
+      message: `Revert variant "${v.variantName}" to central base price (৳${v.basePrice.toLocaleString('en-IN')})?`,
+      type: 'warning',
+      confirmText: 'Yes, Revert Price',
+      cancelText: 'Cancel',
+      identifier: v.sku || v.barcode,
+    });
+    if (!confirmed) return;
+
+    try {
+      await resetVariantPrice({ branchId: selectedBranchId, variantId: v.variantId }).unwrap();
+      showToast(`Variant "${v.variantName}" price reverted to central catalog.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to reset variant price.', 'error');
     }
   };
 

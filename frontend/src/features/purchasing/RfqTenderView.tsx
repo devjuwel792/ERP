@@ -35,9 +35,11 @@ import {
   type CreateRfqLinePayload,
 } from './purchasingApi';
 import { useGetProductsDropdownQuery } from '../product-management/productManagementApi';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function RfqTenderView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
 
   // Tabs
   const [activeTab, setActiveTab] = useState<'ALL' | 'APPROVED' | 'CLOSED' | 'DRAFT'>('ALL');
@@ -261,38 +263,62 @@ export function RfqTenderView() {
   };
 
   const handleDelete = async (id: string, code: string) => {
-    if (window.confirm(`Are you sure you want to delete RFQ ${code}?`)) {
-      try {
-        await deleteRfq(id).unwrap();
-        showToast(`RFQ ${code} deleted.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to delete RFQ', true);
-      }
+    const confirmed = await confirm({
+      title: 'Delete RFQ Tender?',
+      message: `Are you sure you want to delete RFQ ${code}? This tender will be removed from bidding.`,
+      recordName: code,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteRfq(id).unwrap();
+      showToast(`RFQ ${code} deleted.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to delete RFQ', true);
     }
   };
 
   const handleApprove = async (id: string, code: string) => {
-    if (window.confirm(`Approve RFQ ${code}?`)) {
-      try {
-        await approveRfq(id).unwrap();
-        showToast(`RFQ ${code} approved.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to approve RFQ', true);
-      }
+    const confirmed = await confirm({
+      title: 'Approve & Release RFQ Tender?',
+      message: `Approve and release RFQ ${code} for supplier bids?`,
+      recordName: code,
+      type: 'success',
+      confirmText: 'Yes, Approve',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await approveRfq(id).unwrap();
+      showToast(`RFQ ${code} approved.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to approve RFQ', true);
     }
   };
 
   const handleClose = async (id: string, code: string) => {
-    if (window.confirm(`Close RFQ ${code}?`)) {
-      try {
-        await closeRfq(id).unwrap();
-        showToast(`RFQ ${code} closed.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to close RFQ', true);
-      }
+    const confirmed = await confirm({
+      title: 'Close RFQ Tender?',
+      message: `Close RFQ ${code}? No further supplier quotation submissions will be accepted.`,
+      recordName: code,
+      type: 'warning',
+      confirmText: 'Yes, Close',
+      cancelText: 'Keep Open',
+    });
+    if (!confirmed) return;
+
+    try {
+      await closeRfq(id).unwrap();
+      showToast(`RFQ ${code} closed.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to close RFQ', true);
     }
   };
 

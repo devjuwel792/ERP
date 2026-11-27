@@ -25,10 +25,14 @@ import {
   useSendPurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function PurchaseOrderDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { confirm } = useConfirm();
+  const toast = useToast();
 
   const { data: poFull, isLoading, refetch } = useGetPurchaseOrderFullByIdQuery(
     { id: id! },
@@ -62,25 +66,43 @@ export function PurchaseOrderDetailView() {
 
   const handleSend = async () => {
     if (!id) return;
-    if (confirm('Send and issue this Purchase Order to the vendor?')) {
-      try {
-        await sendOrder(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to send purchase order');
-      }
+    const confirmed = await confirm({
+      title: 'Issue & Send Purchase Order?',
+      message: 'Send and issue this Purchase Order to the vendor? This will change status to Issued.',
+      recordName: po?.poNumber,
+      type: 'info',
+      confirmText: 'Yes, Send Order',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await sendOrder(id).unwrap();
+      toast.success('Purchase order sent and issued successfully.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to send purchase order');
     }
   };
 
   const handleComplete = async () => {
     if (!id) return;
-    if (confirm('Mark this Purchase Order as Completed?')) {
-      try {
-        await completeOrder(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to complete purchase order');
-      }
+    const confirmed = await confirm({
+      title: 'Complete Purchase Order?',
+      message: 'Mark this Purchase Order as Completed? All line items and receipts will be finalized.',
+      recordName: po?.poNumber,
+      type: 'success',
+      confirmText: 'Yes, Complete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await completeOrder(id).unwrap();
+      toast.success('Purchase order marked as Completed.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to complete purchase order');
     }
   };
 

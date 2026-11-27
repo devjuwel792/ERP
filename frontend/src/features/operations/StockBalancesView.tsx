@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useGetStockBalancesQuery } from '../inventory/inventoryApi';
 import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
 import {
   Boxes,
   ArrowRightLeft,
@@ -28,6 +29,7 @@ export interface StockBalance {
 }
 
 export function StockBalancesView() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'balances' | 'batches'>('balances');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -123,7 +125,7 @@ export function StockBalancesView() {
     } catch {
       // offline fallback
     }
-    alert(`Stock Transfer #${transferForm.transferNo} directly dispatched and received!`);
+    toast.success(`Stock Transfer #${transferForm.transferNo} directly dispatched and received!`);
     setShowTransferModal(false);
     refetch();
   };
@@ -141,7 +143,7 @@ export function StockBalancesView() {
     } catch {
       // offline fallback
     }
-    alert(`Stock count adjusted by ${adjustForm.adjustmentType === 'increase' ? '+' : '-'}${adjustForm.quantity} units!`);
+    toast.success(`Stock count adjusted by ${adjustForm.adjustmentType === 'increase' ? '+' : '-'}${adjustForm.quantity} units!`);
     setShowAdjustModal(false);
     refetch();
   };

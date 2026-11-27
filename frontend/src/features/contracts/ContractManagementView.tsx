@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useGetContractsQuery, useCreateContractMutation, useDeleteContractMutation } from './contractsApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface ContractItem {
   id: string;
@@ -14,6 +16,8 @@ export interface ContractItem {
 }
 
 export function ContractManagementView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const { data: remoteContracts, isLoading, refetch } = useGetContractsQuery();
   const [createContract] = useCreateContractMutation();
   const [deleteContract] = useDeleteContractMutation();
@@ -79,13 +83,23 @@ export function ContractManagementView() {
   };
 
   const handleDeleteContract = async (id: string) => {
-    if (window.confirm('Delete and void this commercial legal contract?')) {
-      try {
-        await deleteContract({ id }).unwrap();
-        refetch();
-      } catch {
-        // handled
-      }
+    const target = displayList.find((c) => c.id === id);
+    const confirmed = await confirm({
+      title: 'Delete Contract?',
+      message: 'Delete and void this commercial legal contract? Linked obligations will be terminated.',
+      recordName: target?.contractNumber || target?.title,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteContract({ id }).unwrap();
+      toast.success('Contract deleted successfully.');
+      refetch();
+    } catch {
+      toast.error('Failed to delete contract.');
     }
   };
 

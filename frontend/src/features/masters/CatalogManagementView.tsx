@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
 import {
   Tag,
   Layers,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 export function CatalogManagementView() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'brands' | 'groups' | 'attributes' | 'taxes'>('brands');
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -70,9 +72,10 @@ export function CatalogManagementView() {
       await apiClient.post('/catalog/brands', brandForm);
       setShowBrandModal(false);
       setBrandForm({ name: '', code: '', logoUrl: '' });
+      toast.success('Brand registered successfully.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create brand');
     }
   };
 
@@ -82,9 +85,10 @@ export function CatalogManagementView() {
       await apiClient.post('/catalog/groups', groupForm);
       setShowGroupModal(false);
       setGroupForm({ name: '', code: '', description: '' });
+      toast.success('Category group registered successfully.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create category group');
     }
   };
 
@@ -94,9 +98,10 @@ export function CatalogManagementView() {
       await apiClient.post('/catalog/attributes', attrForm);
       setShowAttrModal(false);
       setAttrForm({ name: '', code: '' });
+      toast.success('Product attribute registered successfully.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create attribute');
     }
   };
 
@@ -105,9 +110,10 @@ export function CatalogManagementView() {
       await apiClient.post(`/catalog/attributes/${attributeId}/values`, valForm);
       setShowValModal(null);
       setValForm({ value: '', hexColor: '#2563eb' });
+      toast.success('Attribute value option added successfully.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to add attribute value');
     }
   };
 
@@ -117,9 +123,10 @@ export function CatalogManagementView() {
       await apiClient.post('/catalog/tax-rates', taxForm);
       setShowTaxModal(false);
       setTaxForm({ name: '', rate: 15, taxType: 'percentage', isInclusive: false });
+      toast.success('Tax rate rule registered successfully.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create tax rate rule');
     }
   };
 

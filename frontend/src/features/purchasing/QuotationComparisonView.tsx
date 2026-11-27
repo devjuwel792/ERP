@@ -21,9 +21,13 @@ import {
   useSelectSupplierQuotationMutation,
   type SupplierQuotationRow,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function QuotationComparisonView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [selectedPrId, setSelectedPrId] = useState<string>('all');
 
   const { data: requisitionsData } = useGetPurchaseRequisitionsDropdownQuery();
@@ -56,14 +60,22 @@ export function QuotationComparisonView() {
   }, [filteredQuotations]);
 
   const handleSelectBid = async (id: string, quotationNo: string, supplierName: string) => {
-    if (confirm(`Confirm award of procurement contract to ${supplierName} on Quotation ${quotationNo}?`)) {
-      try {
-        await selectQuotation(id).unwrap();
-        refetch();
-        alert(`Quotation ${quotationNo} successfully awarded and selected!`);
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to award quotation');
-      }
+    const confirmed = await confirm({
+      title: 'Award Procurement Contract?',
+      message: `Confirm award of procurement contract to ${supplierName} on Quotation ${quotationNo}? This will mark other competing bids as Not Selected.`,
+      recordName: `${quotationNo} (${supplierName})`,
+      type: 'success',
+      confirmText: 'Award Contract',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await selectQuotation(id).unwrap();
+      refetch();
+      toast.success(`Quotation ${quotationNo} successfully awarded to ${supplierName}!`);
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to award quotation');
     }
   };
 

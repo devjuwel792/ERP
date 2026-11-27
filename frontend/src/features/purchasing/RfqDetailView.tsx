@@ -22,10 +22,14 @@ import {
   useApproveRfqMutation,
   useCloseRfqMutation,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function RfqDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { confirm } = useConfirm();
+  const toast = useToast();
 
   const { data: rfq, isLoading, refetch } = useGetRfqByIdQuery(id!, { skip: !id });
   const [approveRfq, { isLoading: isApproving }] = useApproveRfqMutation();
@@ -37,25 +41,43 @@ export function RfqDetailView() {
 
   const handleApprove = async () => {
     if (!id) return;
-    if (confirm('Publish and release this RFQ tender for supplier bids?')) {
-      try {
-        await approveRfq(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to publish RFQ');
-      }
+    const confirmed = await confirm({
+      title: 'Publish & Release RFQ Tender?',
+      message: 'Publish and release this RFQ tender for supplier bids? Invited vendors will be notified.',
+      recordName: rfq?.rfqCode,
+      type: 'info',
+      confirmText: 'Publish Tender',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await approveRfq(id).unwrap();
+      toast.success('RFQ tender published successfully.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to publish RFQ');
     }
   };
 
   const handleClose = async () => {
     if (!id) return;
-    if (confirm('Close this RFQ tender for further bid submissions?')) {
-      try {
-        await closeRfq(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to close RFQ');
-      }
+    const confirmed = await confirm({
+      title: 'Close RFQ Tender?',
+      message: 'Close this RFQ tender for further bid submissions? No further supplier quotations can be submitted.',
+      recordName: rfq?.rfqCode,
+      type: 'warning',
+      confirmText: 'Yes, Close Tender',
+      cancelText: 'Keep Open',
+    });
+    if (!confirmed) return;
+
+    try {
+      await closeRfq(id).unwrap();
+      toast.success('RFQ tender closed successfully.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to close RFQ');
     }
   };
 

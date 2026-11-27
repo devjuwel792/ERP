@@ -26,6 +26,7 @@ import {
   useUpdateSalesOrderMutation,
   useDeleteSalesOrderMutation,
 } from './salesApi';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export interface SalesOrderItem {
   id: string;
@@ -76,6 +77,7 @@ const DEFAULT_ORDERS: SalesOrderItem[] = [
 ];
 
 export function SalesOrdersList() {
+  const { confirm } = useConfirm();
   const { data: apiOrders, isLoading, refetch } = useGetSalesOrdersQuery({});
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
@@ -206,19 +208,29 @@ export function SalesOrdersList() {
   };
 
   const handleDeleteOrder = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this sales order?')) {
-      try {
-        await deleteOrderMutation({
-          id,
-          tenantId: '00000000-0000-0000-0000-000000000001',
-          deletedBy: '00000000-0000-0000-0000-000000000001',
-        });
-      } catch {
-        // Fallback
-      }
-      setOrders((prev) => prev.filter((order) => order.id !== id));
-      showToast('Sales order deleted.');
+    const target = orders.find((order) => order.id === id);
+    const confirmed = await confirm({
+      title: 'Delete Sales Order?',
+      message: `Are you sure you want to delete sales order "${target?.orderNumber || id}"? This action cannot be undone.`,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      identifier: target?.orderNumber || id,
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteOrderMutation({
+        id,
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        deletedBy: '00000000-0000-0000-0000-000000000001',
+      });
+      refetch();
+    } catch {
+      // Fallback
     }
+    setOrders((prev) => prev.filter((order) => order.id !== id));
+    showToast('Sales order deleted.');
   };
 
   const handleExportCSV = () => {

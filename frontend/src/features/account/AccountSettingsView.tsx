@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../app/store';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   User,
   Shield,
@@ -41,6 +42,7 @@ type TabKey =
   | 'danger';
 
 export const AccountSettingsView: React.FC = () => {
+  const { alert } = useConfirm();
   const user = useSelector((state: RootState) => state.auth.user);
   const [activeTab, setActiveTab] = useState<TabKey>('profile');
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -1297,7 +1299,11 @@ export const AccountSettingsView: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => alert('This action is protected for Super Admin. Please contact corporate governance to revoke primary root accounts.')}
+                  onClick={() => alert({
+                    title: 'Access Restricted',
+                    message: 'This action is protected for Super Admin. Please contact corporate governance to revoke primary root accounts.',
+                    type: 'warning',
+                  })}
                   className="px-3.5 py-2 rounded bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold transition cursor-pointer self-start sm:self-auto"
                 >
                   Delete Account

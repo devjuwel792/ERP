@@ -15,8 +15,10 @@ import {
   useCreateSupplierEvaluationMutation,
   useGetSuppliersQuery
 } from './purchasingApi';
+import { useToast } from '../../context/ToastContext';
 
 export function SupplierPerformanceEvaluationView() {
+  const toast = useToast();
   const { data: evaluations = [], isLoading, refetch } = useGetSupplierEvaluationsQuery();
   const { data: suppliers = [] } = useGetSuppliersQuery();
   const [createEval, { isLoading: isSubmitting }] = useCreateSupplierEvaluationMutation();
@@ -47,9 +49,9 @@ export function SupplierPerformanceEvaluationView() {
       }).unwrap();
       setIsModalOpen(false);
       refetch();
-      alert('Supplier performance evaluation recorded.');
+      toast.success('Supplier performance evaluation recorded successfully.');
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to submit evaluation.');
+      toast.error(err?.data?.message || 'Failed to submit evaluation.');
     }
   };
 

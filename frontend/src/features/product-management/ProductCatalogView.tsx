@@ -36,8 +36,12 @@ import {
 } from './productManagementApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useAppSelector } from '../../app/hooks';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function ProductCatalogView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const navigate = useNavigate();
   const currentBranchId = useAppSelector((state) => state.auth.currentBranchId);
   const { data: branches = [] } = useGetBranchesQuery();
@@ -124,13 +128,22 @@ export function ProductCatalogView() {
   }, [rawProducts]);
 
   const handleDelete = async (id: string, name: string) => {
-    if (window.confirm(`Are you sure you want to delete product "${name}"?`)) {
-      try {
-        await deleteProduct(id).unwrap();
-        refetch();
-      } catch (err: any) {
-        alert(err?.data?.message || 'Failed to delete product.');
-      }
+    const confirmed = await confirm({
+      title: 'Delete Product?',
+      message: `Are you sure you want to delete product "${name}"? This action cannot be undone.`,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      identifier: name,
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteProduct(id).unwrap();
+      refetch();
+      toast.success('Product deleted successfully');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.message || 'Failed to delete product.');
     }
   };
 
@@ -139,8 +152,9 @@ export function ProductCatalogView() {
     try {
       await updateStatus({ id: p.id, publishStatus: nextStatus }).unwrap();
       refetch();
+      toast.success(`Product status updated to ${nextStatus}.`);
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to update status.');
+      toast.error(err?.data?.message || err?.message || 'Failed to update status.');
     }
   };
 

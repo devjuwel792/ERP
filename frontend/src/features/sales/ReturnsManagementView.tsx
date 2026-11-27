@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
 import {
   RotateCcw,
   Plus,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 
 export function ReturnsManagementView() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'purchase' | 'sales' | 'completed' | 'pending'>('purchase');
   const [loading, setLoading] = useState(false);
   const [salesReturns, setSalesReturns] = useState<any[]>([]);
@@ -97,9 +99,10 @@ export function ReturnsManagementView() {
         totalAmount: 1500,
         notes: 'Direct return & inventory restock executed.',
       });
+      toast.success('Return and inventory restock created successfully.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to process return');
     }
   };
 
@@ -386,7 +389,7 @@ export function ReturnsManagementView() {
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <button
-                        onClick={() => alert(`Return receipt printed for ${ret.returnNumber}`)}
+                        onClick={() => toast.info(`Return receipt generated for ${ret.returnNumber}`)}
                         className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-medium transition cursor-pointer"
                         title="Print Return Slip"
                       >

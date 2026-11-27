@@ -30,9 +30,11 @@ import {
   useDeleteSupplierQuotationMutation,
   type SupplierQuotationRow,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function SupplierQuotationsListView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
 
   // Tabs
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'SELECTED' | 'REJECTED'>('ALL');
@@ -90,26 +92,42 @@ export function SupplierQuotationsListView() {
   const paginatedItems = filteredItems.slice(startIndex, startIndex + rowsPerPage);
 
   const handleAward = async (id: string, quotationNo: string) => {
-    if (window.confirm(`Are you sure you want to award the contract and select Quotation ${quotationNo}?`)) {
-      try {
-        await selectQuotation(id).unwrap();
-        showToast(`Quotation ${quotationNo} awarded successfully.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to select quotation.', 'error');
-      }
+    const confirmed = await confirm({
+      title: 'Award Quotation Contract?',
+      message: `Are you sure you want to award the contract and select Quotation ${quotationNo}?`,
+      recordName: quotationNo,
+      type: 'success',
+      confirmText: 'Award Contract',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await selectQuotation(id).unwrap();
+      showToast(`Quotation ${quotationNo} awarded successfully.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to select quotation.', 'error');
     }
   };
 
   const handleReject = async (id: string, quotationNo: string) => {
-    if (window.confirm(`Are you sure you want to reject Quotation ${quotationNo}?`)) {
-      try {
-        await rejectQuotation(id).unwrap();
-        showToast(`Quotation ${quotationNo} rejected.`);
-        refetch();
-      } catch (err: any) {
-        showToast(err?.data?.message || 'Failed to reject quotation.', 'error');
-      }
+    const confirmed = await confirm({
+      title: 'Reject Supplier Bid?',
+      message: `Are you sure you want to reject Quotation ${quotationNo}?`,
+      recordName: quotationNo,
+      type: 'danger',
+      confirmText: 'Reject Bid',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await rejectQuotation(id).unwrap();
+      showToast(`Quotation ${quotationNo} rejected.`);
+      refetch();
+    } catch (err: any) {
+      showToast(err?.data?.message || 'Failed to reject quotation.', 'error');
     }
   };
 

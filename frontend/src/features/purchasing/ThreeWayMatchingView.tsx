@@ -13,8 +13,10 @@ import {
   useApproveMatchVarianceMutation,
   type ThreeWayMatchItem
 } from './purchasingApi';
+import { useToast } from '../../context/ToastContext';
 
 export function ThreeWayMatchingView() {
+  const toast = useToast();
   const { data: matches = [], isLoading, refetch } = useGetThreeWayMatchesQuery();
   const [approveVariance, { isLoading: isApproving }] = useApproveMatchVarianceMutation();
   const [selectedMatch, setSelectedMatch] = useState<ThreeWayMatchItem | null>(null);
@@ -24,9 +26,9 @@ export function ThreeWayMatchingView() {
       await approveVariance({ id }).unwrap();
       refetch();
       setSelectedMatch(null);
-      alert('Discrepancy tolerance approved. Payment authorization unlocked.');
+      toast.success('Discrepancy tolerance approved. Payment authorization unlocked.');
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to authorize discrepancy.');
+      toast.error(err?.data?.message || 'Failed to authorize discrepancy.');
     }
   };
 

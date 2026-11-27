@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
 import { StatusBadge } from '../../components/velzon/StatusBadge';
 import { Button } from '../../components/velzon/Button';
+import { useToast } from '../../context/ToastContext';
 
 export interface DashboardMetrics {
   totalRevenue: number;
@@ -36,6 +37,7 @@ export const defaultMetrics: DashboardMetrics = {
 };
 
 export function ExecutiveDashboard() {
+  const toast = useToast();
   const [metrics, setMetrics] = useState<DashboardMetrics>(defaultMetrics);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -253,7 +255,7 @@ export function ExecutiveDashboard() {
             variant="primary"
             size="md"
             icon={<span>➕</span>}
-            onClick={() => alert('Quick Action modal: New Transaction or Entry')}
+            onClick={() => toast.info('Press Ctrl+K to access global quick actions and create new records.')}
           >
             Add New Record
           </Button>
@@ -513,8 +515,8 @@ export function ExecutiveDashboard() {
               </p>
             </div>
             <button
-              onClick={() => alert('Exporting regional sales distribution PDF...')}
-              className="text-[11px] text-[#4eb529] dark:text-[#a89ce6] font-medium hover:underline flex items-center gap-1"
+              onClick={() => toast.success('Exporting regional sales distribution PDF...')}
+              className="text-[11px] text-[#4eb529] dark:text-[#a89ce6] font-medium hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>📥</span> Export Report
             </button>
@@ -619,8 +621,8 @@ export function ExecutiveDashboard() {
                     </td>
                     <td>
                       <button
-                        onClick={() => alert(`View details for ${p.name}`)}
-                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#a89ce6] hover:underline"
+                        onClick={() => toast.info(`Viewing analytics details for ${p.name}`)}
+                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#a89ce6] hover:underline cursor-pointer"
                       >
                         Details
                       </button>
@@ -759,14 +761,14 @@ export function ExecutiveDashboard() {
                   <td>
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => alert(`View Order: ${o.orderId}`)}
-                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#a89ce6] hover:underline"
+                        onClick={() => toast.info(`Viewing order details for #${o.orderId}`)}
+                        className="text-[11px] font-semibold text-[#4eb529] dark:text-[#a89ce6] hover:underline cursor-pointer"
                       >
                         View
                       </button>
                       <button
-                        onClick={() => alert(`Download Invoice for ${o.orderId}`)}
-                        className="text-[11px] text-[#878a99] hover:text-[#495057]"
+                        onClick={() => toast.success(`Generating PDF invoice for #${o.orderId}...`)}
+                        className="text-[11px] text-[#878a99] hover:text-[#495057] cursor-pointer"
                       >
                         PDF
                       </button>

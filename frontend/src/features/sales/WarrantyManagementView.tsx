@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 export function WarrantyManagementView() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'warranties' | 'claims'>('warranties');
   const [loading, setLoading] = useState(false);
   const [warranties, setWarranties] = useState<any[]>([]);
@@ -66,9 +68,10 @@ export function WarrantyManagementView() {
         customerIssue: '',
         resolution: 'Immediate replacement / service authorized',
       });
+      toast.success('Warranty RMA claim submitted and authorized.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to submit warranty claim');
     }
   };
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
 import {
   Trash2,
   AlertOctagon,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 
 export function WasteManagementView() {
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [wastes, setWastes] = useState<any[]>([]);
   const [search, setSearch] = useState('');
@@ -57,9 +59,10 @@ export function WasteManagementView() {
         totalAmount: 2500,
         notes: 'Direct scrap & damage write-off logged.',
       });
+      toast.success('Waste & scrap write-off recorded and approved.');
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to record waste write-off');
     }
   };
 

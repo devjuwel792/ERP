@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function AnalyticsAndBiView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiResponse, setAiResponse] = useState<{ answer: string; action: string; anomaly?: string } | null>({
     answer: 'Top 3 highest gross margin products this quarter: 1) Custom Controller Box (+42%), 2) Enterprise Microcontroller (+38%), 3) Industrial Sensors (+31%).',
@@ -117,8 +121,19 @@ export function AnalyticsAndBiView() {
               <span className="text-blue-200">Recommended Action: {aiResponse.action}</span>
               <button
                 type="button"
-                onClick={() => alert('Action logged for manager review. Human confirmation required.')}
-                className="px-2.5 py-1 bg-white text-blue-900 font-bold rounded hover:bg-blue-50 transition"
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: 'Approve & Execute Recommendation?',
+                    message: 'Action will be logged for manager review with human confirmation.',
+                    type: 'success',
+                    confirmText: 'Approve & Log',
+                    cancelText: 'Cancel',
+                  });
+                  if (confirmed) {
+                    toast.success('Action logged for manager review.');
+                  }
+                }}
+                className="px-2.5 py-1 bg-white text-blue-900 font-bold rounded hover:bg-blue-50 transition cursor-pointer"
               >
                 Approve & Execute
               </button>

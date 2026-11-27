@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useGetBudgetsQuery, useCreateBudgetMutation } from './financeApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface BudgetItem {
   id: string;
@@ -14,6 +16,8 @@ export interface BudgetItem {
 }
 
 export function BudgetCostManagementView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const { data: remoteBudgets, isLoading, refetch } = useGetBudgetsQuery();
   const [createBudget] = useCreateBudgetMutation();
 
@@ -75,10 +79,20 @@ export function BudgetCostManagementView() {
     refetch();
   };
 
-  const handleDeleteBudget = (_id: string) => {
-    if (window.confirm('Delete this departmental budget allocation line?')) {
-      refetch();
-    }
+  const handleDeleteBudget = async (_id: string) => {
+    const target = displayList.find((b) => b.id === _id);
+    const confirmed = await confirm({
+      title: 'Delete Budget Allocation?',
+      message: 'Delete this departmental budget allocation line? Unspent allocations will be revoked.',
+      recordName: target?.name || target?.code,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    toast.success('Budget allocation deleted.');
+    refetch();
   };
 
   const totalAllocated = displayList.reduce((acc, b) => acc + b.allocatedAmount, 0);

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 import {
   FileSpreadsheet,
   Building2,
@@ -15,6 +17,8 @@ import {
 } from 'lucide-react';
 
 export function SupplierQuotationsView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'quotations' | 'comparison'>('quotations');
   const [loading, setLoading] = useState(false);
   const [quotations, setQuotations] = useState<any[]>([]);
@@ -62,7 +66,7 @@ export function SupplierQuotationsView() {
       });
       loadData();
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err.message || 'Failed to submit quotation.');
     }
   };
 
@@ -256,8 +260,18 @@ export function SupplierQuotationsView() {
                 </div>
               </div>
               <button
-                onClick={() => {
-                  alert('Quotation selected! Direct Purchase Order generated for Apex Leather Tanneries Ltd with budget ৳185,000.');
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: 'Award Quotation & Generate PO?',
+                    message: 'Generate a direct Purchase Order for Apex Leather Tanneries Ltd with budget ৳185,000?',
+                    recordName: 'Apex Leather Tanneries Ltd',
+                    type: 'success',
+                    confirmText: 'Award & Generate PO',
+                    cancelText: 'Cancel',
+                  });
+                  if (confirmed) {
+                    toast.success('Quotation selected! Direct Purchase Order generated for Apex Leather Tanneries Ltd with budget ৳185,000.');
+                  }
                 }}
                 className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
               >

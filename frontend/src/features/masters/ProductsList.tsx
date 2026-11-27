@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/data-table/DataTable';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 import {
   useGetProductsQuery,
   useCreateProductMutation,
@@ -40,6 +42,8 @@ export interface ProductItem {
 }
 
 export function ProductsList() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -151,17 +155,27 @@ export function ProductsList() {
   };
 
   const handleDeleteProduct = async (id: string) => {
-    if (window.confirm('Delete this product SKU from the universal master catalog?')) {
-      try {
-        await deleteProductApi({
-          id,
-          tenantId: '00000000-0000-0000-0000-000000000001',
-          deletedBy: '00000000-0000-0000-0000-000000000001',
-        });
-        refetch();
-      } catch {
-        // Fallback
-      }
+    const target = displayProducts.find(p => p.id === id);
+    const confirmed = await confirm({
+      title: 'Delete Product SKU?',
+      message: `Are you sure you want to delete product "${target?.name || id}" from the universal master catalog? This action cannot be undone.`,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      identifier: target?.sku || target?.code || id,
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteProductApi({
+        id,
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        deletedBy: '00000000-0000-0000-0000-000000000001',
+      }).unwrap();
+      refetch();
+      toast.success('Product SKU deleted successfully.');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.message || 'Failed to delete product SKU');
     }
   };
 

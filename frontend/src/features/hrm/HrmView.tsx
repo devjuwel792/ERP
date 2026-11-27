@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { TutorialsHub } from '../tutorials/TutorialsHub';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   useGetEmployeesQuery,
   useCreateEmployeeMutation,
@@ -19,6 +20,7 @@ export interface EmployeeRecord {
 }
 
 export function HrmView() {
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState<'employees' | 'attendance' | 'payroll' | 'pms'>('employees');
   const [searchQuery, setSearchQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
@@ -101,18 +103,27 @@ export function HrmView() {
   };
 
   const handleDeleteEmployee = async (id: string) => {
-    if (window.confirm('Delete this employee from registry?')) {
-      try {
-        await deleteEmployeeApi({
-          id,
-          tenantId: '00000000-0000-0000-0000-000000000001',
-        });
-        refetch();
-      } catch {
-        // Fallback
-      }
-      showToast('Employee profile archived.');
+    const target = employees.find(e => e.id === id);
+    const confirmed = await confirm({
+      title: 'Delete Employee Record?',
+      message: `Are you sure you want to delete employee "${target?.name || id}" from the registry? This action cannot be undone.`,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      identifier: target?.code || id,
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteEmployeeApi({
+        id,
+        tenantId: '00000000-0000-0000-0000-000000000001',
+      });
+      refetch();
+    } catch {
+      // Fallback
     }
+    showToast('Employee profile archived.');
   };
 
   const handleSyncBiometric = () => {

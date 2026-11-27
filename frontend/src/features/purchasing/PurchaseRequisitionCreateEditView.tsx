@@ -24,6 +24,7 @@ import {
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
+import { useToast } from '../../context/ToastContext';
 
 interface FormItem {
   id?: string;
@@ -39,6 +40,7 @@ interface FormItem {
 export function PurchaseRequisitionCreateEditView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const toast = useToast();
   const isEditing = Boolean(id);
 
   // Queries
@@ -189,13 +191,13 @@ export function PurchaseRequisitionCreateEditView() {
     e.preventDefault();
 
     if (!requisitionNo.trim()) {
-      alert('Please enter or generate a requisition number.');
+      toast.warning('Please enter or generate a requisition number.');
       return;
     }
 
     const validItems = items.filter((i) => i.productId && Number(i.quantity) > 0);
     if (validItems.length === 0) {
-      alert('Please select at least one product with valid quantity.');
+      toast.warning('Please select at least one product with valid quantity.');
       return;
     }
 
@@ -221,14 +223,14 @@ export function PurchaseRequisitionCreateEditView() {
     try {
       if (isEditing) {
         await updateRequisition({ id: id!, data: payload }).unwrap();
-        alert('Purchase requisition updated successfully!');
+        toast.success('Purchase requisition updated successfully!');
       } else {
         await createRequisition(payload).unwrap();
-        alert('Purchase requisition created successfully!');
+        toast.success('Purchase requisition created successfully!');
       }
       navigate('/purchasing/requisitions');
     } catch (err: any) {
-      alert(err?.data?.message || 'Failed to save purchase requisition');
+      toast.error(err?.data?.message || 'Failed to save purchase requisition');
     }
   };
 

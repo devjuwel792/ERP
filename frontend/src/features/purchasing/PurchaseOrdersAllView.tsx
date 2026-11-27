@@ -35,9 +35,11 @@ import {
   useGetSuppliersQuery,
   type PurchaseOrderListItem,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function PurchaseOrdersAllView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
 
   // Active Tab (matching Screenshot 1)
   const [activeTab, setActiveTab] = useState<'LOCAL' | 'FOREIGN' | 'INDENTING' | 'SUMMARY' | 'METHOD'>('LOCAL');
@@ -136,8 +138,17 @@ export function PurchaseOrdersAllView() {
     }
   };
 
-  const handleCancelOrder = async (id: string) => {
-    if (!window.confirm('Are you sure you want to cancel this purchase order?')) return;
+  const handleCancelOrder = async (id: string, poNumber?: string) => {
+    const confirmed = await confirm({
+      title: 'Cancel Purchase Order?',
+      message: 'Are you sure you want to cancel this purchase order? Active receiving and delivery tracking will be stopped.',
+      recordName: poNumber,
+      type: 'warning',
+      confirmText: 'Yes, Cancel Order',
+      cancelText: 'Keep It',
+    });
+    if (!confirmed) return;
+
     try {
       await cancelOrder(id).unwrap();
       showToast('Purchase order cancelled');
@@ -488,7 +499,7 @@ export function PurchaseOrdersAllView() {
 
                           {/* Cancel Circle */}
                           <button
-                            onClick={() => handleCancelOrder(order.id)}
+                            onClick={() => handleCancelOrder(order.id, order.poNumber)}
                             title="Cancel Order"
                             className="hover:text-rose-600 transition"
                           >

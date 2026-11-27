@@ -5,6 +5,7 @@ import {
   useCreatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export interface PurchaseOrderViewItem {
   id: string;
@@ -21,6 +22,7 @@ export interface PurchaseOrderViewItem {
 }
 
 export function PurchasingView() {
+  const { confirm } = useConfirm();
   const { data: apiOrders, isLoading: isApiLoading, refetch } = useGetPurchaseOrdersQuery({
     tenantId: '00000000-0000-0000-0000-000000000001',
     companyId: '00000000-0000-0000-0000-000000000001',
@@ -134,20 +136,29 @@ export function PurchasingView() {
   };
 
   const handleDeletePo = async (id: string) => {
-    if (window.confirm('Cancel and void this purchase order?')) {
-      try {
-        await deletePurchaseOrderApi({
-          id,
-          tenantId: '00000000-0000-0000-0000-000000000001',
-          deletedBy: '00000000-0000-0000-0000-000000000001',
-        });
-        refetch();
-      } catch {
-        // Fallback
-      }
-      if (selectedPo?.id === id) setSelectedPo(null);
-      showNotification('Purchase order cancelled successfully.');
+    const targetPo = displayOrders.find((p) => p.id === id);
+    const confirmed = await confirm({
+      title: 'Cancel & Void Purchase Order?',
+      message: 'Are you sure you want to cancel and void this purchase order? Linked records will be updated.',
+      recordName: targetPo?.poNumber,
+      type: 'danger',
+      confirmText: 'Yes, Void Order',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await deletePurchaseOrderApi({
+        id,
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        deletedBy: '00000000-0000-0000-0000-000000000001',
+      });
+      refetch();
+    } catch {
+      // Fallback
     }
+    if (selectedPo?.id === id) setSelectedPo(null);
+    showNotification('Purchase order cancelled successfully.');
   };
 
   return (

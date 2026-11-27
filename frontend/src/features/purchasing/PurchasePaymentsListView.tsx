@@ -55,7 +55,7 @@ export function PurchasePaymentsListView() {
   const [supplierPartnerFilter, setSupplierPartnerFilter] = useState('Select Partner');
   const [filterBy, setFilterBy] = useState('Select Filter By');
   const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [toDate, setToDate] = useState('2026-12-31');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pagination
@@ -153,7 +153,7 @@ export function PurchasePaymentsListView() {
 
     const supplierInvoices = dueInvoices.filter((i) => i.supplierId === selectedSupplierForPayment.supplierId);
     if (supplierInvoices.length === 0) {
-      alert('No unpaid bills found for this supplier.');
+      showToast('No unpaid bills found for this supplier.', 'error');
       return;
     }
 

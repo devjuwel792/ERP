@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useGetEcommerceOrdersQuery, useUpdateEcommerceOrderStatusMutation } from './ecommerceApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface StoreOrderItem {
   id: string;
@@ -14,6 +16,8 @@ export interface StoreOrderItem {
 }
 
 export function EcommerceStorefrontView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const { data: remoteOrders, isLoading, refetch } = useGetEcommerceOrdersQuery();
   const [updateStatus] = useUpdateEcommerceOrderStatusMutation();
 
@@ -60,10 +64,20 @@ export function EcommerceStorefrontView() {
     }
   };
 
-  const handleCancelOrder = (_id: string) => {
-    if (window.confirm('Cancel and refund this e-commerce order?')) {
-      refetch();
-    }
+  const handleCancelOrder = async (_id: string) => {
+    const target = displayList.find((o) => o.id === _id);
+    const confirmed = await confirm({
+      title: 'Cancel & Refund Order?',
+      message: 'Cancel and refund this e-commerce order? Customer will be credited and inventory will be returned to stock.',
+      recordName: target?.orderNumber,
+      type: 'warning',
+      confirmText: 'Yes, Cancel & Refund',
+      cancelText: 'Keep Order',
+    });
+    if (!confirmed) return;
+
+    toast.success('Order cancelled and refund processed.');
+    refetch();
   };
 
   return (

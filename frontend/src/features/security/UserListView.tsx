@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useGetUsersQuery, useCreateUserMutation, useDeleteUserMutation } from './securityApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface UserItem {
   id: string;
@@ -13,6 +15,8 @@ export interface UserItem {
 }
 
 export function UserListView() {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const { data: remoteUsers, isLoading, refetch } = useGetUsersQuery();
   const [createUser] = useCreateUserMutation();
   const [deleteUser] = useDeleteUserMutation();
@@ -76,13 +80,23 @@ export function UserListView() {
   };
 
   const handleDeleteUser = async (id: string) => {
-    if (window.confirm('Are you sure you want to revoke and delete this enterprise user?')) {
-      try {
-        await deleteUser({ id }).unwrap();
-        refetch();
-      } catch (err: any) {
-        console.error('Failed to delete user:', err);
-      }
+    const target = displayList.find((u) => u.id === id);
+    const confirmed = await confirm({
+      title: 'Revoke and Delete User?',
+      message: `Are you sure you want to revoke and delete user "${target?.name || id}" (${target?.email || ''})? This will terminate all active sessions.`,
+      type: 'danger',
+      confirmText: 'Yes, Revoke User',
+      cancelText: 'Cancel',
+      identifier: target?.email || id,
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteUser({ id }).unwrap();
+      refetch();
+      toast.success('User revoked and deleted successfully');
+    } catch (err: any) {
+      toast.error(err?.data?.message || err?.message || 'Failed to delete user');
     }
   };
 

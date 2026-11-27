@@ -481,6 +481,8 @@ interface MatrixDetailViewProps {
 }
 
 function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
+  const { confirm } = useConfirm();
+  const toast = useToast();
   const { data: matrix, isLoading, refetch } = useGetAdvanceCsMatrixQuery(rfqId);
   const [saveAdvanceCs, { isLoading: isSaving }] = useSaveAdvanceCsMutation();
   const [createPo, { isLoading: isCreatingPo }] = useCreatePoFromCsMutation();
