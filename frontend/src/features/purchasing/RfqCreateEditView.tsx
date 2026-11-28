@@ -83,8 +83,29 @@ export function RfqCreateEditView() {
     'Strict adherence to technical specifications and physical inspection pass.'
   );
   const [items, setItems] = useState<CreateRfqLinePayload[]>([
-    { productId: '', quantity: 1, uom: 'PCS', brand: '', specification: '', description: '' },
+    { productId: '', quantity: 1, uom: 'pcs', brand: '', specification: '', description: '' },
   ]);
+
+  const defaultUom = useMemo(
+    () => units.find((u) => u.symbol?.toLowerCase() === 'pcs')?.symbol || units[0]?.symbol || units[0]?.name || 'pcs',
+    [units]
+  );
+
+  const resolveUomValue = (rawUom?: string | null, unitId?: string | null): string => {
+    if (unitId) {
+      const byId = units.find((u) => u.id === unitId);
+      if (byId) return byId.symbol || byId.name;
+    }
+    if (rawUom) {
+      const target = rawUom.trim().toLowerCase();
+      const byText = units.find(
+        (u) => u.symbol?.toLowerCase() === target || u.name?.toLowerCase() === target
+      );
+      if (byText) return byText.symbol || byText.name;
+      return rawUom;
+    }
+    return defaultUom;
+  };
 
   const { data: selectedPrDetail } = useGetPurchaseRequisitionByIdQuery(
     { id: selectedPrId },
@@ -97,14 +118,14 @@ export function RfqCreateEditView() {
         selectedPrDetail.items.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
-          uom: i.unitName || 'PCS',
+          uom: resolveUomValue(i.unitName, (i as any).unitId),
           brand: '',
           specification: i.productName,
           description: i.productName,
         }))
       );
     }
-  }, [createFromRequisition, selectedPrDetail]);
+  }, [createFromRequisition, selectedPrDetail, units]);
 
   useEffect(() => {
     if (rfqDetail) {
@@ -131,7 +152,7 @@ export function RfqCreateEditView() {
           rfqDetail.items.map((i: any) => ({
             productId: i.productId,
             quantity: Number(i.quantity) || 1,
-            uom: i.uom || 'PCS',
+            uom: resolveUomValue(i.uom),
             brand: i.brand || '',
             specification: i.specification || i.productName || '',
             description: i.description || i.productName || '',
@@ -139,7 +160,7 @@ export function RfqCreateEditView() {
         );
       }
     }
-  }, [rfqDetail]);
+  }, [rfqDetail, units]);
 
   const branchOptions = useMemo<SelectOption[]>(
     () => branches.map((b) => ({ value: b.name, label: b.name, sublabel: b.code || 'BR' })),
@@ -179,7 +200,7 @@ export function RfqCreateEditView() {
   const handleAddItem = () => {
     setItems((prev) => [
       ...prev,
-      { productId: '', quantity: 1, uom: 'PCS', brand: '', specification: '', description: '' },
+      { productId: '', quantity: 1, uom: defaultUom, brand: '', specification: '', description: '' },
     ]);
   };
 
@@ -198,7 +219,7 @@ export function RfqCreateEditView() {
           productId: value,
           specification: prod?.name || '',
           description: prod?.name || '',
-          uom: (prod as any)?.unitSymbol || 'PCS',
+          uom: resolveUomValue((prod as any)?.unitSymbol, (prod as any)?.unitId),
         };
       } else {
         updated[index] = { ...updated[index], [field]: value };

@@ -3266,7 +3266,11 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""Status"", 'Approved') AS ""Status"",
                 COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
                 COALESCE(r.""ItemType"", 'Inventory Item') AS ""ItemType"",
-                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id"") AS ""ItemsCount"",
+                COALESCE(
+                    NULLIF((SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id""), 0),
+                    (SELECT COUNT(*) FROM ""purchaserequisitionlines"" pri WHERE pri.""PurchaseRequisitionId"" = r.""RequisitionId""),
+                    0
+                ) AS ""ItemsCount"",
                 (SELECT COUNT(*) FROM ""rfqsuppliers"" rs WHERE rs.""RfqId"" = r.""Id"") AS ""SuppliersCount"",
                 r.""CreatedAt""
             FROM ""requestforquotations"" r
@@ -3334,6 +3338,33 @@ public class PurchasingController : ControllerBase
             WHERE ri.""RfqId"" = @Id;";
 
         var items = (await conn.QueryAsync<RfqItemDetailDto>(itemsSql, new { Id = id })).ToList();
+        if (items.Count == 0 && header.RequisitionId.HasValue)
+        {
+            var prItemsSql = @"
+                SELECT 
+                    pri.""Id"",
+                    @RfqId AS ""RfqId"",
+                    pri.""ProductId"",
+                    COALESCE(p.""Name"", 'Item') AS ""ProductName"",
+                    COALESCE(p.""Code"", '') AS ""ProductCode"",
+                    COALESCE(p.""SKU"", '') AS ""SKU"",
+                    pri.""Quantity"",
+                    COALESCE(u.""Symbol"", u_def.""Symbol"", 'pcs') AS ""Uom"",
+                    '' AS ""Brand"",
+                    COALESCE(p.""Name"", '') AS ""Specification"",
+                    COALESCE(pri.""Notes"", p.""Name"", '') AS ""Description""
+                FROM ""purchaserequisitionlines"" pri
+                LEFT JOIN ""products"" p ON pri.""ProductId"" = p.""Id""
+                LEFT JOIN ""units"" u ON u.""Id"" = COALESCE(pri.""UnitId"", p.""UnitId"") AND u.""IsDeleted"" = FALSE
+                LEFT JOIN LATERAL (
+                    SELECT u3.""Symbol""
+                    FROM ""units"" u3
+                    WHERE u3.""TenantId"" = @TenantId AND u3.""IsDeleted"" = FALSE AND LOWER(u3.""Symbol"") = 'pcs'
+                    LIMIT 1
+                ) u_def ON TRUE
+                WHERE pri.""PurchaseRequisitionId"" = @RequisitionId;";
+            items = (await conn.QueryAsync<RfqItemDetailDto>(prItemsSql, new { RfqId = id, RequisitionId = header.RequisitionId.Value, TenantId = targetTenantId })).ToList();
+        }
         header.Items = items;
         header.ItemsCount = items.Count;
 

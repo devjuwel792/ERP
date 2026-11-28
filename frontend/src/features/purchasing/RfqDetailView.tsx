@@ -286,7 +286,14 @@ export function RfqDetailView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                {items.map((line, idx) => (
+                {items.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
+                      No items attached to this RFQ tender.
+                    </td>
+                  </tr>
+                ) : (
+                  items.map((line, idx) => (
                   <tr key={line.id || idx}>
                     <td className="py-3 px-4 text-center text-slate-400 font-semibold">
                       {idx + 1}
@@ -314,7 +321,8 @@ export function RfqDetailView() {
                       {line.specification || 'As per tender requirements'}
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
