@@ -302,6 +302,11 @@ export function RfqDetailView() {
                       <p className="font-bold text-slate-900 dark:text-white text-sm">
                         {line.productName}
                       </p>
+                      {line.variantName && (
+                        <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[11px] font-semibold">
+                          Variant: {line.variantName}
+                        </span>
+                      )}
                       {line.description && (
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           {line.description}

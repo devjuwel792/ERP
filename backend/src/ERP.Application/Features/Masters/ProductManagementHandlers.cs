@@ -1313,6 +1313,86 @@ public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdo
     }
 }
 
+public record GetProductVariantsQuery(Guid TenantId, Guid ProductId) : IRequest<Result<IReadOnlyList<ProductVariantDto>>>;
+
+public class GetProductVariantsQueryHandler : IRequestHandler<GetProductVariantsQuery, Result<IReadOnlyList<ProductVariantDto>>>
+{
+    private readonly IDbConnectionFactory _db;
+    public GetProductVariantsQueryHandler(IDbConnectionFactory db) => _db = db;
+
+    public async Task<Result<IReadOnlyList<ProductVariantDto>>> Handle(GetProductVariantsQuery q, CancellationToken ct)
+    {
+        using var conn = _db.CreateConnection();
+        var variants = await conn.QueryAsync<ProductVariantDto>(
+            @"SELECT ""Id"", ""ProductId"", ""VariantName"", ""Sku"", ""Barcode"", ""Price"", ""CostPrice"", ""CurrentStock"", ""IsActive""
+              FROM ""productvariants""
+              WHERE ""ProductId"" = @ProductId AND ""TenantId"" = @TenantId AND ""IsActive"" = TRUE
+              ORDER BY ""CreatedAt"" ASC, ""VariantName"" ASC",
+            new { q.ProductId, q.TenantId });
+        return Result<IReadOnlyList<ProductVariantDto>>.Success(variants.ToList());
+    }
+}
+
+public record CreateProductVariantCommand(
+    Guid TenantId,
+    Guid ProductId,
+    string VariantName,
+    string? Sku,
+    string? Barcode,
+    decimal? Price,
+    decimal? CostPrice,
+    decimal CurrentStock = 0
+) : IRequest<Result<ProductVariantDto>>;
+
+public class CreateProductVariantCommandHandler : IRequestHandler<CreateProductVariantCommand, Result<ProductVariantDto>>
+{
+    private readonly IDbConnectionFactory _db;
+    public CreateProductVariantCommandHandler(IDbConnectionFactory db) => _db = db;
+
+    public async Task<Result<ProductVariantDto>> Handle(CreateProductVariantCommand cmd, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(cmd.VariantName))
+            return Result<ProductVariantDto>.Failure("Variant name is required.");
+
+        using var conn = _db.CreateConnection();
+        var product = await conn.QuerySingleOrDefaultAsync<dynamic>(
+            @"SELECT ""Id"", ""SKU"" AS ""Sku"", ""PurchasePrice"", ""SalePrice""
+              FROM ""products""
+              WHERE ""Id"" = @ProductId AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
+            new { cmd.ProductId, cmd.TenantId });
+
+        if (product == null)
+            return Result<ProductVariantDto>.Failure("Product not found.");
+
+        var baseSku = (string?)product.Sku ?? "VAR";
+        var sku = string.IsNullOrWhiteSpace(cmd.Sku)
+            ? $"{baseSku}-{Guid.NewGuid().ToString("N")[..4].ToUpper()}"
+            : cmd.Sku.Trim();
+        var price = cmd.Price is > 0 ? cmd.Price.Value : (decimal)(product.SalePrice ?? 0m);
+        var costPrice = cmd.CostPrice is > 0 ? cmd.CostPrice.Value : (decimal)(product.PurchasePrice ?? 0m);
+
+        var created = await conn.QuerySingleAsync<ProductVariantDto>(@"
+            INSERT INTO ""productvariants""
+                (""Id"", ""TenantId"", ""ProductId"", ""VariantName"", ""Sku"", ""Barcode"", ""Price"", ""CostPrice"", ""CurrentStock"", ""IsActive"")
+            VALUES
+                (gen_random_uuid(), @TenantId, @ProductId, @VariantName, @Sku, @Barcode, @Price, @CostPrice, @CurrentStock, TRUE)
+            RETURNING ""Id"", ""ProductId"", ""VariantName"", ""Sku"", ""Barcode"", ""Price"", ""CostPrice"", ""CurrentStock"", ""IsActive"";",
+            new
+            {
+                cmd.TenantId,
+                cmd.ProductId,
+                VariantName = cmd.VariantName.Trim(),
+                Sku = sku,
+                Barcode = string.IsNullOrWhiteSpace(cmd.Barcode) ? null : cmd.Barcode.Trim(),
+                Price = price,
+                CostPrice = costPrice,
+                cmd.CurrentStock
+            });
+
+        return Result<ProductVariantDto>.Success(created);
+    }
+}
+
 public record GetProductTypesQuery(Guid TenantId) : IRequest<Result<IReadOnlyList<string>>>;
 
 public class GetProductTypesQueryHandler : IRequestHandler<GetProductTypesQuery, Result<IReadOnlyList<string>>>

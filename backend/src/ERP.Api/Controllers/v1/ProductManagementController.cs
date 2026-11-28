@@ -497,6 +497,30 @@ public class ProductManagementController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<ProductDropdownDto>>.Ok(result.Value));
     }
 
+    [HttpGet("products/{productId:guid}/variants")]
+    public async Task<IActionResult> GetProductVariants(
+        Guid productId, [FromQuery] Guid? tenantId, CancellationToken cancellationToken = default)
+    {
+        var result = await _sender.Send(
+            new GetProductVariantsQuery(GetTenantId(tenantId), productId), cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<ERP.Application.Features.Masters.ProductManagement.ProductVariantDto>>.Ok(result.Value));
+    }
+
+    [HttpPost("products/{productId:guid}/variants")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager,PurchaseManager,DepartmentManager,Employee")]
+    public async Task<IActionResult> CreateProductVariant(
+        Guid productId, [FromBody] CreateProductVariantReq req, [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _sender.Send(
+            new CreateProductVariantCommand(
+                GetTenantId(tenantId), productId,
+                req.VariantName, req.Sku, req.Barcode, req.Price, req.CostPrice, req.CurrentStock),
+            cancellationToken);
+        if (result.IsFailure) return BadRequest(ApiResponse<ERP.Application.Features.Masters.ProductManagement.ProductVariantDto>.Fail(result.Error!));
+        return Ok(ApiResponse<ERP.Application.Features.Masters.ProductManagement.ProductVariantDto>.Ok(result.Value, "Product variant created successfully."));
+    }
+
     [HttpGet("products/types")]
     public async Task<IActionResult> GetProductTypes(
         [FromQuery] Guid? tenantId,

@@ -34,6 +34,8 @@ export interface RfqItemDetail {
   id: string;
   rfqId: string;
   productId: string;
+  productVariantId?: string;
+  variantName?: string;
   productName: string;
   productCode: string;
   sku: string;
@@ -71,6 +73,8 @@ export interface RfqDropdownItem {
 
 export interface CreateRfqLinePayload {
   productId: string;
+  productVariantId?: string;
+  variantName?: string;
   quantity: number;
   uom?: string;
   brand?: string;
@@ -243,6 +247,8 @@ export interface PurchaseRequisitionLineItem {
   id: string;
   requisitionId: string;
   productId: string;
+  productVariantId?: string;
+  variantName?: string;
   quantity: number;
   estimatedPrice: number;
   totalEstimated: number;
@@ -304,6 +310,7 @@ export interface PurchaseRequisitionDetail extends PurchaseRequisitionRow {
 
 export interface CreatePurchaseRequisitionLinePayload {
   productId: string;
+  productVariantId?: string;
   quantity: number;
   estimatedPrice: number;
   unitId?: string;

@@ -1563,6 +1563,7 @@ public class PurchasingController : ControllerBase
         var linesSql = @"
             SELECT 
                 l.""Id"", l.""PurchaseRequisitionId"" AS ""RequisitionId"", l.""ProductId"",
+                l.""ProductVariantId"", COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 l.""Quantity"", l.""EstimatedUnitPrice"" AS ""EstimatedPrice"",
                 l.""EstimatedTotalAmount"" AS ""TotalEstimated"", l.""Notes"" AS ""Note"",
                 COALESCE(p.""Name"", 'Product') AS ""ProductName"",
@@ -1572,6 +1573,7 @@ public class PurchasingController : ControllerBase
                 COALESCE(u.""Name"", 'Pcs') AS ""UnitName""
             FROM ""purchaserequisitionlines"" l
             LEFT JOIN ""products"" p ON l.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON l.""ProductVariantId"" = pv.""Id""
             LEFT JOIN ""units"" u ON l.""UnitId"" = u.""Id""
             WHERE l.""PurchaseRequisitionId"" = @Id;";
 
@@ -1643,10 +1645,10 @@ public class PurchasingController : ControllerBase
             {
                 var insertLineSql = @"
                     INSERT INTO ""purchaserequisitionlines"" (
-                        ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"",
+                        ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""ProductVariantId"", ""Quantity"",
                         ""EstimatedUnitPrice"", ""EstimatedTotalAmount"", ""UnitId"", ""Notes""
                     ) VALUES (
-                        gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @Quantity,
+                        gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @ProductVariantId, @Quantity,
                         @EstimatedUnitPrice, @EstimatedTotalAmount, @UnitId, @Notes
                     );";
 
@@ -1656,6 +1658,7 @@ public class PurchasingController : ControllerBase
                     {
                         PurchaseRequisitionId = newId,
                         item.ProductId,
+                        item.ProductVariantId,
                         item.Quantity,
                         EstimatedUnitPrice = item.EstimatedPrice,
                         EstimatedTotalAmount = item.Quantity * item.EstimatedPrice,
@@ -1726,10 +1729,10 @@ public class PurchasingController : ControllerBase
 
                 var insertLineSql = @"
                     INSERT INTO ""purchaserequisitionlines"" (
-                        ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"",
+                        ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""ProductVariantId"", ""Quantity"",
                         ""EstimatedUnitPrice"", ""EstimatedTotalAmount"", ""UnitId"", ""Notes""
                     ) VALUES (
-                        gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @Quantity,
+                        gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @ProductVariantId, @Quantity,
                         @EstimatedUnitPrice, @EstimatedTotalAmount, @UnitId, @Notes
                     );";
 
@@ -1739,6 +1742,7 @@ public class PurchasingController : ControllerBase
                     {
                         PurchaseRequisitionId = id,
                         item.ProductId,
+                        item.ProductVariantId,
                         item.Quantity,
                         EstimatedUnitPrice = item.EstimatedPrice,
                         EstimatedTotalAmount = item.Quantity * item.EstimatedPrice,
@@ -3327,6 +3331,7 @@ public class PurchasingController : ControllerBase
         var itemsSql = @"
             SELECT 
                 ri.""Id"", ri.""RfqId"", ri.""ProductId"",
+                ri.""ProductVariantId"", COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 COALESCE(p.""Name"", 'Item') AS ""ProductName"",
                 COALESCE(p.""Code"", '') AS ""ProductCode"",
                 COALESCE(p.""SKU"", '') AS ""SKU"",
@@ -3335,6 +3340,7 @@ public class PurchasingController : ControllerBase
                 ri.""Brand"", ri.""Specification"", ri.""Description""
             FROM ""rfqitems"" ri
             LEFT JOIN ""products"" p ON ri.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON ri.""ProductVariantId"" = pv.""Id""
             WHERE ri.""RfqId"" = @Id;";
 
         var items = (await conn.QueryAsync<RfqItemDetailDto>(itemsSql, new { Id = id })).ToList();
@@ -3345,16 +3351,19 @@ public class PurchasingController : ControllerBase
                     pri.""Id"",
                     @RfqId AS ""RfqId"",
                     pri.""ProductId"",
+                    pri.""ProductVariantId"",
+                    COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                     COALESCE(p.""Name"", 'Item') AS ""ProductName"",
                     COALESCE(p.""Code"", '') AS ""ProductCode"",
                     COALESCE(p.""SKU"", '') AS ""SKU"",
                     pri.""Quantity"",
                     COALESCE(u.""Symbol"", u_def.""Symbol"", 'pcs') AS ""Uom"",
                     '' AS ""Brand"",
-                    COALESCE(p.""Name"", '') AS ""Specification"",
+                    COALESCE(NULLIF(pv.""VariantName"", ''), p.""Name"", '') AS ""Specification"",
                     COALESCE(pri.""Notes"", p.""Name"", '') AS ""Description""
                 FROM ""purchaserequisitionlines"" pri
                 LEFT JOIN ""products"" p ON pri.""ProductId"" = p.""Id""
+                LEFT JOIN ""productvariants"" pv ON pri.""ProductVariantId"" = pv.""Id""
                 LEFT JOIN ""units"" u ON u.""Id"" = COALESCE(pri.""UnitId"", p.""UnitId"") AND u.""IsDeleted"" = FALSE
                 LEFT JOIN LATERAL (
                     SELECT u3.""Symbol""
@@ -3464,8 +3473,8 @@ public class PurchasingController : ControllerBase
             if (req.Items != null && req.Items.Any())
             {
                 var insertItemSql = @"
-                    INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
-                    VALUES (gen_random_uuid(), @RfqId, @ProductId, @Quantity, @Uom, @Brand, @Specification, @Description);";
+                    INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
+                    VALUES (gen_random_uuid(), @RfqId, @ProductId, @ProductVariantId, @Quantity, @Uom, @Brand, @Specification, @Description);";
 
                 foreach (var item in req.Items)
                 {
@@ -3473,6 +3482,7 @@ public class PurchasingController : ControllerBase
                     {
                         RfqId = newId,
                         item.ProductId,
+                        item.ProductVariantId,
                         item.Quantity,
                         Uom = !string.IsNullOrWhiteSpace(item.Uom) ? item.Uom : "PCS",
                         item.Brand,
@@ -3555,14 +3565,15 @@ public class PurchasingController : ControllerBase
             {
                 await conn.ExecuteAsync(@"DELETE FROM ""rfqitems"" WHERE ""RfqId"" = @RfqId;", new { RfqId = id }, tx);
                 var insertItemSql = @"
-                    INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
-                    VALUES (gen_random_uuid(), @RfqId, @ProductId, @Quantity, @Uom, @Brand, @Specification, @Description);";
+                    INSERT INTO ""rfqitems"" (""Id"", ""RfqId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""Uom"", ""Brand"", ""Specification"", ""Description"")
+                    VALUES (gen_random_uuid(), @RfqId, @ProductId, @ProductVariantId, @Quantity, @Uom, @Brand, @Specification, @Description);";
                 foreach (var item in req.Items)
                 {
                     await conn.ExecuteAsync(insertItemSql, new
                     {
                         RfqId = id,
                         item.ProductId,
+                        item.ProductVariantId,
                         item.Quantity,
                         Uom = !string.IsNullOrWhiteSpace(item.Uom) ? item.Uom : "PCS",
                         item.Brand,
@@ -5089,6 +5100,8 @@ public class PurchaseRequisitionLineDetailDto
     public Guid Id { get; set; }
     public Guid RequisitionId { get; set; }
     public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
+    public string? VariantName { get; set; }
     public decimal Quantity { get; set; }
     public decimal EstimatedPrice { get; set; }
     public decimal TotalEstimated { get; set; }
@@ -5121,7 +5134,8 @@ public record CreatePurchaseRequisitionLineDto(
     decimal Quantity,
     decimal EstimatedPrice,
     Guid? UnitId,
-    string? Note
+    string? Note,
+    Guid? ProductVariantId = null
 );
 
 public class PurchaseRequisitionDropdownDto
@@ -5344,6 +5358,8 @@ public class RfqItemDetailDto
     public Guid Id { get; set; }
     public Guid RfqId { get; set; }
     public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
+    public string? VariantName { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public string ProductCode { get; set; } = string.Empty;
     public string SKU { get; set; } = string.Empty;
@@ -5405,7 +5421,8 @@ public record CreateRfqItemDto(
     string? Uom,
     string? Brand,
     string? Specification,
-    string? Description
+    string? Description,
+    Guid? ProductVariantId = null
 );
 
 // Advance Comparative Statement DTOs

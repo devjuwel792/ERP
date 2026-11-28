@@ -84,6 +84,8 @@ public class DatabaseInitializer
                 ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""IsSerialProduct"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""ActionDate"" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
                 ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""DocumentNumber"" VARCHAR(100);
+                ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
+                ALTER TABLE ""rfqitems"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
 
                 -- Extended Supplier columns on businesspartners
                 ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""ContactPerson"" VARCHAR(150);

@@ -490,6 +490,53 @@ export const productManagementApi = baseApi.injectEndpoints({
       providesTags: ['Product'],
     }),
 
+    getProductVariants: builder.query<Array<{
+      id: string;
+      productId: string;
+      variantName: string;
+      sku: string;
+      barcode?: string;
+      price: number;
+      costPrice: number;
+      currentStock: number;
+      isActive: boolean;
+    }>, string>({
+      query: (productId) => ({ url: `/product-management/products/${productId}/variants` }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: (_res, _err, productId) => [{ type: 'Product', id: `VARIANTS_${productId}` }],
+    }),
+
+    createProductVariant: builder.mutation<{
+      id: string;
+      productId: string;
+      variantName: string;
+      sku: string;
+      barcode?: string;
+      price: number;
+      costPrice: number;
+      currentStock: number;
+      isActive: boolean;
+    }, {
+      productId: string;
+      variantName: string;
+      sku?: string;
+      barcode?: string;
+      price?: number;
+      costPrice?: number;
+      currentStock?: number;
+    }>({
+      query: ({ productId, ...body }) => ({
+        url: `/product-management/products/${productId}/variants`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data,
+      invalidatesTags: (_res, _err, { productId }) => [
+        { type: 'Product', id: `VARIANTS_${productId}` },
+        'Product',
+      ],
+    }),
+
     getProductByBarcode: builder.query<ProductEnhancedItem, string>({
       query: (barcode) => ({ url: `/product-management/products/barcode/${barcode}` }),
       transformResponse: (response: any) => response?.data,
@@ -633,6 +680,8 @@ export const {
   useGetProductByIdEnhancedQuery,
   useGetProductsDropdownQuery,
   useGetProductTypesQuery,
+  useGetProductVariantsQuery,
+  useCreateProductVariantMutation,
   useGetProductByBarcodeQuery,
   useUpdateProductStatusMutation,
   useCreateBulkProductsMutation,

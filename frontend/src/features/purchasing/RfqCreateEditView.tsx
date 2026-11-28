@@ -117,10 +117,12 @@ export function RfqCreateEditView() {
       setItems(
         selectedPrDetail.items.map((i) => ({
           productId: i.productId,
+          productVariantId: i.productVariantId || undefined,
+          variantName: i.variantName || undefined,
           quantity: i.quantity,
           uom: resolveUomValue(i.unitName, (i as any).unitId),
           brand: '',
-          specification: i.productName,
+          specification: i.variantName ? `${i.productName} (${i.variantName})` : i.productName,
           description: i.productName,
         }))
       );
@@ -151,6 +153,8 @@ export function RfqCreateEditView() {
         setItems(
           rfqDetail.items.map((i: any) => ({
             productId: i.productId,
+            productVariantId: i.productVariantId || undefined,
+            variantName: i.variantName || undefined,
             quantity: Number(i.quantity) || 1,
             uom: resolveUomValue(i.uom),
             brand: i.brand || '',
