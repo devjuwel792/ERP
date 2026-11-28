@@ -1308,6 +1308,19 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseRequisition'],
     }),
+    importPurchaseRequisitionsExcel: builder.mutation<{ success: boolean; data: any; message: string }, { file: File; tenantId?: string }>({
+      query: ({ file, tenantId }) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return {
+          url: '/purchasing/requisitions/import-excel',
+          method: 'POST',
+          params: { tenantId },
+          body: formData,
+        };
+      },
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
     getPurchaseRequisitionPrintVoucher: builder.query<any, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/purchasing/requisitions/${id}/print`,
@@ -1696,6 +1709,7 @@ export const {
   useDeletePurchaseRequisitionMutation,
   useHardDeletePurchaseRequisitionMutation,
   useImportPurchaseRequisitionsMutation,
+  useImportPurchaseRequisitionsExcelMutation,
   useGetPurchaseRequisitionPrintVoucherQuery,
   useApprovePurchaseRequisitionMutation,
   useRejectPurchaseRequisitionMutation,

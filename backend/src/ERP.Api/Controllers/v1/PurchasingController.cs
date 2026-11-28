@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text;
+using ClosedXML.Excel;
 using Dapper;
 using ERP.Application.Common.Interfaces;
 using ERP.Application.Features.Purchasing;
@@ -1861,6 +1862,255 @@ public class PurchasingController : ControllerBase
         {
             tx.Rollback();
             return BadRequest(ApiResponse<object>.Fail($"Bulk import failed: {ex.Message}"));
+        }
+    }
+
+    // --- DOWNLOAD EXCEL IMPORT TEMPLATE (.XLSX) ---
+    [HttpGet("requisitions/import-template")]
+    public async Task<IActionResult> DownloadRequisitionImportTemplate([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sampleProduct = await conn.QueryFirstOrDefaultAsync<dynamic>(
+            @"SELECT ""Name"", ""Code"", ""PurchasePrice"" FROM ""products"" WHERE ""TenantId"" = @TenantId LIMIT 1;",
+            new { TenantId = targetTenantId });
+
+        var sampleDept = await conn.QueryFirstOrDefaultAsync<string>(
+            @"SELECT ""Name"" FROM ""departments"" WHERE ""TenantId"" = @TenantId LIMIT 1;",
+            new { TenantId = targetTenantId });
+
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("Requisitions");
+
+        var headers = new[]
+        {
+            "RequisitionNo",
+            "Department",
+            "ProductCodeOrName",
+            "Quantity",
+            "EstimatedUnitPrice",
+            "Priority",
+            "Notes"
+        };
+
+        for (int c = 0; c < headers.Length; c++)
+        {
+            var cell = ws.Cell(1, c + 1);
+            cell.Value = headers[c];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+        }
+
+        ws.Cell(2, 1).Value = $"PR-IMP-{DateTime.UtcNow:yyyyMMdd}-01";
+        ws.Cell(2, 2).Value = sampleDept ?? "Procurement";
+        ws.Cell(2, 3).Value = sampleProduct != null ? (string)(sampleProduct.Code ?? sampleProduct.Name) : "ITEM-001";
+        ws.Cell(2, 4).Value = 10;
+        ws.Cell(2, 5).Value = sampleProduct != null ? Convert.ToDecimal(sampleProduct.PurchasePrice ?? 0) : 500;
+        ws.Cell(2, 6).Value = "Medium";
+        ws.Cell(2, 7).Value = "Excel bulk import sample row";
+
+        ws.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return File(
+            ms.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "purchase_requisitions_import_template.xlsx");
+    }
+
+    // --- EXCEL / CSV FILE UPLOAD BULK IMPORT ---
+    [HttpPost("requisitions/import-excel")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> ImportRequisitionsExcel(IFormFile file, [FromQuery] Guid? tenantId)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Please upload a valid Excel (.xlsx, .xls) or CSV (.csv) file."));
+        }
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext != ".xlsx" && ext != ".xls" && ext != ".csv")
+        {
+            return BadRequest(ApiResponse<object>.Fail("Unsupported file format. Please upload .xlsx, .xls, or .csv."));
+        }
+
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var targetBranchId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        var parsedRows = new List<BulkImportRequisitionItemDto>();
+
+        using (var stream = file.OpenReadStream())
+        {
+            if (ext == ".csv")
+            {
+                using var reader = new StreamReader(stream);
+                bool isFirst = true;
+                string? line;
+                while ((line = await reader.ReadLineAsync()) != null)
+                {
+                    if (isFirst) { isFirst = false; continue; }
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+
+                    var parts = line.Split(',').Select(p => p.Trim().Trim('"')).ToArray();
+                    if (parts.Length < 3) continue;
+
+                    parsedRows.Add(new BulkImportRequisitionItemDto
+                    {
+                        RequisitionNo = parts.ElementAtOrDefault(0),
+                        Department = string.IsNullOrWhiteSpace(parts.ElementAtOrDefault(1)) ? "General Operations" : parts[1],
+                        ProductName = parts.ElementAtOrDefault(2),
+                        ProductCode = parts.ElementAtOrDefault(2),
+                        Quantity = decimal.TryParse(parts.ElementAtOrDefault(3), out var q) && q > 0 ? q : 1,
+                        EstimatedPrice = decimal.TryParse(parts.ElementAtOrDefault(4), out var p) ? p : 0,
+                        Priority = string.IsNullOrWhiteSpace(parts.ElementAtOrDefault(5)) ? "Medium" : parts[5],
+                        Note = parts.ElementAtOrDefault(6) ?? "Imported via CSV"
+                    });
+                }
+            }
+            else
+            {
+                using var wb = new XLWorkbook(stream);
+                var ws = wb.Worksheet(1);
+                foreach (var row in ws.RowsUsed().Skip(1))
+                {
+                    var prodText = row.Cell(3).GetString().Trim();
+                    var deptText = row.Cell(2).GetString().Trim();
+                    if (string.IsNullOrWhiteSpace(prodText) && string.IsNullOrWhiteSpace(deptText)) continue;
+
+                    decimal qty = row.Cell(4).TryGetValue(out decimal qVal) && qVal > 0 ? qVal : 1;
+                    decimal price = row.Cell(5).TryGetValue(out decimal pVal) ? pVal : 0;
+
+                    parsedRows.Add(new BulkImportRequisitionItemDto
+                    {
+                        RequisitionNo = row.Cell(1).GetString().Trim(),
+                        Department = string.IsNullOrWhiteSpace(deptText) ? "General Operations" : deptText,
+                        ProductName = prodText,
+                        ProductCode = prodText,
+                        Quantity = qty,
+                        EstimatedPrice = price,
+                        Priority = string.IsNullOrWhiteSpace(row.Cell(6).GetString().Trim()) ? "Medium" : row.Cell(6).GetString().Trim(),
+                        Note = string.IsNullOrWhiteSpace(row.Cell(7).GetString().Trim()) ? "Imported via Excel" : row.Cell(7).GetString().Trim()
+                    });
+                }
+            }
+        }
+
+        if (!parsedRows.Any())
+        {
+            return BadRequest(ApiResponse<object>.Fail("No valid data rows found in the uploaded file."));
+        }
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            var defaultProduct = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                @"SELECT ""Id"" FROM ""products"" WHERE ""TenantId"" = @TenantId LIMIT 1;",
+                new { TenantId = targetTenantId }, tx);
+            if (defaultProduct == null)
+            {
+                return BadRequest(ApiResponse<object>.Fail("No products exist in the database to link imported line items."));
+            }
+            Guid defaultProductId = (Guid)defaultProduct.Id;
+
+            int importedHeadersCount = 0;
+            int importedLinesCount = 0;
+
+            var grouped = parsedRows.GroupBy(x =>
+                !string.IsNullOrWhiteSpace(x.RequisitionNo)
+                    ? x.RequisitionNo!
+                    : $"PR-XLS-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString()[..4].ToUpper()}");
+
+            foreach (var grp in grouped)
+            {
+                var newId = Guid.NewGuid();
+                var firstRow = grp.First();
+                decimal totalEst = grp.Sum(x => x.Quantity * x.EstimatedPrice);
+                decimal totalQty = grp.Sum(x => x.Quantity);
+
+                var deptId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                    @"SELECT ""Id"" FROM ""departments"" WHERE ""TenantId"" = @TenantId AND ""Name"" ILIKE @Name LIMIT 1;",
+                    new { TenantId = targetTenantId, Name = firstRow.Department ?? "" }, tx);
+
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""purchaserequisitions"" (
+                        ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""DepartmentId"", ""Department"",
+                        ""PrNumber"", ""RequisitionDate"", ""RequiredDate"", ""Priority"",
+                        ""Status"", ""TotalEstimatedCost"", ""TotalQty"", ""Notes"",
+                        ""RequestedBy"", ""CreatedBy"", ""CreatedAt""
+                    ) VALUES (
+                        @Id, @TenantId, @CompanyId, @BranchId, @DepartmentId, @Department,
+                        @PrNumber, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7 days', @Priority,
+                        'Pending', @TotalEstimatedCost, @TotalQty, @Notes,
+                        @RequestedBy, @CreatedBy, CURRENT_TIMESTAMP
+                    );", new
+                {
+                    Id = newId,
+                    TenantId = targetTenantId,
+                    CompanyId = targetCompanyId,
+                    BranchId = targetBranchId,
+                    DepartmentId = deptId,
+                    Department = firstRow.Department ?? "General Operations",
+                    PrNumber = grp.Key,
+                    Priority = firstRow.Priority ?? "Medium",
+                    TotalEstimatedCost = totalEst,
+                    TotalQty = totalQty,
+                    Notes = firstRow.Note ?? "Excel Imported Requisition",
+                    RequestedBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                    CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                }, tx);
+
+                foreach (var line in grp)
+                {
+                    Guid prodId = defaultProductId;
+                    if (!string.IsNullOrWhiteSpace(line.ProductCode) || !string.IsNullOrWhiteSpace(line.ProductName))
+                    {
+                        var matchedProdId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                            @"SELECT ""Id"" FROM ""products"" WHERE ""TenantId"" = @TenantId AND (""Code"" ILIKE @Term OR ""SKU"" ILIKE @Term OR ""Name"" ILIKE @Term) LIMIT 1;",
+                            new { TenantId = targetTenantId, Term = line.ProductCode ?? line.ProductName ?? "" }, tx);
+                        if (matchedProdId.HasValue) prodId = matchedProdId.Value;
+                    }
+
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""purchaserequisitionlines"" (
+                            ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"",
+                            ""EstimatedUnitPrice"", ""EstimatedTotalAmount"", ""Notes""
+                        ) VALUES (
+                            gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @Quantity,
+                            @EstimatedUnitPrice, @EstimatedTotalAmount, @Notes
+                        );", new
+                    {
+                        PurchaseRequisitionId = newId,
+                        ProductId = prodId,
+                        line.Quantity,
+                        EstimatedUnitPrice = line.EstimatedPrice,
+                        EstimatedTotalAmount = line.Quantity * line.EstimatedPrice,
+                        Notes = line.Note ?? line.ProductName
+                    }, tx);
+
+                    importedLinesCount++;
+                }
+
+                importedHeadersCount++;
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<object>.Ok(new
+            {
+                ImportedRequisitions = importedHeadersCount,
+                ImportedLines = importedLinesCount
+            }, $"Successfully imported {importedHeadersCount} requisition(s) with {importedLinesCount} item(s) from Excel/CSV."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<object>.Fail($"Excel import failed: {ex.Message}"));
         }
     }
 

@@ -21,6 +21,7 @@ interface SearchableSelectProps {
   error?: string;
   disabled?: boolean;
   isClearable?: boolean;
+  size?: 'sm' | 'md';
   className?: string;
   id?: string;
 }
@@ -37,11 +38,13 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   error,
   disabled = false,
   isClearable = false,
+  size = 'md',
   className = '',
   id,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -58,6 +61,10 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         (opt.sublabel && opt.sublabel.toLowerCase().includes(q))
     );
   }, [options, search]);
+
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [search, isOpen]);
 
   // Close on outside click
   useEffect(() => {
@@ -91,8 +98,47 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     setSearch('');
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!isOpen) {
+      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === ' ') {
+        e.preventDefault();
+        if (!disabled) setIsOpen(true);
+      }
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setIsOpen(false);
+      setSearch('');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        filteredOptions.length === 0 ? 0 : (prev + 1) % filteredOptions.length
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        filteredOptions.length === 0
+          ? 0
+          : (prev - 1 + filteredOptions.length) % filteredOptions.length
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = filteredOptions[highlightedIndex];
+      if (target && !target.disabled) {
+        handleSelect(target);
+      }
+    }
+  };
+
+  const sizeClasses =
+    size === 'sm'
+      ? 'min-h-[30px] px-2.5 py-1 text-xs rounded'
+      : 'min-h-[40px] px-3 py-2 text-xs rounded-md';
+
   return (
-    <div className={`relative w-full ${className}`} ref={containerRef}>
+    <div className={`relative w-full ${className}`} ref={containerRef} onKeyDown={handleKeyDown}>
       {label && (
         <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
           {label} {required && <span className="text-rose-500">*</span>}
@@ -105,47 +151,47 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`w-full min-h-[40px] px-3 py-2 rounded-md border text-xs flex items-center justify-between transition-all cursor-pointer select-none text-left ${
+        className={`w-full ${sizeClasses} border flex items-center justify-between transition-all cursor-pointer select-none text-left ${
           disabled
-            ? 'bg-gray-100 dark:bg-white/5 opacity-50 cursor-not-allowed border-gray-200 dark:border-white/10'
+            ? 'bg-gray-100 dark:bg-[#1a1d21] opacity-50 cursor-not-allowed border-gray-200 dark:border-[#2a2f34]'
             : error
-            ? 'border-rose-500 bg-white dark:bg-[#151529] focus:ring-2 focus:ring-rose-500/20'
+            ? 'border-rose-500 bg-white dark:bg-[#1f2226] focus:ring-2 focus:ring-rose-500/20'
             : isOpen
-            ? 'border-[#4a37b3] ring-2 ring-[#4a37b3]/20 bg-white dark:bg-[#151529]'
-            : 'border-gray-200 dark:border-white/10 bg-white dark:bg-[#151529] hover:border-gray-300 dark:hover:border-white/20'
+            ? 'border-[var(--color-primary,#4a37b3)] ring-2 ring-[var(--color-primary,#4a37b3)]/20 bg-white dark:bg-[#1f2226]'
+            : 'border-slate-300 dark:border-[#2a2f34] bg-white dark:bg-[#1f2226] hover:border-slate-400 dark:hover:border-[#383e45]'
         }`}
       >
         <div className="flex items-center gap-2 overflow-hidden flex-1 mr-1">
           {selectedOption ? (
-            <div className="flex items-center gap-2 truncate">
+            <div className="flex items-center gap-1.5 truncate">
               {selectedOption.icon}
-              <span className="font-medium text-gray-900 dark:text-white truncate">
+              <span className="font-medium text-slate-800 dark:text-[#ced4da] truncate">
                 {selectedOption.label}
               </span>
               {selectedOption.sublabel && (
-                <span className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
+                <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
                   ({selectedOption.sublabel})
                 </span>
               )}
             </div>
           ) : (
-            <span className="text-gray-400 dark:text-gray-500">{placeholder}</span>
+            <span className="text-slate-400 dark:text-slate-500 truncate">{placeholder}</span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 text-gray-400">
+        <div className="flex items-center gap-1 shrink-0 text-slate-400">
           {isClearable && selectedOption && !disabled && (
             <span
               onClick={handleClear}
-              className="p-0.5 rounded hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+              className="p-0.5 rounded hover:bg-slate-100 dark:hover:bg-[#31363c] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               title="Clear selection"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </span>
           )}
           <ChevronDown
-            className={`w-4 h-4 transition-transform duration-200 ${
-              isOpen ? 'rotate-180 text-[#4a37b3]' : ''
+            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+              isOpen ? 'rotate-180 text-[var(--color-primary,#4a37b3)]' : ''
             }`}
           />
         </div>
@@ -155,25 +201,25 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
       {/* Dropdown Menu Popup */}
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-[#1a1d37] border border-gray-200 dark:border-white/15 rounded-xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-[#262a2f] border border-slate-200 dark:border-[#2a2f34] rounded-lg shadow-2xl overflow-hidden">
           {/* Search Header */}
           {searchable && (
-            <div className="p-2 border-b border-gray-100 dark:border-white/10 bg-gray-50/70 dark:bg-white/5">
+            <div className="p-1.5 border-b border-slate-100 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226]">
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                 <input
                   ref={inputRef}
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-[#151529] border border-gray-200 dark:border-white/10 rounded-lg text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:border-[#4a37b3] focus:ring-1 focus:ring-[#4a37b3]/30 transition"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-200 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[var(--color-primary,#4a37b3)]"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -183,29 +229,33 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           )}
 
           {/* Options List */}
-          <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5 custom-scrollbar text-xs">
+          <div className="max-h-60 overflow-y-auto p-1 space-y-0.5 text-xs">
             {filteredOptions.length === 0 ? (
-              <div className="py-6 text-center text-gray-400 dark:text-gray-500">
+              <div className="py-5 text-center text-slate-400 dark:text-slate-500">
                 <p className="text-xs">No options found</p>
                 {search && (
-                  <p className="text-[10px] text-gray-400 mt-0.5">
-                    No results matching "{search}"
+                  <p className="text-[10px] text-slate-400 mt-0.5">
+                    No results matching &ldquo;{search}&rdquo;
                   </p>
                 )}
               </div>
             ) : (
-              filteredOptions.map((opt) => {
+              filteredOptions.map((opt, idx) => {
                 const isSelected = opt.value === value;
+                const isHighlighted = idx === highlightedIndex;
                 return (
                   <div
                     key={opt.value}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleSelect(opt)}
-                    className={`px-3 py-2 rounded-lg cursor-pointer flex items-center justify-between transition-colors select-none ${
+                    className={`px-2.5 py-1.5 rounded cursor-pointer flex items-center justify-between transition-colors select-none ${
                       opt.disabled
-                        ? 'opacity-40 cursor-not-allowed text-gray-400'
+                        ? 'opacity-40 cursor-not-allowed text-slate-400'
                         : isSelected
-                        ? 'bg-[#4a37b3] text-white font-semibold'
-                        : 'text-gray-800 dark:text-gray-200 hover:bg-purple-50 dark:hover:bg-white/10 hover:text-[#4a37b3] dark:hover:text-purple-300'
+                        ? 'bg-[var(--color-primary,#4a37b3)] text-white font-semibold'
+                        : isHighlighted
+                        ? 'bg-[var(--color-primary-soft,rgba(74,55,179,0.12))] text-[var(--color-primary,#4a37b3)] dark:text-white'
+                        : 'text-slate-700 dark:text-[#ced4da] hover:bg-slate-100 dark:hover:bg-[#31363c]'
                     }`}
                   >
                     <div className="flex items-center gap-2 overflow-hidden flex-1">
@@ -215,7 +265,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                         {opt.sublabel && (
                           <span
                             className={`text-[10px] block truncate ${
-                              isSelected ? 'text-white/80' : 'text-gray-400 dark:text-gray-500'
+                              isSelected ? 'text-white/80' : 'text-slate-400 dark:text-slate-500'
                             }`}
                           >
                             {opt.sublabel}
