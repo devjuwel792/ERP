@@ -28,3 +28,4 @@ export { SupplierPerformanceEvaluationView } from './SupplierPerformanceEvaluati
 export { ImportProcurementView } from './ImportProcurementView';
 export { ApprovalWorkflowBuilderView } from './ApprovalWorkflowBuilderView';
 export { ProcurementReportsView } from './ProcurementReportsView';
+export { PurchaseWorkflowGuideView } from './PurchaseWorkflowGuideView';

@@ -70,7 +70,8 @@ import {
   SupplierPerformanceEvaluationView,
   ImportProcurementView,
   ApprovalWorkflowBuilderView,
-  ProcurementReportsView
+  ProcurementReportsView,
+  PurchaseWorkflowGuideView
 } from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
 import { WarehousesListView, StockBalancesView } from './features/operations';
@@ -259,6 +260,9 @@ export function App() {
 
           {/* Procurement & Purchasing */}
           <Route element={<ModuleRouteGuard moduleKey="Feature.Procurement"><Outlet /></ModuleRouteGuard>}>
+            <Route path="purchasing/workflow-guide" element={<PurchaseWorkflowGuideView />} />
+            <Route path="purchasing/how-it-works" element={<PurchaseWorkflowGuideView />} />
+            <Route path="procurement/workflow-guide" element={<PurchaseWorkflowGuideView />} />
             <Route path="purchasing" element={<PurchasesListView />} />
             <Route path="purchasing/purchases" element={<PurchasesListView />} />
             <Route path="purchasing/purchases/all" element={<PurchasesListView />} />
