@@ -397,8 +397,11 @@ export const productManagementApi = baseApi.injectEndpoints({
       providesTags: ['Unit'],
     }),
 
-    getUnitsDropdown: builder.query<UnitDropdownItem[], void>({
-      query: () => ({ url: '/product-management/units/dropdown' }),
+    getUnitsDropdown: builder.query<UnitDropdownItem[], { search?: string } | void>({
+      query: (params) => ({
+        url: '/product-management/units/dropdown',
+        params: params || {},
+      }),
       transformResponse: (response: any) => response?.data || [],
       providesTags: ['Unit'],
     }),
@@ -471,8 +474,11 @@ export const productManagementApi = baseApi.injectEndpoints({
       providesTags: ['Product'],
     }),
 
-    getProductsDropdown: builder.query<DropdownItem[], void>({
-      query: () => ({ url: '/product-management/products/dropdown' }),
+    getProductsDropdown: builder.query<DropdownItem[], { search?: string } | void>({
+      query: (params) => ({
+        url: '/product-management/products/dropdown',
+        params: params || {},
+      }),
       transformResponse: (response: any) => response?.data || [],
       providesTags: ['Product'],
     }),

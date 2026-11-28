@@ -759,7 +759,7 @@ public class GetUnitsQueryHandler : IRequestHandler<GetUnitsQuery, Result<PagedR
     }
 }
 
-public record GetUnitsDropdownQuery(Guid TenantId, Guid CompanyId) : IRequest<Result<IReadOnlyList<UnitDropdownDto>>>;
+public record GetUnitsDropdownQuery(Guid TenantId, Guid CompanyId, string? Search = null) : IRequest<Result<IReadOnlyList<UnitDropdownDto>>>;
 
 public class GetUnitsDropdownQueryHandler : IRequestHandler<GetUnitsDropdownQuery, Result<IReadOnlyList<UnitDropdownDto>>>
 {
@@ -769,12 +769,14 @@ public class GetUnitsDropdownQueryHandler : IRequestHandler<GetUnitsDropdownQuer
     public async Task<Result<IReadOnlyList<UnitDropdownDto>>> Handle(GetUnitsDropdownQuery q, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
+        var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
         var items = await conn.QueryAsync<UnitDropdownDto>(
             @"SELECT ""Id"", ""Name"", ""Symbol"" FROM ""units""
               WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId
                 AND ""IsDeleted"" = FALSE AND ""IsActive"" = TRUE
+                AND (@Search IS NULL OR ""Name"" ILIKE CONCAT('%', @Search, '%') OR ""Symbol"" ILIKE CONCAT('%', @Search, '%'))
               ORDER BY ""Name"" ASC",
-            new { q.TenantId, q.CompanyId });
+            new { q.TenantId, q.CompanyId, Search = search });
         return Result<IReadOnlyList<UnitDropdownDto>>.Success(items.ToList());
     }
 }
@@ -1263,7 +1265,7 @@ public class ProductDropdownDto
     public string? UnitSymbol { get; init; }
 }
 
-public record GetProductsDropdownQuery(Guid TenantId, Guid CompanyId) : IRequest<Result<IReadOnlyList<ProductDropdownDto>>>;
+public record GetProductsDropdownQuery(Guid TenantId, Guid CompanyId, string? Search = null) : IRequest<Result<IReadOnlyList<ProductDropdownDto>>>;
 
 public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdownQuery, Result<IReadOnlyList<ProductDropdownDto>>>
 {
@@ -1273,14 +1275,16 @@ public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdo
     public async Task<Result<IReadOnlyList<ProductDropdownDto>>> Handle(GetProductsDropdownQuery q, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
+        var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
         var items = await conn.QueryAsync<ProductDropdownDto>(
             @"SELECT p.""Id"", p.""Name"", p.""SKU"" AS ""Sku"", u.""Symbol"" AS ""UnitSymbol""
               FROM ""products"" p
               LEFT JOIN ""units"" u ON u.""Id"" = p.""UnitId"" AND u.""IsDeleted"" = FALSE
               WHERE p.""TenantId"" = @TenantId AND p.""CompanyId"" = @CompanyId
                 AND p.""IsDeleted"" = FALSE AND p.""IsActive"" = TRUE
+                AND (@Search IS NULL OR p.""Name"" ILIKE CONCAT('%', @Search, '%') OR p.""SKU"" ILIKE CONCAT('%', @Search, '%') OR p.""Code"" ILIKE CONCAT('%', @Search, '%'))
               ORDER BY p.""Name"" ASC",
-            new { q.TenantId, q.CompanyId });
+            new { q.TenantId, q.CompanyId, Search = search });
         return Result<IReadOnlyList<ProductDropdownDto>>.Success(items.ToList());
     }
 }

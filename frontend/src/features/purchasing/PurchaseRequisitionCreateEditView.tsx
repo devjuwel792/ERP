@@ -29,6 +29,7 @@ import {
   useGetDepartmentsQuery,
 } from '../organization/organizationApi';
 import { useToast } from '../../context/ToastContext';
+import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
 
 interface FormItem {
   id?: string;
@@ -47,26 +48,68 @@ export function PurchaseRequisitionCreateEditView() {
   const toast = useToast();
   const isEditing = Boolean(id);
 
+  // Server-side search states for DB dropdowns
+  const [productSearch, setProductSearch] = useState('');
+  const [unitSearch, setUnitSearch] = useState('');
+  const [warehouseSearch, setWarehouseSearch] = useState('');
+  const [branchSearch, setBranchSearch] = useState('');
+  const [departmentSearch, setDepartmentSearch] = useState('');
+
   // Queries
   const { data: requisitionDetail, isLoading: isLoadingReq } = useGetPurchaseRequisitionByIdQuery(
     { id: id! },
     { skip: !isEditing }
   );
 
-  const { data: productsData } = useGetProductsDropdownQuery();
+  const { data: productsData, isFetching: isFetchingProducts } = useGetProductsDropdownQuery({
+    search: productSearch || undefined,
+  });
   const products = productsData || [];
 
-  const { data: unitsData } = useGetUnitsDropdownQuery();
+  const { data: unitsData, isFetching: isFetchingUnits } = useGetUnitsDropdownQuery({
+    search: unitSearch || undefined,
+  });
   const units = unitsData || [];
 
-  const { data: warehousesData } = useGetWarehousesQuery();
+  const { data: warehousesData, isFetching: isFetchingWarehouses } = useGetWarehousesQuery({
+    search: warehouseSearch || undefined,
+  });
   const warehouses = warehousesData || [];
 
-  const { data: branchesData } = useGetBranchesQuery();
+  const { data: branchesData, isFetching: isFetchingBranches } = useGetBranchesQuery({
+    search: branchSearch || undefined,
+  });
   const branches = branchesData || [];
 
-  const { data: departmentsData } = useGetDepartmentsQuery();
+  const { data: departmentsData, isFetching: isFetchingDepartments } = useGetDepartmentsQuery({
+    search: departmentSearch || undefined,
+  });
   const departments = departmentsData || [];
+
+  const branchOptions = useMemo<SelectOption[]>(
+    () => branches.map((b) => ({ value: b.id, label: b.name, sublabel: b.code || 'BR' })),
+    [branches]
+  );
+
+  const departmentOptions = useMemo<SelectOption[]>(
+    () => departments.map((d) => ({ value: d.id, label: d.name, sublabel: d.code || 'DEPT' })),
+    [departments]
+  );
+
+  const warehouseOptions = useMemo<SelectOption[]>(
+    () => warehouses.map((w: any) => ({ value: w.id, label: w.name, sublabel: w.code || 'WH' })),
+    [warehouses]
+  );
+
+  const productOptions = useMemo<SelectOption[]>(
+    () => products.map((p) => ({ value: p.id, label: p.name, sublabel: p.sku || undefined })),
+    [products]
+  );
+
+  const unitOptions = useMemo<SelectOption[]>(
+    () => units.map((u) => ({ value: u.id, label: u.name })),
+    [units]
+  );
 
   // Mutations
   const [createRequisition, { isLoading: isCreating }] = useCreatePurchaseRequisitionFullMutation();
@@ -260,22 +303,22 @@ export function PurchaseRequisitionCreateEditView() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-3.5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => navigate('/purchasing/requisitions')}
-            className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#31363c] rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               {isEditing ? 'Edit Purchase Requisition' : 'Add Purchase Requisition'}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {isEditing
                 ? `Update requisition ${requisitionNo} indents and specifications`
                 : 'Create a new procurement indent for your departmental inventory demands'}
@@ -283,23 +326,23 @@ export function PurchaseRequisitionCreateEditView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => navigate('/purchasing/requisitions')}
-            className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="px-3.5 py-2 border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs font-semibold text-slate-600 dark:text-[#ced4da] hover:bg-slate-100 dark:hover:bg-[#31363c] transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isCreating || isUpdating}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-60"
           >
             {isCreating || isUpdating ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Save className="w-4 h-4" />
+              <Save className="w-3.5 h-3.5" />
             )}
             {isEditing ? 'Update Requisition' : 'Create Requisition'}
           </button>
@@ -307,31 +350,31 @@ export function PurchaseRequisitionCreateEditView() {
       </div>
 
       {/* Main Form Information Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <Building2 className="w-4 h-4 text-blue-600" /> Requisition Information
+      <div className="bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs space-y-3.5">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#2a2f34] pb-2">
+          <Building2 className="w-4 h-4 text-[var(--color-primary)]" /> Requisition Information
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Requisition Number */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Requisition Number <span className="text-rose-500">*</span>
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <input
                 type="text"
                 required
                 value={requisitionNo}
                 onChange={(e) => setRequisitionNo(e.target.value)}
                 placeholder="PR-YYYYMM-###"
-                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
               />
               {!isEditing && (
                 <button
                   type="button"
                   onClick={generateRequisitionNo}
-                  className="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors shrink-0"
+                  className="px-3 py-1.5 bg-slate-100 dark:bg-[#31363c] hover:bg-slate-200 dark:hover:bg-[#383e45] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs font-semibold text-slate-700 dark:text-[#ced4da] transition-colors shrink-0"
                 >
                   Generate
                 </button>
@@ -349,7 +392,7 @@ export function PurchaseRequisitionCreateEditView() {
               required
               value={requisitionDate}
               onChange={(e) => setRequisitionDate(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
             />
           </div>
 
@@ -361,7 +404,7 @@ export function PurchaseRequisitionCreateEditView() {
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
             >
               <option value="Urgent">Urgent (Immediate Procurement)</option>
               <option value="High">High Priority</option>
@@ -379,69 +422,66 @@ export function PurchaseRequisitionCreateEditView() {
               type="date"
               value={requiredDate}
               onChange={(e) => setRequiredDate(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
             />
           </div>
 
-          {/* Office / Branch */}
+          {/* Office / Branch (Searchable) */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Office / Branch
             </label>
-            <select
+            <SearchableSelect
+              size="sm"
+              options={branchOptions}
               value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Select Branch / Office (Optional)</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.code || 'BR'})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setBranchId(val)}
+              onSearchChange={setBranchSearch}
+              isLoading={isFetchingBranches}
+              placeholder="Select Branch / Office (Optional)"
+              searchPlaceholder="Search branch in DB..."
+              isClearable
+            />
           </div>
 
-          {/* Department */}
+          {/* Department (Searchable) */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Requesting Department
             </label>
-            <select
+            <SearchableSelect
+              size="sm"
+              options={departmentOptions}
               value={departmentId}
-              onChange={(e) => {
-                setDepartmentId(e.target.value);
-                const sel = departments.find((d) => d.id === e.target.value);
+              onChange={(val) => {
+                setDepartmentId(val);
+                const sel = departments.find((d) => d.id === val);
                 if (sel) setDepartment(sel.name);
               }}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Select Department</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.code || 'DEPT'})
-                </option>
-              ))}
-            </select>
+              onSearchChange={setDepartmentSearch}
+              isLoading={isFetchingDepartments}
+              placeholder="Select Department"
+              searchPlaceholder="Search department in DB..."
+              isClearable
+            />
           </div>
 
-          {/* Target Warehouse */}
+          {/* Target Warehouse (Searchable) */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Destination Warehouse
             </label>
-            <select
+            <SearchableSelect
+              size="sm"
+              options={warehouseOptions}
               value={warehouseId}
-              onChange={(e) => setWarehouseId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Select Target Warehouse (Optional)</option>
-              {warehouses.map((w: any) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code || 'WH'})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setWarehouseId(val)}
+              onSearchChange={setWarehouseSearch}
+              isLoading={isFetchingWarehouses}
+              placeholder="Select Target Warehouse (Optional)"
+              searchPlaceholder="Search warehouse in DB..."
+              isClearable
+            />
           </div>
 
           {/* Reference Number */}
@@ -454,7 +494,7 @@ export function PurchaseRequisitionCreateEditView() {
               value={referenceNumber}
               onChange={(e) => setReferenceNumber(e.target.value)}
               placeholder="Optional internal reference"
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
             />
           </div>
 
@@ -466,7 +506,7 @@ export function PurchaseRequisitionCreateEditView() {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
             >
               <option value="Draft">Draft</option>
               <option value="Pending">Pending Review</option>
@@ -486,19 +526,19 @@ export function PurchaseRequisitionCreateEditView() {
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             placeholder="Explain the operational purpose and justification for this procurement..."
-            className="w-full p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
           />
         </div>
       </div>
 
       {/* Line Items Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+      <div className="bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs space-y-3">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2a2f34] pb-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Package className="w-4 h-4 text-blue-600" /> Requisition Items
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Package className="w-4 h-4 text-[var(--color-primary)]" /> Requisition Items
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Specify the required catalog products, quantities, and estimated unit rates.
             </p>
           </div>
@@ -506,48 +546,45 @@ export function PurchaseRequisitionCreateEditView() {
           <button
             type="button"
             onClick={handleAddItem}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-lg text-xs font-semibold transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Add Row
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-visible">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-3 px-4 min-w-[260px]">Product / Material</th>
-                <th className="py-3 px-4 w-32">Qty</th>
-                <th className="py-3 px-4 w-36">Unit</th>
-                <th className="py-3 px-4 w-40">Est. Unit Price (৳)</th>
-                <th className="py-3 px-4 w-44 text-right">Line Total (৳)</th>
-                <th className="py-3 px-4 min-w-[180px]">Specifications / Note</th>
-                <th className="py-3 px-3 w-12 text-center"></th>
+              <tr className="border-b border-slate-200 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226] text-[11px] font-semibold text-slate-600 dark:text-[#ced4da] uppercase tracking-wider">
+                <th className="py-2 px-2.5 min-w-[240px]">Product / Material</th>
+                <th className="py-2 px-2.5 w-28">Qty</th>
+                <th className="py-2 px-2.5 w-36">Unit</th>
+                <th className="py-2 px-2.5 w-36">Est. Unit Price (৳)</th>
+                <th className="py-2 px-2.5 w-36 text-right">Line Total (৳)</th>
+                <th className="py-2 px-2.5 min-w-[160px]">Specifications / Note</th>
+                <th className="py-2 px-2 w-10 text-center"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
               {items.map((item, index) => {
                 const lineTotal = (Number(item.quantity) || 0) * (Number(item.estimatedPrice) || 0);
 
                 return (
-                  <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                    <td className="py-3 px-4">
-                      <select
-                        required
+                  <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-[#31363c]/40">
+                    <td className="py-2 px-2.5">
+                      <SearchableSelect
+                        size="sm"
+                        options={productOptions}
                         value={item.productId}
-                        onChange={(e) => handleItemChange(index, 'productId', e.target.value)}
-                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">-- Choose Product --</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} {p.sku ? `(${p.sku})` : ''}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => handleItemChange(index, 'productId', val)}
+                        onSearchChange={setProductSearch}
+                        isLoading={isFetchingProducts}
+                        placeholder="Select Product..."
+                        searchPlaceholder="Search product or SKU in DB..."
+                      />
                     </td>
 
-                    <td className="py-3 px-4">
+                    <td className="py-2 px-2.5">
                       <input
                         type="number"
                         min="0.01"
@@ -555,58 +592,57 @@ export function PurchaseRequisitionCreateEditView() {
                         required
                         value={item.quantity}
                         onChange={(e) => handleItemChange(index, 'quantity', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
                       />
                     </td>
 
-                    <td className="py-3 px-4">
-                      <select
+                    <td className="py-2 px-2.5">
+                      <SearchableSelect
+                        size="sm"
+                        options={unitOptions}
                         value={item.unitId || ''}
-                        onChange={(e) => handleItemChange(index, 'unitId', e.target.value)}
-                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">Default Unit</option>
-                        {units.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => handleItemChange(index, 'unitId', val)}
+                        onSearchChange={setUnitSearch}
+                        isLoading={isFetchingUnits}
+                        placeholder="Default Unit"
+                        searchPlaceholder="Search unit in DB..."
+                        isClearable
+                      />
                     </td>
 
-                    <td className="py-3 px-4">
+                    <td className="py-2 px-2.5">
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={item.estimatedPrice}
                         onChange={(e) => handleItemChange(index, 'estimatedPrice', parseFloat(e.target.value) || 0)}
-                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
                       />
                     </td>
 
-                    <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white">
+                    <td className="py-2 px-2.5 text-right font-bold text-xs text-slate-900 dark:text-white">
                       ৳{lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
 
-                    <td className="py-3 px-4">
+                    <td className="py-2 px-2.5">
                       <input
                         type="text"
                         value={item.note || ''}
                         onChange={(e) => handleItemChange(index, 'note', e.target.value)}
                         placeholder="Item spec / brand requirement..."
-                        className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
                       />
                     </td>
 
-                    <td className="py-3 px-3 text-center">
+                    <td className="py-2 px-2 text-center">
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(index)}
                         disabled={items.length <= 1}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-30"
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-[#31363c] transition-colors disabled:opacity-30"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>
                   </tr>
@@ -617,45 +653,45 @@ export function PurchaseRequisitionCreateEditView() {
         </div>
       </div>
 
-      {/* Reactive Summary and Form Actions */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-6">
-        <div className="flex flex-wrap items-center gap-8 text-sm">
-          <div>
-            <span className="text-slate-500 dark:text-slate-400 block text-xs">Total Line Items</span>
-            <span className="font-bold text-slate-900 dark:text-white text-lg">{items.length}</span>
-          </div>
-          <div>
-            <span className="text-slate-500 dark:text-slate-400 block text-xs">Total Quantity</span>
-            <span className="font-bold text-slate-900 dark:text-white text-lg">{totalQuantity}</span>
-          </div>
-          <div>
-            <span className="text-slate-500 dark:text-slate-400 block text-xs">Estimated Grand Total</span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400 text-2xl">
-              ৳{totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+      {/* Reactive Summary (Right Side) and Form Actions (Left Side) */}
+      <div className="bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs flex flex-col-reverse sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-start">
           <button
             type="button"
             onClick={() => navigate('/purchasing/requisitions')}
-            className="px-5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="px-4 py-2 border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs font-semibold text-slate-600 dark:text-[#ced4da] hover:bg-slate-100 dark:hover:bg-[#31363c] transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isCreating || isUpdating}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-5 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-60"
           >
             {isCreating || isUpdating ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Save className="w-4 h-4" />
+              <Save className="w-3.5 h-3.5" />
             )}
             {isEditing ? 'Update Requisition' : 'Save Requisition'}
           </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-6 text-xs w-full sm:w-auto text-right">
+          <div>
+            <span className="text-slate-500 dark:text-slate-400 block">Total Line Items</span>
+            <span className="font-bold text-slate-900 dark:text-white text-base">{items.length}</span>
+          </div>
+          <div>
+            <span className="text-slate-500 dark:text-slate-400 block">Total Quantity</span>
+            <span className="font-bold text-slate-900 dark:text-white text-base">{totalQuantity}</span>
+          </div>
+          <div className="pl-4 border-l border-slate-200 dark:border-[#2a2f34]">
+            <span className="text-slate-500 dark:text-slate-400 block">Estimated Grand Total</span>
+            <span className="font-bold text-emerald-600 dark:text-emerald-400 text-lg">
+              ৳{totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          </div>
         </div>
       </div>
     </form>

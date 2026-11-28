@@ -342,11 +342,11 @@ public class ProductManagementController : ControllerBase
 
     [HttpGet("units/dropdown")]
     public async Task<IActionResult> GetUnitsDropdown(
-        [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId,
+        [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search,
         CancellationToken cancellationToken = default)
     {
         var result = await _sender.Send(
-            new GetUnitsDropdownQuery(GetTenantId(tenantId), GetCompanyId(companyId)),
+            new GetUnitsDropdownQuery(GetTenantId(tenantId), GetCompanyId(companyId), search),
             cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<UnitDropdownDto>>.Ok(result.Value));
     }
@@ -488,11 +488,11 @@ public class ProductManagementController : ControllerBase
 
     [HttpGet("products/dropdown")]
     public async Task<IActionResult> GetProductsDropdown(
-        [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId,
+        [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search,
         CancellationToken cancellationToken = default)
     {
         var result = await _sender.Send(
-            new GetProductsDropdownQuery(GetTenantId(tenantId), GetCompanyId(companyId)),
+            new GetProductsDropdownQuery(GetTenantId(tenantId), GetCompanyId(companyId), search),
             cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<ProductDropdownDto>>.Ok(result.Value));
     }

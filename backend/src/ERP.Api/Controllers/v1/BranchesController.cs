@@ -19,10 +19,10 @@ public class BranchesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetBranches([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetBranches([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var result = await _sender.Send(new GetBranchesQuery(targetTenantId, companyId), cancellationToken);
+        var result = await _sender.Send(new GetBranchesQuery(targetTenantId, companyId, search), cancellationToken);
         return Ok(ApiResponse<IEnumerable<BranchDto>>.Ok(result.Value));
     }
 

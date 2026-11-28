@@ -19,10 +19,10 @@ public class DepartmentsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetDepartments([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetDepartments([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var result = await _sender.Send(new GetDepartmentsQuery(targetTenantId, companyId), cancellationToken);
+        var result = await _sender.Send(new GetDepartmentsQuery(targetTenantId, companyId, search), cancellationToken);
         return Ok(ApiResponse<IEnumerable<DepartmentDto>>.Ok(result.Value));
     }
 

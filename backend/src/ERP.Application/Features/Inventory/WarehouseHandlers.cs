@@ -16,7 +16,7 @@ public record WarehouseDto
     public bool IsActive { get; init; }
 }
 
-public record GetWarehousesQuery(Guid TenantId, Guid CompanyId) : IRequest<Result<IEnumerable<WarehouseDto>>>;
+public record GetWarehousesQuery(Guid TenantId, Guid CompanyId, string? Search = null) : IRequest<Result<IEnumerable<WarehouseDto>>>;
 
 public record GetWarehouseByIdQuery(Guid Id, Guid TenantId) : IRequest<Result<WarehouseDto>>;
 
@@ -143,9 +143,11 @@ public class WarehouseHandlers :
             WHERE ""TenantId"" = @TenantId 
               AND (@CompanyId = '00000000-0000-0000-0000-000000000001'::uuid OR @CompanyId = '00000000-0000-0000-0000-000000000000'::uuid OR ""CompanyId"" = @CompanyId)
               AND ""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR ""Name"" ILIKE CONCAT('%', @Search, '%') OR ""Code"" ILIKE CONCAT('%', @Search, '%'))
             ORDER BY ""Code"" ASC";
 
-        var list = await conn.QueryAsync<WarehouseDto>(sql, new { request.TenantId, request.CompanyId });
+        var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
+        var list = await conn.QueryAsync<WarehouseDto>(sql, new { request.TenantId, request.CompanyId, Search = search });
         return Result<IEnumerable<WarehouseDto>>.Success(list);
     }
 

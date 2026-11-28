@@ -19,11 +19,11 @@ public class WarehousesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetWarehouses([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetWarehouses([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         var targetCompanyId = companyId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var result = await _sender.Send(new GetWarehousesQuery(targetTenantId, targetCompanyId), cancellationToken);
+        var result = await _sender.Send(new GetWarehousesQuery(targetTenantId, targetCompanyId, search), cancellationToken);
         return Ok(ApiResponse<IEnumerable<WarehouseDto>>.Ok(result.Value));
     }
 

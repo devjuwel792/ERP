@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -52,6 +52,10 @@ export function PurchaseRequisitionsListView() {
 
   // Filters — IDs passed directly to backend
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [branchSearch, setBranchSearch] = useState('');
+  const [warehouseSearch, setWarehouseSearch] = useState('');
+  const [departmentSearch, setDepartmentSearch] = useState('');
   const [branchIdFilter, setBranchIdFilter] = useState('');
   const [warehouseIdFilter, setWarehouseIdFilter] = useState('');
   const [departmentIdFilter, setDepartmentIdFilter] = useState('');
@@ -59,6 +63,11 @@ export function PurchaseRequisitionsListView() {
   const [priorityFilter, setPriorityFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   // Pagination
   const [rowsPerPage, setRowsPerPage] = useState(50);
@@ -71,10 +80,16 @@ export function PurchaseRequisitionsListView() {
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const accessToken = useSelector((state: RootState) => state.auth.accessToken);
 
-  // Master data queries (real PostgreSQL data)
-  const { data: branches = [] } = useGetBranchesQuery();
-  const { data: warehouses = [] } = useGetWarehousesQuery();
-  const { data: departments = [] } = useGetDepartmentsQuery();
+  // Master data queries (real PostgreSQL data with server-side search)
+  const { data: branches = [], isFetching: isFetchingBranches } = useGetBranchesQuery({
+    search: branchSearch || undefined,
+  });
+  const { data: warehouses = [], isFetching: isFetchingWarehouses } = useGetWarehousesQuery({
+    search: warehouseSearch || undefined,
+  });
+  const { data: departments = [], isFetching: isFetchingDepartments } = useGetDepartmentsQuery({
+    search: departmentSearch || undefined,
+  });
 
   const branchOptions = useMemo<SelectOption[]>(
     () => [
@@ -100,9 +115,9 @@ export function PurchaseRequisitionsListView() {
     [departments]
   );
 
-  // Main query — ALL filters sent to PostgreSQL, zero client-side filtering
+  // Main query — ALL filters & search sent to PostgreSQL
   const { data, isLoading, refetch, isFetching } = useGetPurchaseRequisitionsListQuery({
-    search: searchTerm || undefined,
+    search: debouncedSearch || undefined,
     priority: priorityFilter || undefined,
     status: statusFilter || undefined,
     branchId: branchIdFilter || undefined,
@@ -385,7 +400,7 @@ export function PurchaseRequisitionsListView() {
                 placeholder="Search by PR #, dept, note..."
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
+                className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 rounded-lg shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
               />
               <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
             </div>
@@ -469,8 +484,10 @@ export function PurchaseRequisitionsListView() {
                   options={branchOptions}
                   value={branchIdFilter}
                   onChange={(val) => { setBranchIdFilter(val); setCurrentPage(1); }}
+                  onSearchChange={setBranchSearch}
+                  isLoading={isFetchingBranches}
                   placeholder="All Offices"
-                  searchPlaceholder="Search office..."
+                  searchPlaceholder="Search office in DB..."
                   isClearable
                 />
               </div>
@@ -485,8 +502,10 @@ export function PurchaseRequisitionsListView() {
                   options={warehouseOptions}
                   value={warehouseIdFilter}
                   onChange={(val) => { setWarehouseIdFilter(val); setCurrentPage(1); }}
+                  onSearchChange={setWarehouseSearch}
+                  isLoading={isFetchingWarehouses}
                   placeholder="All Warehouses"
-                  searchPlaceholder="Search warehouse..."
+                  searchPlaceholder="Search warehouse in DB..."
                   isClearable
                 />
               </div>
@@ -501,8 +520,10 @@ export function PurchaseRequisitionsListView() {
                   options={departmentOptions}
                   value={departmentIdFilter}
                   onChange={(val) => { setDepartmentIdFilter(val); setCurrentPage(1); }}
+                  onSearchChange={setDepartmentSearch}
+                  isLoading={isFetchingDepartments}
                   placeholder="All Departments"
-                  searchPlaceholder="Search department..."
+                  searchPlaceholder="Search department in DB..."
                   isClearable
                 />
               </div>
@@ -515,7 +536,7 @@ export function PurchaseRequisitionsListView() {
                 <select
                   value={priorityFilter}
                   onChange={(e) => { setPriorityFilter(e.target.value); setCurrentPage(1); }}
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded-lg focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 >
                   <option value="">All Priorities</option>
                   <option value="Urgent">Urgent</option>
@@ -533,7 +554,7 @@ export function PurchaseRequisitionsListView() {
                 <select
                   value={statusFilter}
                   onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded-lg focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 >
                   <option value="">All Status</option>
                   <option value="Pending">Pending</option>
@@ -552,7 +573,7 @@ export function PurchaseRequisitionsListView() {
                   type="date"
                   value={fromDate}
                   onChange={(e) => { setFromDate(e.target.value); setCurrentPage(1); }}
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded-lg focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 />
               </div>
 
@@ -565,7 +586,7 @@ export function PurchaseRequisitionsListView() {
                   type="date"
                   value={toDate}
                   onChange={(e) => { setToDate(e.target.value); setCurrentPage(1); }}
-                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] text-slate-700 dark:text-[#ced4da] rounded-lg focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 />
               </div>
             </div>

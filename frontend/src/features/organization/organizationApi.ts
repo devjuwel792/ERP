@@ -253,7 +253,7 @@ export const organizationApi = baseApi.injectEndpoints({
     }),
 
     // --- BRANCHES ---
-    getBranches: builder.query<BranchItem[], { tenantId?: string; companyId?: string } | void>({
+    getBranches: builder.query<BranchItem[], { tenantId?: string; companyId?: string; search?: string } | void>({
       query: (params) => ({
         url: '/branches',
         params: params || {},
@@ -314,7 +314,7 @@ export const organizationApi = baseApi.injectEndpoints({
     }),
 
     // --- WAREHOUSES ---
-    getWarehouses: builder.query<WarehouseItem[], { tenantId?: string; companyId?: string } | void>({
+    getWarehouses: builder.query<WarehouseItem[], { tenantId?: string; companyId?: string; search?: string } | void>({
       query: (params) => ({
         url: '/warehouses',
         params: params || {},
@@ -526,7 +526,7 @@ export const organizationApi = baseApi.injectEndpoints({
     }),
 
     // --- DEPARTMENTS & TREE ---
-    getDepartments: builder.query<DepartmentItem[], { tenantId?: string; branchId?: string } | void>({
+    getDepartments: builder.query<DepartmentItem[], { tenantId?: string; branchId?: string; search?: string } | void>({
       query: (params) => ({
         url: '/departments',
         params: params || {},

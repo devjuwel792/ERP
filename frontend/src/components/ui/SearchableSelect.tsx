@@ -13,6 +13,8 @@ interface SearchableSelectProps {
   options: SelectOption[];
   value: string;
   onChange: (value: string, selectedOption?: SelectOption) => void;
+  onSearchChange?: (searchTerm: string) => void;
+  isLoading?: boolean;
   placeholder?: string;
   searchPlaceholder?: string;
   label?: string;
@@ -30,6 +32,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
   value,
   onChange,
+  onSearchChange,
+  isLoading = false,
   placeholder = 'Select an option...',
   searchPlaceholder = 'Search...',
   label,
@@ -45,14 +49,35 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [cachedSelected, setCachedSelected] = useState<SelectOption | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const selectedOption = useMemo(() => {
-    return options.find((opt) => opt.value === value) || null;
+    const found = options.find((opt) => opt.value === value);
+    if (found) return found;
+    if (cachedSelected && cachedSelected.value === value) return cachedSelected;
+    return null;
+  }, [options, value, cachedSelected]);
+
+  useEffect(() => {
+    const found = options.find((opt) => opt.value === value);
+    if (found) setCachedSelected(found);
+    else if (!value) setCachedSelected(null);
   }, [options, value]);
 
+  // Debounced server-side database search when onSearchChange is provided
+  useEffect(() => {
+    if (!onSearchChange) return;
+    const timer = setTimeout(() => {
+      onSearchChange(search.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, onSearchChange]);
+
   const filteredOptions = useMemo(() => {
+    // When onSearchChange is provided, filtering is performed 100% by the database
+    if (onSearchChange) return options;
     if (!search.trim()) return options;
     const q = search.toLowerCase();
     return options.filter(
@@ -60,7 +85,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         opt.label.toLowerCase().includes(q) ||
         (opt.sublabel && opt.sublabel.toLowerCase().includes(q))
     );
-  }, [options, search]);
+  }, [options, search, onSearchChange]);
 
   useEffect(() => {
     setHighlightedIndex(0);
@@ -134,8 +159,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'min-h-[30px] px-2.5 py-1 text-xs rounded'
-      : 'min-h-[40px] px-3 py-2 text-xs rounded-md';
+      ? 'min-h-[34px] px-3 py-1.5 text-xs rounded-lg'
+      : 'min-h-[38px] px-3 py-2 text-xs rounded-lg';
 
   return (
     <div className={`relative w-full ${className}`} ref={containerRef} onKeyDown={handleKeyDown}>
@@ -230,7 +255,11 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
           {/* Options List */}
           <div className="max-h-60 overflow-y-auto p-1 space-y-0.5 text-xs">
-            {filteredOptions.length === 0 ? (
+            {isLoading ? (
+              <div className="py-5 text-center text-slate-400 dark:text-slate-500">
+                <p className="text-xs">Searching database...</p>
+              </div>
+            ) : filteredOptions.length === 0 ? (
               <div className="py-5 text-center text-slate-400 dark:text-slate-500">
                 <p className="text-xs">No options found</p>
                 {search && (

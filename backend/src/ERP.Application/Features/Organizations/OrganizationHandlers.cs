@@ -21,7 +21,7 @@ public class BranchDto
     public bool IsActive { get; init; }
 }
 
-public record GetBranchesQuery(Guid TenantId, Guid? CompanyId) : IRequest<Result<IEnumerable<BranchDto>>>;
+public record GetBranchesQuery(Guid TenantId, Guid? CompanyId, string? Search = null) : IRequest<Result<IEnumerable<BranchDto>>>;
 
 public record GetBranchByIdQuery(Guid Id, Guid TenantId) : IRequest<Result<BranchDto>>;
 
@@ -68,7 +68,7 @@ public record DepartmentDto
     public DateTime CreatedAt { get; init; }
 }
 
-public record GetDepartmentsQuery(Guid TenantId, Guid? CompanyId) : IRequest<Result<IEnumerable<DepartmentDto>>>;
+public record GetDepartmentsQuery(Guid TenantId, Guid? CompanyId, string? Search = null) : IRequest<Result<IEnumerable<DepartmentDto>>>;
 
 public record GetDepartmentByIdQuery(Guid Id, Guid TenantId) : IRequest<Result<DepartmentDto>>;
 
@@ -151,9 +151,11 @@ public class OrganizationHandlers :
                    ""Email"", ""ManagerName"", ""IsHeadquarters"", ""BranchType"", ""IsActive""
             FROM ""branches""
             WHERE ""TenantId"" = @TenantId AND (@CompanyId IS NULL OR ""CompanyId"" = @CompanyId) AND ""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR ""Name"" ILIKE CONCAT('%', @Search, '%') OR ""Code"" ILIKE CONCAT('%', @Search, '%'))
             ORDER BY ""IsHeadquarters"" DESC, ""Code"" ASC";
 
-        var list = await conn.QueryAsync<BranchDto>(sql, new { request.TenantId, request.CompanyId });
+        var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
+        var list = await conn.QueryAsync<BranchDto>(sql, new { request.TenantId, request.CompanyId, Search = search });
         return Result<IEnumerable<BranchDto>>.Success(list);
     }
 
@@ -261,9 +263,11 @@ public class OrganizationHandlers :
             SELECT ""Id"", ""CompanyId"", ""Code"", ""Name"", ""ManagerName"", ""CreatedAt""
             FROM ""departments""
             WHERE ""TenantId"" = @TenantId AND (@CompanyId IS NULL OR ""CompanyId"" = @CompanyId)
+              AND (@Search IS NULL OR ""Name"" ILIKE CONCAT('%', @Search, '%') OR ""Code"" ILIKE CONCAT('%', @Search, '%'))
             ORDER BY ""Code"" ASC";
 
-        var list = await conn.QueryAsync<DepartmentDto>(sql, new { request.TenantId, request.CompanyId });
+        var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
+        var list = await conn.QueryAsync<DepartmentDto>(sql, new { request.TenantId, request.CompanyId, Search = search });
         return Result<IEnumerable<DepartmentDto>>.Success(list);
     }
 
