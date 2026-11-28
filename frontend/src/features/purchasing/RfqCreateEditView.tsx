@@ -28,6 +28,7 @@ import {
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useToast } from '../../context/ToastContext';
 import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
+import { ProductVariantSelect } from '../../components/ui/ProductVariantSelect';
 
 export function RfqCreateEditView() {
   const navigate = useNavigate();
@@ -221,6 +222,8 @@ export function RfqCreateEditView() {
         updated[index] = {
           ...updated[index],
           productId: value,
+          productVariantId: undefined,
+          variantName: undefined,
           specification: prod?.name || '',
           description: prod?.name || '',
           uom: resolveUomValue((prod as any)?.unitSymbol, (prod as any)?.unitId),
@@ -602,8 +605,9 @@ export function RfqCreateEditView() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226] text-[11px] font-semibold text-slate-600 dark:text-[#ced4da] uppercase">
-                <th className="py-2 px-2.5 min-w-[240px]">Product / Material</th>
-                <th className="py-2 px-2.5 w-28">Qty</th>
+                <th className="py-2 px-2.5 min-w-[210px]">Product / Material</th>
+                <th className="py-2 px-2.5 min-w-[180px]">Variant</th>
+                <th className="py-2 px-2.5 w-24">Qty</th>
                 <th className="py-2 px-2.5 w-28">UoM</th>
                 <th className="py-2 px-2.5 w-36">Preferred Brand</th>
                 <th className="py-2 px-2.5 min-w-[180px]">Technical Specification</th>
@@ -623,6 +627,24 @@ export function RfqCreateEditView() {
                       isLoading={isFetchingProducts}
                       placeholder="Select Product..."
                       searchPlaceholder="Search product in DB..."
+                    />
+                  </td>
+                  <td className="py-2 px-2.5">
+                    <ProductVariantSelect
+                      productId={item.productId}
+                      productName={products.find((p) => p.id === item.productId)?.name}
+                      variantId={item.productVariantId}
+                      onSelect={(variantId, vName) => {
+                        setItems((prev) => {
+                          const next = [...prev];
+                          next[idx] = {
+                            ...next[idx],
+                            productVariantId: variantId || undefined,
+                            variantName: vName || undefined,
+                          };
+                          return next;
+                        });
+                      }}
                     />
                   </td>
                   <td className="py-2 px-2.5">

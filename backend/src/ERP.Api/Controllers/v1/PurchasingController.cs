@@ -3569,9 +3569,15 @@ public class PurchasingController : ControllerBase
             SELECT 
                 r.""Id"", r.""RfqCode"", r.""Office"", r.""ItemType"", r.""RfqType"",
                 r.""RfqDate"", r.""ExpectedDate"",
-                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id"") AS ""ItemsCount""
+                COALESCE(
+                    NULLIF((SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id""), 0),
+                    (SELECT COUNT(*) FROM ""purchaserequisitionlines"" pri WHERE pri.""PurchaseRequisitionId"" = r.""RequisitionId""),
+                    0
+                ) AS ""ItemsCount""
             FROM ""requestforquotations"" r
-            WHERE r.""TenantId"" = @TenantId AND r.""IsDeleted"" = FALSE
+            WHERE r.""TenantId"" = @TenantId
+              AND r.""IsDeleted"" = FALSE
+              AND LOWER(COALESCE(r.""Status"", 'Approved')) IN ('approved', 'published')
             ORDER BY r.""RfqDate"" DESC;";
 
         var list = (await conn.QueryAsync<RfqDropdownDto>(sql, new { TenantId = targetTenantId })).ToList();

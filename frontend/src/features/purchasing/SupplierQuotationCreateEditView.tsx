@@ -30,6 +30,7 @@ import {
 } from '../product-management/productManagementApi';
 import { useToast } from '../../context/ToastContext';
 import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
+import { ProductVariantSelect } from '../../components/ui/ProductVariantSelect';
 
 interface FormItem {
   id?: string;
@@ -86,6 +87,7 @@ export function SupplierQuotationCreateEditView() {
   // Form State
   const [quotationNo, setQuotationNo] = useState('');
   const [rfqId, setRfqId] = useState(initialRfqId);
+  const [loadedRfqId, setLoadedRfqId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [requisitionId, setRequisitionId] = useState('');
 
@@ -122,21 +124,27 @@ export function SupplierQuotationCreateEditView() {
     [rfqDetail]
   );
 
-  const supplierOptions = useMemo<SelectOption[]>(
-    () =>
-      suppliers.map((s) => ({
-        value: s.id,
-        label: s.name,
-        sublabel: rfqDetailSuppliers.has(s.id)
-          ? `Invited on RFQ • ${s.code || s.phone || 'Vendor'}`
-          : s.code || s.phone || undefined,
-      })),
-    [suppliers, rfqDetailSuppliers]
-  );
+  const supplierOptions = useMemo<SelectOption[]>(() => {
+    const isCloseMethod = rfqDetail?.rfqType === 'Close Method' && rfqDetailSuppliers.size > 0;
+    const list = isCloseMethod
+      ? suppliers.filter((s) => rfqDetailSuppliers.has(s.id))
+      : [...suppliers].sort((a, b) => {
+          const aInv = rfqDetailSuppliers.has(a.id) ? 0 : 1;
+          const bInv = rfqDetailSuppliers.has(b.id) ? 0 : 1;
+          return aInv - bInv;
+        });
+    return list.map((s) => ({
+      value: s.id,
+      label: s.name,
+      sublabel: rfqDetailSuppliers.has(s.id)
+        ? `Invited on RFQ • ${s.code || s.phone || 'Vendor'}`
+        : s.code || s.phone || undefined,
+    }));
+  }, [suppliers, rfqDetailSuppliers, rfqDetail]);
 
-  // Auto-populate line items from RFQ
+  // Auto-populate line items from RFQ (only once per selected RFQ)
   useEffect(() => {
-    if (rfqDetail && rfqDetail.items && rfqDetail.items.length > 0 && !isEditing) {
+    if (rfqDetail && rfqDetail.items && rfqDetail.items.length > 0 && !isEditing && rfqDetail.id !== loadedRfqId) {
       setItems(
         rfqDetail.items.map((i) => {
           const uomLower = (i.uom || '').trim().toLowerCase();
@@ -172,8 +180,30 @@ export function SupplierQuotationCreateEditView() {
       if (rfqDetail.requisitionId) {
         setRequisitionId(rfqDetail.requisitionId);
       }
+      if (rfqDetail.currency) {
+        setCurrency(rfqDetail.currency);
+      }
+      setLoadedRfqId(rfqDetail.id);
     }
-  }, [rfqDetail, isEditing, units]);
+  }, [rfqDetail, isEditing, loadedRfqId, units]);
+
+  // Fill missing unitId if units loaded after RFQ items
+  useEffect(() => {
+    if (units.length === 0 || isEditing) return;
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.unitId || !item.productId) return item;
+        const uomLower = (item.unitName || '').trim().toLowerCase();
+        const matchedUnit =
+          (uomLower
+            ? units.find((u) => u.symbol?.toLowerCase() === uomLower || u.name?.toLowerCase() === uomLower)
+            : undefined) ??
+          units.find((u) => u.symbol?.toLowerCase() === 'pcs') ??
+          units[0];
+        return matchedUnit ? { ...item, unitId: matchedUnit.id, unitName: matchedUnit.name } : item;
+      })
+    );
+  }, [units, isEditing]);
   const [quotationDate, setQuotationDate] = useState(new Date().toISOString().split('T')[0]);
   const [validUntil, setValidUntil] = useState('');
   const [currency, setCurrency] = useState('BDT');
@@ -547,7 +577,10 @@ export function SupplierQuotationCreateEditView() {
               value={rfqId}
               onChange={(val) => {
                 setRfqId(val);
-                if (!val) setRequisitionId('');
+                if (!val) {
+                  setLoadedRfqId('');
+                  setRequisitionId('');
+                }
               }}
               placeholder="Direct Entry (No RFQ)"
               searchPlaceholder="Search RFQ code..."
@@ -700,7 +733,8 @@ export function SupplierQuotationCreateEditView() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-1.5 px-2 min-w-[210px]">Product</th>
+                <th className="py-1.5 px-2 min-w-[190px]">Product</th>
+                <th className="py-1.5 px-2 min-w-[170px]">Variant</th>
                 <th className="py-1.5 px-2 w-20">Qty</th>
                 <th className="py-1.5 px-2 w-32">Unit</th>
                 <th className="py-1.5 px-2 w-28">Unit Price (৳)</th>
@@ -723,11 +757,36 @@ export function SupplierQuotationCreateEditView() {
                       placeholder="Select Product..."
                       searchPlaceholder="Search product or SKU..."
                     />
-                    {item.variantName && (
-                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">
-                        Variant: {item.variantName}
-                      </span>
-                    )}
+                  </td>
+
+                  <td className="py-1.5 px-2">
+                    <ProductVariantSelect
+                      productId={item.productId}
+                      productName={item.productName}
+                      variantId={item.productVariantId}
+                      onSelect={(variantId, vName, vCost) => {
+                        setItems((prev) => {
+                          const next = [...prev];
+                          const current = { ...next[index] };
+                          current.productVariantId = variantId || undefined;
+                          current.variantName = vName || undefined;
+                          if (vCost && Number(vCost) > 0 && Number(current.unitPrice) === 0) {
+                            current.unitPrice = Number(vCost);
+                            const baseTotal = (Number(current.quantity) || 0) * current.unitPrice;
+                            current.taxAmount = (baseTotal * (Number(current.taxRate) || 0)) / 100;
+                            current.discountAmount = current.isDiscountFixedTk
+                              ? Number(current.discountRate) || 0
+                              : (baseTotal * (Number(current.discountRate) || 0)) / 100;
+                            current.totalPrice = Math.max(
+                              0,
+                              baseTotal + current.taxAmount - current.discountAmount
+                            );
+                          }
+                          next[index] = current;
+                          return next;
+                        });
+                      }}
+                    />
                   </td>
 
                   <td className="py-1.5 px-2">

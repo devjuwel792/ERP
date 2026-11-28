@@ -217,6 +217,9 @@ export function SupplierQuotationDetailView() {
               {q.validUntil && (
                 <p>Valid Until: <strong className="text-slate-900 dark:text-white">{new Date(q.validUntil).toLocaleDateString()}</strong></p>
               )}
+              {q.rfqCode && (
+                <p>RFQ Ref: <strong className="text-purple-700 dark:text-purple-300">{q.rfqCode}</strong></p>
+              )}
               <p>PR Ref: <strong className="text-slate-900 dark:text-white">{q.requisitionNo || 'Direct RFQ'}</strong></p>
               <p>Currency: <strong className="text-slate-900 dark:text-white">{q.currency || 'BDT'}</strong></p>
             </div>
