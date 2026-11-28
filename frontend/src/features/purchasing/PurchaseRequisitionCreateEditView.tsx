@@ -39,6 +39,7 @@ interface FormItem {
   unitId?: string;
   unitName: string;
   estimatedPrice: number;
+  lineTotal: number;
   note?: string;
 }
 
@@ -135,6 +136,7 @@ export function PurchaseRequisitionCreateEditView() {
       unitId: '',
       unitName: 'Pcs',
       estimatedPrice: 0,
+      lineTotal: 0,
       note: '',
     },
   ]);
@@ -176,16 +178,22 @@ export function PurchaseRequisitionCreateEditView() {
 
       if (requisitionDetail.items && requisitionDetail.items.length > 0) {
         setItems(
-          requisitionDetail.items.map((i) => ({
-            id: i.id,
-            productId: i.productId,
-            productName: i.productName,
-            quantity: Number(i.quantity) || 1,
-            unitId: i.unitId || '',
-            unitName: i.unitName || 'Pcs',
-            estimatedPrice: Number(i.estimatedPrice) || 0,
-            note: i.note || '',
-          }))
+          requisitionDetail.items.map((i) => {
+            const qty = Number(i.quantity) || 1;
+            const est = Number(i.estimatedPrice) || 0;
+            const total = Number(i.totalEstimated) || Number((qty * est).toFixed(2));
+            return {
+              id: i.id,
+              productId: i.productId,
+              productName: i.productName,
+              quantity: qty,
+              unitId: i.unitId || '',
+              unitName: i.unitName || 'Pcs',
+              estimatedPrice: est,
+              lineTotal: total,
+              note: i.note || '',
+            };
+          })
         );
       }
     }
@@ -193,7 +201,10 @@ export function PurchaseRequisitionCreateEditView() {
 
   // Calculations
   const totalEstimated = useMemo(() => {
-    return items.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.estimatedPrice) || 0), 0);
+    return items.reduce(
+      (sum, item) => sum + (Number(item.lineTotal) || (Number(item.quantity) || 0) * (Number(item.estimatedPrice) || 0)),
+      0
+    );
   }, [items]);
 
   const totalQuantity = useMemo(() => {
@@ -210,6 +221,7 @@ export function PurchaseRequisitionCreateEditView() {
         unitId: '',
         unitName: 'Pcs',
         estimatedPrice: 0,
+        lineTotal: 0,
         note: '',
       },
     ]);
@@ -231,12 +243,32 @@ export function PurchaseRequisitionCreateEditView() {
           item.productName = prod.name;
           if (prod.costPrice) item.estimatedPrice = Number(prod.costPrice);
           if (prod.unitId) item.unitId = prod.unitId;
+          item.lineTotal = Number(((Number(item.quantity) || 0) * (Number(item.estimatedPrice) || 0)).toFixed(2));
         }
       }
 
       if (field === 'unitId') {
         const u = units.find((x) => x.id === value);
         if (u) item.unitName = u.name;
+      }
+
+      if (field === 'quantity') {
+        const qty = Number(value) || 0;
+        item.quantity = qty;
+        item.lineTotal = Number((qty * (Number(item.estimatedPrice) || 0)).toFixed(2));
+      }
+
+      if (field === 'estimatedPrice') {
+        const price = Number(value) || 0;
+        item.estimatedPrice = price;
+        item.lineTotal = Number(((Number(item.quantity) || 0) * price).toFixed(2));
+      }
+
+      if (field === 'lineTotal') {
+        const total = Number(value) || 0;
+        item.lineTotal = total;
+        const qty = Number(item.quantity) || 0;
+        item.estimatedPrice = qty > 0 ? Number((total / qty).toFixed(2)) : 0;
       }
 
       next[index] = item;
@@ -621,8 +653,15 @@ export function PurchaseRequisitionCreateEditView() {
                       />
                     </td>
 
-                    <td className="py-2 px-2.5 text-right font-bold text-xs text-slate-900 dark:text-white">
-                      ৳{lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <td className="py-2 px-2.5">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.lineTotal}
+                        onChange={(e) => handleItemChange(index, 'lineTotal', parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs font-bold text-right text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
+                      />
                     </td>
 
                     <td className="py-2 px-2.5">
@@ -653,8 +692,8 @@ export function PurchaseRequisitionCreateEditView() {
         </div>
       </div>
 
-      {/* Reactive Summary (Right Side) and Form Actions (Left Side) */}
-      <div className="bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs flex flex-col-reverse sm:flex-row items-center justify-between gap-4">
+      {/* Reactive Summary Table (Right Side) and Form Actions (Left Side) */}
+      <div className="bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-4">
         <div className="flex items-center gap-2 w-full sm:w-auto justify-start">
           <button
             type="button"
@@ -677,21 +716,25 @@ export function PurchaseRequisitionCreateEditView() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-6 text-xs w-full sm:w-auto text-right">
-          <div>
-            <span className="text-slate-500 dark:text-slate-400 block">Total Line Items</span>
-            <span className="font-bold text-slate-900 dark:text-white text-base">{items.length}</span>
-          </div>
-          <div>
-            <span className="text-slate-500 dark:text-slate-400 block">Total Quantity</span>
-            <span className="font-bold text-slate-900 dark:text-white text-base">{totalQuantity}</span>
-          </div>
-          <div className="pl-4 border-l border-slate-200 dark:border-[#2a2f34]">
-            <span className="text-slate-500 dark:text-slate-400 block">Estimated Grand Total</span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400 text-lg">
-              ৳{totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
+        <div className="w-full sm:w-80 border border-slate-200 dark:border-[#2a2f34] rounded-lg overflow-hidden">
+          <table className="w-full text-xs border-collapse">
+            <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
+              <tr className="bg-slate-50/60 dark:bg-[#1f2226]/60">
+                <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-medium">Total Line Items</td>
+                <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">{items.length}</td>
+              </tr>
+              <tr className="bg-slate-50/60 dark:bg-[#1f2226]/60">
+                <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-medium">Total Quantity</td>
+                <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">{totalQuantity}</td>
+              </tr>
+              <tr className="bg-slate-100/80 dark:bg-[#1f2226]">
+                <td className="py-2.5 px-3 text-slate-800 dark:text-white font-bold">Estimated Grand Total</td>
+                <td className="py-2.5 px-3 text-right font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                  ৳{totalEstimated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </form>
