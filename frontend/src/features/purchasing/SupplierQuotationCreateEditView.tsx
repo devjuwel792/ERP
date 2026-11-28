@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Plus,
@@ -30,6 +30,7 @@ import {
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
 import { useToast } from '../../context/ToastContext';
+import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
 
 interface FormItem {
   id?: string;
@@ -51,8 +52,11 @@ interface FormItem {
 export function SupplierQuotationCreateEditView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const initialRfqId = searchParams.get('rfqId') || '';
   const toast = useToast();
   const isEditing = Boolean(id);
+  const [supplierSearch, setSupplierSearch] = useState('');
 
   // Queries
   const { data: quotationDetail, isLoading: isLoadingQuotation } = useGetSupplierQuotationByIdQuery(
@@ -60,7 +64,9 @@ export function SupplierQuotationCreateEditView() {
     { skip: !isEditing }
   );
 
-  const { data: suppliersData } = useGetSuppliersQuery();
+  const { data: suppliersData, isFetching: isFetchingSuppliers } = useGetSuppliersQuery({
+    search: supplierSearch || undefined,
+  });
   const suppliers = suppliersData || [];
 
   const { data: requisitionsDropdown } = useGetPurchaseRequisitionsDropdownQuery();
@@ -81,9 +87,39 @@ export function SupplierQuotationCreateEditView() {
 
   // Form State
   const [quotationNo, setQuotationNo] = useState('');
-  const [rfqId, setRfqId] = useState('');
+  const [rfqId, setRfqId] = useState(initialRfqId);
   const [supplierId, setSupplierId] = useState('');
   const [requisitionId, setRequisitionId] = useState('');
+
+  const rfqOptions = useMemo<SelectOption[]>(
+    () =>
+      rfqs.map((r) => ({
+        value: r.id,
+        label: r.rfqCode,
+        sublabel: `${r.office} • ${r.rfqType} (${r.itemsCount} Items)`,
+      })),
+    [rfqs]
+  );
+
+  const supplierOptions = useMemo<SelectOption[]>(
+    () =>
+      suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        sublabel: s.code || s.phone || undefined,
+      })),
+    [suppliers]
+  );
+
+  const requisitionOptions = useMemo<SelectOption[]>(
+    () =>
+      requisitions.map((r) => ({
+        value: r.id,
+        label: r.requisitionNo,
+        sublabel: `${r.department} • Est: ৳${r.totalEstimated.toLocaleString()}`,
+      })),
+    [requisitions]
+  );
 
   // Selected RFQ Detail query
   const { data: rfqDetail } = useGetRfqByIdQuery(rfqId, { skip: !rfqId });
@@ -451,62 +487,53 @@ export function SupplierQuotationCreateEditView() {
             </div>
           </div>
 
-          {/* RFQ Selection (Matching Screenshot 7 & 8) */}
+          {/* RFQ Selection (Searchable DB Dropdown) */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Select RFQ Tender
             </label>
-            <select
+            <SearchableSelect
+              size="sm"
+              options={rfqOptions}
               value={rfqId}
-              onChange={(e) => setRfqId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-purple-600 dark:text-purple-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="">Direct Entry (No RFQ Link)</option>
-              {rfqs.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.rfqCode} - {r.office} ({r.rfqType}, {r.itemsCount} Items)
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setRfqId(val)}
+              placeholder="Direct Entry (No RFQ Link)"
+              searchPlaceholder="Search RFQ code..."
+              isClearable
+            />
           </div>
 
-          {/* Supplier */}
+          {/* Supplier (Searchable DB Dropdown) */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Supplier / Vendor <span className="text-rose-500">*</span>
             </label>
-            <select
-              required
+            <SearchableSelect
+              size="sm"
+              options={supplierOptions}
               value={supplierId}
-              onChange={(e) => setSupplierId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">-- Choose Vendor --</option>
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSupplierId(val)}
+              onSearchChange={setSupplierSearch}
+              isLoading={isFetchingSuppliers}
+              placeholder="-- Choose Vendor --"
+              searchPlaceholder="Search supplier in DB..."
+            />
           </div>
 
-          {/* Requisition Reference */}
+          {/* Requisition Reference (Searchable DB Dropdown) */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Purchase Requisition (PR) Reference
             </label>
-            <select
+            <SearchableSelect
+              size="sm"
+              options={requisitionOptions}
               value={requisitionId}
-              onChange={(e) => setRequisitionId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Direct Quotation (No PR Link)</option>
-              {requisitions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.requisitionNo} - {r.department} (Est: ৳{r.totalEstimated.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setRequisitionId(val)}
+              placeholder="Direct Quotation (No PR Link)"
+              searchPlaceholder="Search PR #..."
+              isClearable
+            />
           </div>
 
           {/* Quotation Date */}

@@ -21,7 +21,10 @@ import {
   type CreateRfqPayload,
   type CreateRfqLinePayload,
 } from './purchasingApi';
-import { useGetProductsDropdownQuery } from '../product-management/productManagementApi';
+import {
+  useGetProductsDropdownQuery,
+  useGetUnitsDropdownQuery,
+} from '../product-management/productManagementApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useToast } from '../../context/ToastContext';
 import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
@@ -34,6 +37,7 @@ export function RfqCreateEditView() {
 
   // Server-side search states for DB dropdowns
   const [productSearch, setProductSearch] = useState('');
+  const [unitSearch, setUnitSearch] = useState('');
   const [branchSearch, setBranchSearch] = useState('');
   const [supplierSearch, setSupplierSearch] = useState('');
 
@@ -45,6 +49,9 @@ export function RfqCreateEditView() {
   const { data: products = [], isFetching: isFetchingProducts } = useGetProductsDropdownQuery({
     search: productSearch || undefined,
   });
+  const { data: units = [], isFetching: isFetchingUnits } = useGetUnitsDropdownQuery({
+    search: unitSearch || undefined,
+  });
   const { data: branches = [], isFetching: isFetchingBranches } = useGetBranchesQuery({
     search: branchSearch || undefined,
   });
@@ -54,8 +61,8 @@ export function RfqCreateEditView() {
   const [createRfq, { isLoading: isCreating }] = useCreateRfqMutation();
   const [updateRfq, { isLoading: isUpdating }] = useUpdateRfqMutation();
 
-  // Form State
-  const [createFromRequisition, setCreateFromRequisition] = useState(false);
+  // Form State — default to linking from Approved PR when creating
+  const [createFromRequisition, setCreateFromRequisition] = useState(!isEditing);
   const [selectedPrId, setSelectedPrId] = useState('');
   const [rfqType, setRfqType] = useState<'Open Method' | 'Close Method'>('Open Method');
   const [itemType, setItemType] = useState('Inventory Item');
@@ -152,6 +159,16 @@ export function RfqCreateEditView() {
   const productOptions = useMemo<SelectOption[]>(
     () => products.map((p) => ({ value: p.id, label: p.name, sublabel: p.sku || undefined })),
     [products]
+  );
+
+  const unitOptions = useMemo<SelectOption[]>(
+    () =>
+      units.map((u) => ({
+        value: u.symbol || u.name,
+        label: u.name,
+        sublabel: u.symbol || undefined,
+      })),
+    [units]
   );
 
   const totalQuantity = useMemo(
@@ -595,11 +612,15 @@ export function RfqCreateEditView() {
                     />
                   </td>
                   <td className="py-2 px-2.5">
-                    <input
-                      type="text"
-                      value={item.uom || 'PCS'}
-                      onChange={(e) => handleItemChange(idx, 'uom', e.target.value)}
-                      className="w-full px-3 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--color-primary)]"
+                    <SearchableSelect
+                      size="sm"
+                      options={unitOptions}
+                      value={item.uom || ''}
+                      onChange={(val) => handleItemChange(idx, 'uom', val)}
+                      onSearchChange={setUnitSearch}
+                      isLoading={isFetchingUnits}
+                      placeholder="Select Unit..."
+                      searchPlaceholder="Search unit in DB..."
                     />
                   </td>
                   <td className="py-2 px-2.5">

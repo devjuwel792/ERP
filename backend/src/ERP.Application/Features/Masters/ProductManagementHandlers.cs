@@ -1281,11 +1281,28 @@ public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdo
         var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
         var productType = string.IsNullOrWhiteSpace(q.ProductType) ? null : q.ProductType.Trim();
         var items = await conn.QueryAsync<ProductDropdownDto>(
-            @"SELECT p.""Id"", p.""Name"", p.""SKU"" AS ""Sku"", u.""Symbol"" AS ""UnitSymbol"",
-                     p.""UnitId"", COALESCE(p.""PurchasePrice"", 0) AS ""CostPrice"",
+            @"SELECT p.""Id"", p.""Name"", p.""SKU"" AS ""Sku"",
+                     COALESCE(u.""Symbol"", u_uom.""Symbol"", u_def.""Symbol"", 'pcs') AS ""UnitSymbol"",
+                     COALESCE(p.""UnitId"", u_uom.""Id"", u_def.""Id"") AS ""UnitId"",
+                     COALESCE(p.""PurchasePrice"", 0) AS ""CostPrice"",
                      COALESCE(p.""ProductType"", 'Inventory') AS ""ProductType""
               FROM ""products"" p
               LEFT JOIN ""units"" u ON u.""Id"" = p.""UnitId"" AND u.""IsDeleted"" = FALSE
+              LEFT JOIN ""unitsofmeasure"" uom ON uom.""Id"" = p.""UomId""
+              LEFT JOIN LATERAL (
+                  SELECT u2.""Id"", u2.""Symbol""
+                  FROM ""units"" u2
+                  WHERE u2.""TenantId"" = p.""TenantId"" AND u2.""IsDeleted"" = FALSE
+                    AND (LOWER(u2.""Symbol"") = LOWER(uom.""Symbol"") OR LOWER(u2.""Name"") = LOWER(uom.""Name""))
+                  LIMIT 1
+              ) u_uom ON p.""UnitId"" IS NULL AND uom.""Id"" IS NOT NULL
+              LEFT JOIN LATERAL (
+                  SELECT u3.""Id"", u3.""Symbol""
+                  FROM ""units"" u3
+                  WHERE u3.""TenantId"" = p.""TenantId"" AND u3.""IsDeleted"" = FALSE
+                    AND LOWER(u3.""Symbol"") = 'pcs'
+                  LIMIT 1
+              ) u_def ON p.""UnitId"" IS NULL AND u_uom.""Id"" IS NULL
               WHERE p.""TenantId"" = @TenantId
                 AND p.""IsDeleted"" = FALSE AND p.""IsActive"" = TRUE
                 AND (@ProductType IS NULL OR LOWER(COALESCE(p.""ProductType"", 'Inventory')) = LOWER(@ProductType))

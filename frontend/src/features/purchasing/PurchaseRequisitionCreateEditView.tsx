@@ -259,7 +259,18 @@ export function PurchaseRequisitionCreateEditView() {
         if (prod) {
           item.productName = prod.name;
           if (prod.costPrice) item.estimatedPrice = Number(prod.costPrice);
-          if (prod.unitId) item.unitId = prod.unitId;
+          const matchedUnit =
+            (prod.unitId ? units.find((u) => u.id === prod.unitId) : undefined) ??
+            (prod.unitSymbol
+              ? units.find((u) => u.symbol?.toLowerCase() === prod.unitSymbol?.toLowerCase())
+              : undefined) ??
+            units.find((u) => u.symbol?.toLowerCase() === 'pcs') ??
+            units[0];
+          if (matchedUnit) {
+            item.unitId = matchedUnit.id;
+          } else if (prod.unitId) {
+            item.unitId = prod.unitId;
+          }
           item.lineTotal = Number(((Number(item.quantity) || 0) * (Number(item.estimatedPrice) || 0)).toFixed(2));
         }
       }
