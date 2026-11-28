@@ -292,6 +292,10 @@ export interface PurchaseRequisitionKpi {
 export interface PurchaseRequisitionListResponse {
   items: PurchaseRequisitionRow[];
   kpi: PurchaseRequisitionKpi;
+  totalCount?: number;
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
 }
 
 export interface PurchaseRequisitionDetail extends PurchaseRequisitionRow {
@@ -1101,6 +1105,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       supplierId?: string;
       fromDate?: string;
       toDate?: string;
+      page?: number;
+      pageSize?: number;
     } | void>({
       query: (params) => ({
         url: '/purchasing/orders',
@@ -1218,6 +1224,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       paymentMethod?: string;
       fromDate?: string;
       toDate?: string;
+      page?: number;
+      pageSize?: number;
     } | void>({
       query: (params) => ({
         url: '/purchasing/payments',
@@ -1275,6 +1283,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       branchId?: string;
       fromDate?: string;
       toDate?: string;
+      page?: number;
+      pageSize?: number;
     } | void>({
       query: (params) => ({
         url: '/purchasing/requisitions',
@@ -1386,6 +1396,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       requisitionId?: string;
       fromDate?: string;
       toDate?: string;
+      page?: number;
+      pageSize?: number;
     } | void>({
       query: (params) => ({
         url: '/purchasing/quotations',

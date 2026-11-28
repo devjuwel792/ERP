@@ -315,7 +315,7 @@ export function PurchasesListView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-3 sm:p-4 space-y-2.5">
       {/* Toast Alert */}
       {toastMessage && (
         <div
@@ -432,7 +432,7 @@ export function PurchasesListView() {
       </div>
 
       {/* Filter Bar Card */}
-      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
           {/* Supplier */}
           <div>
@@ -535,22 +535,22 @@ export function PurchasesListView() {
 
       {/* Main Data Table */}
       <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[calc(100vh-250px)]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
-                <th className="px-3 py-2.5 text-center w-10">SL</th>
-                <th className="px-3 py-2.5 text-center w-28">Actions</th>
-                <th className="px-3 py-2.5">Date</th>
-                <th className="px-3 py-2.5">Invoice No</th>
-                <th className="px-3 py-2.5">Supplier</th>
-                <th className="px-3 py-2.5">Warehouse</th>
-                <th className="px-3 py-2.5 text-right">Qty</th>
-                <th className="px-3 py-2.5 text-right">Grand Total (BDT)</th>
-                <th className="px-3 py-2.5 text-right">Paid (BDT)</th>
-                <th className="px-3 py-2.5 text-right">Due (BDT)</th>
-                <th className="px-3 py-2.5 text-center">Payment</th>
-                <th className="px-3 py-2.5 text-center">Status</th>
+                <th className="px-2 py-1.5 text-center w-10">SL</th>
+                <th className="px-2 py-1.5 text-center w-28">Actions</th>
+                <th className="px-2 py-1.5">Date</th>
+                <th className="px-2 py-1.5">Invoice No</th>
+                <th className="px-2 py-1.5">Supplier</th>
+                <th className="px-2 py-1.5">Warehouse</th>
+                <th className="px-2 py-1.5 text-right">Qty</th>
+                <th className="px-2 py-1.5 text-right">Grand Total (BDT)</th>
+                <th className="px-2 py-1.5 text-right">Paid (BDT)</th>
+                <th className="px-2 py-1.5 text-right">Due (BDT)</th>
+                <th className="px-2 py-1.5 text-center">Payment</th>
+                <th className="px-2 py-1.5 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
@@ -578,8 +578,8 @@ export function PurchasesListView() {
 
                   return (
                     <tr key={purchase.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                      <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{sl}</td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-2 py-1 text-center text-slate-500 dark:text-slate-400">{sl}</td>
+                      <td className="px-2 py-1 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {/* View Invoice Modal */}
                           <button
@@ -666,35 +666,35 @@ export function PurchasesListView() {
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{billDate}</td>
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{billDate}</td>
                       <td
-                        className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
+                        className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
                         onClick={() => setViewingPurchaseId(purchase.id)}
                       >
                         {purchase.invoiceNo}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[180px] truncate" title={purchase.supplierName}>
+                      <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[180px] truncate" title={purchase.supplierName}>
                         {purchase.supplierName}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {purchase.warehouseName || 'Main Warehouse'}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap text-slate-700 dark:text-[#ced4da]">
+                      <td className="px-2 py-1 text-right whitespace-nowrap text-slate-700 dark:text-[#ced4da]">
                         {purchase.totalQty} items
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800 dark:text-white">
+                      <td className="px-2 py-1 text-right whitespace-nowrap font-medium text-slate-800 dark:text-white">
                         {purchase.grandTotal.toLocaleString('en-US', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-emerald-700">
+                      <td className="px-2 py-1 text-right whitespace-nowrap font-medium text-emerald-700">
                         {purchase.paidAmount.toLocaleString('en-US', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium">
+                      <td className="px-2 py-1 text-right whitespace-nowrap font-medium">
                         <span className={purchase.dueAmount > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}>
                           {purchase.dueAmount.toLocaleString('en-US', {
                             minimumFractionDigits: 2,
@@ -702,10 +702,10 @@ export function PurchasesListView() {
                           })}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                      <td className="px-2 py-1 text-center whitespace-nowrap">
                         {renderPaymentStatusBadge(purchase.paymentStatus)}
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                      <td className="px-2 py-1 text-center whitespace-nowrap">
                         {renderStatusBadge(purchase.purchaseStatus)}
                       </td>
                     </tr>
@@ -713,11 +713,42 @@ export function PurchasesListView() {
                 })
               )}
             </tbody>
+            {filteredPurchases.length > 0 && (
+              <tfoot className="sticky bottom-0 z-10">
+                <tr className="bg-slate-50 dark:bg-[#1f2226] border-t-2 border-slate-200 dark:border-[#2a2f34] font-bold text-xs">
+                  <td colSpan={6} className="px-2 py-1.5 text-right text-slate-700 dark:text-[#ced4da]">
+                    Total ({filteredPurchases.length} Bills):
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-slate-800 dark:text-white whitespace-nowrap">
+                    {filteredPurchases.reduce((sum, p) => sum + (Number(p.totalQty) || 0), 0)} items
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-slate-900 dark:text-white whitespace-nowrap">
+                    ৳{filteredPurchases.reduce((sum, p) => sum + (Number(p.grandTotal) || 0), 0).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    ৳{filteredPurchases.reduce((sum, p) => sum + (Number(p.paidAmount) || 0), 0).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                    ৳{filteredPurchases.reduce((sum, p) => sum + (Number(p.dueAmount) || 0), 0).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td colSpan={2}></td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
 
         {/* Footer Pagination */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-end gap-6 px-3 py-1.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -988,7 +1019,7 @@ export function PurchasesListView() {
                   {/* Line Items Table */}
                   <div className="border border-slate-200 dark:border-[#2a2f34] rounded overflow-hidden">
                     <table className="w-full text-left border-collapse text-xs">
-                      <thead>
+                      <thead className="sticky top-0 z-10">
                         <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34]">
                           <th className="px-2.5 py-2 text-center w-8">SL</th>
                           <th className="px-2.5 py-2">Item / Description</th>

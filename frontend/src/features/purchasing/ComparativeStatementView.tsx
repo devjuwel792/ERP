@@ -86,7 +86,7 @@ export function ComparativeStatementView() {
   const paginatedStatements = statements.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-3 sm:p-4 space-y-2.5 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
@@ -163,7 +163,7 @@ export function ComparativeStatementView() {
       {activeTab === 'statement' && (
         <div className="space-y-4">
           {/* Filter Card */}
-          <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+          <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-end">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Office</label>
@@ -226,20 +226,20 @@ export function ComparativeStatementView() {
 
           {/* Table with signature light blue header */}
           <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-auto max-h-[calc(100vh-250px)]">
               <table className="w-full text-left text-xs border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-10">
                   <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
-                    <th className="py-2.5 px-3 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
-                    <th className="py-2.5 px-3 font-semibold text-slate-700 dark:text-[#ced4da]">CS Number</th>
-                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">RFQ Code</th>
-                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Office</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Invited Suppliers</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Items</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
-                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Approved By</th>
-                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Review Comment</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Actions</th>
+                    <th className="py-1.5 px-2 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
+                    <th className="py-1.5 px-2 font-semibold text-slate-700 dark:text-[#ced4da]">CS Number</th>
+                    <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">RFQ Code</th>
+                    <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Office</th>
+                    <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Invited Suppliers</th>
+                    <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Items</th>
+                    <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
+                    <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Approved By</th>
+                    <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Review Comment</th>
+                    <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
@@ -259,30 +259,30 @@ export function ComparativeStatementView() {
                   ) : (
                     paginatedStatements.map((cs, idx) => (
                       <tr key={cs.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                        <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
+                        <td className="py-1.5 px-2 text-center text-slate-400 font-medium">
                           {startRow + idx}
                         </td>
-                        <td className="py-2.5 px-3 font-semibold text-blue-600 font-mono">
+                        <td className="py-1.5 px-2 font-semibold text-blue-600 font-mono">
                           {cs.csNumber}
                         </td>
-                        <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-white">{cs.rfqCode}</td>
-                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{cs.office || 'MGM Head Office'}</td>
-                        <td className="py-2.5 px-3 text-center font-bold text-purple-700">
+                        <td className="py-1.5 px-2 font-medium text-slate-800 dark:text-white">{cs.rfqCode}</td>
+                        <td className="py-1.5 px-2 text-slate-600 dark:text-slate-400">{cs.office || 'MGM Head Office'}</td>
+                        <td className="py-1.5 px-2 text-center font-bold text-purple-700">
                           {cs.suppliersCount}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-[#ced4da]">
+                        <td className="py-1.5 px-2 text-center font-bold text-slate-700 dark:text-[#ced4da]">
                           {cs.itemsCount}
                         </td>
-                        <td className="py-2.5 px-3 text-center">
+                        <td className="py-1.5 px-2 text-center">
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                             {cs.status}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">{cs.approvedByName || '-'}</td>
-                        <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 max-w-xs truncate" title={cs.reviewComment}>
+                        <td className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">{cs.approvedByName || '-'}</td>
+                        <td className="py-1.5 px-2 text-slate-500 dark:text-slate-400 max-w-xs truncate" title={cs.reviewComment}>
                           {cs.reviewComment || '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-center">
+                        <td className="py-1.5 px-2 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => navigate('/purchasing/advance-comparative-statement')}
@@ -308,7 +308,7 @@ export function ComparativeStatementView() {
             </div>
 
             {/* Pagination Footer */}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
               <div className="flex items-center gap-2">
                 <span>Rows per page:</span>
                 <select
@@ -434,17 +434,17 @@ export function ComparativeStatementView() {
                 Item Price Variance & Historical Sourcing Trends
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-auto max-h-[calc(100vh-250px)]">
               <table className="w-full text-left text-xs border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-10">
                   <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
-                    <th className="py-2.5 px-3">Item Name</th>
-                    <th className="py-2.5 px-3">Supplier</th>
-                    <th className="py-2.5 px-3 text-right">Base Rate (BDT)</th>
-                    <th className="py-2.5 px-3 text-right">Current Rate (BDT)</th>
-                    <th className="py-2.5 px-3 text-right">Variance (%)</th>
-                    <th className="py-2.5 px-3 text-center">Lead Time Shift</th>
-                    <th className="py-2.5 px-3 text-center">Trend Indicator</th>
+                    <th className="py-1.5 px-2">Item Name</th>
+                    <th className="py-1.5 px-2">Supplier</th>
+                    <th className="py-1.5 px-2 text-right">Base Rate (BDT)</th>
+                    <th className="py-1.5 px-2 text-right">Current Rate (BDT)</th>
+                    <th className="py-1.5 px-2 text-right">Variance (%)</th>
+                    <th className="py-1.5 px-2 text-center">Lead Time Shift</th>
+                    <th className="py-1.5 px-2 text-center">Trend Indicator</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">

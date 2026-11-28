@@ -90,7 +90,7 @@ export function ProcurementReportsView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-3 sm:p-4 space-y-2.5 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
@@ -150,7 +150,7 @@ export function ProcurementReportsView() {
       </div>
 
       {/* Filter Card */}
-      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+      <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Office / Branch</label>
@@ -237,21 +237,21 @@ export function ProcurementReportsView() {
 
       {/* Main Table for Registered Data with signature light blue header */}
       <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[calc(100vh-250px)]">
           <table className="w-full text-left text-xs border-collapse">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
-                <th className="py-2.5 px-3 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
-                <th className="py-2.5 px-3 font-semibold text-slate-700 dark:text-[#ced4da]">Invoice No</th>
-                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Date</th>
-                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Supplier</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">SubTotal</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Discount</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Tax/VAT</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Grand Total</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Paid</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Due Balance</th>
-                <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
+                <th className="py-1.5 px-2 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
+                <th className="py-1.5 px-2 font-semibold text-slate-700 dark:text-[#ced4da]">Invoice No</th>
+                <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Date</th>
+                <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Supplier</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">SubTotal</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">Discount</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">Tax/VAT</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">Grand Total</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">Paid</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">Due Balance</th>
+                <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
@@ -271,37 +271,37 @@ export function ProcurementReportsView() {
               ) : (
                 paginatedPurchases.map((p: any, idx: number) => (
                   <tr key={p.id || idx} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                    <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
+                    <td className="py-1.5 px-2 text-center text-slate-400 font-medium">
                       {startRow + idx}
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-blue-600 font-mono">
+                    <td className="py-1.5 px-2 font-semibold text-blue-600 font-mono">
                       {p.invoiceNo}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {new Date(p.purchaseDate || Date.now()).toLocaleDateString()}
                     </td>
-                    <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-white">
+                    <td className="py-1.5 px-2 font-medium text-slate-800 dark:text-white">
                       {p.supplierName}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
+                    <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
                       ৳{Number(p.subTotal || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-rose-600">
+                    <td className="py-1.5 px-2 text-right font-mono text-rose-600">
                       ৳{Number(p.totalDiscount || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400">
+                    <td className="py-1.5 px-2 text-right font-mono text-slate-500 dark:text-slate-400">
                       ৳{Number(p.totalTax || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-white">
+                    <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-800 dark:text-white">
                       ৳{Number(p.grandTotal || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-600">
+                    <td className="py-1.5 px-2 text-right font-mono font-semibold text-emerald-600">
                       ৳{Number(p.paidAmount || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-purple-600">
+                    <td className="py-1.5 px-2 text-right font-mono font-semibold text-purple-600">
                       ৳{Number(p.dueAmount || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-1.5 px-2 text-center">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {p.paymentStatus || 'Paid'}
                       </span>
@@ -314,7 +314,7 @@ export function ProcurementReportsView() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select

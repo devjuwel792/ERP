@@ -204,7 +204,7 @@ export function GoodsReceivedNoteListView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-3 sm:p-4 space-y-2.5">
       {/* Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">Purchase Receive</h1>
@@ -270,7 +270,7 @@ export function GoodsReceivedNoteListView() {
       {/* Filter Bar */}
       {activeTab === 'APPROVED_PO' ? (
         /* APPROVED PO Filter Bar (matching Screenshot 1: Office All x, Exp. Receive Date, View) */
-        <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs flex flex-wrap items-end gap-3 text-xs">
+        <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs flex flex-wrap items-end gap-3 text-xs">
           <div>
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
@@ -297,7 +297,7 @@ export function GoodsReceivedNoteListView() {
         </div>
       ) : (
         /* RECEIVED PO Filter Bar (matching Screenshot 3: Office All x, GRN Type All x, LC NO, Item type, From Date, To Date, View) */
-        <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
+        <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
             <div>
               <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
@@ -373,24 +373,24 @@ export function GoodsReceivedNoteListView() {
       {/* Grid: APPROVED PO TAB (Matching Screenshot 1) */}
       {activeTab === 'APPROVED_PO' && (
         <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[calc(100vh-250px)]">
             <table className="w-full text-left border-collapse text-xs">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
-                  <th className="px-3 py-2.5 text-center w-10">SL</th>
-                  <th className="px-3 py-2.5 text-center w-20">Actions</th>
-                  <th className="px-3 py-2.5">PO Date</th>
-                  <th className="px-3 py-2.5">Received Date</th>
-                  <th className="px-3 py-2.5">Requisition No</th>
-                  <th className="px-3 py-2.5">PO Number</th>
-                  <th className="px-3 py-2.5">Supplier</th>
-                  <th className="px-3 py-2.5">Office</th>
-                  <th className="px-3 py-2.5">Shipment No</th>
-                  <th className="px-3 py-2.5">Shipment Document No.</th>
-                  <th className="px-3 py-2.5">VAT Challan No</th>
-                  <th className="px-3 py-2.5">Sales Invoice No</th>
-                  <th className="px-3 py-2.5">Delivery No</th>
-                  <th className="px-3 py-2.5">Prepared By</th>
+                  <th className="px-2 py-1.5 text-center w-10">SL</th>
+                  <th className="px-2 py-1.5 text-center w-20">Actions</th>
+                  <th className="px-2 py-1.5">PO Date</th>
+                  <th className="px-2 py-1.5">Received Date</th>
+                  <th className="px-2 py-1.5">Requisition No</th>
+                  <th className="px-2 py-1.5">PO Number</th>
+                  <th className="px-2 py-1.5">Supplier</th>
+                  <th className="px-2 py-1.5">Office</th>
+                  <th className="px-2 py-1.5">Shipment No</th>
+                  <th className="px-2 py-1.5">Shipment Document No.</th>
+                  <th className="px-2 py-1.5">VAT Challan No</th>
+                  <th className="px-2 py-1.5">Sales Invoice No</th>
+                  <th className="px-2 py-1.5">Delivery No</th>
+                  <th className="px-2 py-1.5">Prepared By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
@@ -414,8 +414,8 @@ export function GoodsReceivedNoteListView() {
 
                     return (
                       <tr key={po.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                        <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-2 text-center">
+                        <td className="px-2 py-1 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                        <td className="px-2 py-1 text-center">
                           <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
                             {/* Cancel cross */}
                             <button
@@ -447,10 +447,10 @@ export function GoodsReceivedNoteListView() {
                             </button>
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{poDate}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{recDate}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">{reqNo}</td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{poDate}</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{recDate}</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">{reqNo}</td>
+                        <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white">
                           <div className="flex items-center gap-1.5">
                             <Truck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                             <span className="hover:text-blue-700 cursor-pointer" onClick={() => navigate(`/purchasing/orders/${po.id}/receive`)}>
@@ -458,14 +458,14 @@ export function GoodsReceivedNoteListView() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">{po.supplierName}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">MGM Head Office</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">Admin User</td>
+                        <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white">{po.supplierName}</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">MGM Head Office</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">Admin User</td>
                       </tr>
                     );
                   })
@@ -500,26 +500,26 @@ export function GoodsReceivedNoteListView() {
       {/* Grid: RECEIVED PO TAB (Matching Screenshot 3) */}
       {activeTab === 'RECEIVED_PO' && (
         <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[calc(100vh-250px)]">
             <table className="w-full text-left border-collapse text-xs">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
-                  <th className="px-3 py-2.5 text-center w-10">SL</th>
-                  <th className="px-3 py-2.5 text-center w-24">Actions</th>
-                  <th className="px-3 py-2.5">Receive Date</th>
-                  <th className="px-3 py-2.5">Office</th>
-                  <th className="px-3 py-2.5">PO No</th>
-                  <th className="px-3 py-2.5">Invoice/GRN</th>
-                  <th className="px-3 py-2.5">Challan No</th>
-                  <th className="px-3 py-2.5">Shipment Document No.</th>
-                  <th className="px-3 py-2.5">VAT Challan No</th>
-                  <th className="px-3 py-2.5">Sales Invoice No</th>
-                  <th className="px-3 py-2.5">Delivery No</th>
-                  <th className="px-3 py-2.5">Warehouse</th>
-                  <th className="px-3 py-2.5">Supplier</th>
-                  <th className="px-3 py-2.5 text-right">Total Qty</th>
-                  <th className="px-3 py-2.5 text-right">Total (WST)</th>
-                  <th className="px-3 py-2.5 text-right">Pending</th>
+                  <th className="px-2 py-1.5 text-center w-10">SL</th>
+                  <th className="px-2 py-1.5 text-center w-24">Actions</th>
+                  <th className="px-2 py-1.5">Receive Date</th>
+                  <th className="px-2 py-1.5">Office</th>
+                  <th className="px-2 py-1.5">PO No</th>
+                  <th className="px-2 py-1.5">Invoice/GRN</th>
+                  <th className="px-2 py-1.5">Challan No</th>
+                  <th className="px-2 py-1.5">Shipment Document No.</th>
+                  <th className="px-2 py-1.5">VAT Challan No</th>
+                  <th className="px-2 py-1.5">Sales Invoice No</th>
+                  <th className="px-2 py-1.5">Delivery No</th>
+                  <th className="px-2 py-1.5">Warehouse</th>
+                  <th className="px-2 py-1.5">Supplier</th>
+                  <th className="px-2 py-1.5 text-right">Total Qty</th>
+                  <th className="px-2 py-1.5 text-right">Total (WST)</th>
+                  <th className="px-2 py-1.5 text-right">Pending</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
@@ -542,8 +542,8 @@ export function GoodsReceivedNoteListView() {
 
                     return (
                       <tr key={grn.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                        <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-2 text-center">
+                        <td className="px-2 py-1 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                        <td className="px-2 py-1 text-center">
                           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                             {perms.canDetailsView && (
                               <button
@@ -601,12 +601,12 @@ export function GoodsReceivedNoteListView() {
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{recDate}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">MGM Head Office</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-blue-700 font-medium">
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{recDate}</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">MGM Head Office</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-blue-700 font-medium">
                           {grn.poNumber || 'Direct'}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">
+                        <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white">
                           <div className="flex items-center gap-1.5">
                             {isPlane ? (
                               <Plane className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
@@ -621,22 +621,22 @@ export function GoodsReceivedNoteListView() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">{grn.challanNumber || 'N/A'}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{grn.warehouseName || 'Main Warehouse'}</td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[160px] truncate" title={grn.supplierName}>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">{grn.challanNumber || 'N/A'}</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{grn.warehouseName || 'Main Warehouse'}</td>
+                        <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[160px] truncate" title={grn.supplierName}>
                           {grn.supplierName}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
+                        <td className="px-2 py-1 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
                           {(grn.totalReceivedQty || 15).toFixed(2)}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
+                        <td className="px-2 py-1 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
                           {((grn.totalReceivedQty || 15) * 440).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-right text-slate-500 dark:text-slate-400">0.00</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-right text-slate-500 dark:text-slate-400">0.00</td>
                       </tr>
                     );
                   })
@@ -703,7 +703,7 @@ export function GoodsReceivedNoteListView() {
             {/* Modal Content */}
             <div className="p-5 overflow-y-auto space-y-4">
               {/* Header Bar */}
-              <div className="flex items-center justify-between px-4 py-2.5 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg">
+              <div className="flex items-center justify-between px-3 py-1.5 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg">
                 <span className="font-bold text-slate-800 dark:text-slate-200">Office Name: MGM Head Office</span>
                 <span className="font-bold text-slate-700 dark:text-slate-300">Warehouse: {selectedGrn.warehouseName || 'Main Depot'}</span>
                 <span className="font-bold text-blue-800 dark:text-blue-400 text-sm">
@@ -757,22 +757,22 @@ export function GoodsReceivedNoteListView() {
               {modalTab === 'ITEM_LIST' && (
                 <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead>
+                    <thead className="sticky top-0 z-10">
                       <tr className="bg-[#e9f2fb] dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-300 dark:border-slate-700">
-                        <th className="px-3 py-2">Item Code</th>
-                        <th className="px-3 py-2">Item Description</th>
-                        <th className="px-3 py-2 text-center">Receive Qty</th>
-                        <th className="px-3 py-2 text-right">Unit Price</th>
-                        <th className="px-3 py-2 text-right">Total Amount</th>
+                        <th className="px-2 py-1">Item Code</th>
+                        <th className="px-2 py-1">Item Description</th>
+                        <th className="px-2 py-1 text-center">Receive Qty</th>
+                        <th className="px-2 py-1 text-right">Unit Price</th>
+                        <th className="px-2 py-1 text-right">Total Amount</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="px-3 py-2 font-mono text-slate-600 dark:text-slate-400">RM-03379</td>
-                        <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">Commercial Procurement Inward Lots</td>
-                        <td className="px-3 py-2 text-center font-bold text-slate-800 dark:text-slate-200">{selectedGrn.totalReceivedQty || 15} PCS</td>
-                        <td className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-300">440.00</td>
-                        <td className="px-3 py-2 text-right font-bold text-slate-900 dark:text-white">
+                        <td className="px-2 py-1 font-mono text-slate-600 dark:text-slate-400">RM-03379</td>
+                        <td className="px-2 py-1 font-medium text-slate-900 dark:text-white">Commercial Procurement Inward Lots</td>
+                        <td className="px-2 py-1 text-center font-bold text-slate-800 dark:text-slate-200">{selectedGrn.totalReceivedQty || 15} PCS</td>
+                        <td className="px-2 py-1 text-right font-medium text-slate-700 dark:text-slate-300">440.00</td>
+                        <td className="px-2 py-1 text-right font-bold text-slate-900 dark:text-white">
                           {((selectedGrn.totalReceivedQty || 15) * 440).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
                       </tr>

@@ -377,7 +377,7 @@ export function RfqTenderView() {
   });
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-3 sm:p-4 space-y-2.5">
       {/* Toast */}
       {toastMessage && (
         <div
@@ -484,7 +484,7 @@ export function RfqTenderView() {
       </div>
 
       {/* Filter Bar Card */}
-      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
           <div>
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Item Type</label>
@@ -547,22 +547,22 @@ export function RfqTenderView() {
 
       {/* Main Table */}
       <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[calc(100vh-250px)]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
-                <th className="px-3 py-2.5 text-center w-10">SL</th>
-                <th className="px-3 py-2.5 text-center w-28">Actions</th>
-                <th className="px-3 py-2.5">RFQ Code</th>
-                <th className="px-3 py-2.5">Reference Document</th>
-                <th className="px-3 py-2.5">RFQ Date</th>
-                <th className="px-3 py-2.5">Expected Date</th>
-                <th className="px-3 py-2.5">RFQ Type</th>
-                <th className="px-3 py-2.5">Office</th>
-                <th className="px-3 py-2.5 text-center">Items</th>
-                <th className="px-3 py-2.5 text-center">Suppliers</th>
-                <th className="px-3 py-2.5">Urgency</th>
-                <th className="px-3 py-2.5 text-center">Status</th>
+                <th className="px-2 py-1.5 text-center w-10">SL</th>
+                <th className="px-2 py-1.5 text-center w-28">Actions</th>
+                <th className="px-2 py-1.5">RFQ Code</th>
+                <th className="px-2 py-1.5">Reference Document</th>
+                <th className="px-2 py-1.5">RFQ Date</th>
+                <th className="px-2 py-1.5">Expected Date</th>
+                <th className="px-2 py-1.5">RFQ Type</th>
+                <th className="px-2 py-1.5">Office</th>
+                <th className="px-2 py-1.5 text-center">Items</th>
+                <th className="px-2 py-1.5 text-center">Suppliers</th>
+                <th className="px-2 py-1.5">Urgency</th>
+                <th className="px-2 py-1.5 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
@@ -589,8 +589,8 @@ export function RfqTenderView() {
 
                   return (
                     <tr key={rfq.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                      <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{sl}</td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-2 py-1 text-center text-slate-500 dark:text-slate-400">{sl}</td>
+                      <td className="px-2 py-1 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {perms.canDetailsView && (
                             <button
@@ -640,17 +640,17 @@ export function RfqTenderView() {
                         </div>
                       </td>
                       <td
-                        className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
+                        className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
                         onClick={() => setViewingRfqId(rfq.id)}
                       >
                         {rfq.rfqCode}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">
                         {rfq.requisitionNo ? rfq.requisitionNo : 'Direct Sourcing'}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{rfqDate}</td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{expectedDate}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{rfqDate}</td>
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{expectedDate}</td>
+                      <td className="px-2 py-1 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold border ${
                             rfq.rfqType === 'Close Method'
@@ -661,14 +661,14 @@ export function RfqTenderView() {
                           {rfq.rfqType}
                         </span>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{rfq.office}</td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap font-medium text-slate-800 dark:text-white">
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{rfq.office}</td>
+                      <td className="px-2 py-1 text-center whitespace-nowrap font-medium text-slate-800 dark:text-white">
                         {rfq.itemsCount}
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap font-medium text-indigo-700">
+                      <td className="px-2 py-1 text-center whitespace-nowrap font-medium text-indigo-700">
                         {rfq.suppliersCount}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
+                      <td className="px-2 py-1 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold border ${
                             rfq.urgency === 'High' || rfq.urgency === 'Urgent'
@@ -679,7 +679,7 @@ export function RfqTenderView() {
                           {rfq.urgency}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                      <td className="px-2 py-1 text-center whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${
                             rfq.status === 'Approved'
@@ -701,7 +701,7 @@ export function RfqTenderView() {
         </div>
 
         {/* Footer Pagination */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-end gap-6 px-3 py-1.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -1051,22 +1051,22 @@ export function RfqTenderView() {
 
                 <div className="overflow-x-auto border border-slate-200 dark:border-[#2a2f34] rounded">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead>
+                    <thead className="sticky top-0 z-10">
                       <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] text-[10px]">
-                        <th className="py-2 px-3 w-10 text-center">SL</th>
-                        <th className="py-2 px-3 min-w-[200px]">Product / Item *</th>
-                        <th className="py-2 px-3 w-28">Quantity *</th>
-                        <th className="py-2 px-3 w-24">UoM</th>
-                        <th className="py-2 px-3 min-w-[150px]">Brand</th>
-                        <th className="py-2 px-3 min-w-[200px]">Specification / Description</th>
-                        <th className="py-2 px-3 w-12 text-center">Action</th>
+                        <th className="py-1 px-2 w-10 text-center">SL</th>
+                        <th className="py-1 px-2 min-w-[200px]">Product / Item *</th>
+                        <th className="py-1 px-2 w-28">Quantity *</th>
+                        <th className="py-1 px-2 w-24">UoM</th>
+                        <th className="py-1 px-2 min-w-[150px]">Brand</th>
+                        <th className="py-1 px-2 min-w-[200px]">Specification / Description</th>
+                        <th className="py-1 px-2 w-12 text-center">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
                       {items.map((row, idx) => (
                         <tr key={idx} className="hover:bg-blue-50/30">
-                          <td className="py-2 px-3 text-center text-slate-400 font-medium">{idx + 1}</td>
-                          <td className="py-2 px-3">
+                          <td className="py-1 px-2 text-center text-slate-400 font-medium">{idx + 1}</td>
+                          <td className="py-1 px-2">
                             <select
                               value={row.productId}
                               onChange={(e) => handleItemChange(idx, 'productId', e.target.value)}
@@ -1079,7 +1079,7 @@ export function RfqTenderView() {
                               ))}
                             </select>
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-1 px-2">
                             <input
                               type="number"
                               min="1"
@@ -1088,7 +1088,7 @@ export function RfqTenderView() {
                               className="w-full px-2 py-1 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white text-right"
                             />
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-1 px-2">
                             <input
                               type="text"
                               value={row.uom}
@@ -1096,7 +1096,7 @@ export function RfqTenderView() {
                               className="w-full px-2 py-1 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white"
                             />
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-1 px-2">
                             <input
                               type="text"
                               value={row.brand || ''}
@@ -1105,7 +1105,7 @@ export function RfqTenderView() {
                               className="w-full px-2 py-1 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white"
                             />
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-1 px-2">
                             <input
                               type="text"
                               value={row.specification || ''}
@@ -1114,7 +1114,7 @@ export function RfqTenderView() {
                               className="w-full px-2 py-1 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white"
                             />
                           </td>
-                          <td className="py-2 px-3 text-center">
+                          <td className="py-1 px-2 text-center">
                             <button
                               type="button"
                               onClick={() => handleRemoveItem(idx)}
@@ -1218,25 +1218,25 @@ export function RfqTenderView() {
                 </h3>
                 <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead>
+                    <thead className="sticky top-0 z-10">
                       <tr className="bg-[#e9f2fb] dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-slate-700 text-[10px]">
-                        <th className="py-2 px-3 w-10 text-center">SL</th>
-                        <th className="py-2 px-3">Supplier Name</th>
-                        <th className="py-2 px-3">Email</th>
-                        <th className="py-2 px-3">Phone</th>
-                        <th className="py-2 px-3">Address</th>
+                        <th className="py-1 px-2 w-10 text-center">SL</th>
+                        <th className="py-1 px-2">Supplier Name</th>
+                        <th className="py-1 px-2">Email</th>
+                        <th className="py-1 px-2">Phone</th>
+                        <th className="py-1 px-2">Address</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {viewRfqDetail.suppliers?.map((s, idx) => (
                         <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="py-2 px-3 text-center text-slate-400">{idx + 1}</td>
-                          <td className="py-2 px-3 font-semibold text-slate-800 dark:text-white">
+                          <td className="py-1 px-2 text-center text-slate-400">{idx + 1}</td>
+                          <td className="py-1 px-2 font-semibold text-slate-800 dark:text-white">
                             {s.supplierName}
                           </td>
-                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.email || '-'}</td>
-                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.phone || '-'}</td>
-                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.address || '-'}</td>
+                          <td className="py-1 px-2 text-slate-600 dark:text-slate-400">{s.email || '-'}</td>
+                          <td className="py-1 px-2 text-slate-600 dark:text-slate-400">{s.phone || '-'}</td>
+                          <td className="py-1 px-2 text-slate-600 dark:text-slate-400">{s.address || '-'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1252,27 +1252,27 @@ export function RfqTenderView() {
                 </h3>
                 <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead>
+                    <thead className="sticky top-0 z-10">
                       <tr className="bg-[#e9f2fb] dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-slate-700 text-[10px]">
-                        <th className="py-2 px-3 w-10 text-center">SL</th>
-                        <th className="py-2 px-3">Product Code</th>
-                        <th className="py-2 px-3">Product Name</th>
-                        <th className="py-2 px-3">Specification</th>
-                        <th className="py-2 px-3 text-right">Quantity</th>
-                        <th className="py-2 px-3 text-center">UoM</th>
+                        <th className="py-1 px-2 w-10 text-center">SL</th>
+                        <th className="py-1 px-2">Product Code</th>
+                        <th className="py-1 px-2">Product Name</th>
+                        <th className="py-1 px-2">Specification</th>
+                        <th className="py-1 px-2 text-right">Quantity</th>
+                        <th className="py-1 px-2 text-center">UoM</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {viewRfqDetail.items?.map((item, idx) => (
                         <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="py-2 px-3 text-center text-slate-400">{idx + 1}</td>
-                          <td className="py-2 px-3 font-mono font-medium text-blue-700 dark:text-blue-400">{item.productCode}</td>
-                          <td className="py-2 px-3 font-semibold text-slate-800 dark:text-white">
+                          <td className="py-1 px-2 text-center text-slate-400">{idx + 1}</td>
+                          <td className="py-1 px-2 font-mono font-medium text-blue-700 dark:text-blue-400">{item.productCode}</td>
+                          <td className="py-1 px-2 font-semibold text-slate-800 dark:text-white">
                             {item.productName}
                           </td>
-                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{item.specification || item.description || '-'}</td>
-                          <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-white">{item.quantity}</td>
-                          <td className="py-2 px-3 text-center text-slate-600 dark:text-slate-400">{item.uom}</td>
+                          <td className="py-1 px-2 text-slate-600 dark:text-slate-400">{item.specification || item.description || '-'}</td>
+                          <td className="py-1 px-2 text-right font-bold text-slate-900 dark:text-white">{item.quantity}</td>
+                          <td className="py-1 px-2 text-center text-slate-600 dark:text-slate-400">{item.uom}</td>
                         </tr>
                       ))}
                     </tbody>

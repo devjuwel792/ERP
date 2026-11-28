@@ -312,7 +312,7 @@ export function SupplierQuotationsListView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-[#ced4da] p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-[#ced4da] p-3 sm:p-4 space-y-2.5">
       {/* Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">
@@ -415,7 +415,7 @@ export function SupplierQuotationsListView() {
       </div>
 
       {/* Filter Bar Card */}
-      <div className="bg-white dark:bg-[#262a2f] p-3 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
           {/* Supplier — Searchable DB Dropdown */}
           <div>
@@ -522,21 +522,21 @@ export function SupplierQuotationsListView() {
 
       {/* Main Data Table */}
       <div className="bg-white dark:bg-[#262a2f] rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[calc(100vh-250px)]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
-                <th className="px-3 py-2.5 text-center w-10">SL</th>
-                <th className="px-3 py-2.5 text-center w-32">Actions</th>
-                <th className="px-3 py-2.5">Date</th>
-                <th className="px-3 py-2.5">Quotation No</th>
-                <th className="px-3 py-2.5">Supplier</th>
-                <th className="px-3 py-2.5">Reference PR</th>
-                <th className="px-3 py-2.5">Valid Until</th>
-                <th className="px-3 py-2.5 text-center">Items</th>
-                <th className="px-3 py-2.5 text-center">Lead Time</th>
-                <th className="px-3 py-2.5 text-right">Total Amount (BDT)</th>
-                <th className="px-3 py-2.5 text-center">Status</th>
+                <th className="px-2 py-1.5 text-center w-10">SL</th>
+                <th className="px-2 py-1.5 text-center w-32">Actions</th>
+                <th className="px-2 py-1.5">Date</th>
+                <th className="px-2 py-1.5">Quotation No</th>
+                <th className="px-2 py-1.5">Supplier</th>
+                <th className="px-2 py-1.5">Reference PR</th>
+                <th className="px-2 py-1.5">Valid Until</th>
+                <th className="px-2 py-1.5 text-center">Items</th>
+                <th className="px-2 py-1.5 text-center">Lead Time</th>
+                <th className="px-2 py-1.5 text-right">Total Amount (BDT)</th>
+                <th className="px-2 py-1.5 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]/50">
@@ -570,8 +570,8 @@ export function SupplierQuotationsListView() {
                       key={row.id}
                       className="hover:bg-slate-50 dark:hover:bg-[#31363c]/50 transition-colors border-b border-slate-100 dark:border-[#2a2f34]/50"
                     >
-                      <td className="px-3 py-2 text-center text-slate-400 dark:text-slate-500">{sl}</td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-2 py-1 text-center text-slate-400 dark:text-slate-500">{sl}</td>
+                      <td className="px-2 py-1 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {perms.canDetailsView && (
                             <button
@@ -644,9 +644,9 @@ export function SupplierQuotationsListView() {
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{quoteDate}</td>
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{quoteDate}</td>
                       <td
-                        className={`px-3 py-2 whitespace-nowrap font-medium font-mono ${
+                        className={`px-2 py-1 whitespace-nowrap font-medium font-mono ${
                           perms.canDetailsView
                             ? 'text-[var(--color-primary)] hover:underline cursor-pointer'
                             : 'text-slate-700 dark:text-[#ced4da]'
@@ -658,28 +658,28 @@ export function SupplierQuotationsListView() {
                         {row.quotationNo}
                       </td>
                       <td
-                        className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200 max-w-[180px] truncate"
+                        className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200 max-w-[180px] truncate"
                         title={row.supplierName}
                       >
                         {row.supplierName}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">
                         {row.requisitionNo || 'PR-DIRECT'}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">{validDate}</td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-700 dark:text-[#ced4da]">
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">{validDate}</td>
+                      <td className="px-2 py-1 text-center whitespace-nowrap text-slate-700 dark:text-[#ced4da]">
                         {row.itemsCount || 1} line{row.itemsCount > 1 ? 's' : ''}
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-600 dark:text-slate-400">
+                      <td className="px-2 py-1 text-center whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {row.leadTimeDays || 7} days
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
+                      <td className="px-2 py-1 text-right whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
                         {Number(row.totalAmount || 0).toLocaleString('en-US', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                      <td className="px-2 py-1 text-center whitespace-nowrap">
                         {renderStatusBadge(row.status)}
                       </td>
                     </tr>
@@ -687,11 +687,27 @@ export function SupplierQuotationsListView() {
                 })
               )}
             </tbody>
+            {items.length > 0 && (
+              <tfoot className="sticky bottom-0 z-10">
+                <tr className="bg-slate-50 dark:bg-[#1f2226] border-t-2 border-slate-200 dark:border-[#2a2f34] font-bold text-xs">
+                  <td colSpan={9} className="px-2 py-1.5 text-right text-slate-700 dark:text-[#ced4da]">
+                    Total ({items.length} Quotations):
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    ৳{items.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
 
         {/* Footer Pagination */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-end gap-6 px-3 py-1.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -815,7 +831,7 @@ export function SupplierQuotationsListView() {
                   {/* Line Items Table */}
                   <div className="border border-slate-200 dark:border-[#2a2f34] rounded-lg overflow-hidden">
                     <table className="w-full text-left border-collapse text-xs">
-                      <thead>
+                      <thead className="sticky top-0 z-10">
                         <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34]">
                           <th className="px-2.5 py-2 text-center w-8">SL</th>
                           <th className="px-2.5 py-2">Item &amp; Description</th>

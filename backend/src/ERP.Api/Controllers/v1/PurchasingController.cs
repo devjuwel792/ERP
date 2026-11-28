@@ -1429,12 +1429,30 @@ public class PurchasingController : ControllerBase
         [FromQuery] Guid? warehouseId,
         [FromQuery] Guid? branchId,
         [FromQuery] DateTime? fromDate,
-        [FromQuery] DateTime? toDate)
+        [FromQuery] DateTime? toDate,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 500);
+        int offset = (page - 1) * pageSize;
+
         using var conn = _dbConnectionFactory.CreateConnection();
 
-        var sql = @"
+        const string whereClause = @"
+            WHERE r.""TenantId"" = @TenantId
+              AND r.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR r.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR r.""Notes"" ILIKE CONCAT('%', @Search, '%') OR r.""Department"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Priority IS NULL OR LOWER(r.""Priority"") = LOWER(@Priority))
+              AND (@Status IS NULL OR LOWER(r.""Status"") = LOWER(@Status))
+              AND (@DepartmentId::uuid IS NULL OR r.""DepartmentId"" = @DepartmentId::uuid)
+              AND (@WarehouseId::uuid IS NULL OR r.""WarehouseId"" = @WarehouseId::uuid)
+              AND (@BranchId::uuid IS NULL OR r.""BranchId"" = @BranchId::uuid)
+              AND (@FromDate::timestamp IS NULL OR r.""RequisitionDate"" >= @FromDate::timestamp)
+              AND (@ToDate::timestamp IS NULL OR r.""RequisitionDate"" <= (@ToDate::timestamp + INTERVAL '1 day' - INTERVAL '1 second'))";
+
+        var sql = $@"
             SELECT 
                 r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"",
                 COALESCE(b.""Name"", 'Head Office') AS ""BranchName"",
@@ -1461,19 +1479,22 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""departments"" d ON r.""DepartmentId"" = d.""Id""
             LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
             LEFT JOIN ""users"" u ON r.""RequestedBy"" = u.""Id""
-            WHERE r.""TenantId"" = @TenantId
-              AND r.""IsDeleted"" = FALSE
-              AND (@Search IS NULL OR r.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR r.""Notes"" ILIKE CONCAT('%', @Search, '%') OR r.""Department"" ILIKE CONCAT('%', @Search, '%'))
-              AND (@Priority IS NULL OR LOWER(r.""Priority"") = LOWER(@Priority))
-              AND (@Status IS NULL OR LOWER(r.""Status"") = LOWER(@Status))
-              AND (@DepartmentId::uuid IS NULL OR r.""DepartmentId"" = @DepartmentId::uuid)
-              AND (@WarehouseId::uuid IS NULL OR r.""WarehouseId"" = @WarehouseId::uuid)
-              AND (@BranchId::uuid IS NULL OR r.""BranchId"" = @BranchId::uuid)
-              AND (@FromDate::timestamp IS NULL OR r.""RequisitionDate"" >= @FromDate::timestamp)
-              AND (@ToDate::timestamp IS NULL OR r.""RequisitionDate"" <= @ToDate::timestamp)
-            ORDER BY r.""CreatedAt"" DESC;";
+            {whereClause}
+            ORDER BY r.""CreatedAt"" DESC
+            LIMIT @PageSize OFFSET @Offset;";
 
-        var list = (await conn.QueryAsync<PurchaseRequisitionListRowDto>(sql, new
+        var kpiSql = $@"
+            SELECT
+                COUNT(*)::int AS ""TotalRequisitions"",
+                COALESCE(SUM(COALESCE(r.""TotalEstimatedCost"", 0)), 0) AS ""TotalEstimated"",
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(r.""Priority"", '')) = 'urgent')::int AS ""UrgentCount"",
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(r.""Priority"", '')) = 'high')::int AS ""HighCount"",
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(r.""Status"", 'pending')) = 'pending')::int AS ""PendingCount"",
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(r.""Status"", '')) = 'approved')::int AS ""ApprovedCount""
+            FROM ""purchaserequisitions"" r
+            {whereClause};";
+
+        var queryParams = new
         {
             TenantId = targetTenantId,
             Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
@@ -1483,23 +1504,22 @@ public class PurchasingController : ControllerBase
             WarehouseId = warehouseId,
             BranchId = branchId,
             FromDate = fromDate,
-            ToDate = toDate
-        })).ToList();
-
-        var kpi = new PurchaseRequisitionKpiDto
-        {
-            TotalRequisitions = list.Count,
-            TotalEstimated = list.Sum(r => r.TotalEstimated),
-            UrgentCount = list.Count(r => r.Priority.Equals("Urgent", StringComparison.OrdinalIgnoreCase)),
-            HighCount = list.Count(r => r.Priority.Equals("High", StringComparison.OrdinalIgnoreCase)),
-            PendingCount = list.Count(r => r.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase)),
-            ApprovedCount = list.Count(r => r.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase))
+            ToDate = toDate,
+            PageSize = pageSize,
+            Offset = offset
         };
+
+        var list = (await conn.QueryAsync<PurchaseRequisitionListRowDto>(sql, queryParams)).ToList();
+        var kpi = await conn.QueryFirstOrDefaultAsync<PurchaseRequisitionKpiDto>(kpiSql, queryParams) ?? new PurchaseRequisitionKpiDto();
 
         return Ok(ApiResponse<PurchaseRequisitionListResponseDto>.Ok(new PurchaseRequisitionListResponseDto
         {
             Items = list,
-            Kpi = kpi
+            Kpi = kpi,
+            TotalCount = kpi.TotalRequisitions,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = pageSize > 0 ? Math.Max(1, (int)Math.Ceiling((double)kpi.TotalRequisitions / pageSize)) : 1
         }));
     }
 
@@ -5022,6 +5042,10 @@ public class PurchaseRequisitionListResponseDto
 {
     public List<PurchaseRequisitionListRowDto> Items { get; set; } = new();
     public PurchaseRequisitionKpiDto Kpi { get; set; } = new();
+    public int TotalCount { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 50;
+    public int TotalPages { get; set; } = 1;
 }
 
 public class PurchaseRequisitionDetailDto : PurchaseRequisitionListRowDto

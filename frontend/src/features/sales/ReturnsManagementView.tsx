@@ -171,7 +171,7 @@ export function ReturnsManagementView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-3 sm:p-4 space-y-2.5 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
@@ -267,7 +267,7 @@ export function ReturnsManagementView() {
       </div>
 
       {/* Filter Card */}
-      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+      <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Settlement Type</label>
@@ -319,21 +319,21 @@ export function ReturnsManagementView() {
 
       {/* Main Table with signature light blue header */}
       <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[calc(100vh-250px)]">
           <table className="w-full text-left text-xs border-collapse">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
-                <th className="py-2.5 px-3 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
-                <th className="py-2.5 px-3 font-semibold text-slate-700 dark:text-[#ced4da]">Return #</th>
-                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">
+                <th className="py-1.5 px-2 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
+                <th className="py-1.5 px-2 font-semibold text-slate-700 dark:text-[#ced4da]">Return #</th>
+                <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">
                   {activeTab === 'sales' ? 'Customer' : 'Supplier / Partner'}
                 </th>
-                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Settlement Type</th>
-                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Amount (BDT)</th>
-                <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
-                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Date</th>
-                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Notes</th>
-                <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Actions</th>
+                <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Settlement Type</th>
+                <th className="py-1.5 px-2 text-right text-slate-700 dark:text-[#ced4da]">Amount (BDT)</th>
+                <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
+                <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Date</th>
+                <th className="py-1.5 px-2 text-slate-700 dark:text-[#ced4da]">Notes</th>
+                <th className="py-1.5 px-2 text-center text-slate-700 dark:text-[#ced4da]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
@@ -353,13 +353,13 @@ export function ReturnsManagementView() {
               ) : (
                 paginatedList.map((ret, idx) => (
                   <tr key={ret.id || idx} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
-                    <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
+                    <td className="py-1.5 px-2 text-center text-slate-400 font-medium">
                       {startRow + idx}
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-rose-600 font-mono">
+                    <td className="py-1.5 px-2 font-semibold text-rose-600 font-mono">
                       {ret.returnNumber}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-800 dark:text-white">
+                    <td className="py-1.5 px-2 text-slate-800 dark:text-white">
                       <div className="flex items-center gap-1.5">
                         {activeTab === 'sales' ? (
                           <User className="w-3.5 h-3.5 text-slate-400" />
@@ -369,27 +369,27 @@ export function ReturnsManagementView() {
                         <span>{ret.customerName || ret.supplierName || 'Business Partner'}</span>
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 capitalize text-slate-600 dark:text-slate-400">
+                    <td className="py-1.5 px-2 capitalize text-slate-600 dark:text-slate-400">
                       <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] text-[11px] font-medium">
                         {ret.returnType}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-white">
+                    <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-800 dark:text-white">
                       {Number(ret.totalRefund || ret.totalAmount || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-1.5 px-2 text-center">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <CheckCircle className="w-3 h-3" />
                         Completed & Restocked
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {new Date(ret.returnDate || ret.createdAt || Date.now()).toLocaleDateString()}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 max-w-[180px] truncate" title={ret.notes}>
+                    <td className="py-1.5 px-2 text-slate-500 dark:text-slate-400 max-w-[180px] truncate" title={ret.notes}>
                       {ret.notes || '-'}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-1.5 px-2 text-center">
                       <button
                         onClick={() => toast.info(`Return receipt generated for ${ret.returnNumber}`)}
                         className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-[#31363c] hover:bg-slate-200 text-slate-700 dark:text-[#ced4da] rounded text-xs font-medium transition cursor-pointer"
@@ -407,7 +407,7 @@ export function ReturnsManagementView() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
