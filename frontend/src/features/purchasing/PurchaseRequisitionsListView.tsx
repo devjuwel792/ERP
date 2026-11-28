@@ -6,6 +6,8 @@ import {
   Eye,
   Edit,
   Trash2,
+  Trash,
+  Upload,
   CheckCircle,
   XCircle,
   Download,
@@ -24,6 +26,8 @@ import {
   useApprovePurchaseRequisitionMutation,
   useRejectPurchaseRequisitionMutation,
   useDeletePurchaseRequisitionMutation,
+  useHardDeletePurchaseRequisitionMutation,
+  useImportPurchaseRequisitionsMutation,
   type PurchaseRequisitionRow,
 } from './purchasingApi';
 import {
@@ -33,11 +37,13 @@ import {
 } from '../organization/organizationApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function PurchaseRequisitionsListView() {
   const navigate = useNavigate();
   const { confirm, prompt } = useConfirm();
   const toast = useToast();
+  const perms = useModulePermission('Purchasing.Requisitions');
   const [activeTab, setActiveTab] = useState<'requisition' | 'summary'>('requisition');
 
   // Filters
@@ -77,6 +83,9 @@ export function PurchaseRequisitionsListView() {
   const [approveRequisition] = useApprovePurchaseRequisitionMutation();
   const [rejectRequisition] = useRejectPurchaseRequisitionMutation();
   const [deleteRequisition] = useDeletePurchaseRequisitionMutation();
+  const [hardDeleteRequisition] = useHardDeletePurchaseRequisitionMutation();
+  const [importRequisitions, { isLoading: isImporting }] = useImportPurchaseRequisitionsMutation();
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const items = data?.items || [];
   const kpi = data?.kpi || {
@@ -187,10 +196,73 @@ export function PurchaseRequisitionsListView() {
 
     try {
       await deleteRequisition({ id: row.id }).unwrap();
-      toast.success('Requisition deleted successfully');
+      toast.success('Requisition deleted successfully (soft delete)');
       refetch();
     } catch (err: any) {
       toast.error(err?.data?.message || 'Failed to delete requisition');
+    }
+  };
+
+  const handleHardDelete = async (row: PurchaseRequisitionRow) => {
+    const confirmed = await confirm({
+      title: 'Permanent Hard Delete?',
+      message: 'This will completely remove this requisition and all its line items from the PostgreSQL database permanently. Are you sure?',
+      recordName: row.requisitionNo,
+      type: 'danger',
+      confirmText: 'Yes, Purge Permanently',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await hardDeleteRequisition({ id: row.id }).unwrap();
+      toast.success('Requisition permanently purged from database');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to permanently delete requisition');
+    }
+  };
+
+  const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const lines = text.split('\n').filter((l) => l.trim().length > 0);
+      if (lines.length <= 1) {
+        toast.error('CSV file has no data rows');
+        return;
+      }
+
+      const flatItems: any[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        const parts = lines[i].split(',').map((p) => p.trim().replace(/^"|"$/g, ''));
+        if (parts.length >= 2) {
+          flatItems.push({
+            requisitionNo: parts[0] || undefined,
+            department: parts[1] || 'General Operations',
+            productName: parts[2] || 'Item ' + i,
+            quantity: parseFloat(parts[3]) || 1,
+            estimatedPrice: parseFloat(parts[4]) || 0,
+            priority: parts[5] || 'Medium',
+            note: parts[6] || 'Imported via CSV file',
+          });
+        }
+      }
+
+      if (flatItems.length === 0) {
+        toast.error('Could not extract valid records from CSV');
+        return;
+      }
+
+      const res = await importRequisitions({ flatItems }).unwrap();
+      toast.success(res?.message || `Successfully imported ${flatItems.length} requisitions!`);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to import CSV');
+    } finally {
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -290,34 +362,63 @@ export function PurchaseRequisitionsListView() {
         <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Requisition</h1>
         <div className="flex items-center gap-2">
           {/* Live Search Input */}
-          <div className="relative w-64">
-            <input
-              type="text"
-              placeholder="Search by PR #, dept, note..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
-            />
-            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          </div>
+          {perms.canRead && (
+            <div className="relative w-64">
+              <input
+                type="text"
+                placeholder="Search by PR #, dept, note..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              />
+              <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            </div>
+          )}
+
+          {/* Hidden CSV File Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleCsvImport}
+            className="hidden"
+          />
+
+          {/* CSV Bulk Import Button */}
+          {perms.canImport && (
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isImporting}
+              title="Import Purchase Requisitions from CSV file"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded shadow-xs transition"
+            >
+              <Upload className="w-3.5 h-3.5 text-slate-500" />
+              <span>{isImporting ? 'Importing...' : 'Import'}</span>
+            </button>
+          )}
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              title="Export filtered requisitions to CSV/Excel report"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Primary Create Button */}
-          <button
-            onClick={() => navigate('/purchasing/requisitions/create')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Create Requisition</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/purchasing/requisitions/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Create Requisition</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -530,25 +631,29 @@ export function PurchaseRequisitionsListView() {
                           <td className="px-3 py-2 text-center">
                             <div className="inline-flex items-center gap-1.5 text-slate-500">
                               {/* View Details Popup */}
-                              <button
-                                onClick={() => setViewingPrId(row.id)}
-                                title="Quick View Requisition"
-                                className="hover:text-blue-600 transition"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
+                              {perms.canDetailsView && (
+                                <button
+                                  onClick={() => setViewingPrId(row.id)}
+                                  title="Quick View Requisition"
+                                  className="hover:text-blue-600 transition"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
                               {/* Edit */}
-                              <button
-                                onClick={() => navigate(`/purchasing/requisitions/${row.id}/edit`)}
-                                title="Edit Requisition"
-                                className="hover:text-amber-600 transition"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
+                              {perms.canUpdate && (
+                                <button
+                                  onClick={() => navigate(`/purchasing/requisitions/${row.id}/edit`)}
+                                  title="Edit Requisition"
+                                  className="hover:text-amber-600 transition"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
                               {/* Approve */}
-                              {row.status === 'Pending' && (
+                              {perms.canApprove && row.status === 'Pending' && (
                                 <button
                                   onClick={() => handleApprove(row)}
                                   title="Approve Requisition"
@@ -559,7 +664,7 @@ export function PurchaseRequisitionsListView() {
                               )}
 
                               {/* Reject */}
-                              {row.status === 'Pending' && (
+                              {perms.canApprove && row.status === 'Pending' && (
                                 <button
                                   onClick={() => handleReject(row)}
                                   title="Reject Requisition"
@@ -569,28 +674,47 @@ export function PurchaseRequisitionsListView() {
                                 </button>
                               )}
 
-                              {/* Delete */}
-                              <button
-                                onClick={() => handleDelete(row)}
-                                title="Delete Requisition"
-                                className="hover:text-rose-600 transition"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {/* Soft Delete */}
+                              {perms.canDelete && (
+                                <button
+                                  onClick={() => handleDelete(row)}
+                                  title="Delete Requisition (Soft Delete)"
+                                  className="hover:text-rose-600 transition"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {/* Hard Delete (Permanent Purge) */}
+                              {perms.canHardDelete && (
+                                <button
+                                  onClick={() => handleHardDelete(row)}
+                                  title="Permanent Hard Delete (Purge from database)"
+                                  className="text-slate-400 hover:text-red-700 transition"
+                                >
+                                  <Trash className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
                               {/* Print (Full Details Page) */}
-                              <button
-                                onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
-                                title="Print Requisition Voucher (Details Page)"
-                                className="hover:text-slate-800 transition"
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                              </button>
+                              {perms.canPrint && (
+                                <button
+                                  onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
+                                  title="Print Requisition Voucher (Details Page)"
+                                  className="hover:text-slate-800 transition"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                           <td
-                            className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                            onClick={() => setViewingPrId(row.id)}
+                            className={`px-3 py-2 whitespace-nowrap font-medium font-mono ${
+                              perms.canDetailsView ? 'text-blue-700 hover:underline cursor-pointer' : 'text-slate-700'
+                            }`}
+                            onClick={() => {
+                              if (perms.canDetailsView) setViewingPrId(row.id);
+                            }}
                           >
                             {row.requisitionNo}
                           </td>

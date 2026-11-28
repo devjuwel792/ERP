@@ -102,16 +102,42 @@ public class RoleHandlers :
 
     private static readonly List<ModulePermissionDto> DefaultModules = new()
     {
+        // Procurement & Purchasing
         new ModulePermissionDto { ModuleKey = "Purchasing.Requisitions", ModuleName = "Purchase Requisitions (PR)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.Quotations", ModuleName = "Supplier Quotations & RFQ", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.PurchaseOrders", ModuleName = "Purchase Orders (PO)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.GoodsReceipt", ModuleName = "Goods Receipt Notes (GRN)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.Payments", ModuleName = "Procurement Supplier Payments", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Purchasing.Suppliers", ModuleName = "Supplier & Vendor Directory", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+
+        // Sales & Commercial
+        new ModulePermissionDto { ModuleKey = "Sales.Customers", ModuleName = "Customer Directory & CRM", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Sales.Quotations", ModuleName = "Sales Quotations & Inquiries", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Sales.Orders", ModuleName = "Sales Orders & Deliveries", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Sales.Invoices", ModuleName = "Sales Invoices & Billing", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+
+        // Inventory & Master Data
         new ModulePermissionDto { ModuleKey = "Core.Inventory", ModuleName = "Inventory & Logistics Depots", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "MasterData.Products", ModuleName = "Product Catalog & Barcodes", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "MasterData.Categories", ModuleName = "Product Categories", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "MasterData.Brands", ModuleName = "Product Brands & Makers", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "MasterData.Units", ModuleName = "Units & Measurement Conversions", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
+
+        // Organization & Structure
+        new ModulePermissionDto { ModuleKey = "Organization.Companies", ModuleName = "Company Profile & Legal Entities", CanRead = true, CanCreate = false, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Organization.Branches", ModuleName = "Branches & Regional Outlets", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Organization.Warehouses", ModuleName = "Warehouses & Depots", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Organization.Departments", ModuleName = "Corporate Departments", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+
+        // Security & Administration
+        new ModulePermissionDto { ModuleKey = "Security.Users", ModuleName = "User Accounts & Authentication", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Security.Roles", ModuleName = "Roles & Permissions Matrix", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+
+        // Finance & General Ledger
         new ModulePermissionDto { ModuleKey = "Core.Finance", ModuleName = "Finance & General Ledger", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
-        new ModulePermissionDto { ModuleKey = "Core.MasterData", ModuleName = "Master Data & Products", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = true, CanHardDelete = false },
-        new ModulePermissionDto { ModuleKey = "Module.Sales", ModuleName = "Sales & Customer Orders", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
-        new ModulePermissionDto { ModuleKey = "Module.Purchasing", ModuleName = "Procurement & 3-Way Match", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Finance.JournalEntries", ModuleName = "Journal Vouchers & Entries", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+
+        // Enterprise Verticals
         new ModulePermissionDto { ModuleKey = "Module.Manufacturing", ModuleName = "Manufacturing & Work Orders", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Module.HRM", ModuleName = "HRM & Employee Directory", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Module.Logistics", ModuleName = "Fleet & Consignments", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = false, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
