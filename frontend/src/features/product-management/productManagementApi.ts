@@ -110,6 +110,8 @@ export interface DropdownItem {
   price?: number;
   costPrice?: number;
   unitId?: string;
+  unitSymbol?: string;
+  productType?: string;
 }
 
 export interface BrandDropdownItem extends DropdownItem {
@@ -474,11 +476,16 @@ export const productManagementApi = baseApi.injectEndpoints({
       providesTags: ['Product'],
     }),
 
-    getProductsDropdown: builder.query<DropdownItem[], { search?: string } | void>({
+    getProductsDropdown: builder.query<DropdownItem[], { search?: string; productType?: string } | void>({
       query: (params) => ({
         url: '/product-management/products/dropdown',
         params: params || {},
       }),
+      transformResponse: (response: any) => response?.data || [],
+      providesTags: ['Product'],
+    }),
+    getProductTypes: builder.query<string[], void>({
+      query: () => ({ url: '/product-management/products/types' }),
       transformResponse: (response: any) => response?.data || [],
       providesTags: ['Product'],
     }),
@@ -625,6 +632,7 @@ export const {
   useGetProductsEnhancedQuery,
   useGetProductByIdEnhancedQuery,
   useGetProductsDropdownQuery,
+  useGetProductTypesQuery,
   useGetProductByBarcodeQuery,
   useUpdateProductStatusMutation,
   useCreateBulkProductsMutation,

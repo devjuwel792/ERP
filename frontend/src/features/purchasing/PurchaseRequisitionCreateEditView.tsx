@@ -21,6 +21,7 @@ import {
 } from './purchasingApi';
 import {
   useGetProductsDropdownQuery,
+  useGetProductTypesQuery,
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
 import {
@@ -51,6 +52,7 @@ export function PurchaseRequisitionCreateEditView() {
 
   // Server-side search states for DB dropdowns
   const [productSearch, setProductSearch] = useState('');
+  const [productTypeFilter, setProductTypeFilter] = useState('');
   const [unitSearch, setUnitSearch] = useState('');
   const [warehouseSearch, setWarehouseSearch] = useState('');
   const [branchSearch, setBranchSearch] = useState('');
@@ -62,8 +64,10 @@ export function PurchaseRequisitionCreateEditView() {
     { skip: !isEditing }
   );
 
+  const { data: productTypes = [] } = useGetProductTypesQuery();
   const { data: productsData, isFetching: isFetchingProducts } = useGetProductsDropdownQuery({
     search: productSearch || undefined,
+    productType: productTypeFilter || undefined,
   });
   const products = productsData || [];
 
@@ -102,8 +106,21 @@ export function PurchaseRequisitionCreateEditView() {
     [warehouses]
   );
 
+  const productTypeOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'All Product Types (Asset, Inventory, Material, Service)' },
+      ...productTypes.map((t) => ({ value: t, label: t })),
+    ],
+    [productTypes]
+  );
+
   const productOptions = useMemo<SelectOption[]>(
-    () => products.map((p) => ({ value: p.id, label: p.name, sublabel: p.sku || undefined })),
+    () =>
+      products.map((p) => ({
+        value: p.id,
+        label: p.name,
+        sublabel: [p.sku, p.productType].filter(Boolean).join(' • ') || undefined,
+      })),
     [products]
   );
 
@@ -565,23 +582,36 @@ export function PurchaseRequisitionCreateEditView() {
 
       {/* Line Items Card */}
       <div className="bg-white dark:bg-[#262a2f] p-4 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-xs space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2a2f34] pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-[#2a2f34] pb-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Package className="w-4 h-4 text-[var(--color-primary)]" /> Requisition Items
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Specify the required catalog products, quantities, and estimated unit rates.
+              All database item types supported: Asset, Inventory, Material, Service, etc.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleAddItem}
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-lg text-xs font-semibold transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Row
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="w-56">
+              <SearchableSelect
+                size="sm"
+                options={productTypeOptions}
+                value={productTypeFilter}
+                onChange={(val) => setProductTypeFilter(val)}
+                placeholder="All Product Types"
+                searchPlaceholder="Filter product type..."
+                isClearable
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleAddItem}
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded-lg text-xs font-semibold transition-colors shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Row
+            </button>
+          </div>
         </div>
 
         <div className="overflow-visible">

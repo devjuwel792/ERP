@@ -488,13 +488,24 @@ public class ProductManagementController : ControllerBase
 
     [HttpGet("products/dropdown")]
     public async Task<IActionResult> GetProductsDropdown(
-        [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search,
+        [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, [FromQuery] string? search, [FromQuery] string? productType,
         CancellationToken cancellationToken = default)
     {
         var result = await _sender.Send(
-            new GetProductsDropdownQuery(GetTenantId(tenantId), GetCompanyId(companyId), search),
+            new GetProductsDropdownQuery(GetTenantId(tenantId), GetCompanyId(companyId), search, productType),
             cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<ProductDropdownDto>>.Ok(result.Value));
+    }
+
+    [HttpGet("products/types")]
+    public async Task<IActionResult> GetProductTypes(
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _sender.Send(
+            new GetProductTypesQuery(GetTenantId(tenantId)),
+            cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<string>>.Ok(result.Value));
     }
 
     [HttpGet("products/barcode/{barcode}")]

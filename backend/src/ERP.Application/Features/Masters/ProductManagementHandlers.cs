@@ -1263,9 +1263,12 @@ public class ProductDropdownDto
     public string Name { get; init; } = "";
     public string? Sku { get; init; }
     public string? UnitSymbol { get; init; }
+    public Guid? UnitId { get; init; }
+    public decimal CostPrice { get; init; }
+    public string? ProductType { get; init; }
 }
 
-public record GetProductsDropdownQuery(Guid TenantId, Guid CompanyId, string? Search = null) : IRequest<Result<IReadOnlyList<ProductDropdownDto>>>;
+public record GetProductsDropdownQuery(Guid TenantId, Guid CompanyId, string? Search = null, string? ProductType = null) : IRequest<Result<IReadOnlyList<ProductDropdownDto>>>;
 
 public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdownQuery, Result<IReadOnlyList<ProductDropdownDto>>>
 {
@@ -1276,16 +1279,40 @@ public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdo
     {
         using var conn = _db.CreateConnection();
         var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
+        var productType = string.IsNullOrWhiteSpace(q.ProductType) ? null : q.ProductType.Trim();
         var items = await conn.QueryAsync<ProductDropdownDto>(
-            @"SELECT p.""Id"", p.""Name"", p.""SKU"" AS ""Sku"", u.""Symbol"" AS ""UnitSymbol""
+            @"SELECT p.""Id"", p.""Name"", p.""SKU"" AS ""Sku"", u.""Symbol"" AS ""UnitSymbol"",
+                     p.""UnitId"", COALESCE(p.""PurchasePrice"", 0) AS ""CostPrice"",
+                     COALESCE(p.""ProductType"", 'Inventory') AS ""ProductType""
               FROM ""products"" p
               LEFT JOIN ""units"" u ON u.""Id"" = p.""UnitId"" AND u.""IsDeleted"" = FALSE
-              WHERE p.""TenantId"" = @TenantId AND p.""CompanyId"" = @CompanyId
+              WHERE p.""TenantId"" = @TenantId
                 AND p.""IsDeleted"" = FALSE AND p.""IsActive"" = TRUE
-                AND (@Search IS NULL OR p.""Name"" ILIKE CONCAT('%', @Search, '%') OR p.""SKU"" ILIKE CONCAT('%', @Search, '%') OR p.""Code"" ILIKE CONCAT('%', @Search, '%'))
+                AND (@ProductType IS NULL OR LOWER(COALESCE(p.""ProductType"", 'Inventory')) = LOWER(@ProductType))
+                AND (@Search IS NULL OR p.""Name"" ILIKE CONCAT('%', @Search, '%') OR p.""SKU"" ILIKE CONCAT('%', @Search, '%') OR p.""Code"" ILIKE CONCAT('%', @Search, '%') OR COALESCE(p.""ProductType"", '') ILIKE CONCAT('%', @Search, '%'))
               ORDER BY p.""Name"" ASC",
-            new { q.TenantId, q.CompanyId, Search = search });
+            new { q.TenantId, Search = search, ProductType = productType });
         return Result<IReadOnlyList<ProductDropdownDto>>.Success(items.ToList());
+    }
+}
+
+public record GetProductTypesQuery(Guid TenantId) : IRequest<Result<IReadOnlyList<string>>>;
+
+public class GetProductTypesQueryHandler : IRequestHandler<GetProductTypesQuery, Result<IReadOnlyList<string>>>
+{
+    private readonly IDbConnectionFactory _db;
+    public GetProductTypesQueryHandler(IDbConnectionFactory db) => _db = db;
+
+    public async Task<Result<IReadOnlyList<string>>> Handle(GetProductTypesQuery q, CancellationToken ct)
+    {
+        using var conn = _db.CreateConnection();
+        var types = await conn.QueryAsync<string>(
+            @"SELECT DISTINCT COALESCE(NULLIF(TRIM(""ProductType""), ''), 'Inventory') AS ""ProductType""
+              FROM ""products""
+              WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE AND ""IsActive"" = TRUE
+              ORDER BY 1 ASC;",
+            new { q.TenantId });
+        return Result<IReadOnlyList<string>>.Success(types.ToList());
     }
 }
 
