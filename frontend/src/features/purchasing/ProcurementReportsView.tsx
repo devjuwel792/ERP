@@ -16,8 +16,10 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useGetPurchasesQuery, useGetProcurementDashboardSummaryQuery } from './purchasingApi';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function ProcurementReportsView() {
+  const perms = useModulePermission('Purchasing.Requisitions');
   const { data: purchaseData, isLoading, refetch } = useGetPurchasesQuery();
   const purchases = (purchaseData as any)?.items || (Array.isArray(purchaseData) ? purchaseData : []);
   const { data: summary } = useGetProcurementDashboardSummaryQuery();
@@ -88,10 +90,10 @@ export function ProcurementReportsView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
           <span>Purchase Order & Procurement Reports</span>
         </h1>
         <div className="flex items-center gap-2">
@@ -102,7 +104,7 @@ export function ProcurementReportsView() {
               placeholder="Search report data...."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
@@ -110,7 +112,7 @@ export function ProcurementReportsView() {
           {/* Excel Export Button */}
           <button
             onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded shadow-xs transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Excel</span>
@@ -119,7 +121,7 @@ export function ProcurementReportsView() {
           {/* Print Report Button */}
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Report</span>
@@ -128,7 +130,7 @@ export function ProcurementReportsView() {
       </div>
 
       {/* Horizontal Underlined Tabs */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600 overflow-x-auto pb-1">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400 overflow-x-auto pb-1">
         {reportTabs.map((t) => (
           <button
             key={t.key}
@@ -138,8 +140,8 @@ export function ProcurementReportsView() {
             }}
             className={`pb-2 whitespace-nowrap transition cursor-pointer ${
               activeTab === t.key
-                ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
             }`}
           >
             {t.label}
@@ -148,14 +150,14 @@ export function ProcurementReportsView() {
       </div>
 
       {/* Filter Card */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs">
+      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Office / Branch</label>
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Office / Branch</label>
             <select
               value={officeFilter}
               onChange={(e) => setOfficeFilter(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
             >
               <option value="All">All Offices</option>
               <option value="MGM Head Office">MGM Head Office</option>
@@ -165,22 +167,22 @@ export function ProcurementReportsView() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">From Date</label>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">To Date</label>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
             />
           </div>
 
@@ -190,7 +192,7 @@ export function ProcurementReportsView() {
                 setCurrentPage(1);
                 refetch();
               }}
-              className="w-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               View
@@ -203,27 +205,27 @@ export function ProcurementReportsView() {
       {activeTab === 'SUMMARY' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
-              <span className="text-[11px] text-slate-500 block mb-1">Total Purchase Orders</span>
-              <p className="text-xl font-bold text-slate-800">{purchases.length} Orders</p>
+            <div className="p-3 bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Total Purchase Orders</span>
+              <p className="text-xl font-bold text-slate-800 dark:text-white">{purchases.length} Orders</p>
               <span className="text-[11px] text-emerald-600 mt-1 block">100% Verified DB Records</span>
             </div>
-            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
-              <span className="text-[11px] text-slate-500 block mb-1">Total Invoiced Amount</span>
-              <p className="text-xl font-bold text-slate-800">
+            <div className="p-3 bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Total Invoiced Amount</span>
+              <p className="text-xl font-bold text-slate-800 dark:text-white">
                 ৳{(summary?.totalPurchaseThisMonth ?? purchases.reduce((acc: number, p: any) => acc + (p.grandTotal || 0), 0)).toLocaleString()}
               </p>
               <span className="text-[11px] text-slate-400 mt-1 block">Month-to-date</span>
             </div>
-            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
-              <span className="text-[11px] text-slate-500 block mb-1">Settled Payments</span>
+            <div className="p-3 bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Settled Payments</span>
               <p className="text-xl font-bold text-emerald-600">
                 ৳{purchases.reduce((acc: number, p: any) => acc + (p.paidAmount || 0), 0).toLocaleString()}
               </p>
               <span className="text-[11px] text-slate-400 mt-1 block">Cleared via Accounts Payable</span>
             </div>
-            <div className="p-3 bg-white rounded border border-slate-200 shadow-2xs">
-              <span className="text-[11px] text-slate-500 block mb-1">Outstanding AP Balance</span>
+            <div className="p-3 bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Outstanding AP Balance</span>
               <p className="text-xl font-bold text-purple-600">
                 ৳{(summary?.totalSupplierOutstanding ?? purchases.reduce((acc: number, p: any) => acc + (p.dueAmount || 0), 0)).toLocaleString()}
               </p>
@@ -234,25 +236,25 @@ export function ProcurementReportsView() {
       )}
 
       {/* Main Table for Registered Data with signature light blue header */}
-      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none text-xs">
-                <th className="py-2.5 px-3 w-12 text-center text-slate-500">SL</th>
-                <th className="py-2.5 px-3 font-semibold text-slate-700">Invoice No</th>
-                <th className="py-2.5 px-3 text-slate-700">Date</th>
-                <th className="py-2.5 px-3 text-slate-700">Supplier</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">SubTotal</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">Discount</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">Tax/VAT</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">Grand Total</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">Paid</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">Due Balance</th>
-                <th className="py-2.5 px-3 text-center text-slate-700">Status</th>
+              <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
+                <th className="py-2.5 px-3 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
+                <th className="py-2.5 px-3 font-semibold text-slate-700 dark:text-[#ced4da]">Invoice No</th>
+                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Date</th>
+                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Supplier</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">SubTotal</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Discount</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Tax/VAT</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Grand Total</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Paid</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Due Balance</th>
+                <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
               {isLoading ? (
                 <tr>
                   <td colSpan={11} className="py-12 text-center text-slate-400">
@@ -268,29 +270,29 @@ export function ProcurementReportsView() {
                 </tr>
               ) : (
                 paginatedPurchases.map((p: any, idx: number) => (
-                  <tr key={p.id || idx} className="hover:bg-blue-50/40 transition-colors">
+                  <tr key={p.id || idx} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
                     <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
                       {startRow + idx}
                     </td>
                     <td className="py-2.5 px-3 font-semibold text-blue-600 font-mono">
                       {p.invoiceNo}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {new Date(p.purchaseDate || Date.now()).toLocaleDateString()}
                     </td>
-                    <td className="py-2.5 px-3 font-medium text-slate-800">
+                    <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-white">
                       {p.supplierName}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-600">
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
                       ৳{Number(p.subTotal || 0).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-rose-600">
                       ৳{Number(p.totalDiscount || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-500">
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400">
                       ৳{Number(p.totalTax || 0).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800">
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-white">
                       ৳{Number(p.grandTotal || 0).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-600">
@@ -312,7 +314,7 @@ export function ProcurementReportsView() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -321,7 +323,7 @@ export function ProcurementReportsView() {
                 setRowsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="bg-transparent border border-slate-300 rounded px-1.5 py-0.5 text-xs text-slate-700 focus:outline-hidden"
+              className="bg-transparent border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden"
             >
               <option value={15}>15</option>
               <option value={25}>25</option>
@@ -337,14 +339,14 @@ export function ProcurementReportsView() {
               <button
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

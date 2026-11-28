@@ -29,8 +29,10 @@ import {
   useDeleteSupplierMutation,
   type SupplierItem,
 } from './purchasingApi';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function SuppliersView() {
+  const perms = useModulePermission('Purchasing.Suppliers');
   const [activeTab, setActiveTab] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
@@ -205,7 +207,7 @@ export function SuppliersView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
       {/* Toast */}
       {toastMessage && (
         <div
@@ -229,7 +231,7 @@ export function SuppliersView() {
 
       {/* Main Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Suppliers & Vendors</h1>
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">Suppliers & Vendors</h1>
         <div className="flex items-center gap-2">
           {/* Live Search Input */}
           <div className="relative w-64">
@@ -238,39 +240,43 @@ export function SuppliersView() {
               placeholder="Search...."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded-lg shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Add Supplier Button */}
-          <button
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Add Supplier</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded-lg shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Add Supplier</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Tabs Row */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
         <button
           onClick={() => setActiveTab('ALL')}
           className={`pb-2 transition ${
             activeTab === 'ALL'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           ALL SUPPLIERS
@@ -279,8 +285,8 @@ export function SuppliersView() {
           onClick={() => setActiveTab('ACTIVE')}
           className={`pb-2 transition ${
             activeTab === 'ACTIVE'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           ACTIVE VENDORS
@@ -289,8 +295,8 @@ export function SuppliersView() {
           onClick={() => setActiveTab('INACTIVE')}
           className={`pb-2 transition ${
             activeTab === 'INACTIVE'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           INACTIVE VENDORS
@@ -298,14 +304,14 @@ export function SuppliersView() {
       </div>
 
       {/* Filter Bar Card */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Status Filter</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Status Filter</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active Only</option>
@@ -316,7 +322,7 @@ export function SuppliersView() {
           <div className="flex items-end">
             <button
               onClick={() => refetch()}
-              className="px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+              className="px-5 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
             >
               View
             </button>
@@ -325,11 +331,11 @@ export function SuppliersView() {
       </div>
 
       {/* Main Table */}
-      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+              <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                 <th className="px-3 py-2.5 text-center w-10">SL</th>
                 <th className="px-3 py-2.5 text-center w-24">Actions</th>
                 <th className="px-3 py-2.5">Code</th>
@@ -342,7 +348,7 @@ export function SuppliersView() {
                 <th className="px-3 py-2.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
               {isLoading ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
@@ -363,45 +369,49 @@ export function SuppliersView() {
                   const sl = startIndex + idx + 1;
 
                   return (
-                    <tr key={supplier.id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                    <tr key={supplier.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{sl}</td>
                       <td className="px-3 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          <button
-                            onClick={() => openEditModal(supplier)}
-                            className="hover:text-blue-600 transition"
-                            title="Edit Supplier"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteConfirmId(supplier.id)}
-                            className="hover:text-rose-600 transition"
-                            title="Delete Supplier"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
+                          {perms.canUpdate && (
+                            <button
+                              onClick={() => openEditModal(supplier)}
+                              className="hover:text-blue-600 transition"
+                              title="Edit Supplier"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {perms.canDelete && (
+                            <button
+                              onClick={() => setDeleteConfirmId(supplier.id)}
+                              className="hover:text-rose-600 transition"
+                              title="Delete Supplier"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap font-mono font-medium text-blue-700">
                         {supplier.code}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">
                         {supplier.name}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {supplier.phone || '—'}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {supplier.email || '—'}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">
                         {supplier.taxNumber || '—'}
                       </td>
-                      <td className="px-3 py-2 text-slate-600 max-w-[200px] truncate" title={supplier.address}>
+                      <td className="px-3 py-2 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={supplier.address}>
                         {supplier.address || '—'}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800">
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800 dark:text-white">
                         {(supplier.creditLimit || 0).toLocaleString('en-US', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
@@ -412,7 +422,7 @@ export function SuppliersView() {
                           className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${
                             supplier.isActive
                               ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                              : 'bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] border-slate-200 dark:border-[#2a2f34]'
                           }`}
                         >
                           {supplier.isActive ? 'Active' : 'Inactive'}
@@ -427,7 +437,7 @@ export function SuppliersView() {
         </div>
 
         {/* Footer Pagination */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -436,7 +446,7 @@ export function SuppliersView() {
                 setRowsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+              className="border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs bg-white dark:bg-[#262a2f] text-slate-700 dark:text-[#ced4da]"
             >
               <option value={15}>15</option>
               <option value={25}>25</option>
@@ -453,14 +463,14 @@ export function SuppliersView() {
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-40 transition"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-40 transition"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -471,14 +481,14 @@ export function SuppliersView() {
       {/* Add / Edit Supplier Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden text-slate-800">
-            <div className="px-5 py-3.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">
+          <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-xl w-full max-w-lg overflow-hidden text-slate-800 dark:text-white">
+            <div className="px-5 py-3.5 bg-[#f8fafc] dark:bg-[#1a1d21] border-b border-slate-200 dark:border-[#2a2f34] flex items-center justify-between">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                 {editingSupplier ? 'Edit Supplier' : 'Register New Supplier'}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-slate-600 dark:text-slate-400"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -487,7 +497,7 @@ export function SuppliersView() {
             <form onSubmit={handleSave} className="p-4 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Supplier Code *
                   </label>
                   <input
@@ -496,11 +506,11 @@ export function SuppliersView() {
                     disabled={Boolean(editingSupplier)}
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    className="w-full px-2.5 py-1.5 font-mono bg-slate-50 border border-slate-300 rounded text-slate-800 text-xs"
+                    className="w-full px-2.5 py-1.5 font-mono bg-slate-50 dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Supplier Name *
                   </label>
                   <input
@@ -509,14 +519,14 @@ export function SuppliersView() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Dell Bangladesh Ltd"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                    className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Phone Number
                   </label>
                   <input
@@ -524,11 +534,11 @@ export function SuppliersView() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+8801700000000"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                    className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Email Address
                   </label>
                   <input
@@ -536,13 +546,13 @@ export function SuppliersView() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="contact@supplier.com"
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                    className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Physical Office Address
                 </label>
                 <textarea
@@ -550,13 +560,13 @@ export function SuppliersView() {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="Plot 12, Gulshan Avenue, Dhaka"
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     TIN / BIN / Tax Number
                   </label>
                   <input
@@ -564,11 +574,11 @@ export function SuppliersView() {
                     value={taxNumber}
                     onChange={(e) => setTaxNumber(e.target.value)}
                     placeholder="e.g. 1928374650"
-                    className="w-full px-2.5 py-1.5 font-mono bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                    className="w-full px-2.5 py-1.5 font-mono bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     Credit Limit (৳)
                   </label>
                   <input
@@ -577,7 +587,7 @@ export function SuppliersView() {
                     step="1000"
                     value={creditLimit}
                     onChange={(e) => setCreditLimit(e.target.value)}
-                    className="w-full px-2.5 py-1.5 font-mono bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                    className="w-full px-2.5 py-1.5 font-mono bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                   />
                 </div>
               </div>
@@ -589,26 +599,26 @@ export function SuppliersView() {
                     id="is-active-chk"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    className="rounded border-slate-300 dark:border-[#2a2f34] text-blue-600 focus:ring-blue-500"
                   />
-                  <label htmlFor="is-active-chk" className="font-medium text-slate-700 text-xs">
+                  <label htmlFor="is-active-chk" className="font-medium text-slate-700 dark:text-[#ced4da] text-xs">
                     Vendor is active and eligible for purchase orders
                   </label>
                 </div>
               )}
 
-              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-[#2a2f34]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  className="px-3.5 py-1.5 border border-slate-300 dark:border-[#2a2f34] rounded text-xs font-semibold text-slate-700 dark:text-[#ced4da] hover:bg-slate-50 dark:bg-[#1f2226] transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isCreating || isUpdating}
-                  className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold shadow-xs disabled:opacity-50 transition"
+                  className="px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded text-xs font-semibold shadow-xs disabled:opacity-50 transition"
                 >
                   {isCreating || isUpdating ? 'Saving...' : 'Save Supplier'}
                 </button>
@@ -621,19 +631,19 @@ export function SuppliersView() {
       {/* Delete Confirmation Modal */}
       {deleteConfirmId && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-3 text-slate-800">
+          <div className="bg-white dark:bg-[#262a2f] rounded max-w-sm w-full p-5 border border-slate-200 dark:border-[#2a2f34] shadow-xl space-y-3 text-slate-800 dark:text-white">
             <div className="flex items-center gap-2 text-rose-600">
               <Trash2 className="w-5 h-5" />
-              <h3 className="font-bold text-sm text-slate-900">Delete Supplier?</h3>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">Delete Supplier?</h3>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Are you sure you want to remove this vendor? Existing purchase invoices will retain their historical links.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmId(null)}
-                className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-1.5 border border-slate-300 dark:border-[#2a2f34] rounded text-xs font-semibold text-slate-700 dark:text-[#ced4da] hover:bg-slate-50 dark:bg-[#1f2226]"
               >
                 Cancel
               </button>

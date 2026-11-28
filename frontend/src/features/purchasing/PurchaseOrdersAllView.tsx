@@ -147,7 +147,7 @@ export function PurchaseOrdersAllView() {
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] border border-slate-200 dark:border-[#2a2f34]">
             {status}
           </span>
         );
@@ -228,7 +228,7 @@ export function PurchaseOrdersAllView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
       {/* Toast Alert */}
       {toastMessage && (
         <div
@@ -252,7 +252,7 @@ export function PurchaseOrdersAllView() {
 
       {/* Main Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Order</h1>
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">Purchase Order</h1>
         <div className="flex items-center gap-2">
           {/* Search box matching screenshot */}
           <div className="relative w-64">
@@ -261,7 +261,7 @@ export function PurchaseOrdersAllView() {
               placeholder="Search...."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
@@ -291,13 +291,13 @@ export function PurchaseOrdersAllView() {
       </div>
 
       {/* Tabs Row (matching Screenshot 1: LOCAL PO, FOREIGN PO, INDENTING PO, REQUISITION SUMMARY, PURCHASE METHOD) */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
         <button
           onClick={() => setActiveTab('LOCAL')}
           className={`pb-2 transition ${
             activeTab === 'LOCAL'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           LOCAL PO
@@ -306,8 +306,8 @@ export function PurchaseOrdersAllView() {
           onClick={() => setActiveTab('FOREIGN')}
           className={`pb-2 transition ${
             activeTab === 'FOREIGN'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           FOREIGN PO
@@ -316,8 +316,8 @@ export function PurchaseOrdersAllView() {
           onClick={() => setActiveTab('INDENTING')}
           className={`pb-2 transition ${
             activeTab === 'INDENTING'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           INDENTING PO
@@ -326,8 +326,8 @@ export function PurchaseOrdersAllView() {
           onClick={() => setActiveTab('SUMMARY')}
           className={`pb-2 transition ${
             activeTab === 'SUMMARY'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           REQUISITION SUMMARY
@@ -336,15 +336,15 @@ export function PurchaseOrdersAllView() {
           onClick={() => setActiveTab('METHOD')}
           className={`pb-2 transition ${
             activeTab === 'METHOD'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           PURCHASE METHOD
         </button>
         <button
           onClick={() => navigate('/purchasing/reports')}
-          className="pb-2 text-slate-500 hover:text-blue-700 transition uppercase flex items-center gap-1.5"
+          className="pb-2 text-slate-500 dark:text-slate-400 hover:text-blue-700 transition uppercase flex items-center gap-1.5"
           title="Open Purchase Order & Procurement Reports"
         >
           <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
@@ -353,15 +353,15 @@ export function PurchaseOrdersAllView() {
       </div>
 
       {/* Filter Bar (matching Screenshot 1: Office, Filter By, Created By, Select Supplier, From Date, To Date, View) */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
           {/* Office */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Office</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
             <select
               value={officeFilter}
               onChange={(e) => setOfficeFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="Select Office">Select Office</option>
               <option value="MGM Head Office">MGM Head Office</option>
@@ -372,11 +372,11 @@ export function PurchaseOrdersAllView() {
 
           {/* Filter By */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Filter By</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Filter By</label>
             <select
               value={filterBy}
               onChange={(e) => setFilterBy(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="Filter By">Filter By</option>
               <option value="PO Date">PO Date</option>
@@ -387,11 +387,11 @@ export function PurchaseOrdersAllView() {
 
           {/* Created By */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Created By</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Created By</label>
             <select
               value={createdByFilter}
               onChange={(e) => setCreatedByFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="Created By">Created By</option>
               <option value="Admin User">Admin User</option>
@@ -401,11 +401,11 @@ export function PurchaseOrdersAllView() {
 
           {/* Select Supplier (searchable min 3 letters) */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Select Supplier</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Select Supplier</label>
             <select
               value={supplierSearch}
               onChange={(e) => setSupplierSearch(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">Select/Search Supplier (min 3 letters)</option>
               {suppliers.map((s: any) => (
@@ -418,23 +418,23 @@ export function PurchaseOrdersAllView() {
 
           {/* From Date */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">From Date</label>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             />
           </div>
 
           {/* To Date */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">To Date</label>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             />
           </div>
         </div>
@@ -443,7 +443,7 @@ export function PurchaseOrdersAllView() {
         <div>
           <button
             onClick={() => refetch()}
-            className="px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+            className="px-5 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
           >
             View
           </button>
@@ -451,11 +451,11 @@ export function PurchaseOrdersAllView() {
       </div>
 
       {/* Main Table Matching Screenshot 1 */}
-      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+              <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                 <th className="px-3 py-2.5 text-center w-10">SL</th>
                 <th className="px-3 py-2.5 text-center w-28">Actions</th>
                 <th className="px-3 py-2.5">PO Date</th>
@@ -471,7 +471,7 @@ export function PurchaseOrdersAllView() {
                 <th className="px-3 py-2.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
               {isLoading ? (
                 <tr>
                   <td colSpan={13} className="px-4 py-8 text-center text-slate-400">
@@ -495,11 +495,11 @@ export function PurchaseOrdersAllView() {
                   const refNo = order.requisitionId ? `PR-M${order.poNumber?.slice(-8) || '261000237'}` : 'N/A';
 
                   return (
-                    <tr key={order.id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                    <tr key={order.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{sl}</td>
                       <td className="px-3 py-2 text-center">
                         {/* Action Icons matching Screenshot 1: Edit, Send/Inward, View, Cancel, Print */}
-                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {perms.canUpdate && (
                             <button
                               onClick={() => navigate(`/purchasing/orders/${order.id}/edit`)}
@@ -554,29 +554,29 @@ export function PurchaseOrdersAllView() {
                             <button
                               onClick={() => navigate(`/purchasing/orders/${order.id}`)}
                               title="Print PO Voucher (Full Page)"
-                              className="hover:text-slate-800 transition"
+                              className="hover:text-slate-800 dark:text-white transition"
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{poDate}</td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{receDate}</td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">{refNo}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{poDate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{receDate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">{refNo}</td>
                       <td className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer" onClick={() => setViewOrderId(order.id)}>
                         {order.poNumber}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">MGM Head Office</td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-500">-</td>
-                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[180px] truncate" title={order.supplierName}>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">MGM Head Office</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-500 dark:text-slate-400">-</td>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[180px] truncate" title={order.supplierName}>
                         {order.supplierName}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">Admin User</td>
-                      <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">Admin User</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
                         {(order.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-500 text-[11px]">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-500 dark:text-slate-400 text-[11px]">
                         00.00h (Mon, Nov 02)
                       </td>
                       <td className="px-3 py-2 text-center whitespace-nowrap">
@@ -591,13 +591,13 @@ export function PurchaseOrdersAllView() {
         </div>
 
         {/* Footer Pagination Matching Screenshot 1: Rows per page: 50 v, 1-37 of 37, < > */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
               value={rowsPerPage}
               onChange={(e) => setRowsPerPage(Number(e.target.value))}
-              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+              className="border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs bg-white dark:bg-[#262a2f] text-slate-700 dark:text-[#ced4da]"
             >
               <option value={15}>15</option>
               <option value={25}>25</option>
@@ -614,13 +614,13 @@ export function PurchaseOrdersAllView() {
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => p - 1)}
-              className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="p-1 text-slate-400 hover:text-slate-700 dark:text-[#ced4da] disabled:opacity-30 disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={true}
-              className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="p-1 text-slate-400 hover:text-slate-700 dark:text-[#ced4da] disabled:opacity-30 disabled:cursor-not-allowed"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -683,20 +683,20 @@ export function PurchaseOrdersAllView() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5 text-xs">
                 {/* Left Column */}
                 <div className="space-y-1">
-                  <div className="flex"><span className="w-36 text-slate-500">Supplier Name</span><span className="text-slate-800 dark:text-slate-200 font-medium">: {selectedOrder.supplierName}</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Supplier Address</span><span className="text-slate-700 dark:text-slate-300">: Dhaka Commercial Area</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Supplier Mobile</span><span className="text-slate-700 dark:text-slate-300">: +880 1711-234567</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Approved By</span><span className="text-slate-700 dark:text-slate-300">: Super Admin</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Status</span><span className="text-emerald-700 dark:text-emerald-400 font-semibold">: {selectedOrder.status}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Supplier Name</span><span className="text-slate-800 dark:text-slate-200 font-medium">: {selectedOrder.supplierName}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Supplier Address</span><span className="text-slate-700 dark:text-slate-300">: Dhaka Commercial Area</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Supplier Mobile</span><span className="text-slate-700 dark:text-slate-300">: +880 1711-234567</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Approved By</span><span className="text-slate-700 dark:text-slate-300">: Super Admin</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Status</span><span className="text-emerald-700 dark:text-emerald-400 font-semibold">: {selectedOrder.status}</span></div>
                 </div>
 
                 {/* Right Column */}
                 <div className="space-y-1">
-                  <div className="flex"><span className="w-44 text-slate-500">Order Date</span><span className="text-slate-700 dark:text-slate-300">: {selectedOrder.orderDate?.split('T')[0] || '2026-10-26'}</span></div>
-                  <div className="flex"><span className="w-44 text-slate-500">Expected Delivery</span><span className="text-slate-700 dark:text-slate-300">: {selectedOrder.expectedDeliveryDate?.split('T')[0] || '2026-11-02'}</span></div>
-                  <div className="flex"><span className="w-44 text-slate-500">Shipping Address</span><span className="text-slate-700 dark:text-slate-300">: MGM Central Warehouse</span></div>
-                  <div className="flex"><span className="w-44 text-slate-500">Created By</span><span className="text-slate-700 dark:text-slate-300">: Admin User</span></div>
-                  <div className="flex"><span className="w-44 text-slate-500">VAT/Tax</span><span className="text-blue-700 dark:text-blue-400 font-medium">: Exclusive</span></div>
+                  <div className="flex"><span className="w-44 text-slate-500 dark:text-slate-400">Order Date</span><span className="text-slate-700 dark:text-slate-300">: {selectedOrder.orderDate?.split('T')[0] || '2026-10-26'}</span></div>
+                  <div className="flex"><span className="w-44 text-slate-500 dark:text-slate-400">Expected Delivery</span><span className="text-slate-700 dark:text-slate-300">: {selectedOrder.expectedDeliveryDate?.split('T')[0] || '2026-11-02'}</span></div>
+                  <div className="flex"><span className="w-44 text-slate-500 dark:text-slate-400">Shipping Address</span><span className="text-slate-700 dark:text-slate-300">: MGM Central Warehouse</span></div>
+                  <div className="flex"><span className="w-44 text-slate-500 dark:text-slate-400">Created By</span><span className="text-slate-700 dark:text-slate-300">: Admin User</span></div>
+                  <div className="flex"><span className="w-44 text-slate-500 dark:text-slate-400">VAT/Tax</span><span className="text-blue-700 dark:text-blue-400 font-medium">: Exclusive</span></div>
                 </div>
               </div>
 
@@ -707,7 +707,7 @@ export function PurchaseOrdersAllView() {
                   className={`pb-1.5 transition ${
                     modalTab === 'ITEM_LIST'
                       ? 'text-blue-700 dark:text-blue-400 border-b-2 border-blue-700 dark:border-blue-400'
-                      : 'text-slate-500 hover:text-slate-700'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
                   }`}
                 >
                   ITEM LIST
@@ -717,7 +717,7 @@ export function PurchaseOrdersAllView() {
                   className={`pb-1.5 transition ${
                     modalTab === 'ADVANCE_PAYMENT'
                       ? 'text-blue-700 dark:text-blue-400 border-b-2 border-blue-700 dark:border-blue-400'
-                      : 'text-slate-500 hover:text-slate-700'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
                   }`}
                 >
                   ADVANCE PAYMENT DETAILS
@@ -739,7 +739,7 @@ export function PurchaseOrdersAllView() {
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="px-3 py-2 text-center text-slate-500">1</td>
+                        <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">1</td>
                         <td className="px-3 py-2">
                           <p className="font-semibold text-slate-900 dark:text-white">Commercial Procurement Consignment</p>
                           <span className="font-mono text-[11px] text-slate-400">Standard Specifications</span>
@@ -758,7 +758,7 @@ export function PurchaseOrdersAllView() {
               )}
 
               {modalTab === 'ADVANCE_PAYMENT' && (
-                <div className="p-6 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-lg text-center text-slate-500">
+                <div className="p-6 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-lg text-center text-slate-500 dark:text-slate-400">
                   No advance payments recorded against this purchase order.
                 </div>
               )}

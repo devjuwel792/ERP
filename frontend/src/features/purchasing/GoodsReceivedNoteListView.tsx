@@ -204,10 +204,10 @@ export function GoodsReceivedNoteListView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
       {/* Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Receive</h1>
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">Purchase Receive</h1>
         <div className="flex items-center gap-2">
           {/* Search box matching screenshot */}
           <div className="relative w-64">
@@ -216,7 +216,7 @@ export function GoodsReceivedNoteListView() {
               placeholder="Search...."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
@@ -225,7 +225,7 @@ export function GoodsReceivedNoteListView() {
           {activeTab === 'RECEIVED_PO' && (
             <button
               onClick={handleExcelExport}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded shadow-xs transition"
             >
               <Download className="w-3.5 h-3.5" />
               <span>EXCEL</span>
@@ -235,7 +235,7 @@ export function GoodsReceivedNoteListView() {
           {/* + Direct Receive Button */}
           <button
             onClick={() => navigate('/purchasing/orders/create')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+ Direct Receive</span>
@@ -244,13 +244,13 @@ export function GoodsReceivedNoteListView() {
       </div>
 
       {/* Tabs Row (matching Screenshot 1 & 3: APPROVED PO, RECEIVED PO) */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
         <button
           onClick={() => setActiveTab('APPROVED_PO')}
           className={`pb-2 transition ${
             activeTab === 'APPROVED_PO'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700 uppercase'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da] uppercase'
           }`}
         >
           APPROVED PO
@@ -259,8 +259,8 @@ export function GoodsReceivedNoteListView() {
           onClick={() => setActiveTab('RECEIVED_PO')}
           className={`pb-2 transition ${
             activeTab === 'RECEIVED_PO'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700 uppercase'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da] uppercase'
           }`}
         >
           RECEIVED PO
@@ -270,66 +270,66 @@ export function GoodsReceivedNoteListView() {
       {/* Filter Bar */}
       {activeTab === 'APPROVED_PO' ? (
         /* APPROVED PO Filter Bar (matching Screenshot 1: Office All x, Exp. Receive Date, View) */
-        <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs flex flex-wrap items-end gap-3 text-xs">
+        <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs flex flex-wrap items-end gap-3 text-xs">
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Office</label>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs">
-              <span className="bg-slate-100 px-1 rounded text-slate-600 font-medium">All x</span>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
+              <span className="bg-slate-100 dark:bg-[#31363c] px-1 rounded text-slate-600 dark:text-slate-400 font-medium">All x</span>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Exp. Receive Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Exp. Receive Date</label>
             <input
               type="date"
               value={expReceiveDate}
               onChange={(e) => setExpReceiveDate(e.target.value)}
-              className="px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs"
+              className="px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
             />
           </div>
 
           <button
             onClick={() => refetchPos()}
-            className="px-5 py-1 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+            className="px-5 py-1 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
           >
             View
           </button>
         </div>
       ) : (
         /* RECEIVED PO Filter Bar (matching Screenshot 3: Office All x, GRN Type All x, LC NO, Item type, From Date, To Date, View) */
-        <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+        <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Office</label>
-              <div className="px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs">
-                <span className="bg-slate-100 px-1 rounded text-slate-600 font-medium">All x</span>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
+              <div className="px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
+                <span className="bg-slate-100 dark:bg-[#31363c] px-1 rounded text-slate-600 dark:text-slate-400 font-medium">All x</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">GRN Type</label>
-              <div className="px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs">
-                <span className="bg-slate-100 px-1 rounded text-slate-600 font-medium">All x</span>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">GRN Type</label>
+              <div className="px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
+                <span className="bg-slate-100 dark:bg-[#31363c] px-1 rounded text-slate-600 dark:text-slate-400 font-medium">All x</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">LC NO</label>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">LC NO</label>
               <input
                 type="text"
                 placeholder="LC NO"
                 value={lcNoFilter}
                 onChange={(e) => setLcNoFilter(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs"
+                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Item type</label>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Item type</label>
               <select
                 value={itemTypeFilter}
                 onChange={(e) => setItemTypeFilter(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs"
+                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               >
                 <option value="Select Item Type">Select Item Type</option>
                 <option value="Raw Materials">Raw Materials</option>
@@ -339,22 +339,22 @@ export function GoodsReceivedNoteListView() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">From Date</label>
               <input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs"
+                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">To Date</label>
               <input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 text-xs"
+                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               />
             </div>
           </div>
@@ -362,7 +362,7 @@ export function GoodsReceivedNoteListView() {
           <div>
             <button
               onClick={() => refetchGrns()}
-              className="px-5 py-1 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+              className="px-5 py-1 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
             >
               View
             </button>
@@ -372,11 +372,11 @@ export function GoodsReceivedNoteListView() {
 
       {/* Grid: APPROVED PO TAB (Matching Screenshot 1) */}
       {activeTab === 'APPROVED_PO' && (
-        <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                   <th className="px-3 py-2.5 text-center w-10">SL</th>
                   <th className="px-3 py-2.5 text-center w-20">Actions</th>
                   <th className="px-3 py-2.5">PO Date</th>
@@ -393,7 +393,7 @@ export function GoodsReceivedNoteListView() {
                   <th className="px-3 py-2.5">Prepared By</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
                 {isLoadingPos ? (
                   <tr>
                     <td colSpan={14} className="px-4 py-8 text-center text-slate-400">
@@ -413,10 +413,10 @@ export function GoodsReceivedNoteListView() {
                     const reqNo = po.requisitionId ? `PR-M${po.poNumber?.slice(-8) || '261000010'}` : 'N/A';
 
                     return (
-                      <tr key={po.id} className="hover:bg-blue-50/40 transition-colors">
-                        <td className="px-3 py-2 text-center text-slate-500">{idx + 1}</td>
+                      <tr key={po.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
+                        <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
                         <td className="px-3 py-2 text-center">
-                          <div className="flex items-center justify-center gap-2 text-slate-500">
+                          <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
                             {/* Cancel cross */}
                             <button
                               onClick={async () => {
@@ -447,10 +447,10 @@ export function GoodsReceivedNoteListView() {
                             </button>
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700">{poDate}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700">{recDate}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">{reqNo}</td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{poDate}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{recDate}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">{reqNo}</td>
+                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">
                           <div className="flex items-center gap-1.5">
                             <Truck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                             <span className="hover:text-blue-700 cursor-pointer" onClick={() => navigate(`/purchasing/orders/${po.id}/receive`)}>
@@ -458,14 +458,14 @@ export function GoodsReceivedNoteListView() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">{po.supplierName}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600">MGM Head Office</td>
+                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">{po.supplierName}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">MGM Head Office</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600">Admin User</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">Admin User</td>
                       </tr>
                     );
                   })
@@ -475,13 +475,13 @@ export function GoodsReceivedNoteListView() {
           </div>
 
           {/* Footer Pagination */}
-          <div className="flex items-center justify-end gap-6 px-4 py-2 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center justify-end gap-6 px-4 py-2 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
             <div className="flex items-center gap-2">
               <span>Rows per page:</span>
               <select
                 value={rowsPerPage}
                 onChange={(e) => setRowsPerPage(Number(e.target.value))}
-                className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+                className="border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs bg-white dark:bg-[#262a2f] text-slate-700 dark:text-[#ced4da]"
               >
                 <option value={15}>15</option>
                 <option value={50}>50</option>
@@ -499,11 +499,11 @@ export function GoodsReceivedNoteListView() {
 
       {/* Grid: RECEIVED PO TAB (Matching Screenshot 3) */}
       {activeTab === 'RECEIVED_PO' && (
-        <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+                <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                   <th className="px-3 py-2.5 text-center w-10">SL</th>
                   <th className="px-3 py-2.5 text-center w-24">Actions</th>
                   <th className="px-3 py-2.5">Receive Date</th>
@@ -522,7 +522,7 @@ export function GoodsReceivedNoteListView() {
                   <th className="px-3 py-2.5 text-right">Pending</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
                 {isLoadingGrns ? (
                   <tr>
                     <td colSpan={16} className="px-4 py-8 text-center text-slate-400">
@@ -541,10 +541,10 @@ export function GoodsReceivedNoteListView() {
                     const isPlane = idx % 3 === 0;
 
                     return (
-                      <tr key={grn.id} className="hover:bg-blue-50/40 transition-colors">
-                        <td className="px-3 py-2 text-center text-slate-500">{idx + 1}</td>
+                      <tr key={grn.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
+                        <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
                         <td className="px-3 py-2 text-center">
-                          <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                             {perms.canDetailsView && (
                               <button
                                 onClick={() => setSelectedGrnId(grn.id)}
@@ -584,7 +584,7 @@ export function GoodsReceivedNoteListView() {
                             {perms.canPrint && (
                               <button
                                 onClick={() => navigate(`/purchasing/grn/detail/${grn.id}`)}
-                                className="hover:text-slate-800 transition"
+                                className="hover:text-slate-800 dark:text-white transition"
                                 title="Print GRN Slip (Full Details Page)"
                               >
                                 <Printer className="w-3.5 h-3.5" />
@@ -601,12 +601,12 @@ export function GoodsReceivedNoteListView() {
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700">{recDate}</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700">MGM Head Office</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{recDate}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">MGM Head Office</td>
                         <td className="px-3 py-2 whitespace-nowrap text-blue-700 font-medium">
                           {grn.poNumber || 'Direct'}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">
+                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white">
                           <div className="flex items-center gap-1.5">
                             {isPlane ? (
                               <Plane className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
@@ -621,22 +621,22 @@ export function GoodsReceivedNoteListView() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-600">{grn.challanNumber || 'N/A'}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">{grn.challanNumber || 'N/A'}</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-700">{grn.warehouseName || 'Main Warehouse'}</td>
-                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[160px] truncate" title={grn.supplierName}>
+                        <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{grn.warehouseName || 'Main Warehouse'}</td>
+                        <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[160px] truncate" title={grn.supplierName}>
                           {grn.supplierName}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800">
+                        <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
                           {(grn.totalReceivedQty || 15).toFixed(2)}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800">
+                        <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
                           {((grn.totalReceivedQty || 15) * 440).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-right text-slate-500">0.00</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-right text-slate-500 dark:text-slate-400">0.00</td>
                       </tr>
                     );
                   })
@@ -646,13 +646,13 @@ export function GoodsReceivedNoteListView() {
           </div>
 
           {/* Footer Pagination */}
-          <div className="flex items-center justify-end gap-6 px-4 py-2 bg-white border-t border-slate-200 text-xs text-slate-600">
+          <div className="flex items-center justify-end gap-6 px-4 py-2 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
             <div className="flex items-center gap-2">
               <span>Rows per page:</span>
               <select
                 value={rowsPerPage}
                 onChange={(e) => setRowsPerPage(Number(e.target.value))}
-                className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+                className="border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs bg-white dark:bg-[#262a2f] text-slate-700 dark:text-[#ced4da]"
               >
                 <option value={15}>15</option>
                 <option value={50}>50</option>
@@ -715,17 +715,17 @@ export function GoodsReceivedNoteListView() {
               {/* Two Column Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5 text-xs">
                 <div className="space-y-1">
-                  <div className="flex"><span className="w-36 text-slate-500">Supplier Name</span><span className="text-slate-800 dark:text-slate-200 font-medium">: {selectedGrn.supplierName}</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">PO Number</span><span className="text-slate-700 dark:text-slate-300 font-mono">: {selectedGrn.poNumber || 'Direct GRN'}</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Challan Number</span><span className="text-slate-700 dark:text-slate-300 font-mono">: {selectedGrn.challanNumber || 'N/A'}</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">VAT/Tax</span><span className="text-blue-700 dark:text-blue-400 font-medium">: Exclusive</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Supplier Name</span><span className="text-slate-800 dark:text-slate-200 font-medium">: {selectedGrn.supplierName}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">PO Number</span><span className="text-slate-700 dark:text-slate-300 font-mono">: {selectedGrn.poNumber || 'Direct GRN'}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Challan Number</span><span className="text-slate-700 dark:text-slate-300 font-mono">: {selectedGrn.challanNumber || 'N/A'}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">VAT/Tax</span><span className="text-blue-700 dark:text-blue-400 font-medium">: Exclusive</span></div>
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex"><span className="w-36 text-slate-500">Receive Date</span><span className="text-slate-700 dark:text-slate-300">: {selectedGrn.receivedDate?.split('T')[0] || '2026-11-02'}</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Created By</span><span className="text-slate-700 dark:text-slate-300">: Warehouse Officer</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Shipping Bay</span><span className="text-slate-700 dark:text-slate-300">: MGM Main Warehouse</span></div>
-                  <div className="flex"><span className="w-36 text-slate-500">Remarks</span><span className="text-slate-700 dark:text-slate-300">: {selectedGrn.notes || 'Standard Inward Delivery'}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Receive Date</span><span className="text-slate-700 dark:text-slate-300">: {selectedGrn.receivedDate?.split('T')[0] || '2026-11-02'}</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Created By</span><span className="text-slate-700 dark:text-slate-300">: Warehouse Officer</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Shipping Bay</span><span className="text-slate-700 dark:text-slate-300">: MGM Main Warehouse</span></div>
+                  <div className="flex"><span className="w-36 text-slate-500 dark:text-slate-400">Remarks</span><span className="text-slate-700 dark:text-slate-300">: {selectedGrn.notes || 'Standard Inward Delivery'}</span></div>
                 </div>
               </div>
 
@@ -736,7 +736,7 @@ export function GoodsReceivedNoteListView() {
                   className={`pb-1.5 transition ${
                     modalTab === 'ITEM_LIST'
                       ? 'text-blue-700 dark:text-blue-400 border-b-2 border-blue-700 dark:border-blue-400'
-                      : 'text-slate-500 hover:text-slate-700'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
                   }`}
                 >
                   ITEM LIST
@@ -746,7 +746,7 @@ export function GoodsReceivedNoteListView() {
                   className={`pb-1.5 transition ${
                     modalTab === 'ACCOUNTING'
                       ? 'text-blue-700 dark:text-blue-400 border-b-2 border-blue-700 dark:border-blue-400'
-                      : 'text-slate-500 hover:text-slate-700'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
                   }`}
                 >
                   ACCOUNTING

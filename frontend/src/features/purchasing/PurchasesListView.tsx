@@ -281,7 +281,7 @@ export function PurchasesListView() {
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] border border-slate-200 dark:border-[#2a2f34]">
             {status}
           </span>
         );
@@ -315,7 +315,7 @@ export function PurchasesListView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4">
       {/* Toast Alert */}
       {toastMessage && (
         <div
@@ -339,7 +339,7 @@ export function PurchasesListView() {
 
       {/* Main Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Bills & Invoices</h1>
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">Purchase Bills & Invoices</h1>
         <div className="flex items-center gap-2">
           {/* Live Search Input */}
           <div className="relative w-64">
@@ -348,7 +348,7 @@ export function PurchasesListView() {
               placeholder="Search...."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
@@ -378,13 +378,13 @@ export function PurchasesListView() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
         <button
           onClick={() => setActiveTab('ALL')}
           className={`pb-2 transition ${
             activeTab === 'ALL'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           ALL PURCHASES
@@ -393,8 +393,8 @@ export function PurchasesListView() {
           onClick={() => setActiveTab('COMPLETED')}
           className={`pb-2 transition ${
             activeTab === 'COMPLETED'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           COMPLETED
@@ -403,8 +403,8 @@ export function PurchasesListView() {
           onClick={() => setActiveTab('PENDING')}
           className={`pb-2 transition ${
             activeTab === 'PENDING'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           PENDING / RECEIVING
@@ -413,8 +413,8 @@ export function PurchasesListView() {
           onClick={() => setActiveTab('DUE')}
           className={`pb-2 transition ${
             activeTab === 'DUE'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           DUE / UNPAID
@@ -423,8 +423,8 @@ export function PurchasesListView() {
           onClick={() => setActiveTab('PAID')}
           className={`pb-2 transition ${
             activeTab === 'PAID'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           PAID INVOICES
@@ -432,15 +432,15 @@ export function PurchasesListView() {
       </div>
 
       {/* Filter Bar Card */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
           {/* Supplier */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Select Supplier</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Select Supplier</label>
             <select
               value={supplierFilter}
               onChange={(e) => setSupplierFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">All Suppliers</option>
               {suppliers?.map((s) => (
@@ -453,11 +453,11 @@ export function PurchasesListView() {
 
           {/* Warehouse */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Warehouse</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Warehouse</label>
             <select
               value={warehouseFilter}
               onChange={(e) => setWarehouseFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">All Warehouses</option>
               {warehouses?.map((w) => (
@@ -470,11 +470,11 @@ export function PurchasesListView() {
 
           {/* Purchase Status */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Purchase Status</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Purchase Status</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -486,11 +486,11 @@ export function PurchasesListView() {
 
           {/* Payment Status */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Payment Status</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Status</label>
             <select
               value={paymentStatusFilter}
               onChange={(e) => setPaymentStatusFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">All Payments</option>
               <option value="paid">Paid</option>
@@ -501,23 +501,23 @@ export function PurchasesListView() {
 
           {/* From Date */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">From Date</label>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             />
           </div>
 
           {/* To Date */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">To Date</label>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             />
           </div>
         </div>
@@ -526,7 +526,7 @@ export function PurchasesListView() {
         <div>
           <button
             onClick={() => refetch()}
-            className="px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+            className="px-5 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
           >
             View
           </button>
@@ -534,11 +534,11 @@ export function PurchasesListView() {
       </div>
 
       {/* Main Data Table */}
-      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+              <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                 <th className="px-3 py-2.5 text-center w-10">SL</th>
                 <th className="px-3 py-2.5 text-center w-28">Actions</th>
                 <th className="px-3 py-2.5">Date</th>
@@ -553,7 +553,7 @@ export function PurchasesListView() {
                 <th className="px-3 py-2.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
               {isLoading ? (
                 <tr>
                   <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
@@ -577,10 +577,10 @@ export function PurchasesListView() {
                     : '-';
 
                   return (
-                    <tr key={purchase.id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                    <tr key={purchase.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
+                      <td className="px-3 py-2 text-center text-slate-500 dark:text-slate-400">{sl}</td>
                       <td className="px-3 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {/* View Invoice Modal */}
                           <button
                             onClick={() => setViewingPurchaseId(purchase.id)}
@@ -659,30 +659,30 @@ export function PurchasesListView() {
                             <button
                               onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
                               title="Print Invoice"
-                              className="hover:text-slate-800 transition"
+                              className="hover:text-slate-800 dark:text-white transition"
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{billDate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{billDate}</td>
                       <td
                         className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
                         onClick={() => setViewingPurchaseId(purchase.id)}
                       >
                         {purchase.invoiceNo}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[180px] truncate" title={purchase.supplierName}>
+                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[180px] truncate" title={purchase.supplierName}>
                         {purchase.supplierName}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {purchase.warehouseName || 'Main Warehouse'}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap text-slate-700">
+                      <td className="px-3 py-2 text-right whitespace-nowrap text-slate-700 dark:text-[#ced4da]">
                         {purchase.totalQty} items
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800">
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800 dark:text-white">
                         {purchase.grandTotal.toLocaleString('en-US', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
@@ -717,7 +717,7 @@ export function PurchasesListView() {
         </div>
 
         {/* Footer Pagination */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -726,7 +726,7 @@ export function PurchasesListView() {
                 setRowsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+              className="border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs bg-white dark:bg-[#262a2f] text-slate-700 dark:text-[#ced4da]"
             >
               <option value={15}>15</option>
               <option value={25}>25</option>
@@ -743,14 +743,14 @@ export function PurchasesListView() {
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-40 transition"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-40 transition"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -761,42 +761,42 @@ export function PurchasesListView() {
       {/* Record Payment Modal */}
       {paymentModalItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded border border-slate-200 shadow-xl w-full max-w-md overflow-hidden text-slate-800">
-            <div className="px-5 py-3.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-xl w-full max-w-md overflow-hidden text-slate-800 dark:text-white">
+            <div className="px-5 py-3.5 bg-[#f8fafc] dark:bg-[#1a1d21] border-b border-slate-200 dark:border-[#2a2f34] flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-sm text-slate-900">Record Purchase Payment</h3>
-                <p className="text-[11px] text-slate-500">Invoice: {paymentModalItem.invoiceNo}</p>
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white">Record Purchase Payment</h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Invoice: {paymentModalItem.invoiceNo}</p>
               </div>
               <button
                 onClick={() => setPaymentModalItem(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-slate-600 dark:text-slate-400"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSavePayment} className="p-4 space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded border border-slate-200 space-y-1.5 text-[11px]">
+              <div className="p-3 bg-slate-50 dark:bg-[#1f2226] rounded border border-slate-200 dark:border-[#2a2f34] space-y-1.5 text-[11px]">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Supplier:</span>
-                  <span className="font-semibold text-slate-800">{paymentModalItem.supplierName}</span>
+                  <span className="text-slate-500 dark:text-slate-400">Supplier:</span>
+                  <span className="font-semibold text-slate-800 dark:text-white">{paymentModalItem.supplierName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Total Invoice:</span>
-                  <span className="font-semibold text-slate-800">৳{paymentModalItem.grandTotal.toLocaleString()}</span>
+                  <span className="text-slate-500 dark:text-slate-400">Total Invoice:</span>
+                  <span className="font-semibold text-slate-800 dark:text-white">৳{paymentModalItem.grandTotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Currently Paid:</span>
+                  <span className="text-slate-500 dark:text-slate-400">Currently Paid:</span>
                   <span className="font-semibold text-emerald-700">৳{paymentModalItem.paidAmount.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between font-bold">
-                  <span className="text-slate-700">Remaining Due:</span>
+                  <span className="text-slate-700 dark:text-[#ced4da]">Remaining Due:</span>
                   <span className="text-rose-600">৳{paymentModalItem.dueAmount.toLocaleString()}</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Payment Amount (৳) *
                 </label>
                 <input
@@ -805,18 +805,18 @@ export function PurchasesListView() {
                   required
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Payment Method *
                 </label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 >
                   <option value="Cash">Cash</option>
                   <option value="Bank Transfer">Bank Transfer (EFTN/RTGS)</option>
@@ -827,7 +827,7 @@ export function PurchasesListView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Reference No / Cheque No / Trx ID
                 </label>
                 <input
@@ -835,34 +835,34 @@ export function PurchasesListView() {
                   placeholder="e.g. CHQ-998822 or TRX-5544"
                   value={paymentReference}
                   onChange={(e) => setPaymentReference(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Payment Note
                 </label>
                 <textarea
                   rows={2}
                   value={paymentNote}
                   onChange={(e) => setPaymentNote(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-800 focus:outline-hidden focus:border-blue-500 text-xs"
+                  className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-800 dark:text-white focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-[#2a2f34]">
                 <button
                   type="button"
                   onClick={() => setPaymentModalItem(null)}
-                  className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  className="px-3.5 py-1.5 border border-slate-300 dark:border-[#2a2f34] rounded text-xs font-semibold text-slate-700 dark:text-[#ced4da] hover:bg-slate-50 dark:bg-[#1f2226] transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isRecordingPayment}
-                  className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold transition disabled:opacity-50"
+                  className="px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded text-xs font-semibold transition disabled:opacity-50"
                 >
                   {isRecordingPayment ? 'Recording...' : 'Record Payment'}
                 </button>
@@ -875,19 +875,19 @@ export function PurchasesListView() {
       {/* Delete Confirmation Modal */}
       {deleteId && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-3 text-slate-800">
+          <div className="bg-white dark:bg-[#262a2f] rounded max-w-sm w-full p-5 border border-slate-200 dark:border-[#2a2f34] shadow-xl space-y-3 text-slate-800 dark:text-white">
             <div className="flex items-center gap-2 text-rose-600">
               <Trash2 className="w-5 h-5" />
-              <h3 className="font-bold text-sm text-slate-900">Delete Purchase Invoice?</h3>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">Delete Purchase Invoice?</h3>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Are you sure you want to delete this purchase invoice? This will soft-delete the record and adjust accounts payable.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setDeleteId(null)}
-                className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-1.5 border border-slate-300 dark:border-[#2a2f34] rounded text-xs font-semibold text-slate-700 dark:text-[#ced4da] hover:bg-slate-50 dark:bg-[#1f2226]"
               >
                 Cancel
               </button>
@@ -909,26 +909,26 @@ export function PurchasesListView() {
       {/* ========================================================================= */}
       {viewingPurchaseId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-4xl w-full flex flex-col overflow-hidden text-xs">
+          <div className="bg-white dark:bg-[#262a2f] rounded-lg shadow-2xl border border-slate-300 dark:border-[#2a2f34] max-w-4xl w-full flex flex-col overflow-hidden text-xs">
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226]">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-blue-600" />
-                <h2 className="text-sm font-bold text-slate-800">
+                <h2 className="text-sm font-bold text-slate-800 dark:text-white">
                   Purchase Invoice Details - <span className="font-mono text-blue-700">{viewingPurchaseDetail?.invoiceNo || 'INV-DETAILS'}</span>
                 </h2>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => navigate(`/purchasing/purchases/${viewingPurchaseId}`)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold rounded shadow-xs transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold rounded shadow-xs transition"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Voucher (Details Page)</span>
                 </button>
                 <button
                   onClick={() => setViewingPurchaseId(null)}
-                  className="p-1 text-slate-400 hover:text-slate-700"
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:text-[#ced4da]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -942,37 +942,37 @@ export function PurchasesListView() {
               ) : viewingPurchaseDetail ? (
                 <>
                   {/* Info Header */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded border border-slate-200">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-[#1f2226] p-3.5 rounded border border-slate-200 dark:border-[#2a2f34]">
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Invoice No</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">Invoice No</div>
                       <div className="font-mono font-bold text-blue-700">{viewingPurchaseDetail.invoiceNo}</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Date</div>
-                      <div className="font-medium text-slate-800">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">Date</div>
+                      <div className="font-medium text-slate-800 dark:text-white">
                         {viewingPurchaseDetail.purchaseDate ? new Date(viewingPurchaseDetail.purchaseDate).toLocaleDateString('en-GB') : '-'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Supplier</div>
-                      <div className="font-semibold text-slate-800 truncate">{viewingPurchaseDetail.supplierName}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">Supplier</div>
+                      <div className="font-semibold text-slate-800 dark:text-white truncate">{viewingPurchaseDetail.supplierName}</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Warehouse</div>
-                      <div className="text-slate-700">{viewingPurchaseDetail.warehouseName || 'Main Warehouse'}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">Warehouse</div>
+                      <div className="text-slate-700 dark:text-[#ced4da]">{viewingPurchaseDetail.warehouseName || 'Main Warehouse'}</div>
                     </div>
                   </div>
 
                   {/* Status Badges */}
                   <div className="flex items-center gap-4 text-xs font-semibold">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500">Purchase Status:</span>
+                      <span className="text-slate-500 dark:text-slate-400">Purchase Status:</span>
                       <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 capitalize">
                         {viewingPurchaseDetail.purchaseStatus || 'completed'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500">Payment Status:</span>
+                      <span className="text-slate-500 dark:text-slate-400">Payment Status:</span>
                       <span className={`px-2 py-0.5 rounded ${
                         viewingPurchaseDetail.paymentStatus === 'paid'
                           ? 'bg-emerald-100 text-emerald-800'
@@ -986,10 +986,10 @@ export function PurchasesListView() {
                   </div>
 
                   {/* Line Items Table */}
-                  <div className="border border-slate-200 rounded overflow-hidden">
+                  <div className="border border-slate-200 dark:border-[#2a2f34] rounded overflow-hidden">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300">
+                        <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34]">
                           <th className="px-2.5 py-2 text-center w-8">SL</th>
                           <th className="px-2.5 py-2">Item / Description</th>
                           <th className="px-2.5 py-2">SKU</th>
@@ -999,17 +999,17 @@ export function PurchasesListView() {
                           <th className="px-2.5 py-2 text-right">Line Total</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200">
+                      <tbody className="divide-y divide-slate-200 dark:divide-[#2a2f34]">
                         {viewingPurchaseDetail.items && viewingPurchaseDetail.items.length > 0 ? (
                           viewingPurchaseDetail.items.map((item: any, idx: number) => (
-                            <tr key={item.id || idx} className="hover:bg-slate-50">
-                              <td className="px-2.5 py-1.5 text-center text-slate-500">{idx + 1}</td>
-                              <td className="px-2.5 py-1.5 font-medium text-slate-800">{item.productName}</td>
-                              <td className="px-2.5 py-1.5 font-mono text-[11px] text-slate-500">{item.productSku || item.sku || '-'}</td>
-                              <td className="px-2.5 py-1.5 text-right font-medium text-slate-700">{item.quantity}</td>
-                              <td className="px-2.5 py-1.5 text-right text-slate-700">{Number(item.unitCost || 0).toFixed(2)}</td>
-                              <td className="px-2.5 py-1.5 text-right text-slate-500">{Number(item.taxAmount || 0).toFixed(2)}</td>
-                              <td className="px-2.5 py-1.5 text-right font-bold text-slate-900">{Number(item.lineTotal || (item.quantity * item.unitCost) || 0).toFixed(2)}</td>
+                            <tr key={item.id || idx} className="hover:bg-slate-50 dark:bg-[#1f2226]">
+                              <td className="px-2.5 py-1.5 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                              <td className="px-2.5 py-1.5 font-medium text-slate-800 dark:text-white">{item.productName}</td>
+                              <td className="px-2.5 py-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">{item.productSku || item.sku || '-'}</td>
+                              <td className="px-2.5 py-1.5 text-right font-medium text-slate-700 dark:text-[#ced4da]">{item.quantity}</td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-700 dark:text-[#ced4da]">{Number(item.unitCost || 0).toFixed(2)}</td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-500 dark:text-slate-400">{Number(item.taxAmount || 0).toFixed(2)}</td>
+                              <td className="px-2.5 py-1.5 text-right font-bold text-slate-900 dark:text-white">{Number(item.lineTotal || (item.quantity * item.unitCost) || 0).toFixed(2)}</td>
                             </tr>
                           ))
                         ) : (
@@ -1023,20 +1023,20 @@ export function PurchasesListView() {
 
                   {/* Financial Summary */}
                   <div className="flex justify-end">
-                    <div className="w-72 bg-slate-50 border border-slate-200 rounded p-3 space-y-1.5 text-xs">
-                      <div className="flex justify-between text-slate-600">
+                    <div className="w-72 bg-slate-50 dark:bg-[#1f2226] border border-slate-200 dark:border-[#2a2f34] rounded p-3 space-y-1.5 text-xs">
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>Subtotal:</span>
-                        <span className="font-medium text-slate-800">{(viewingPurchaseDetail.subTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="font-medium text-slate-800 dark:text-white">{(viewingPurchaseDetail.subTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>Tax Amount:</span>
-                        <span className="font-medium text-slate-800">{((viewingPurchaseDetail as any).taxAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="font-medium text-slate-800 dark:text-white">{((viewingPurchaseDetail as any).taxAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>Discount:</span>
-                        <span className="font-medium text-slate-800">{((viewingPurchaseDetail as any).discountAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="font-medium text-slate-800 dark:text-white">{((viewingPurchaseDetail as any).discountAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                       </div>
-                      <div className="flex justify-between font-bold text-slate-900 border-t border-slate-300 pt-1 text-sm">
+                      <div className="flex justify-between font-bold text-slate-900 dark:text-white border-t border-slate-300 dark:border-[#2a2f34] pt-1 text-sm">
                         <span>Grand Total:</span>
                         <span className="text-blue-700">{(viewingPurchaseDetail.grandTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                       </div>
@@ -1044,7 +1044,7 @@ export function PurchasesListView() {
                         <span>Paid Amount:</span>
                         <span>{(viewingPurchaseDetail.paidAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                       </div>
-                      <div className="flex justify-between font-bold text-rose-700 border-t border-slate-200 pt-1">
+                      <div className="flex justify-between font-bold text-rose-700 border-t border-slate-200 dark:border-[#2a2f34] pt-1">
                         <span>Due Amount:</span>
                         <span>{(viewingPurchaseDetail.dueAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                       </div>
@@ -1052,21 +1052,21 @@ export function PurchasesListView() {
                   </div>
                 </>
               ) : (
-                <div className="py-8 text-center text-slate-500">Invoice not found.</div>
+                <div className="py-8 text-center text-slate-500 dark:text-slate-400">Invoice not found.</div>
               )}
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226] flex items-center justify-between">
               <button
                 onClick={() => setViewingPurchaseId(null)}
-                className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800"
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:text-white"
               >
                 Close
               </button>
               <button
                 onClick={() => navigate(`/purchasing/purchases/${viewingPurchaseId}`)}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold rounded shadow-xs transition"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-bold rounded shadow-xs transition"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Go to Print Invoice Details Page</span>

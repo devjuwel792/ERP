@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 import {
   RotateCcw,
   Plus,
@@ -19,6 +20,7 @@ import {
 
 export function ReturnsManagementView() {
   const toast = useToast();
+  const perms = useModulePermission('Purchasing.PurchaseOrders');
   const [activeTab, setActiveTab] = useState<'purchase' | 'sales' | 'completed' | 'pending'>('purchase');
   const [loading, setLoading] = useState(false);
   const [salesReturns, setSalesReturns] = useState<any[]>([]);
@@ -169,10 +171,10 @@ export function ReturnsManagementView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
           <span>Purchase & Sales Returns</span>
         </h1>
         <div className="flex items-center gap-2">
@@ -183,7 +185,7 @@ export function ReturnsManagementView() {
               placeholder="Search return # or partner...."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
@@ -191,7 +193,7 @@ export function ReturnsManagementView() {
           {/* Excel Export Button */}
           <button
             onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded shadow-xs transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Excel</span>
@@ -200,7 +202,7 @@ export function ReturnsManagementView() {
           {/* Create Return Button */}
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+ Create Return</span>
@@ -209,7 +211,7 @@ export function ReturnsManagementView() {
       </div>
 
       {/* Horizontal Underlined Tabs */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
         <button
           onClick={() => {
             setActiveTab('purchase');
@@ -217,8 +219,8 @@ export function ReturnsManagementView() {
           }}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'purchase'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           PURCHASE RETURNS ({purchaseReturns.length})
@@ -230,8 +232,8 @@ export function ReturnsManagementView() {
           }}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'sales'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           SALES RETURNS ({salesReturns.length})
@@ -243,8 +245,8 @@ export function ReturnsManagementView() {
           }}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'completed'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           COMPLETED & RESTOCKED
@@ -256,8 +258,8 @@ export function ReturnsManagementView() {
           }}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'pending'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           PENDING
@@ -265,14 +267,14 @@ export function ReturnsManagementView() {
       </div>
 
       {/* Filter Card */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs">
+      <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Settlement Type</label>
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Settlement Type</label>
             <select
               value={returnTypeFilter}
               onChange={(e) => setReturnTypeFilter(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
             >
               <option value="all">All Settlement Types</option>
               <option value="refund">Cash / Bank Refund</option>
@@ -281,22 +283,22 @@ export function ReturnsManagementView() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">From Date</label>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">To Date</label>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
             />
           </div>
 
@@ -306,7 +308,7 @@ export function ReturnsManagementView() {
                 setCurrentPage(1);
                 loadData();
               }}
-              className="w-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               View
@@ -316,25 +318,25 @@ export function ReturnsManagementView() {
       </div>
 
       {/* Main Table with signature light blue header */}
-      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none text-xs">
-                <th className="py-2.5 px-3 w-12 text-center text-slate-500">SL</th>
-                <th className="py-2.5 px-3 font-semibold text-slate-700">Return #</th>
-                <th className="py-2.5 px-3 text-slate-700">
+              <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
+                <th className="py-2.5 px-3 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
+                <th className="py-2.5 px-3 font-semibold text-slate-700 dark:text-[#ced4da]">Return #</th>
+                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">
                   {activeTab === 'sales' ? 'Customer' : 'Supplier / Partner'}
                 </th>
-                <th className="py-2.5 px-3 text-slate-700">Settlement Type</th>
-                <th className="py-2.5 px-3 text-right text-slate-700">Amount (BDT)</th>
-                <th className="py-2.5 px-3 text-center text-slate-700">Status</th>
-                <th className="py-2.5 px-3 text-slate-700">Date</th>
-                <th className="py-2.5 px-3 text-slate-700">Notes</th>
-                <th className="py-2.5 px-3 text-center text-slate-700">Actions</th>
+                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Settlement Type</th>
+                <th className="py-2.5 px-3 text-right text-slate-700 dark:text-[#ced4da]">Amount (BDT)</th>
+                <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
+                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Date</th>
+                <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Notes</th>
+                <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-400">
@@ -350,14 +352,14 @@ export function ReturnsManagementView() {
                 </tr>
               ) : (
                 paginatedList.map((ret, idx) => (
-                  <tr key={ret.id || idx} className="hover:bg-blue-50/40 transition-colors">
+                  <tr key={ret.id || idx} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
                     <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
                       {startRow + idx}
                     </td>
                     <td className="py-2.5 px-3 font-semibold text-rose-600 font-mono">
                       {ret.returnNumber}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-800">
+                    <td className="py-2.5 px-3 text-slate-800 dark:text-white">
                       <div className="flex items-center gap-1.5">
                         {activeTab === 'sales' ? (
                           <User className="w-3.5 h-3.5 text-slate-400" />
@@ -367,12 +369,12 @@ export function ReturnsManagementView() {
                         <span>{ret.customerName || ret.supplierName || 'Business Partner'}</span>
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 capitalize text-slate-600">
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
+                    <td className="py-2.5 px-3 capitalize text-slate-600 dark:text-slate-400">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] text-[11px] font-medium">
                         {ret.returnType}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800">
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-white">
                       {Number(ret.totalRefund || ret.totalAmount || 0).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3 text-center">
@@ -381,19 +383,19 @@ export function ReturnsManagementView() {
                         Completed & Restocked
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {new Date(ret.returnDate || ret.createdAt || Date.now()).toLocaleDateString()}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-500 max-w-[180px] truncate" title={ret.notes}>
+                    <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 max-w-[180px] truncate" title={ret.notes}>
                       {ret.notes || '-'}
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <button
                         onClick={() => toast.info(`Return receipt generated for ${ret.returnNumber}`)}
-                        className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-medium transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-[#31363c] hover:bg-slate-200 text-slate-700 dark:text-[#ced4da] rounded text-xs font-medium transition cursor-pointer"
                         title="Print Return Slip"
                       >
-                        <Receipt className="w-3.5 h-3.5 text-slate-500" />
+                        <Receipt className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Slip</span>
                       </button>
                     </td>
@@ -405,7 +407,7 @@ export function ReturnsManagementView() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -414,7 +416,7 @@ export function ReturnsManagementView() {
                 setRowsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="bg-transparent border border-slate-300 rounded px-1.5 py-0.5 text-xs text-slate-700 focus:outline-hidden"
+              className="bg-transparent border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden"
             >
               <option value={15}>15</option>
               <option value={25}>25</option>
@@ -430,14 +432,14 @@ export function ReturnsManagementView() {
               <button
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -449,21 +451,21 @@ export function ReturnsManagementView() {
       {/* Modal matching create dialog */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-md max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-              <h3 className="text-base font-bold text-slate-800">
+          <div className="bg-white dark:bg-[#262a2f] rounded-md max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-[#2a2f34] space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#2a2f34] pb-2">
+              <h3 className="text-base font-bold text-slate-800 dark:text-white">
                 Process {activeTab === 'sales' ? 'Customer Sales Return' : 'Supplier Purchase Return'}
               </h3>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 dark:text-slate-400">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Direct processing: restocks inventory immediately and generates partner debit/credit memo.
             </p>
             <form onSubmit={handleCreateReturn} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                   Return Tracking #
                 </label>
                 <input
@@ -471,24 +473,24 @@ export function ReturnsManagementView() {
                   required
                   value={formData.returnNumber}
                   onChange={(e) => setFormData({ ...formData, returnNumber: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 rounded text-xs text-slate-700"
+                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded text-xs text-slate-700 dark:text-[#ced4da]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                   Return Settlement Type
                 </label>
                 <select
                   value={formData.returnType}
                   onChange={(e) => setFormData({ ...formData, returnType: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 rounded text-xs text-slate-700"
+                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded text-xs text-slate-700 dark:text-[#ced4da]"
                 >
                   <option value="refund">Instant Cash / Bank Refund</option>
                   <option value="exchange">Immediate Item Exchange</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                   Total Amount (BDT)
                 </label>
                 <input
@@ -497,11 +499,11 @@ export function ReturnsManagementView() {
                   required
                   value={formData.totalAmount}
                   onChange={(e) => setFormData({ ...formData, totalAmount: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 rounded text-xs text-slate-700"
+                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded text-xs text-slate-700 dark:text-[#ced4da]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                   Reason & Condition Notes
                 </label>
                 <textarea
@@ -509,20 +511,20 @@ export function ReturnsManagementView() {
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   placeholder="e.g. Sizing mismatch, returned in original packaging..."
-                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 rounded text-xs text-slate-700"
+                  className="w-full px-3 py-1.5 bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded text-xs text-slate-700 dark:text-[#ced4da]"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#2a2f34]">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                  className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:bg-[#31363c] rounded cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-2xs cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-2xs cursor-pointer"
                 >
                   Execute Return
                 </button>

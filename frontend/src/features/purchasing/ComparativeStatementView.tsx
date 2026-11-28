@@ -25,9 +25,11 @@ import {
   type ComparativeStatementItem,
 } from './purchasingApi';
 import { useGetProductsDropdownQuery } from '../product-management/productManagementApi';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function ComparativeStatementView() {
   const navigate = useNavigate();
+  const perms = useModulePermission('Purchasing.Quotations');
   const [activeTab, setActiveTab] = useState<'statement' | 'comparison' | 'report'>('statement');
   const [search, setSearch] = useState('');
   const [officeFilter, setOfficeFilter] = useState('All');
@@ -84,10 +86,10 @@ export function ComparativeStatementView() {
   const paginatedStatements = statements.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-white p-4 sm:p-6 space-y-4 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
           <span>Comparative Statement (CS)</span>
         </h1>
         <div className="flex items-center gap-2">
@@ -98,7 +100,7 @@ export function ComparativeStatementView() {
               placeholder="Search CS / RFQ...."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
             />
             <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           </div>
@@ -106,7 +108,7 @@ export function ComparativeStatementView() {
           {/* Excel Export Button */}
           <button
             onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded shadow-xs transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Excel</span>
@@ -115,7 +117,7 @@ export function ComparativeStatementView() {
           {/* Primary CTA */}
           <button
             onClick={() => navigate('/purchasing/advance-comparative-statement')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+ New Evaluation Matrix</span>
@@ -124,13 +126,13 @@ export function ComparativeStatementView() {
       </div>
 
       {/* Horizontal Underlined Tabs */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
         <button
           onClick={() => setActiveTab('statement')}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'statement'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           COMPARATIVE STATEMENT
@@ -139,8 +141,8 @@ export function ComparativeStatementView() {
           onClick={() => setActiveTab('comparison')}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'comparison'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           COMPARISON MATRIX
@@ -149,8 +151,8 @@ export function ComparativeStatementView() {
           onClick={() => setActiveTab('report')}
           className={`pb-2 transition cursor-pointer ${
             activeTab === 'report'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
           }`}
         >
           CS REPORT
@@ -161,14 +163,14 @@ export function ComparativeStatementView() {
       {activeTab === 'statement' && (
         <div className="space-y-4">
           {/* Filter Card */}
-          <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs">
+          <div className="bg-white dark:bg-[#262a2f] p-3 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-end">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Office</label>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Office</label>
                 <select
                   value={officeFilter}
                   onChange={(e) => setOfficeFilter(e.target.value)}
-                  className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+                  className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
                 >
                   <option value="All">All Offices</option>
                   <option value="MGM Head Office">MGM Head Office</option>
@@ -179,28 +181,28 @@ export function ComparativeStatementView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">From Date</label>
                 <input
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+                  className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">To Date</label>
                 <input
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
+                  className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Supplier</label>
-                <select className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500">
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Supplier</label>
+                <select className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)]">
                   <option value="all">All Participating Suppliers</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -213,7 +215,7 @@ export function ComparativeStatementView() {
               <div>
                 <button
                   onClick={() => refetch()}
-                  className="w-full bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold py-1.5 px-4 rounded transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                   View
@@ -223,24 +225,24 @@ export function ComparativeStatementView() {
           </div>
 
           {/* Table with signature light blue header */}
-          <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none text-xs">
-                    <th className="py-2.5 px-3 w-12 text-center text-slate-500">SL</th>
-                    <th className="py-2.5 px-3 font-semibold text-slate-700">CS Number</th>
-                    <th className="py-2.5 px-3 text-slate-700">RFQ Code</th>
-                    <th className="py-2.5 px-3 text-slate-700">Office</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700">Invited Suppliers</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700">Items</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700">Status</th>
-                    <th className="py-2.5 px-3 text-slate-700">Approved By</th>
-                    <th className="py-2.5 px-3 text-slate-700">Review Comment</th>
-                    <th className="py-2.5 px-3 text-center text-slate-700">Actions</th>
+                  <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
+                    <th className="py-2.5 px-3 w-12 text-center text-slate-500 dark:text-slate-400">SL</th>
+                    <th className="py-2.5 px-3 font-semibold text-slate-700 dark:text-[#ced4da]">CS Number</th>
+                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">RFQ Code</th>
+                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Office</th>
+                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Invited Suppliers</th>
+                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Items</th>
+                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Status</th>
+                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Approved By</th>
+                    <th className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">Review Comment</th>
+                    <th className="py-2.5 px-3 text-center text-slate-700 dark:text-[#ced4da]">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
                   {isLoading ? (
                     <tr>
                       <td colSpan={10} className="py-12 text-center text-slate-400">
@@ -256,19 +258,19 @@ export function ComparativeStatementView() {
                     </tr>
                   ) : (
                     paginatedStatements.map((cs, idx) => (
-                      <tr key={cs.id} className="hover:bg-blue-50/40 transition-colors">
+                      <tr key={cs.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
                         <td className="py-2.5 px-3 text-center text-slate-400 font-medium">
                           {startRow + idx}
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-blue-600 font-mono">
                           {cs.csNumber}
                         </td>
-                        <td className="py-2.5 px-3 font-medium text-slate-800">{cs.rfqCode}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{cs.office || 'MGM Head Office'}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-white">{cs.rfqCode}</td>
+                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{cs.office || 'MGM Head Office'}</td>
                         <td className="py-2.5 px-3 text-center font-bold text-purple-700">
                           {cs.suppliersCount}
                         </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-slate-700">
+                        <td className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-[#ced4da]">
                           {cs.itemsCount}
                         </td>
                         <td className="py-2.5 px-3 text-center">
@@ -276,22 +278,22 @@ export function ComparativeStatementView() {
                             {cs.status}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700">{cs.approvedByName || '-'}</td>
-                        <td className="py-2.5 px-3 text-slate-500 max-w-xs truncate" title={cs.reviewComment}>
+                        <td className="py-2.5 px-3 text-slate-700 dark:text-[#ced4da]">{cs.approvedByName || '-'}</td>
+                        <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 max-w-xs truncate" title={cs.reviewComment}>
                           {cs.reviewComment || '-'}
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => navigate('/purchasing/advance-comparative-statement')}
-                              className="text-slate-400 hover:text-blue-600 p-1 rounded hover:bg-slate-100 transition cursor-pointer"
+                              className="text-slate-400 hover:text-blue-600 p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] transition cursor-pointer"
                               title="View Matrix Analysis"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => window.print()}
-                              className="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition cursor-pointer"
+                              className="text-slate-400 hover:text-slate-700 dark:text-[#ced4da] p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] transition cursor-pointer"
                               title="Print Statement"
                             >
                               <Printer className="w-4 h-4" />
@@ -306,7 +308,7 @@ export function ComparativeStatementView() {
             </div>
 
             {/* Pagination Footer */}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
               <div className="flex items-center gap-2">
                 <span>Rows per page:</span>
                 <select
@@ -315,7 +317,7 @@ export function ComparativeStatementView() {
                     setRowsPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="bg-transparent border border-slate-300 rounded px-1.5 py-0.5 text-xs text-slate-700 focus:outline-hidden"
+                  className="bg-transparent border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-[#ced4da] focus:outline-hidden"
                 >
                   <option value={15}>15</option>
                   <option value={25}>25</option>
@@ -331,14 +333,14 @@ export function ComparativeStatementView() {
                   <button
                     disabled={currentPage <= 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                    className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <button
                     disabled={currentPage >= totalPages}
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1 rounded hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
+                    className="p-1 rounded hover:bg-slate-100 dark:bg-[#31363c] disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -352,17 +354,17 @@ export function ComparativeStatementView() {
       {/* Tab 2: COMPARISON MATRIX */}
       {activeTab === 'comparison' && (
         <div className="space-y-4">
-          <div className="bg-white p-4 rounded border border-slate-200 shadow-2xs">
-            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+          <div className="bg-white dark:bg-[#262a2f] p-4 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-[#ced4da] uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <Filter className="w-3.5 h-3.5 text-blue-600" />
               Comparative Period & Vendor Parameters
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   Select Supplier
                 </label>
-                <select className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700">
+                <select className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1.5 text-xs text-slate-700 dark:text-[#ced4da]">
                   <option value="all">All Participating Suppliers</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -373,10 +375,10 @@ export function ComparativeStatementView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   Select Product / Item
                 </label>
-                <select className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700">
+                <select className="w-full bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded px-2.5 py-1.5 text-xs text-slate-700 dark:text-[#ced4da]">
                   <option value="all">All Items</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -387,36 +389,36 @@ export function ComparativeStatementView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   Base Date Range
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="date"
-                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 rounded"
+                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded"
                     defaultValue="2026-10-01"
                   />
                   <input
                     type="date"
-                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 rounded"
+                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded"
                     defaultValue="2026-10-31"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   Compare To Date Range
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="date"
-                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 rounded"
+                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded"
                     defaultValue="2026-11-01"
                   />
                   <input
                     type="date"
-                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 rounded"
+                    className="px-2 py-1 text-xs bg-[#fafbfc] border border-slate-200 dark:border-[#2a2f34] rounded"
                     defaultValue="2026-11-15"
                   />
                 </div>
@@ -425,9 +427,9 @@ export function ComparativeStatementView() {
           </div>
 
           {/* Rate Variance Analysis Table */}
-          <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 bg-[#f8fafc]">
-              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+          <div className="bg-white dark:bg-[#262a2f] rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-[#2a2f34] bg-[#f8fafc] dark:bg-[#1a1d21]">
+              <h3 className="text-xs font-bold text-slate-700 dark:text-[#ced4da] uppercase tracking-wider flex items-center gap-1.5">
                 <TrendingDown className="w-4 h-4 text-emerald-600" />
                 Item Price Variance & Historical Sourcing Trends
               </h3>
@@ -435,7 +437,7 @@ export function ComparativeStatementView() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none text-xs">
+                  <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none text-xs">
                     <th className="py-2.5 px-3">Item Name</th>
                     <th className="py-2.5 px-3">Supplier</th>
                     <th className="py-2.5 px-3 text-right">Base Rate (BDT)</th>
@@ -445,7 +447,7 @@ export function ComparativeStatementView() {
                     <th className="py-2.5 px-3 text-center">Trend Indicator</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]">
                   {products.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-slate-400">
@@ -458,21 +460,21 @@ export function ComparativeStatementView() {
                       const hasSuppliers = suppliers.length > 0;
                       const supplierName = hasSuppliers ? suppliers[idx % suppliers.length].name : 'Direct Sourcing';
                       return (
-                        <tr key={prod.id || idx} className="hover:bg-blue-50/40 transition-colors">
-                          <td className="py-3 px-3 font-semibold text-slate-800">{prod.name}</td>
-                          <td className="py-3 px-3 text-slate-600">{supplierName}</td>
-                          <td className="py-3 px-3 text-right font-mono text-slate-600">
+                        <tr key={prod.id || idx} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
+                          <td className="py-3 px-3 font-semibold text-slate-800 dark:text-white">{prod.name}</td>
+                          <td className="py-3 px-3 text-slate-600 dark:text-slate-400">{supplierName}</td>
+                          <td className="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
                             {Number(basePrice).toFixed(2)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-800">
+                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-800 dark:text-white">
                             {Number(basePrice).toFixed(2)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-600">
+                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-600 dark:text-slate-400">
                             0.0%
                           </td>
-                          <td className="py-3 px-3 text-center text-slate-500">Standard Lead Time</td>
+                          <td className="py-3 px-3 text-center text-slate-500 dark:text-slate-400">Standard Lead Time</td>
                           <td className="py-3 px-3 text-center">
-                            <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                            <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] border border-slate-200 dark:border-[#2a2f34]">
                               Active Sourcing
                             </span>
                           </td>
@@ -489,21 +491,21 @@ export function ComparativeStatementView() {
 
       {/* Tab 3: CS REPORT */}
       {activeTab === 'report' && (
-        <div className="bg-white p-6 rounded border border-slate-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+        <div className="bg-white dark:bg-[#262a2f] p-6 rounded border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#2a2f34] pb-4">
             <div>
               <span className="text-[11px] font-mono font-bold text-blue-600 uppercase">FORMAL AUDIT REPORT</span>
-              <h2 className="text-lg font-bold text-slate-800 tracking-tight mt-0.5">
+              <h2 className="text-lg font-bold text-slate-800 dark:text-white tracking-tight mt-0.5">
                 Comparative Statement Evaluation Summary
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Generated for Procurement Committee Review & Enterprise Audit Compliance.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => window.print()}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold shadow-2xs transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white rounded text-xs font-semibold shadow-2xs transition cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print CS
@@ -513,9 +515,9 @@ export function ComparativeStatementView() {
 
           {/* Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3 bg-[#f8fafc] rounded border border-slate-200">
-              <span className="text-[11px] text-slate-500 block mb-1">Total RFQs Evaluated</span>
-              <span className="text-xl font-bold text-slate-800">
+            <div className="p-3 bg-[#f8fafc] dark:bg-[#1a1d21] rounded border border-slate-200 dark:border-[#2a2f34]">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">Total RFQs Evaluated</span>
+              <span className="text-xl font-bold text-slate-800 dark:text-white">
                 {statements.length} RFQs
               </span>
             </div>
