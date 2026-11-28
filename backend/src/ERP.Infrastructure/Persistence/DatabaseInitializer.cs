@@ -95,6 +95,8 @@ public class DatabaseInitializer
                 ALTER TABLE ""requestforquotations"" ADD COLUMN IF NOT EXISTS ""TotalApprovalSteps"" INT NOT NULL DEFAULT 1;
                 ALTER TABLE ""requestforquotations"" ADD COLUMN IF NOT EXISTS ""CurrentApproverRole"" VARCHAR(100);
                 ALTER TABLE ""requestforquotations"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
+                ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""RfqId"" UUID;
+                ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
 
                 -- Extended Supplier columns on businesspartners
                 ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""ContactPerson"" VARCHAR(150);

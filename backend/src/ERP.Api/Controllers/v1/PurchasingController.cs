@@ -2639,6 +2639,7 @@ public class PurchasingController : ControllerBase
         [FromQuery] string? status,
         [FromQuery] Guid? supplierId,
         [FromQuery] Guid? requisitionId,
+        [FromQuery] Guid? rfqId,
         [FromQuery] DateTime? fromDate,
         [FromQuery] DateTime? toDate)
     {
@@ -2649,6 +2650,8 @@ public class PurchasingController : ControllerBase
             SELECT 
                 q.""Id"", q.""TenantId"", q.""CompanyId"",
                 q.""QuotationNumber"" AS ""QuotationNo"",
+                q.""RfqId"",
+                rfq.""RfqCode"",
                 q.""RequisitionId"",
                 COALESCE(pr.""PrNumber"", 'PR-DIRECT') AS ""RequisitionNo"",
                 q.""SupplierId"",
@@ -2674,14 +2677,16 @@ public class PurchasingController : ControllerBase
                 (SELECT COUNT(*) FROM ""supplierquotationitems"" qi WHERE qi.""QuotationId"" = q.""Id"") AS ""ItemsCount"",
                 q.""CreatedAt""
             FROM ""supplierquotations"" q
+            LEFT JOIN ""requestforquotations"" rfq ON q.""RfqId"" = rfq.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON q.""RequisitionId"" = pr.""Id""
             LEFT JOIN ""businesspartners"" bp ON q.""SupplierId"" = bp.""Id""
             WHERE q.""TenantId"" = @TenantId
               AND q.""IsDeleted"" = FALSE
-              AND (@Search IS NULL OR q.""QuotationNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR pr.""PrNumber"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Search IS NULL OR q.""QuotationNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR pr.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR COALESCE(rfq.""RfqCode"", '') ILIKE CONCAT('%', @Search, '%'))
               AND (@Status IS NULL OR LOWER(q.""Status"") = LOWER(@Status))
               AND (@SupplierId IS NULL OR q.""SupplierId"" = @SupplierId)
               AND (@RequisitionId IS NULL OR q.""RequisitionId"" = @RequisitionId)
+              AND (@RfqId IS NULL OR q.""RfqId"" = @RfqId)
               AND (@FromDate::timestamp IS NULL OR COALESCE(q.""QuotationDate"", q.""CreatedAt"") >= @FromDate::timestamp)
               AND (@ToDate::timestamp IS NULL OR COALESCE(q.""QuotationDate"", q.""CreatedAt"") <= (@ToDate::timestamp + INTERVAL '1 day' - INTERVAL '1 second'))
             ORDER BY q.""CreatedAt"" DESC;";
@@ -2693,6 +2698,7 @@ public class PurchasingController : ControllerBase
             Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
             SupplierId = supplierId,
             RequisitionId = requisitionId,
+            RfqId = rfqId,
             FromDate = fromDate,
             ToDate = toDate
         })).ToList();
@@ -2722,6 +2728,8 @@ public class PurchasingController : ControllerBase
             SELECT 
                 q.""Id"", q.""TenantId"", q.""CompanyId"",
                 q.""QuotationNumber"" AS ""QuotationNo"",
+                q.""RfqId"",
+                rfq.""RfqCode"",
                 q.""RequisitionId"",
                 COALESCE(pr.""PrNumber"", 'PR-DIRECT') AS ""RequisitionNo"",
                 q.""SupplierId"",
@@ -2747,6 +2755,7 @@ public class PurchasingController : ControllerBase
                 q.""Notes"" AS ""SupplierNotes"",
                 q.""CreatedAt""
             FROM ""supplierquotations"" q
+            LEFT JOIN ""requestforquotations"" rfq ON q.""RfqId"" = rfq.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON q.""RequisitionId"" = pr.""Id""
             LEFT JOIN ""businesspartners"" bp ON q.""SupplierId"" = bp.""Id""
             WHERE q.""Id"" = @Id AND q.""TenantId"" = @TenantId AND q.""IsDeleted"" = FALSE;";
@@ -2757,6 +2766,7 @@ public class PurchasingController : ControllerBase
         var itemsSql = @"
             SELECT 
                 qi.""Id"", qi.""QuotationId"", qi.""ProductId"",
+                qi.""ProductVariantId"", COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 qi.""Quantity"", qi.""UnitPrice"",
                 COALESCE(qi.""TaxRate"", 0) AS ""TaxRate"",
                 COALESCE(qi.""TaxAmount"", 0) AS ""TaxAmount"",
@@ -2771,6 +2781,7 @@ public class PurchasingController : ControllerBase
                 COALESCE(u.""Name"", 'Pcs') AS ""UnitName""
             FROM ""supplierquotationitems"" qi
             LEFT JOIN ""products"" p ON qi.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON qi.""ProductVariantId"" = pv.""Id""
             LEFT JOIN ""units"" u ON qi.""UnitId"" = u.""Id""
             WHERE qi.""QuotationId"" = @Id;";
 
@@ -2807,13 +2818,13 @@ public class PurchasingController : ControllerBase
         {
             var insertSql = @"
                 INSERT INTO ""supplierquotations"" (
-                    ""Id"", ""TenantId"", ""CompanyId"", ""QuotationNumber"", ""RequisitionId"",
+                    ""Id"", ""TenantId"", ""CompanyId"", ""QuotationNumber"", ""RfqId"", ""RequisitionId"",
                     ""SupplierId"", ""QuotationDate"", ""ValidUntil"", ""Currency"", ""PaymentTerms"",
                     ""DeliveryTerms"", ""DeliveryLocation"", ""LeadTimeDays"", ""SubTotal"",
                     ""ShippingCharges"", ""FreightCharges"", ""TaxAmount"", ""OtherCharges"",
                     ""GrandTotal"", ""TotalQty"", ""Status"", ""Notes"", ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
-                    @Id, @TenantId, @CompanyId, @QuotationNumber, @RequisitionId,
+                    @Id, @TenantId, @CompanyId, @QuotationNumber, @RfqId, @RequisitionId,
                     @SupplierId, @QuotationDate, @ValidUntil, @Currency, @PaymentTerms,
                     @DeliveryTerms, @DeliveryLocation, @LeadTimeDays, @SubTotal,
                     @ShippingCharges, @FreightCharges, @TaxAmount, @OtherCharges,
@@ -2826,6 +2837,7 @@ public class PurchasingController : ControllerBase
                 TenantId = targetTenantId,
                 CompanyId = targetCompanyId,
                 QuotationNumber = quotationNo,
+                req.RfqId,
                 req.RequisitionId,
                 req.SupplierId,
                 QuotationDate = req.QuotationDate ?? DateTime.UtcNow,
@@ -2850,10 +2862,10 @@ public class PurchasingController : ControllerBase
             {
                 var insertItemSql = @"
                     INSERT INTO ""supplierquotationitems"" (
-                        ""Id"", ""QuotationId"", ""ProductId"", ""Quantity"", ""UnitPrice"",
+                        ""Id"", ""QuotationId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""UnitPrice"",
                         ""DiscountRate"", ""DiscountAmount"", ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks"", ""UnitId""
                     ) VALUES (
-                        gen_random_uuid(), @QuotationId, @ProductId, @Quantity, @UnitPrice,
+                        gen_random_uuid(), @QuotationId, @ProductId, @ProductVariantId, @Quantity, @UnitPrice,
                         @DiscountRate, @DiscountAmount, @TaxRate, @TaxAmount, @TotalPrice, @Remarks, @UnitId
                     );";
 
@@ -2863,6 +2875,7 @@ public class PurchasingController : ControllerBase
                     {
                         QuotationId = newId,
                         item.ProductId,
+                        item.ProductVariantId,
                         item.Quantity,
                         item.UnitPrice,
                         item.DiscountRate,
@@ -2905,7 +2918,8 @@ public class PurchasingController : ControllerBase
         {
             var updateSql = @"
                 UPDATE ""supplierquotations""
-                SET ""RequisitionId"" = @RequisitionId,
+                SET ""RfqId"" = @RfqId,
+                    ""RequisitionId"" = @RequisitionId,
                     ""SupplierId"" = @SupplierId,
                     ""ValidUntil"" = @ValidUntil,
                     ""Currency"" = @Currency,
@@ -2928,6 +2942,7 @@ public class PurchasingController : ControllerBase
             {
                 Id = id,
                 TenantId = targetTenantId,
+                req.RfqId,
                 req.RequisitionId,
                 req.SupplierId,
                 ValidUntil = req.ValidUntil ?? DateTime.UtcNow.AddDays(30),
@@ -2952,10 +2967,10 @@ public class PurchasingController : ControllerBase
 
                 var insertItemSql = @"
                     INSERT INTO ""supplierquotationitems"" (
-                        ""Id"", ""QuotationId"", ""ProductId"", ""Quantity"", ""UnitPrice"",
+                        ""Id"", ""QuotationId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""UnitPrice"",
                         ""DiscountRate"", ""DiscountAmount"", ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks"", ""UnitId""
                     ) VALUES (
-                        gen_random_uuid(), @QuotationId, @ProductId, @Quantity, @UnitPrice,
+                        gen_random_uuid(), @QuotationId, @ProductId, @ProductVariantId, @Quantity, @UnitPrice,
                         @DiscountRate, @DiscountAmount, @TaxRate, @TaxAmount, @TotalPrice, @Remarks, @UnitId
                     );";
 
@@ -2965,6 +2980,7 @@ public class PurchasingController : ControllerBase
                     {
                         QuotationId = id,
                         item.ProductId,
+                        item.ProductVariantId,
                         item.Quantity,
                         item.UnitPrice,
                         item.DiscountRate,
@@ -5516,6 +5532,8 @@ public class SupplierQuotationListRowDto
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public string QuotationNo { get; set; } = string.Empty;
+    public Guid? RfqId { get; set; }
+    public string? RfqCode { get; set; }
     public Guid? RequisitionId { get; set; }
     public string? RequisitionNo { get; set; }
     public Guid SupplierId { get; set; }
@@ -5567,6 +5585,8 @@ public class SupplierQuotationItemDetailDto
     public Guid Id { get; set; }
     public Guid QuotationId { get; set; }
     public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
+    public string? VariantName { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal TaxRate { get; set; }
@@ -5601,7 +5621,8 @@ public record CreateSupplierQuotationFullRequest(
     decimal OtherCharges,
     decimal TotalAmount,
     string? SupplierNotes,
-    List<CreateSupplierQuotationItemDto>? Items
+    List<CreateSupplierQuotationItemDto>? Items,
+    Guid? RfqId = null
 );
 
 public record CreateSupplierQuotationItemDto(
@@ -5614,7 +5635,8 @@ public record CreateSupplierQuotationItemDto(
     decimal DiscountAmount,
     decimal TotalPrice,
     string? Remarks,
-    Guid? UnitId
+    Guid? UnitId,
+    Guid? ProductVariantId = null
 );
 
 // RFQ DTOs

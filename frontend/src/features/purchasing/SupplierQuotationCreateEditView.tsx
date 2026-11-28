@@ -20,7 +20,6 @@ import {
   useCreateSupplierQuotationFullMutation,
   useUpdateSupplierQuotationFullMutation,
   useGetSuppliersQuery,
-  useGetPurchaseRequisitionsDropdownQuery,
   useGetRfqsDropdownQuery,
   useGetRfqByIdQuery,
   type CreateSupplierQuotationLinePayload,
@@ -36,6 +35,8 @@ interface FormItem {
   id?: string;
   productId: string;
   productName: string;
+  productVariantId?: string;
+  variantName?: string;
   quantity: number;
   unitPrice: number;
   taxRate: number;
@@ -69,9 +70,6 @@ export function SupplierQuotationCreateEditView() {
   });
   const suppliers = suppliersData || [];
 
-  const { data: requisitionsDropdown } = useGetPurchaseRequisitionsDropdownQuery();
-  const requisitions = requisitionsDropdown || [];
-
   const { data: rfqsDropdown } = useGetRfqsDropdownQuery();
   const rfqs = rfqsDropdown || [];
 
@@ -101,54 +99,81 @@ export function SupplierQuotationCreateEditView() {
     [rfqs]
   );
 
-  const supplierOptions = useMemo<SelectOption[]>(
+  const productOptions = useMemo<SelectOption[]>(
     () =>
-      suppliers.map((s) => ({
-        value: s.id,
-        label: s.name,
-        sublabel: s.code || s.phone || undefined,
+      products.map((p) => ({
+        value: p.id,
+        label: p.name,
+        sublabel: p.sku || undefined,
       })),
-    [suppliers]
+    [products]
   );
 
-  const requisitionOptions = useMemo<SelectOption[]>(
-    () =>
-      requisitions.map((r) => ({
-        value: r.id,
-        label: r.requisitionNo,
-        sublabel: `${r.department} • Est: ৳${r.totalEstimated.toLocaleString()}`,
-      })),
-    [requisitions]
+  const unitOptions = useMemo<SelectOption[]>(
+    () => units.map((u) => ({ value: u.id, label: u.name, sublabel: u.symbol || undefined })),
+    [units]
   );
 
   // Selected RFQ Detail query
   const { data: rfqDetail } = useGetRfqByIdQuery(rfqId, { skip: !rfqId });
 
+  const rfqDetailSuppliers = useMemo(
+    () => new Set((rfqDetail?.suppliers || []).map((s) => s.supplierId)),
+    [rfqDetail]
+  );
+
+  const supplierOptions = useMemo<SelectOption[]>(
+    () =>
+      suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        sublabel: rfqDetailSuppliers.has(s.id)
+          ? `Invited on RFQ • ${s.code || s.phone || 'Vendor'}`
+          : s.code || s.phone || undefined,
+      })),
+    [suppliers, rfqDetailSuppliers]
+  );
+
   // Auto-populate line items from RFQ
   useEffect(() => {
     if (rfqDetail && rfqDetail.items && rfqDetail.items.length > 0 && !isEditing) {
       setItems(
-        rfqDetail.items.map((i) => ({
-          productId: i.productId,
-          productName: i.productName,
-          quantity: Number(i.quantity) || 1,
-          unitPrice: 0,
-          taxRate: 5,
-          taxAmount: 0,
-          discountRate: 0,
-          discountAmount: 0,
-          isDiscountFixedTk: false,
-          totalPrice: 0,
-          remarks: i.specification || '',
-          unitId: '',
-          unitName: i.uom || 'Pcs',
-        }))
+        rfqDetail.items.map((i) => {
+          const uomLower = (i.uom || '').trim().toLowerCase();
+          const matchedUnit =
+            (uomLower
+              ? units.find(
+                  (u) =>
+                    u.symbol?.toLowerCase() === uomLower ||
+                    u.name?.toLowerCase() === uomLower
+                )
+              : undefined) ??
+            units.find((u) => u.symbol?.toLowerCase() === 'pcs') ??
+            units[0];
+          return {
+            productId: i.productId,
+            productName: i.productName,
+            productVariantId: i.productVariantId || undefined,
+            variantName: i.variantName || undefined,
+            quantity: Number(i.quantity) || 1,
+            unitPrice: 0,
+            taxRate: 5,
+            taxAmount: 0,
+            discountRate: 0,
+            discountAmount: 0,
+            isDiscountFixedTk: false,
+            totalPrice: 0,
+            remarks: i.specification || '',
+            unitId: matchedUnit?.id || '',
+            unitName: matchedUnit?.name || i.uom || 'Pcs',
+          };
+        })
       );
       if (rfqDetail.requisitionId) {
         setRequisitionId(rfqDetail.requisitionId);
       }
     }
-  }, [rfqDetail, isEditing]);
+  }, [rfqDetail, isEditing, units]);
   const [quotationDate, setQuotationDate] = useState(new Date().toISOString().split('T')[0]);
   const [validUntil, setValidUntil] = useState('');
   const [currency, setCurrency] = useState('BDT');
@@ -198,6 +223,7 @@ export function SupplierQuotationCreateEditView() {
   useEffect(() => {
     if (quotationDetail) {
       setQuotationNo(quotationDetail.quotationNo || '');
+      setRfqId(quotationDetail.rfqId || '');
       setSupplierId(quotationDetail.supplierId || '');
       setRequisitionId(quotationDetail.requisitionId || '');
       setQuotationDate(
@@ -223,21 +249,29 @@ export function SupplierQuotationCreateEditView() {
 
       if (quotationDetail.items && quotationDetail.items.length > 0) {
         setItems(
-          quotationDetail.items.map((i) => ({
-            id: i.id,
-            productId: i.productId,
-            productName: i.productName,
-            quantity: Number(i.quantity) || 1,
-            unitPrice: Number(i.unitPrice) || 0,
-            taxRate: Number(i.taxRate) || 0,
-            taxAmount: Number(i.taxAmount) || 0,
-            discountRate: Number(i.discountRate) || 0,
-            discountAmount: Number(i.discountAmount) || 0,
-            totalPrice: Number(i.totalPrice) || 0,
-            remarks: i.remarks || '',
-            unitId: i.unitId || '',
-            unitName: i.unitName || 'Pcs',
-          }))
+          quotationDetail.items.map((i) => {
+            const discRate = Number(i.discountRate) || 0;
+            const discAmt = Number(i.discountAmount) || 0;
+            const isFixed = discRate === 0 && discAmt > 0;
+            return {
+              id: i.id,
+              productId: i.productId,
+              productName: i.productName,
+              productVariantId: i.productVariantId || undefined,
+              variantName: i.variantName || undefined,
+              quantity: Number(i.quantity) || 1,
+              unitPrice: Number(i.unitPrice) || 0,
+              taxRate: Number(i.taxRate) || 0,
+              taxAmount: Number(i.taxAmount) || 0,
+              discountRate: isFixed ? discAmt : discRate,
+              discountAmount: discAmt,
+              isDiscountFixedTk: isFixed,
+              totalPrice: Number(i.totalPrice) || 0,
+              remarks: i.remarks || '',
+              unitId: i.unitId || '',
+              unitName: i.unitName || 'Pcs',
+            };
+          })
         );
       }
     }
@@ -291,10 +325,24 @@ export function SupplierQuotationCreateEditView() {
 
       if (field === 'productId') {
         const prod = products.find((p) => p.id === value);
+        item.productVariantId = undefined;
+        item.variantName = undefined;
         if (prod) {
           item.productName = prod.name;
           if (prod.costPrice) item.unitPrice = Number(prod.costPrice);
-          if (prod.unitId) item.unitId = prod.unitId;
+          const matchedUnit =
+            (prod.unitId ? units.find((u) => u.id === prod.unitId) : undefined) ??
+            (prod.unitSymbol
+              ? units.find((u) => u.symbol?.toLowerCase() === prod.unitSymbol?.toLowerCase())
+              : undefined) ??
+            units.find((u) => u.symbol?.toLowerCase() === 'pcs') ??
+            units[0];
+          if (matchedUnit) {
+            item.unitId = matchedUnit.id;
+            item.unitName = matchedUnit.name;
+          } else if (prod.unitId) {
+            item.unitId = prod.unitId;
+          }
         }
       }
 
@@ -307,13 +355,13 @@ export function SupplierQuotationCreateEditView() {
       const price = Number(item.unitPrice) || 0;
       const baseTotal = qty * price;
 
-      if (field === 'taxRate' || field === 'quantity' || field === 'unitPrice') {
+      if (field === 'taxRate' || field === 'quantity' || field === 'unitPrice' || field === 'productId') {
         const tRate = field === 'taxRate' ? Number(value || 0) : Number(item.taxRate || 0);
         item.taxRate = tRate;
         item.taxAmount = (baseTotal * tRate) / 100;
       }
 
-      if (field === 'discountRate' || field === 'isDiscountFixedTk' || field === 'quantity' || field === 'unitPrice') {
+      if (field === 'discountRate' || field === 'isDiscountFixedTk' || field === 'quantity' || field === 'unitPrice' || field === 'productId') {
         const isFixed = field === 'isDiscountFixedTk' ? Boolean(value) : Boolean(item.isDiscountFixedTk);
         item.isDiscountFixedTk = isFixed;
         const discVal = field === 'discountRate' ? Number(value || 0) : Number(item.discountRate || 0);
@@ -371,6 +419,7 @@ export function SupplierQuotationCreateEditView() {
       supplierNotes,
       items: validItems.map((i) => ({
         productId: i.productId,
+        productVariantId: i.productVariantId || undefined,
         quantity: Number(i.quantity),
         unitPrice: Number(i.unitPrice),
         taxRate: Number(i.taxRate) || 0,
@@ -408,22 +457,22 @@ export function SupplierQuotationCreateEditView() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-2.5">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => navigate('/purchasing/quotations')}
-            className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
               {isEditing ? 'Edit Supplier Quotation' : 'Log Supplier Quotation'}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isEditing
                 ? `Update quotation ${quotationNo} and pricing line items`
                 : 'Capture vendor pricing proposals, delivery timeframes & commercial conditions'}
@@ -431,23 +480,23 @@ export function SupplierQuotationCreateEditView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => navigate('/purchasing/quotations')}
-            className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isCreating || isUpdating}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-60"
           >
             {isCreating || isUpdating ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Save className="w-4 h-4" />
+              <Save className="w-3.5 h-3.5" />
             )}
             {isEditing ? 'Update Quotation' : 'Save Quotation'}
           </button>
@@ -455,33 +504,33 @@ export function SupplierQuotationCreateEditView() {
       </div>
 
       {/* Main Vendor & Requisition Details Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <Building2 className="w-4 h-4 text-purple-600" /> Quotation & Vendor Information
+      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+          <Building2 className="w-3.5 h-3.5 text-purple-600" /> Quotation & Vendor Information
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {/* Quotation Number */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Quotation Number <span className="text-rose-500">*</span>
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-1">
               <input
                 type="text"
                 required
                 value={quotationNo}
                 onChange={(e) => setQuotationNo(e.target.value)}
                 placeholder="QT-YYYYMM-###"
-                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
               {!isEditing && (
                 <button
                   type="button"
                   onClick={generateQuotationNo}
-                  className="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors shrink-0"
+                  className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-colors shrink-0"
                 >
-                  Generate
+                  Gen
                 </button>
               )}
             </div>
@@ -489,23 +538,31 @@ export function SupplierQuotationCreateEditView() {
 
           {/* RFQ Selection (Searchable DB Dropdown) */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Select RFQ Tender
             </label>
             <SearchableSelect
               size="sm"
               options={rfqOptions}
               value={rfqId}
-              onChange={(val) => setRfqId(val)}
-              placeholder="Direct Entry (No RFQ Link)"
+              onChange={(val) => {
+                setRfqId(val);
+                if (!val) setRequisitionId('');
+              }}
+              placeholder="Direct Entry (No RFQ)"
               searchPlaceholder="Search RFQ code..."
               isClearable
             />
+            {(rfqDetail?.requisitionNo || quotationDetail?.requisitionNo) && rfqId && (
+              <p className="text-[10px] text-purple-600 dark:text-purple-400 font-mono mt-0.5">
+                Auto-linked PR: {rfqDetail?.requisitionNo || quotationDetail?.requisitionNo}
+              </p>
+            )}
           </div>
 
           {/* Supplier (Searchable DB Dropdown) */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Supplier / Vendor <span className="text-rose-500">*</span>
             </label>
             <SearchableSelect
@@ -520,25 +577,9 @@ export function SupplierQuotationCreateEditView() {
             />
           </div>
 
-          {/* Requisition Reference (Searchable DB Dropdown) */}
-          <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Purchase Requisition (PR) Reference
-            </label>
-            <SearchableSelect
-              size="sm"
-              options={requisitionOptions}
-              value={requisitionId}
-              onChange={(val) => setRequisitionId(val)}
-              placeholder="Direct Quotation (No PR Link)"
-              searchPlaceholder="Search PR #..."
-              isClearable
-            />
-          </div>
-
           {/* Quotation Date */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Quotation Date <span className="text-rose-500">*</span>
             </label>
             <input
@@ -546,152 +587,150 @@ export function SupplierQuotationCreateEditView() {
               required
               value={quotationDate}
               onChange={(e) => setQuotationDate(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
 
           {/* Valid Until */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Valid Until Date
             </label>
             <input
               type="date"
               value={validUntil}
               onChange={(e) => setValidUntil(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
 
           {/* Currency */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Quotation Currency
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
+              Currency
             </label>
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
-              <option value="BDT">BDT (৳ - Bangladeshi Taka)</option>
-              <option value="USD">USD ($ - US Dollar)</option>
-              <option value="EUR">EUR (€ - Euro)</option>
+              <option value="BDT">BDT (৳)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
             </select>
           </div>
 
           {/* Lead Time Days */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Lead Time (Delivery Days)
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
+              Lead Time (Days)
             </label>
             <input
               type="number"
               min="1"
               value={leadTimeDays}
               onChange={(e) => setLeadTimeDays(parseInt(e.target.value) || 1)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
 
           {/* Payment Terms */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Payment Terms
             </label>
             <input
               type="text"
               value={paymentTerms}
               onChange={(e) => setPaymentTerms(e.target.value)}
-              placeholder="e.g. Net 30 Days, 50% Advance, COD"
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="e.g. Net 30 Days"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
 
           {/* Delivery Terms */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
               Delivery Terms / Incoterms
             </label>
             <input
               type="text"
               value={deliveryTerms}
               onChange={(e) => setDeliveryTerms(e.target.value)}
-              placeholder="e.g. FOB Factory, Ex-Warehouse, Door-to-Door"
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="e.g. FOB Factory"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
-        </div>
 
-        {/* Delivery Location */}
-        <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-            Delivery Location / Warehouse Destination
-          </label>
-          <input
-            type="text"
-            value={deliveryLocation}
-            onChange={(e) => setDeliveryLocation(e.target.value)}
-            placeholder="e.g. Central Logistics Depot, Plot 14, Tejgaon I/A, Dhaka"
-            className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+          {/* Delivery Location */}
+          <div className="sm:col-span-2">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-0.5">
+              Delivery Location / Warehouse Destination
+            </label>
+            <input
+              type="text"
+              value={deliveryLocation}
+              onChange={(e) => setDeliveryLocation(e.target.value)}
+              placeholder="e.g. Central Logistics Depot, Tejgaon I/A, Dhaka"
+              className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
         </div>
       </div>
 
       {/* Quoted Line Items Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-2">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Package className="w-4 h-4 text-purple-600" /> Quoted Item Pricing Breakdown
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <Package className="w-3.5 h-3.5 text-purple-600" /> Quoted Item Pricing Breakdown
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Enter unit bids, discounts, and applicable taxes per product item.
-            </p>
           </div>
 
           <button
             type="button"
             onClick={handleAddItem}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Add Row
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-visible">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-3 px-4 min-w-[240px]">Product</th>
-                <th className="py-3 px-3 w-24">Qty</th>
-                <th className="py-3 px-3 w-32">Unit Price (৳)</th>
-                <th className="py-3 px-3 w-28">Tax %</th>
-                <th className="py-3 px-3 w-28">Disc %</th>
-                <th className="py-3 px-4 w-36 text-right">Line Total (৳)</th>
-                <th className="py-3 px-4 min-w-[160px]">Remarks</th>
-                <th className="py-3 px-3 w-10 text-center"></th>
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <th className="py-1.5 px-2 min-w-[210px]">Product</th>
+                <th className="py-1.5 px-2 w-20">Qty</th>
+                <th className="py-1.5 px-2 w-32">Unit</th>
+                <th className="py-1.5 px-2 w-28">Unit Price (৳)</th>
+                <th className="py-1.5 px-2 w-20">Tax %</th>
+                <th className="py-1.5 px-2 w-28">Disc</th>
+                <th className="py-1.5 px-2 w-28 text-right">Line Total (৳)</th>
+                <th className="py-1.5 px-2 min-w-[130px]">Remarks</th>
+                <th className="py-1.5 px-1.5 w-8 text-center"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
               {items.map((item, index) => (
                 <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                  <td className="py-3 px-4">
-                    <select
-                      required
+                  <td className="py-1.5 px-2">
+                    <SearchableSelect
+                      size="sm"
+                      options={productOptions}
                       value={item.productId}
-                      onChange={(e) => handleItemChange(index, 'productId', e.target.value)}
-                      className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">-- Choose Product --</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} {p.sku ? `(${p.sku})` : ''}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => handleItemChange(index, 'productId', val)}
+                      placeholder="Select Product..."
+                      searchPlaceholder="Search product or SKU..."
+                    />
+                    {item.variantName && (
+                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">
+                        Variant: {item.variantName}
+                      </span>
+                    )}
                   </td>
 
-                  <td className="py-3 px-3">
+                  <td className="py-1.5 px-2">
                     <input
                       type="number"
                       min="0.01"
@@ -699,11 +738,23 @@ export function SupplierQuotationCreateEditView() {
                       required
                       value={item.quantity}
                       onChange={(e) => handleItemChange(index, 'quantity', parseFloat(e.target.value) || 0)}
-                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-900 dark:text-white focus:outline-none"
+                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
                     />
                   </td>
 
-                  <td className="py-3 px-3">
+                  <td className="py-1.5 px-2">
+                    <SearchableSelect
+                      size="sm"
+                      options={unitOptions}
+                      value={item.unitId || ''}
+                      onChange={(val) => handleItemChange(index, 'unitId', val)}
+                      placeholder="Unit..."
+                      searchPlaceholder="Search unit..."
+                      isClearable
+                    />
+                  </td>
+
+                  <td className="py-1.5 px-2">
                     <input
                       type="number"
                       min="0"
@@ -711,11 +762,11 @@ export function SupplierQuotationCreateEditView() {
                       required
                       value={item.unitPrice}
                       onChange={(e) => handleItemChange(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-900 dark:text-white focus:outline-none"
+                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
                     />
                   </td>
 
-                  <td className="py-3 px-3">
+                  <td className="py-1.5 px-2">
                     <input
                       type="number"
                       min="0"
@@ -723,12 +774,12 @@ export function SupplierQuotationCreateEditView() {
                       step="0.5"
                       value={item.taxRate}
                       onChange={(e) => handleItemChange(index, 'taxRate', parseFloat(e.target.value) || 0)}
-                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </td>
 
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-1.5">
+                  <td className="py-1.5 px-2">
+                    <div className="flex items-center gap-1">
                       <input
                         type="number"
                         min="0"
@@ -736,42 +787,42 @@ export function SupplierQuotationCreateEditView() {
                         value={item.discountRate}
                         onChange={(e) => handleItemChange(index, 'discountRate', parseFloat(e.target.value) || 0)}
                         placeholder={item.isDiscountFixedTk ? 'Tk' : '%'}
-                        className="w-20 px-2 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                        className="w-16 px-1.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
                       />
-                      <label className="flex items-center gap-1 text-[11px] font-bold text-slate-500 cursor-pointer whitespace-nowrap">
+                      <label className="flex items-center gap-0.5 text-[10px] font-bold text-slate-500 cursor-pointer whitespace-nowrap">
                         <input
                           type="checkbox"
                           checked={Boolean(item.isDiscountFixedTk)}
                           onChange={(e) => handleItemChange(index, 'isDiscountFixedTk', e.target.checked)}
-                          className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300"
+                          className="w-3 h-3 rounded text-blue-600 border-slate-300"
                         />
                         tk
                       </label>
                     </div>
                   </td>
 
-                  <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-white">
+                  <td className="py-1.5 px-2 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
                     ৳{(Number(item.totalPrice) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-1.5 px-2">
                     <input
                       type="text"
                       value={item.remarks || ''}
                       onChange={(e) => handleItemChange(index, 'remarks', e.target.value)}
-                      placeholder="Brand / Model / Spec..."
-                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
+                      placeholder="Brand / Spec..."
+                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </td>
 
-                  <td className="py-3 px-3 text-center">
+                  <td className="py-1.5 px-1.5 text-center">
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(index)}
                       disabled={items.length <= 1}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-30"
+                      className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-30"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -782,17 +833,17 @@ export function SupplierQuotationCreateEditView() {
       </div>
 
       {/* Commercial Surcharges & Financial Summary Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* Surcharges & Notes */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-            <Truck className="w-4 h-4 text-blue-600" /> Commercial Logistics & Tax Adjustments
+        <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+            <Truck className="w-3.5 h-3.5 text-blue-600" /> Commercial Logistics & Tax Adjustments
           </h3>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                Shipping Charges (৳)
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">
+                Shipping (৳)
               </label>
               <input
                 type="number"
@@ -800,13 +851,13 @@ export function SupplierQuotationCreateEditView() {
                 step="0.01"
                 value={shippingCharges}
                 onChange={(e) => setShippingCharges(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                Freight & Cargo (৳)
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">
+                Freight (৳)
               </label>
               <input
                 type="number"
@@ -814,13 +865,13 @@ export function SupplierQuotationCreateEditView() {
                 step="0.01"
                 value={freightCharges}
                 onChange={(e) => setFreightCharges(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                Header VAT / Tax (৳)
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">
+                Header VAT (৳)
               </label>
               <input
                 type="number"
@@ -828,13 +879,13 @@ export function SupplierQuotationCreateEditView() {
                 step="0.01"
                 value={vatAmount}
                 onChange={(e) => setVatAmount(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                Other Levies / Insurance (৳)
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">
+                Other Levies (৳)
               </label>
               <input
                 type="number"
@@ -842,13 +893,13 @@ export function SupplierQuotationCreateEditView() {
                 step="0.01"
                 value={otherCharges}
                 onChange={(e) => setOtherCharges(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none"
+                className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-0.5">
               Supplier Notes & Commercial Conditions
             </label>
             <textarea
@@ -856,19 +907,19 @@ export function SupplierQuotationCreateEditView() {
               onChange={(e) => setSupplierNotes(e.target.value)}
               rows={2}
               placeholder="Warranty terms, validity extension conditions, payment guarantees..."
-              className="w-full p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
+              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
             />
           </div>
         </div>
 
         {/* Reactive Financial Summary */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-4">
+        <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-2.5">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <DollarSign className="w-4 h-4 text-emerald-600" /> Quotation Bid Summary
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+              <DollarSign className="w-3.5 h-3.5 text-emerald-600" /> Quotation Bid Summary
             </h3>
 
-            <div className="space-y-2.5 text-sm pt-2">
+            <div className="space-y-1.5 text-xs pt-2">
               <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>Items Subtotal:</span>
                 <span className="font-semibold text-slate-900 dark:text-white">
@@ -883,34 +934,34 @@ export function SupplierQuotationCreateEditView() {
                 <span>VAT / Tax Surcharges:</span>
                 <span>৳{(Number(vatAmount) + Number(otherCharges)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
-              <div className="border-t-2 border-slate-200 dark:border-slate-700 pt-3 flex justify-between items-center">
-                <span className="font-bold text-slate-900 dark:text-white text-base uppercase">
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between items-center">
+                <span className="font-bold text-slate-900 dark:text-white text-xs uppercase">
                   Grand Total Bid:
                 </span>
-                <span className="font-black text-2xl text-emerald-600 dark:text-emerald-400">
+                <span className="font-black text-lg text-emerald-600 dark:text-emerald-400">
                   ৳{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={() => navigate('/purchasing/quotations')}
-              className="px-5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isCreating || isUpdating}
-              className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-60"
             >
               {isCreating || isUpdating ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Save className="w-4 h-4" />
+                <Save className="w-3.5 h-3.5" />
               )}
               {isEditing ? 'Update Quotation' : 'Save Quotation Bid'}
             </button>

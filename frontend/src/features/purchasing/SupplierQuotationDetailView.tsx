@@ -303,6 +303,11 @@ export function SupplierQuotationDetailView() {
                     <p className="font-bold text-slate-900 dark:text-white text-sm">
                       {line.productName}
                     </p>
+                    {line.variantName && (
+                      <span className="inline-block mt-0.5 mr-2 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-semibold">
+                        Variant: {line.variantName}
+                      </span>
+                    )}
                     {line.sku && (
                       <span className="text-[11px] text-slate-400 font-mono">
                         SKU: {line.sku}

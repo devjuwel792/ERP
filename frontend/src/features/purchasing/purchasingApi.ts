@@ -354,6 +354,8 @@ export interface SupplierQuotationLineItem {
   id: string;
   quotationId: string;
   productId: string;
+  productVariantId?: string;
+  variantName?: string;
   quantity: number;
   unitPrice: number;
   taxRate: number;
@@ -374,6 +376,8 @@ export interface SupplierQuotationRow {
   tenantId: string;
   companyId: string;
   quotationNo: string;
+  rfqId?: string;
+  rfqCode?: string;
   requisitionId?: string;
   requisitionNo?: string;
   supplierId: string;
@@ -419,6 +423,7 @@ export interface SupplierQuotationDetail extends SupplierQuotationRow {
 
 export interface CreateSupplierQuotationLinePayload {
   productId: string;
+  productVariantId?: string;
   quantity: number;
   unitPrice: number;
   taxRate: number;
@@ -433,6 +438,7 @@ export interface CreateSupplierQuotationLinePayload {
 export interface CreateSupplierQuotationPayload {
   companyId?: string;
   quotationNo?: string;
+  rfqId?: string;
   requisitionId?: string;
   supplierId: string;
   quotationDate?: string;
