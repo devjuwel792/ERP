@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import {
   FileSpreadsheet,
   Plus,
@@ -7,61 +8,103 @@ import {
   Eye,
   Edit,
   Trash2,
+  Trash,
   Award,
   XCircle,
-  Clock,
-  CheckCircle,
-  Building2,
-  Calendar,
   GitCompareArrows,
   Download,
+  Upload,
   ChevronLeft,
   ChevronRight,
   Printer,
   X,
-  AlertTriangle,
-  CheckCircle2,
 } from 'lucide-react';
 import {
   useGetSupplierQuotationsListQuery,
   useGetSupplierQuotationByIdQuery,
+  useGetSuppliersQuery,
   useSelectSupplierQuotationMutation,
   useRejectSupplierQuotationMutation,
   useDeleteSupplierQuotationMutation,
+  useHardDeleteSupplierQuotationMutation,
+  useImportSupplierQuotationsExcelMutation,
   type SupplierQuotationRow,
 } from './purchasingApi';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
+import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
+import type { RootState } from '../../app/store';
 
 export function SupplierQuotationsListView() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
+  const toast = useToast();
+  const perms = useModulePermission('Purchasing.Quotations');
+  const accessToken = useSelector((state: RootState) => state.auth.accessToken);
 
   // Tabs
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'SELECTED' | 'REJECTED'>('ALL');
 
-  // Filters
+  // Filters — all sent to PostgreSQL
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [supplierSearch, setSupplierSearch] = useState('');
+  const [supplierIdFilter, setSupplierIdFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   // Pagination
   const [rowsPerPage, setRowsPerPage] = useState(50);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Modals & Feedback
-  const [deleteModal, setDeleteModal] = useState<{ open: boolean; item: SupplierQuotationRow | null }>({ open: false, item: null });
+  // Modals
   const [viewingQuotationId, setViewingQuotationId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [selectedExcelFile, setSelectedExcelFile] = useState<File | null>(null);
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMessage({ type, text });
-    setTimeout(() => setToastMessage(null), 4000);
-  };
+  // Master data query (server-side DB search)
+  const { data: suppliers = [], isFetching: isFetchingSuppliers } = useGetSuppliersQuery({
+    search: supplierSearch || undefined,
+  });
 
+  const supplierOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'All Suppliers' },
+      ...suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        sublabel: s.code || s.phone || undefined,
+      })),
+    ],
+    [suppliers]
+  );
+
+  // Effective status passed to backend (tab overrides only if statusFilter is empty)
+  const effectiveStatus = useMemo(() => {
+    if (statusFilter) return statusFilter;
+    if (activeTab === 'SELECTED') return 'Selected';
+    if (activeTab === 'REJECTED') return 'Rejected';
+    if (activeTab === 'PENDING') return 'Pending';
+    return undefined;
+  }, [statusFilter, activeTab]);
+
+  // Main query — PostgreSQL filtered
   const { data, isLoading, refetch, isFetching } = useGetSupplierQuotationsListQuery({
-    search: searchTerm || undefined,
-    status: statusFilter !== 'all' ? statusFilter : undefined,
+    search: debouncedSearch || undefined,
+    status: effectiveStatus,
+    supplierId: supplierIdFilter || undefined,
+    fromDate: fromDate || undefined,
+    toDate: toDate || undefined,
   });
 
   const { data: viewingQuotationDetail, isLoading: isLoadingViewingQuotation } = useGetSupplierQuotationByIdQuery(
@@ -72,24 +115,18 @@ export function SupplierQuotationsListView() {
   const [selectQuotation] = useSelectSupplierQuotationMutation();
   const [rejectQuotation] = useRejectSupplierQuotationMutation();
   const [deleteQuotation] = useDeleteSupplierQuotationMutation();
+  const [hardDeleteQuotation] = useHardDeleteSupplierQuotationMutation();
+  const [importQuotationsExcel, { isLoading: isImporting }] = useImportSupplierQuotationsExcelMutation();
 
-  const items = data?.items || [];
-
-  // Tab Filtering
-  const filteredItems = useMemo(() => {
-    return items.filter((row) => {
-      if (activeTab === 'PENDING') return row.status === 'Pending' || row.status === 'UnderReview';
-      if (activeTab === 'SELECTED') return row.status === 'Selected';
-      if (activeTab === 'REJECTED') return row.status === 'Rejected';
-      return true;
-    });
-  }, [items, activeTab]);
+  const items: SupplierQuotationRow[] = data?.items || [];
 
   // Paginated Slice
-  const totalItems = filteredItems.length;
+  const totalItems = items.length;
   const totalPages = Math.ceil(totalItems / rowsPerPage) || 1;
   const startIndex = (currentPage - 1) * rowsPerPage;
-  const paginatedItems = filteredItems.slice(startIndex, startIndex + rowsPerPage);
+  const paginatedItems = items.slice(startIndex, startIndex + rowsPerPage);
+
+  const isFiltered = supplierIdFilter || statusFilter || fromDate || toDate;
 
   const handleAward = async (id: string, quotationNo: string) => {
     const confirmed = await confirm({
@@ -104,10 +141,10 @@ export function SupplierQuotationsListView() {
 
     try {
       await selectQuotation(id).unwrap();
-      showToast(`Quotation ${quotationNo} awarded successfully.`);
+      toast.success(`Quotation ${quotationNo} awarded successfully.`);
       refetch();
     } catch (err: any) {
-      showToast(err?.data?.message || 'Failed to select quotation.', 'error');
+      toast.error(err?.data?.message || 'Failed to select quotation.');
     }
   };
 
@@ -124,210 +161,297 @@ export function SupplierQuotationsListView() {
 
     try {
       await rejectQuotation(id).unwrap();
-      showToast(`Quotation ${quotationNo} rejected.`);
+      toast.success(`Quotation ${quotationNo} rejected.`);
       refetch();
     } catch (err: any) {
-      showToast(err?.data?.message || 'Failed to reject quotation.', 'error');
+      toast.error(err?.data?.message || 'Failed to reject quotation.');
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteModal.item) return;
+  const handleSoftDelete = async (row: SupplierQuotationRow) => {
+    const confirmed = await confirm({
+      title: 'Delete Quotation?',
+      message: 'Are you sure you want to delete this supplier quotation?',
+      recordName: row.quotationNo,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
     try {
-      await deleteQuotation({ id: deleteModal.item.id }).unwrap();
-      showToast('Supplier quotation deleted.');
-      setDeleteModal({ open: false, item: null });
+      await deleteQuotation({ id: row.id }).unwrap();
+      toast.success('Supplier quotation deleted (soft delete).');
       refetch();
     } catch (err: any) {
-      showToast(err?.data?.message || 'Failed to delete quotation.', 'error');
+      toast.error(err?.data?.message || 'Failed to delete quotation.');
     }
   };
 
-  const handleExcelExport = () => {
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      ['SL,Quotation Date,Quotation No,Supplier,Reference PR,Valid Until,Lines,Lead Time Days,Total Amount (BDT),Status']
-        .concat(
-          filteredItems.map((r, idx) =>
-            [
-              idx + 1,
-              r.quotationDate?.split('T')[0] || '',
-              r.quotationNo,
-              `"${r.supplierName}"`,
-              r.requisitionNo || 'PR-DIRECT',
-              r.validUntil?.split('T')[0] || '',
-              r.itemsCount || 1,
-              r.leadTimeDays || 7,
-              r.totalAmount || 0,
-              r.status,
-            ].join(',')
-          )
-        )
-        .join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Supplier_Quotations_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleHardDelete = async (row: SupplierQuotationRow) => {
+    const confirmed = await confirm({
+      title: 'Permanent Hard Delete?',
+      message: 'This will permanently purge this supplier quotation and all its line items from PostgreSQL. Continue?',
+      recordName: row.quotationNo,
+      type: 'danger',
+      confirmText: 'Purge Permanently',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await hardDeleteQuotation({ id: row.id }).unwrap();
+      toast.success('Supplier quotation permanently deleted from database.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to permanently delete quotation.');
+    }
+  };
+
+  const handleExcelExport = async () => {
+    setIsExporting(true);
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || '/api/v1';
+      const qs = new URLSearchParams({ format: 'xlsx' });
+      if (debouncedSearch) qs.set('search', debouncedSearch);
+      if (effectiveStatus) qs.set('status', effectiveStatus);
+      if (supplierIdFilter) qs.set('supplierId', supplierIdFilter);
+      if (fromDate) qs.set('fromDate', fromDate);
+      if (toDate) qs.set('toDate', toDate);
+
+      const res = await fetch(`${apiBase}/purchasing/quotations/export?${qs.toString()}`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `supplier_quotations_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel report downloaded.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to export quotations.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    setIsDownloadingTemplate(true);
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || '/api/v1';
+      const res = await fetch(`${apiBase}/purchasing/quotations/import-template`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      });
+      if (!res.ok) throw new Error('Failed to download template');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'supplier_quotations_import_template.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel template downloaded.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to download template.');
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
+  };
+
+  const handleExcelUploadSubmit = async () => {
+    if (!selectedExcelFile) {
+      toast.warning('Please select an Excel (.xlsx, .xls) or CSV (.csv) file first.');
+      return;
+    }
+    try {
+      const res = await importQuotationsExcel({ file: selectedExcelFile }).unwrap();
+      toast.success(res?.message || 'Quotations imported successfully!');
+      setSelectedExcelFile(null);
+      setShowImportModal(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to import Excel file.');
+    }
   };
 
   const renderStatusBadge = (status: string) => {
-    const s = (status || '').toLowerCase();
-    switch (s) {
+    switch (status?.toLowerCase()) {
       case 'selected':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
-            Selected / Awarded
-          </span>
-        );
-      case 'underreview':
-      case 'pending':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
-            {status === 'UnderReview' ? 'Under Review' : 'Pending'}
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+            Selected
           </span>
         );
       case 'rejected':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
             Rejected
+          </span>
+        );
+      case 'underreview':
+        return (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
+            Under Review
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
-            {status}
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+            Pending
           </span>
         );
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
-            toastMessage.type === 'success'
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-              : 'bg-rose-50 border-rose-300 text-rose-800'
-          }`}
-        >
-          {toastMessage.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          ) : (
-            <AlertTriangle className="w-5 h-5 text-rose-600" />
-          )}
-          <span>{toastMessage.text}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Main Title & Action Bar */}
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#1a1d21] text-slate-800 dark:text-[#ced4da] p-4 sm:p-6 space-y-4">
+      {/* Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">Supplier Quotations</h1>
-        <div className="flex items-center gap-2">
-          {/* Live Search Box */}
-          <div className="relative w-64">
-            <input
-              type="text"
-              placeholder="Search...."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
-            />
-            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          </div>
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight">
+          Supplier Quotations
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Live DB Search Input */}
+          {perms.canRead && (
+            <div className="relative w-64">
+              <input
+                type="text"
+                placeholder="Search by Quote #, Supplier, PR #..."
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full pl-3 pr-8 py-1.5 text-xs bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 rounded-lg shadow-xs focus:outline-hidden focus:border-[var(--color-primary)]"
+              />
+              <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+            </div>
+          )}
+
+          {/* Import Excel Button */}
+          {perms.canImport && (
+            <button
+              onClick={() => setShowImportModal(true)}
+              disabled={isImporting}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] bg-[var(--color-primary-soft)] border border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)] hover:text-white rounded-lg shadow-xs transition"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{isImporting ? 'Importing...' : 'Import Excel'}</span>
+            </button>
+          )}
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              disabled={isExporting}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded-lg shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isExporting ? 'Exporting...' : 'Excel'}</span>
+            </button>
+          )}
 
           {/* Compare Quotations Button */}
-          <button
-            onClick={() => navigate('/purchasing/quotations/compare')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded shadow-xs transition"
-          >
-            <GitCompareArrows className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Compare</span>
-          </button>
+          {perms.canDetailsView && (
+            <button
+              onClick={() => navigate('/purchasing/quotations/compare')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#ced4da] bg-white dark:bg-[#262a2f] hover:bg-slate-50 dark:hover:bg-[#31363c] border border-slate-300 dark:border-[#2a2f34] rounded-lg shadow-xs transition"
+            >
+              <GitCompareArrows className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              <span>Compare</span>
+            </button>
+          )}
 
           {/* Log Quotation Button */}
-          <button
-            onClick={() => navigate('/purchasing/quotations/create')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Log Quotation</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/purchasing/quotations/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded-lg shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Log Quotation</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Tabs Row */}
-      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-600">
-        <button
-          onClick={() => setActiveTab('ALL')}
-          className={`pb-2 transition ${
-            activeTab === 'ALL'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          ALL QUOTATIONS
-        </button>
-        <button
-          onClick={() => setActiveTab('PENDING')}
-          className={`pb-2 transition ${
-            activeTab === 'PENDING'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          PENDING REVIEW
-        </button>
-        <button
-          onClick={() => setActiveTab('SELECTED')}
-          className={`pb-2 transition ${
-            activeTab === 'SELECTED'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          SELECTED / AWARDED
-        </button>
-        <button
-          onClick={() => setActiveTab('REJECTED')}
-          className={`pb-2 transition ${
-            activeTab === 'REJECTED'
-              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          REJECTED
-        </button>
+      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-[#2a2f34] text-xs font-bold text-slate-600 dark:text-slate-400">
+        {(['ALL', 'PENDING', 'SELECTED', 'REJECTED'] as const).map((tab) => {
+          const label =
+            tab === 'ALL'
+              ? 'ALL QUOTATIONS'
+              : tab === 'PENDING'
+              ? 'PENDING REVIEW'
+              : tab === 'SELECTED'
+              ? 'SELECTED / AWARDED'
+              : 'REJECTED';
+          return (
+            <button
+              key={tab}
+              onClick={() => {
+                setActiveTab(tab);
+                setCurrentPage(1);
+              }}
+              className={`pb-2 transition ${
+                activeTab === tab
+                  ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+                  : 'text-slate-500 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Filter Bar Card */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+      <div className="bg-white dark:bg-[#262a2f] p-3 rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+          {/* Supplier — Searchable DB Dropdown */}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Supplier
+            </label>
+            <SearchableSelect
+              size="sm"
+              options={supplierOptions}
+              value={supplierIdFilter}
+              onChange={(val) => {
+                setSupplierIdFilter(val);
+                setCurrentPage(1);
+              }}
+              onSearchChange={setSupplierSearch}
+              isLoading={isFetchingSuppliers}
+              placeholder="All Suppliers"
+              searchPlaceholder="Search supplier in DB..."
+              isClearable
+            />
+          </div>
+
           {/* Status Filter */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Status</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+              Status
+            </label>
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
-              <option value="all">All Statuses</option>
+              <option value="">All Statuses</option>
               <option value="Pending">Pending</option>
               <option value="UnderReview">Under Review</option>
               <option value="Selected">Selected / Awarded</option>
@@ -337,46 +461,73 @@ export function SupplierQuotationsListView() {
 
           {/* From Date */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+              From Date
+            </label>
             <input
               type="date"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             />
           </div>
 
           {/* To Date */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+              To Date
+            </label>
             <input
               type="date"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#1f2226] border border-slate-300 dark:border-[#2a2f34] rounded-lg text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             />
           </div>
 
-          {/* View Button */}
-          <div className="flex items-end">
+          {/* Action Buttons */}
+          <div className="flex items-end gap-2">
             <button
-              onClick={() => refetch()}
-              className="w-full sm:w-auto px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
+              onClick={() => {
+                refetch();
+                setCurrentPage(1);
+              }}
+              className="px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded-lg shadow-xs transition"
             >
-              View
+              Apply
             </button>
+            {isFiltered && (
+              <button
+                onClick={() => {
+                  setSupplierIdFilter('');
+                  setStatusFilter('');
+                  setFromDate('');
+                  setToDate('');
+                  setCurrentPage(1);
+                }}
+                className="px-3 py-1.5 bg-slate-100 dark:bg-[#31363c] hover:bg-slate-200 dark:hover:bg-[#383e45] text-slate-700 dark:text-[#ced4da] text-xs font-medium rounded-lg transition"
+              >
+                Reset
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Main Data Table */}
-      <div className="bg-white rounded border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#262a2f] rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
+              <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                 <th className="px-3 py-2.5 text-center w-10">SL</th>
-                <th className="px-3 py-2.5 text-center w-28">Actions</th>
+                <th className="px-3 py-2.5 text-center w-32">Actions</th>
                 <th className="px-3 py-2.5">Date</th>
                 <th className="px-3 py-2.5">Quotation No</th>
                 <th className="px-3 py-2.5">Supplier</th>
@@ -388,19 +539,19 @@ export function SupplierQuotationsListView() {
                 <th className="px-3 py-2.5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
-              {isLoading ? (
+            <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]/50">
+              {isLoading || isFetching ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={11} className="px-4 py-8 text-center text-slate-400 dark:text-slate-500">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                      Loading supplier quotations...
+                      <div className="w-4 h-4 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin" />
+                      Loading supplier quotations from database...
                     </div>
                   </td>
                 </tr>
               ) : paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={11} className="px-4 py-8 text-center text-slate-400 dark:text-slate-500">
                     No supplier quotations found matching the filter criteria.
                   </td>
                 </tr>
@@ -415,90 +566,114 @@ export function SupplierQuotationsListView() {
                     : '-';
 
                   return (
-                    <tr key={row.id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                    <tr
+                      key={row.id}
+                      className="hover:bg-slate-50 dark:hover:bg-[#31363c]/50 transition-colors border-b border-slate-100 dark:border-[#2a2f34]/50"
+                    >
+                      <td className="px-3 py-2 text-center text-slate-400 dark:text-slate-500">{sl}</td>
                       <td className="px-3 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          {/* View Modal */}
-                          <button
-                            onClick={() => setViewingQuotationId(row.id)}
-                            title="View Quotation Modal"
-                            className="hover:text-indigo-600 transition"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
+                        <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
+                          {perms.canDetailsView && (
+                            <button
+                              onClick={() => setViewingQuotationId(row.id)}
+                              title="Quick View Quotation"
+                              className="hover:text-[var(--color-primary)] transition"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* Edit */}
-                          <button
-                            onClick={() => navigate(`/purchasing/quotations/${row.id}/edit`)}
-                            title="Edit Quotation"
-                            className="hover:text-blue-600 transition"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canUpdate && (
+                            <button
+                              onClick={() => navigate(`/purchasing/quotations/${row.id}/edit`)}
+                              title="Edit Quotation"
+                              className="hover:text-amber-600 dark:hover:text-amber-400 transition"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* Award */}
-                          {row.status !== 'Selected' && (
+                          {perms.canApprove && row.status !== 'Selected' && (
                             <button
                               onClick={() => handleAward(row.id, row.quotationNo)}
                               title="Award & Select Bid"
-                              className="hover:text-emerald-600 transition"
+                              className="hover:text-emerald-600 dark:hover:text-emerald-400 transition"
                             >
                               <Award className="w-3.5 h-3.5" />
                             </button>
                           )}
 
-                          {/* Reject */}
-                          {row.status !== 'Rejected' && (
+                          {perms.canApprove && row.status !== 'Rejected' && (
                             <button
                               onClick={() => handleReject(row.id, row.quotationNo)}
                               title="Reject Bid"
-                              className="hover:text-amber-600 transition"
+                              className="hover:text-rose-600 dark:hover:text-rose-400 transition"
                             >
                               <XCircle className="w-3.5 h-3.5" />
                             </button>
                           )}
 
-                          {/* Delete */}
-                          <button
-                            onClick={() => setDeleteModal({ open: true, item: row })}
-                            title="Delete"
-                            className="hover:text-rose-600 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canDelete && (
+                            <button
+                              onClick={() => handleSoftDelete(row)}
+                              title="Delete Quotation (Soft Delete)"
+                              className="hover:text-rose-600 dark:hover:text-rose-400 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* Print */}
-                          <button
-                            onClick={() => navigate(`/purchasing/quotations/${row.id}`)}
-                            title="Print Quotation"
-                            className="hover:text-slate-800 transition"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canHardDelete && (
+                            <button
+                              onClick={() => handleHardDelete(row)}
+                              title="Permanent Hard Delete"
+                              className="text-slate-400 dark:text-slate-600 hover:text-red-700 dark:hover:text-red-500 transition"
+                            >
+                              <Trash className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {perms.canPrint && (
+                            <button
+                              onClick={() => navigate(`/purchasing/quotations/${row.id}`)}
+                              title="Print Quotation Voucher"
+                              className="hover:text-slate-800 dark:hover:text-white transition"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-700">{quoteDate}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{quoteDate}</td>
                       <td
-                        className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                        onClick={() => setViewingQuotationId(row.id)}
+                        className={`px-3 py-2 whitespace-nowrap font-medium font-mono ${
+                          perms.canDetailsView
+                            ? 'text-[var(--color-primary)] hover:underline cursor-pointer'
+                            : 'text-slate-700 dark:text-[#ced4da]'
+                        }`}
+                        onClick={() => {
+                          if (perms.canDetailsView) setViewingQuotationId(row.id);
+                        }}
                       >
                         {row.quotationNo}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[180px] truncate" title={row.supplierName}>
+                      <td
+                        className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200 max-w-[180px] truncate"
+                        title={row.supplierName}
+                      >
                         {row.supplierName}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">
                         {row.requisitionNo || 'PR-DIRECT'}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-slate-600">{validDate}</td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-700">
+                      <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-400">{validDate}</td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-700 dark:text-[#ced4da]">
                         {row.itemsCount || 1} line{row.itemsCount > 1 ? 's' : ''}
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-600">
+                      <td className="px-3 py-2 text-center whitespace-nowrap text-slate-600 dark:text-slate-400">
                         {row.leadTimeDays || 7} days
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800">
+                      <td className="px-3 py-2 text-right whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
                         {Number(row.totalAmount || 0).toLocaleString('en-US', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
@@ -516,7 +691,7 @@ export function SupplierQuotationsListView() {
         </div>
 
         {/* Footer Pagination */}
-        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white border-t border-slate-200 text-xs text-slate-600">
+        <div className="flex items-center justify-end gap-6 px-4 py-2.5 bg-white dark:bg-[#262a2f] border-t border-slate-200 dark:border-[#2a2f34] text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select
@@ -525,7 +700,7 @@ export function SupplierQuotationsListView() {
                 setRowsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white text-slate-700"
+              className="border border-slate-300 dark:border-[#2a2f34] rounded px-1.5 py-0.5 text-xs bg-white dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da]"
             >
               <option value={15}>15</option>
               <option value={25}>25</option>
@@ -542,14 +717,14 @@ export function SupplierQuotationsListView() {
             <button
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#31363c] text-slate-600 dark:text-slate-400 disabled:opacity-40 transition"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="p-1 rounded hover:bg-slate-100 disabled:opacity-40 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#31363c] text-slate-600 dark:text-slate-400 disabled:opacity-40 transition"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -557,68 +732,36 @@ export function SupplierQuotationsListView() {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
-      {deleteModal.open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-3 text-slate-800">
-            <div className="flex items-center gap-2 text-rose-600">
-              <Trash2 className="w-5 h-5" />
-              <h3 className="font-bold text-sm text-slate-900">
-                Delete Quotation?
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600">
-              Are you sure you want to delete supplier quotation{' '}
-              <strong className="text-slate-800">
-                {deleteModal.item?.quotationNo}
-              </strong>
-              ? This action cannot be undone.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteModal({ open: false, item: null })}
-                className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ========================================================================= */}
       {/* SUPPLIER QUOTATION DETAIL MODAL POPUP */}
       {/* ========================================================================= */}
       {viewingQuotationId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-4xl w-full flex flex-col overflow-hidden text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs overflow-y-auto">
+          <div className="bg-white dark:bg-[#262a2f] rounded-xl shadow-2xl border border-slate-200 dark:border-[#2a2f34] max-w-4xl w-full flex flex-col overflow-hidden text-xs text-slate-800 dark:text-[#ced4da]">
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226]">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-blue-600" />
-                <h2 className="text-sm font-bold text-slate-800">
-                  Supplier Quotation Details - <span className="font-mono text-blue-700">{viewingQuotationDetail?.quotationNo || 'QT-DETAILS'}</span>
+                <FileSpreadsheet className="w-4 h-4 text-[var(--color-primary)]" />
+                <h2 className="text-sm font-bold text-slate-800 dark:text-white">
+                  Supplier Quotation Details -{' '}
+                  <span className="font-mono text-[var(--color-primary)]">
+                    {viewingQuotationDetail?.quotationNo || 'QT-DETAILS'}
+                  </span>
                 </h2>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => navigate(`/purchasing/quotations/${viewingQuotationId}`)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-semibold rounded shadow-xs transition"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Voucher (Details Page)</span>
-                </button>
+                {perms.canPrint && (
+                  <button
+                    onClick={() => navigate(`/purchasing/quotations/${viewingQuotationId}`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold rounded-lg shadow-xs transition"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Voucher (Details Page)</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setViewingQuotationId(null)}
-                  className="p-1 text-slate-400 hover:text-slate-700"
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -628,68 +771,54 @@ export function SupplierQuotationsListView() {
             {/* Body */}
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               {isLoadingViewingQuotation ? (
-                <div className="py-12 text-center text-slate-400">Loading supplier quotation details...</div>
+                <div className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  Loading supplier quotation details...
+                </div>
               ) : viewingQuotationDetail ? (
                 <>
                   {/* Info Header */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded border border-slate-200">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-[#1f2226] p-3.5 rounded-lg border border-slate-200 dark:border-[#2a2f34]">
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Quotation No</div>
-                      <div className="font-mono font-bold text-blue-700">{viewingQuotationDetail.quotationNo}</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Quotation Date</div>
-                      <div className="font-medium text-slate-800">
-                        {viewingQuotationDetail.quotationDate ? new Date(viewingQuotationDetail.quotationDate).toLocaleDateString('en-GB') : '-'}
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                        Quotation No
+                      </div>
+                      <div className="font-mono font-bold text-[var(--color-primary)]">
+                        {viewingQuotationDetail.quotationNo}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Supplier Name</div>
-                      <div className="font-semibold text-slate-800 truncate">{viewingQuotationDetail.supplierName}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                        Quotation Date
+                      </div>
+                      <div className="font-medium text-slate-800 dark:text-white">
+                        {viewingQuotationDetail.quotationDate
+                          ? new Date(viewingQuotationDetail.quotationDate).toLocaleDateString('en-GB')
+                          : '-'}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-semibold">Status</div>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
-                        viewingQuotationDetail.status === 'Selected'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : viewingQuotationDetail.status === 'Rejected'
-                          ? 'bg-rose-100 text-rose-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {viewingQuotationDetail.status}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Commercial Matrix */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border border-slate-200 p-3 rounded bg-blue-50/20 text-xs">
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Valid Until:</span>
-                      <span className="font-medium text-slate-800">
-                        {viewingQuotationDetail.validUntil ? new Date(viewingQuotationDetail.validUntil).toLocaleDateString('en-GB') : '30 Days'}
-                      </span>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                        Supplier Name
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-white truncate">
+                        {viewingQuotationDetail.supplierName}
+                      </div>
                     </div>
                     <div>
-                      <span className="text-slate-500 block text-[11px]">Lead Time:</span>
-                      <span className="font-medium text-slate-800">{viewingQuotationDetail.leadTimeDays || 7} Days</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Payment Terms:</span>
-                      <span className="font-medium text-slate-800">{viewingQuotationDetail.paymentTerms || 'Net 30 Days'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Delivery Terms:</span>
-                      <span className="font-medium text-slate-800">{viewingQuotationDetail.deliveryTerms || 'FOB Warehouse'}</span>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                        Status
+                      </div>
+                      {renderStatusBadge(viewingQuotationDetail.status)}
                     </div>
                   </div>
 
                   {/* Line Items Table */}
-                  <div className="border border-slate-200 rounded overflow-hidden">
+                  <div className="border border-slate-200 dark:border-[#2a2f34] rounded-lg overflow-hidden">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300">
+                        <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34]">
                           <th className="px-2.5 py-2 text-center w-8">SL</th>
-                          <th className="px-2.5 py-2">Item & Description</th>
+                          <th className="px-2.5 py-2">Item &amp; Description</th>
                           <th className="px-2.5 py-2 text-center">Unit</th>
                           <th className="px-2.5 py-2 text-right">Quantity</th>
                           <th className="px-2.5 py-2 text-right">Unit Price</th>
@@ -697,22 +826,36 @@ export function SupplierQuotationsListView() {
                           <th className="px-2.5 py-2 text-right">Total Price</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200">
+                      <tbody className="divide-y divide-slate-100 dark:divide-[#2a2f34]/50">
                         {viewingQuotationDetail.items && viewingQuotationDetail.items.length > 0 ? (
                           viewingQuotationDetail.items.map((item: any, idx: number) => (
-                            <tr key={item.id || idx} className="hover:bg-slate-50">
-                              <td className="px-2.5 py-1.5 text-center text-slate-500">{idx + 1}</td>
-                              <td className="px-2.5 py-1.5 font-medium text-slate-800">{item.productName || item.itemDescription || 'Quotation Line Item'}</td>
-                              <td className="px-2.5 py-1.5 text-center text-slate-600">{item.unit || item.unitName || 'Pcs'}</td>
-                              <td className="px-2.5 py-1.5 text-right font-medium text-slate-700">{item.quantity}</td>
-                              <td className="px-2.5 py-1.5 text-right text-slate-700">{Number(item.unitPrice || 0).toFixed(2)}</td>
-                              <td className="px-2.5 py-1.5 text-right text-slate-500">{Number(item.taxAmount || 0).toFixed(2)}</td>
-                              <td className="px-2.5 py-1.5 text-right font-bold text-slate-900">{Number(item.totalPrice || (item.quantity * item.unitPrice) || 0).toFixed(2)}</td>
+                            <tr key={item.id || idx} className="hover:bg-slate-50 dark:hover:bg-[#31363c]/50">
+                              <td className="px-2.5 py-1.5 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                              <td className="px-2.5 py-1.5 font-medium text-slate-800 dark:text-slate-200">
+                                {item.productName || item.itemDescription || 'Quotation Line Item'}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-center text-slate-600 dark:text-slate-400">
+                                {item.unit || item.unitName || 'Pcs'}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right font-medium text-slate-700 dark:text-slate-300">
+                                {item.quantity}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-700 dark:text-slate-300">
+                                {Number(item.unitPrice || 0).toFixed(2)}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right text-slate-500 dark:text-slate-400">
+                                {Number(item.taxAmount || 0).toFixed(2)}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right font-bold text-slate-900 dark:text-white">
+                                {Number(item.totalPrice || item.quantity * item.unitPrice || 0).toFixed(2)}
+                              </td>
                             </tr>
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={7} className="px-3 py-4 text-center text-slate-400">No line items available.</td>
+                            <td colSpan={7} className="px-3 py-4 text-center text-slate-400 dark:text-slate-500">
+                              No line items available.
+                            </td>
                           </tr>
                         )}
                       </tbody>
@@ -721,41 +864,139 @@ export function SupplierQuotationsListView() {
 
                   {/* Financial Summary */}
                   <div className="flex justify-end">
-                    <div className="w-72 bg-slate-50 border border-slate-200 rounded p-3 space-y-1.5 text-xs">
-                      <div className="flex justify-between text-slate-600">
+                    <div className="w-72 bg-slate-50 dark:bg-[#1f2226] border border-slate-200 dark:border-[#2a2f34] rounded-lg p-3 space-y-1.5 text-xs">
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>Subtotal:</span>
-                        <span className="font-medium text-slate-800">{(viewingQuotationDetail.subTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="font-medium text-slate-800 dark:text-white">
+                          {(viewingQuotationDetail.subTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>Tax Amount:</span>
-                        <span className="font-medium text-slate-800">{((viewingQuotationDetail as any).taxAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="font-medium text-slate-800 dark:text-white">
+                          {((viewingQuotationDetail as any).taxAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
-                      <div className="flex justify-between font-bold text-slate-900 border-t border-slate-300 pt-1 text-sm">
+                      <div className="flex justify-between font-bold text-slate-900 dark:text-white border-t border-slate-200 dark:border-[#2a2f34] pt-1.5 text-sm">
                         <span>Grand Total:</span>
-                        <span className="text-blue-700">{(viewingQuotationDetail.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {(viewingQuotationDetail.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="py-8 text-center text-slate-500">Quotation details not found.</div>
+                <div className="py-8 text-center text-slate-500 dark:text-slate-400">
+                  Quotation details not found.
+                </div>
               )}
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226] flex items-center justify-between">
               <button
                 onClick={() => setViewingQuotationId(null)}
-                className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800"
+                className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#ced4da] hover:bg-slate-200 dark:hover:bg-[#31363c] rounded-lg border border-slate-300 dark:border-[#2a2f34] transition"
               >
                 Close
               </button>
+              {perms.canPrint && (
+                <button
+                  onClick={() => navigate(`/purchasing/quotations/${viewingQuotationId}`)}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-bold rounded-lg shadow-xs transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Go to Print Quotation Voucher Details Page</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* EXCEL / CSV BULK UPLOAD MODAL */}
+      {/* ========================================================================= */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs">
+          <div className="bg-white dark:bg-[#262a2f] w-full max-w-lg rounded-xl border border-slate-200 dark:border-[#2a2f34] shadow-2xl overflow-hidden text-xs text-slate-800 dark:text-[#ced4da]">
+            <div className="p-4 bg-slate-50 dark:bg-[#1f2226] border-b border-slate-200 dark:border-[#2a2f34] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-[var(--color-primary)]" />
+                <span className="font-bold text-sm text-slate-800 dark:text-white">
+                  Bulk Import Supplier Quotations (Excel / CSV)
+                </span>
+              </div>
               <button
-                onClick={() => navigate(`/purchasing/quotations/${viewingQuotationId}`)}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold rounded shadow-xs transition"
+                onClick={() => {
+                  setShowImportModal(false);
+                  setSelectedExcelFile(null);
+                }}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
               >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Go to Print Quotation Voucher Details Page</span>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#1f2226] border border-slate-200 dark:border-[#2a2f34] flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-slate-800 dark:text-white">Need the Excel format?</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Columns: QuotationNo, SupplierName, ProductCodeOrName, Quantity, UnitPrice, LeadTimeDays, Notes
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  disabled={isDownloadingTemplate}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] bg-[var(--color-primary-soft)] border border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)] hover:text-white rounded-lg transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isDownloadingTemplate ? 'Downloading...' : 'Template (.xlsx)'}</span>
+                </button>
+              </div>
+
+              <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-[#383e45] hover:border-[var(--color-primary)] rounded-xl cursor-pointer bg-slate-50/50 dark:bg-[#1f2226]/50 transition">
+                <Upload className="w-7 h-7 text-[var(--color-primary)] mb-2" />
+                <span className="font-semibold text-slate-700 dark:text-white">
+                  {selectedExcelFile ? selectedExcelFile.name : 'Click to select Excel (.xlsx, .xls) or CSV file'}
+                </span>
+                <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                  {selectedExcelFile
+                    ? `${(selectedExcelFile.size / 1024).toFixed(1)} KB ready to upload`
+                    : 'Supports .xlsx, .xls, and .csv'}
+                </span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => setSelectedExcelFile(e.target.files?.[0] || null)}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="p-3 bg-slate-50 dark:bg-[#1f2226] border-t border-slate-200 dark:border-[#2a2f34] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportModal(false);
+                  setSelectedExcelFile(null);
+                }}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#ced4da] hover:bg-slate-200 dark:hover:bg-[#31363c] rounded-lg border border-slate-300 dark:border-[#2a2f34] transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExcelUploadSubmit}
+                disabled={!selectedExcelFile || isImporting}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-xs transition"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{isImporting ? 'Uploading & Importing...' : 'Upload & Import'}</span>
               </button>
             </div>
           </div>

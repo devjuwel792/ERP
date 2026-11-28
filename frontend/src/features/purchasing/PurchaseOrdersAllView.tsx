@@ -8,6 +8,7 @@ import {
   Eye,
   Edit,
   Trash2,
+  Trash,
   Printer,
   Download,
   X,
@@ -29,6 +30,7 @@ import {
 import {
   useGetPurchaseOrdersListQuery,
   useDeletePurchaseOrderFullMutation,
+  useHardDeletePurchaseOrderMutation,
   useSendPurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
@@ -36,10 +38,14 @@ import {
   type PurchaseOrderListItem,
 } from './purchasingApi';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function PurchaseOrdersAllView() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
+  const toast = useToast();
+  const perms = useModulePermission('Purchasing.PurchaseOrders');
 
   // Active Tab (matching Screenshot 1)
   const [activeTab, setActiveTab] = useState<'LOCAL' | 'FOREIGN' | 'INDENTING' | 'SUMMARY' | 'METHOD'>('LOCAL');
@@ -80,7 +86,27 @@ export function PurchaseOrdersAllView() {
 
   // Mutations
   const [deleteOrder, { isLoading: isDeleting }] = useDeletePurchaseOrderFullMutation();
+  const [hardDeleteOrder] = useHardDeletePurchaseOrderMutation();
   const [sendOrder] = useSendPurchaseOrderMutation();
+
+  const handleHardDeleteOrder = async (id: string, poNumber: string) => {
+    const confirmed = await confirm({
+      title: 'Permanent Hard Delete?',
+      message: 'This will permanently purge this Purchase Order and its line items from PostgreSQL.',
+      recordName: poNumber,
+      type: 'danger',
+      confirmText: 'Purge Permanently',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await hardDeleteOrder({ id }).unwrap();
+      toast.success(`PO ${poNumber} permanently deleted.`);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to permanently delete PO.');
+    }
+  };
   const [completeOrder] = useCompletePurchaseOrderMutation();
   const [cancelOrder] = useCancelPurchaseOrderMutation();
 
@@ -241,22 +267,26 @@ export function PurchaseOrdersAllView() {
           </div>
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded-lg shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Create Local Order Button */}
-          <button
-            onClick={() => navigate('/purchasing/orders/create')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Create Local Order</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/purchasing/orders/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded-lg shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Create Local Order</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -470,50 +500,65 @@ export function PurchaseOrdersAllView() {
                       <td className="px-3 py-2 text-center">
                         {/* Action Icons matching Screenshot 1: Edit, Send/Inward, View, Cancel, Print */}
                         <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          {/* Edit Pen */}
-                          <button
-                            onClick={() => navigate(`/purchasing/orders/${order.id}/edit`)}
-                            title="Edit Order"
-                            className="hover:text-blue-600 transition"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canUpdate && (
+                            <button
+                              onClick={() => navigate(`/purchasing/orders/${order.id}/edit`)}
+                              title="Edit Order"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* Inward Receive (Truck) */}
-                          <button
-                            onClick={() => navigate(`/purchasing/orders/${order.id}/receive`)}
-                            title="Receive Goods (GRN)"
-                            className="hover:text-emerald-600 transition"
-                          >
-                            <Truck className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canApprove && (
+                            <button
+                              onClick={() => navigate(`/purchasing/orders/${order.id}/receive`)}
+                              title="Receive Goods (GRN)"
+                              className="hover:text-emerald-600 transition"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* View Eye */}
-                          <button
-                            onClick={() => setViewOrderId(order.id)}
-                            title="View PO Details (Popup Modal)"
-                            className="hover:text-indigo-600 transition"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canDetailsView && (
+                            <button
+                              onClick={() => setViewOrderId(order.id)}
+                              title="View PO Details (Popup Modal)"
+                              className="hover:text-indigo-600 transition"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* Cancel Circle */}
-                          <button
-                            onClick={() => handleCancelOrder(order.id, order.poNumber)}
-                            title="Cancel Order"
-                            className="hover:text-rose-600 transition"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canDelete && (
+                            <button
+                              onClick={() => handleCancelOrder(order.id, order.poNumber)}
+                              title="Cancel Order"
+                              className="hover:text-rose-600 transition"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
-                          {/* Print Printer */}
-                          <button
-                            onClick={() => navigate(`/purchasing/orders/${order.id}`)}
-                            title="Print PO Voucher (Full Page)"
-                            className="hover:text-slate-800 transition"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canHardDelete && (
+                            <button
+                              onClick={() => handleHardDeleteOrder(order.id, order.poNumber)}
+                              title="Permanent Hard Delete"
+                              className="text-slate-400 hover:text-red-700 transition"
+                            >
+                              <Trash className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {perms.canPrint && (
+                            <button
+                              onClick={() => navigate(`/purchasing/orders/${order.id}`)}
+                              title="Print PO Voucher (Full Page)"
+                              className="hover:text-slate-800 transition"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{poDate}</td>

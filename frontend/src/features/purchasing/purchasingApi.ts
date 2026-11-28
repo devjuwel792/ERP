@@ -1012,6 +1012,14 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Purchase'],
     }),
+    hardDeletePurchase: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/purchases/${id}/permanent`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
     recordPurchasePayment: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: RecordPaymentPayload }>({
       query: ({ id, data }) => ({
         url: `/purchasing/purchases/${id}/payments`,
@@ -1044,7 +1052,7 @@ export const purchasingApi = baseApi.injectEndpoints({
     }),
 
     // Suppliers
-    getSuppliers: builder.query<SupplierItem[], { tenantId?: string; companyId?: string } | void>({
+    getSuppliers: builder.query<SupplierItem[], { tenantId?: string; companyId?: string; search?: string } | void>({
       query: (params) => ({
         url: '/purchasing/suppliers',
         params: params || {},
@@ -1186,6 +1194,14 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['PurchaseOrder'],
     }),
+    hardDeletePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/orders/${id}/permanent`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
     deletePurchaseOrderFull: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/orders/${id}`,
@@ -1231,6 +1247,14 @@ export const purchasingApi = baseApi.injectEndpoints({
         url: '/purchasing/payments',
         method: 'POST',
         body,
+      }),
+      invalidatesTags: ['PurchasePayment', 'Purchase'],
+    }),
+    deletePurchasePayment: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/payments/${id}`,
+        method: 'DELETE',
+        params: { tenantId },
       }),
       invalidatesTags: ['PurchasePayment', 'Purchase'],
     }),
@@ -1360,6 +1384,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       status?: string;
       supplierId?: string;
       requisitionId?: string;
+      fromDate?: string;
+      toDate?: string;
     } | void>({
       query: (params) => ({
         url: '/purchasing/quotations',
@@ -1400,6 +1426,27 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['SupplierQuotation'],
     }),
+    hardDeleteSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/quotations/${id}/permanent`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['SupplierQuotation'],
+    }),
+    importSupplierQuotationsExcel: builder.mutation<{ success: boolean; data: any; message: string }, { file: File; tenantId?: string }>({
+      query: ({ file, tenantId }) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return {
+          url: '/purchasing/quotations/import-excel',
+          method: 'POST',
+          params: { tenantId },
+          body: formData,
+        };
+      },
+      invalidatesTags: ['SupplierQuotation'],
+    }),
     selectSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/quotations/${id}/select`,
@@ -1433,6 +1480,30 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+    }),
+    deleteGrn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/grn/${id}`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    hardDeleteGrn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/grn/${id}/permanent`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    approveGrn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/grn/${id}/approve`,
+        method: 'POST',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['Purchase'],
     }),
     audit3WayMatch: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       tenantId?: string;
@@ -1675,6 +1746,7 @@ export const {
   useCreatePurchaseMutation,
   useUpdatePurchaseMutation,
   useDeletePurchaseMutation,
+  useHardDeletePurchaseMutation,
   useRecordPurchasePaymentMutation,
   useUpdatePurchaseStatusMutation,
   useCompletePurchaseMutation,
@@ -1696,11 +1768,13 @@ export const {
   useCompletePurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+  useHardDeletePurchaseOrderMutation,
   useDeletePurchaseOrderFullMutation,
   useGetPurchasePaymentsQuery,
   useGetDueInvoicesQuery,
   useGetSupplierDuesQuery,
   useCreatePurchasePaymentMutation,
+  useDeletePurchasePaymentMutation,
   useGetPurchasePaymentByIdQuery,
   useGetPurchaseRequisitionsListQuery,
   useGetPurchaseRequisitionByIdQuery,
@@ -1719,10 +1793,15 @@ export const {
   useCreateSupplierQuotationFullMutation,
   useUpdateSupplierQuotationFullMutation,
   useDeleteSupplierQuotationMutation,
+  useHardDeleteSupplierQuotationMutation,
+  useImportSupplierQuotationsExcelMutation,
   useSelectSupplierQuotationMutation,
   useRejectSupplierQuotationMutation,
   useGetGoodsReceivedNotesQuery,
   useCreateGoodsReceivedNoteMutation,
+  useDeleteGrnMutation,
+  useHardDeleteGrnMutation,
+  useApproveGrnMutation,
   useAudit3WayMatchMutation,
   // RFQ Hooks
   useGetRfqsQuery,

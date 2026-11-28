@@ -17,23 +17,31 @@ import {
   Calendar,
   Warehouse,
   CheckCircle2,
-  Barcode
+  Barcode,
+  Trash2,
+  Trash,
+  CheckCircle
 } from 'lucide-react';
 import {
   useGetGrnListQuery,
   useGetGrnDetailsQuery,
   useGetPurchaseOrdersListQuery,
   useGetSuppliersQuery,
+  useDeleteGrnMutation,
+  useHardDeleteGrnMutation,
+  useApproveGrnMutation,
   type GrnHeaderItem,
   type PurchaseOrderListItem
 } from './purchasingApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function GoodsReceivedNoteListView() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
   const toast = useToast();
+  const perms = useModulePermission('Purchasing.GoodsReceipt');
 
   // Active Tab (matching Screenshot 1 & 3: APPROVED PO, RECEIVED PO)
   const [activeTab, setActiveTab] = useState<'APPROVED_PO' | 'RECEIVED_PO'>('APPROVED_PO');
@@ -58,6 +66,66 @@ export function GoodsReceivedNoteListView() {
 
   // Data Queries
   const { data: rawGrns = [], isLoading: isLoadingGrns, refetch: refetchGrns } = useGetGrnListQuery();
+  const [deleteGrn] = useDeleteGrnMutation();
+  const [hardDeleteGrn] = useHardDeleteGrnMutation();
+  const [approveGrn] = useApproveGrnMutation();
+
+  const handleApproveGrn = async (grn: GrnHeaderItem) => {
+    const confirmed = await confirm({
+      title: 'Approve GRN?',
+      message: 'Mark this Goods Receipt Note as Approved and Inspection Passed?',
+      recordName: grn.grnNumber,
+      type: 'success',
+      confirmText: 'Approve GRN',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await approveGrn({ id: grn.id }).unwrap();
+      toast.success(`GRN ${grn.grnNumber} approved.`);
+      refetchGrns();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to approve GRN.');
+    }
+  };
+
+  const handleSoftDeleteGrn = async (grn: GrnHeaderItem) => {
+    const confirmed = await confirm({
+      title: 'Delete GRN?',
+      message: 'Soft delete this Goods Receipt Note?',
+      recordName: grn.grnNumber,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await deleteGrn({ id: grn.id }).unwrap();
+      toast.success(`GRN ${grn.grnNumber} deleted.`);
+      refetchGrns();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to delete GRN.');
+    }
+  };
+
+  const handleHardDeleteGrn = async (grn: GrnHeaderItem) => {
+    const confirmed = await confirm({
+      title: 'Permanent Hard Delete?',
+      message: 'Permanently purge this GRN and its line items from PostgreSQL?',
+      recordName: grn.grnNumber,
+      type: 'danger',
+      confirmText: 'Purge Permanently',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await hardDeleteGrn({ id: grn.id }).unwrap();
+      toast.success(`GRN ${grn.grnNumber} permanently deleted.`);
+      refetchGrns();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to permanently delete GRN.');
+    }
+  };
   const { data: posData, isLoading: isLoadingPos, refetch: refetchPos } = useGetPurchaseOrdersListQuery({
     search: searchTerm || undefined,
   });
@@ -477,30 +545,60 @@ export function GoodsReceivedNoteListView() {
                         <td className="px-3 py-2 text-center text-slate-500">{idx + 1}</td>
                         <td className="px-3 py-2 text-center">
                           <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                            {/* Eye view details (Popup Modal) */}
-                            <button
-                              onClick={() => setSelectedGrnId(grn.id)}
-                              className="hover:text-blue-600 transition"
-                              title="View Received Details (Popup Modal)"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                            {/* Print document (Full Details Page) */}
-                            <button
-                              onClick={() => navigate(`/purchasing/grn/detail/${grn.id}`)}
-                              className="hover:text-slate-800 transition"
-                              title="Print GRN Slip (Full Details Page)"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </button>
-                            {/* Barcode/Slip */}
-                            <button
-                              onClick={() => navigate(`/purchasing/grn/detail/${grn.id}`)}
-                              className="hover:text-indigo-600 transition"
-                              title="Barcode Labels & Slip"
-                            >
-                              <Barcode className="w-3.5 h-3.5" />
-                            </button>
+                            {perms.canDetailsView && (
+                              <button
+                                onClick={() => setSelectedGrnId(grn.id)}
+                                className="hover:text-blue-600 transition"
+                                title="View Received Details (Popup Modal)"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canApprove && grn.status !== 'Approved' && (
+                              <button
+                                onClick={() => handleApproveGrn(grn)}
+                                className="hover:text-emerald-600 transition"
+                                title="Approve GRN"
+                              >
+                                <CheckCircle className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canDelete && (
+                              <button
+                                onClick={() => handleSoftDeleteGrn(grn)}
+                                className="hover:text-rose-600 transition"
+                                title="Delete GRN (Soft Delete)"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canHardDelete && (
+                              <button
+                                onClick={() => handleHardDeleteGrn(grn)}
+                                className="text-slate-400 hover:text-red-700 transition"
+                                title="Permanent Hard Delete"
+                              >
+                                <Trash className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canPrint && (
+                              <button
+                                onClick={() => navigate(`/purchasing/grn/detail/${grn.id}`)}
+                                className="hover:text-slate-800 transition"
+                                title="Print GRN Slip (Full Details Page)"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canDetailsView && (
+                              <button
+                                onClick={() => navigate(`/purchasing/grn/detail/${grn.id}`)}
+                                className="hover:text-indigo-600 transition"
+                                title="Barcode Labels & Slip"
+                              >
+                                <Barcode className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-slate-700">{recDate}</td>

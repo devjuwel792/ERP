@@ -16,6 +16,7 @@ import {
   FileText,
   Download,
   Trash2,
+  Trash,
   Eye,
   Edit,
   Truck,
@@ -30,14 +31,22 @@ import {
   useGetDueInvoicesQuery,
   useGetSupplierDuesQuery,
   useCreatePurchasePaymentMutation,
+  useDeletePurchasePaymentMutation,
   useGetSuppliersQuery,
   type PurchasePaymentVoucher,
   type DueInvoiceItem,
   type SupplierDueSummaryItem
 } from './purchasingApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function PurchasePaymentsListView() {
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
+  const toast = useToast();
+  const perms = useModulePermission('Purchasing.Payments');
+  const [deletePayment] = useDeletePurchasePaymentMutation();
 
   // Active Tab (matching Screenshots 1, 3, 4: DUE LIST(LOCAL), PENDING BILL LOCAL, PAID GRN/BILL, etc.)
   const [activeTab, setActiveTab] = useState<
@@ -257,15 +266,17 @@ export function PurchasePaymentsListView() {
           </div>
 
           {/* + Advance Payment Button */}
-          <button
-            onClick={() => {
-              if (supplierDues.length > 0) handleOpenBillPayment(supplierDues[0]);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Advance Payment</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => {
+                if (supplierDues.length > 0) handleOpenBillPayment(supplierDues[0]);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded-lg shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Advance Payment</span>
+            </button>
+          )}
 
           {/* + Create Bill Button */}
           <button
@@ -821,20 +832,50 @@ export function PurchasePaymentsListView() {
                         <td className="px-3 py-2 text-center text-slate-500">{idx + 1}</td>
                         <td className="px-3 py-2 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              onClick={() => setViewingVoucher(v)}
-                              title="View Voucher Modal"
-                              className="p-1 text-slate-500 hover:text-indigo-600 transition"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => navigate(`/purchasing/payments/${v.id}`)}
-                              title="Print Voucher Receipt"
-                              className="p-1 text-slate-500 hover:text-blue-700 transition"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </button>
+                            {perms.canDetailsView && (
+                              <button
+                                onClick={() => setViewingVoucher(v)}
+                                title="View Voucher Modal"
+                                className="p-1 text-slate-500 hover:text-indigo-600 transition"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canPrint && (
+                              <button
+                                onClick={() => navigate(`/purchasing/payments/${v.id}`)}
+                                title="Print Voucher Receipt"
+                                className="p-1 text-slate-500 hover:text-blue-700 transition"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {(perms.canDelete || perms.canHardDelete) && (
+                              <button
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: 'Delete Payment Voucher?',
+                                    message: 'This will delete the payment voucher and recalculate the invoice balance.',
+                                    recordName: v.referenceNo || v.invoiceNo,
+                                    type: 'danger',
+                                    confirmText: 'Delete Payment',
+                                    cancelText: 'Cancel',
+                                  });
+                                  if (!ok) return;
+                                  try {
+                                    await deletePayment({ id: v.id }).unwrap();
+                                    toast.success('Payment deleted and invoice balance updated.');
+                                    refetchDues();
+                                  } catch (err: any) {
+                                    toast.error(err?.data?.message || 'Failed to delete payment.');
+                                  }
+                                }}
+                                title="Delete Payment Voucher"
+                                className="p-1 text-slate-400 hover:text-rose-600 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                         <td className="px-3 py-2 text-slate-700">{v.paymentDate?.split('T')[0]}</td>

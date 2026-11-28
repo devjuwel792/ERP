@@ -7,6 +7,7 @@ import {
   Eye,
   Edit,
   Trash2,
+  Trash,
   CheckCircle,
   XCircle,
   DollarSign,
@@ -29,6 +30,7 @@ import {
   useGetPurchasesQuery,
   useGetPurchaseByIdQuery,
   useDeletePurchaseMutation,
+  useHardDeletePurchaseMutation,
   useCompletePurchaseMutation,
   useCancelPurchaseMutation,
   useRecordPurchasePaymentMutation,
@@ -37,10 +39,14 @@ import {
 } from './purchasingApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function PurchasesListView() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
+  const toast = useToast();
+  const perms = useModulePermission('Purchasing.Invoices');
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'ALL' | 'COMPLETED' | 'PENDING' | 'DUE' | 'PAID'>('ALL');
@@ -91,6 +97,26 @@ export function PurchasesListView() {
 
   // Mutations
   const [deletePurchase, { isLoading: isDeleting }] = useDeletePurchaseMutation();
+  const [hardDeletePurchase] = useHardDeletePurchaseMutation();
+
+  const handleHardDeletePurchase = async (purchase: PurchaseListItem) => {
+    const confirmed = await confirm({
+      title: 'Permanent Hard Delete?',
+      message: 'Permanently purge this Purchase Invoice and its items/payments from PostgreSQL?',
+      recordName: purchase.invoiceNo,
+      type: 'danger',
+      confirmText: 'Purge Permanently',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await hardDeletePurchase({ id: purchase.id }).unwrap();
+      toast.success(`Invoice ${purchase.invoiceNo} permanently deleted.`);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to permanently delete invoice.');
+    }
+  };
   const [completePurchase, { isLoading: isCompleting }] = useCompletePurchaseMutation();
   const [cancelPurchase, { isLoading: isCancelling }] = useCancelPurchaseMutation();
   const [recordPayment, { isLoading: isRecordingPayment }] = useRecordPurchasePaymentMutation();
@@ -328,22 +354,26 @@ export function PurchasesListView() {
           </div>
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded-lg shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Create Purchase Bill Button */}
-          <button
-            onClick={() => navigate('/purchasing/purchases/create')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Create Purchase Bill</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/purchasing/purchases/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded-lg shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Create Purchase Bill</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -581,7 +611,7 @@ export function PurchasesListView() {
                           )}
 
                           {/* Mark Complete */}
-                          {purchase.purchaseStatus !== 'completed' && (
+                          {perms.canApprove && purchase.purchaseStatus !== 'completed' && (
                             <button
                               onClick={() => handleComplete(purchase.id)}
                               title="Mark Completed"
@@ -592,7 +622,7 @@ export function PurchasesListView() {
                           )}
 
                           {/* Cancel */}
-                          {purchase.purchaseStatus !== 'cancelled' && (
+                          {perms.canApprove && purchase.purchaseStatus !== 'cancelled' && (
                             <button
                               onClick={() => handleCancel(purchase.id, purchase.invoiceNo)}
                               title="Cancel Invoice"
@@ -602,23 +632,38 @@ export function PurchasesListView() {
                             </button>
                           )}
 
-                          {/* Delete */}
-                          <button
-                            onClick={() => setDeleteId(purchase.id)}
-                            title="Delete Purchase"
-                            className="hover:text-rose-600 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {/* Soft Delete */}
+                          {perms.canDelete && (
+                            <button
+                              onClick={() => setDeleteId(purchase.id)}
+                              title="Delete Purchase"
+                              className="hover:text-rose-600 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {/* Hard Delete */}
+                          {perms.canHardDelete && (
+                            <button
+                              onClick={() => handleHardDeletePurchase(purchase)}
+                              title="Permanent Hard Delete"
+                              className="text-slate-400 hover:text-red-700 transition"
+                            >
+                              <Trash className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
                           {/* Print */}
-                          <button
-                            onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
-                            title="Print Invoice"
-                            className="hover:text-slate-800 transition"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canPrint && (
+                            <button
+                              onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
+                              title="Print Invoice"
+                              className="hover:text-slate-800 transition"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{billDate}</td>

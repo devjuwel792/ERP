@@ -422,6 +422,86 @@ public class PurchasingController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Purchase invoice deleted successfully."));
     }
 
+    [HttpDelete("purchases/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeletePurchase(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await conn.ExecuteAsync(@"DELETE FROM ""purchasepayments"" WHERE ""PurchaseId"" = @Id;", new { Id = id }, tx);
+            await conn.ExecuteAsync(@"DELETE FROM ""purchaseitems"" WHERE ""PurchaseId"" = @Id;", new { Id = id }, tx);
+            var rows = await conn.ExecuteAsync(@"DELETE FROM ""purchases"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+            if (rows == 0) { tx.Rollback(); return NotFound(ApiResponse<bool>.Fail("Purchase invoice not found.")); }
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Purchase invoice permanently deleted."));
+        }
+        catch (Exception ex) { tx.Rollback(); return BadRequest(ApiResponse<bool>.Fail($"Hard delete failed: {ex.Message}")); }
+    }
+
+    [HttpGet("purchases/export")]
+    public async Task<IActionResult> ExportPurchases([FromQuery] Guid? tenantId, [FromQuery] string? search, [FromQuery] string? status, [FromQuery] string format = "xlsx")
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = (await conn.QueryAsync<dynamic>(@"
+            SELECT p.""InvoiceNo"", p.""PurchaseDate"", COALESCE(bp.""Name"", 'Unknown') AS ""SupplierName"",
+                   p.""GrandTotal"", p.""PaidAmount"", p.""DueAmount"", p.""PurchaseStatus"", p.""PaymentStatus""
+            FROM ""purchases"" p
+            LEFT JOIN ""businesspartners"" bp ON p.""SupplierId"" = bp.""Id""
+            WHERE p.""TenantId"" = @TenantId AND p.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR p.""InvoiceNo"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Status IS NULL OR LOWER(p.""PurchaseStatus"") = LOWER(@Status))
+            ORDER BY p.""PurchaseDate"" DESC;",
+            new { TenantId = targetTenantId, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(), Status = string.IsNullOrWhiteSpace(status) || status == "all" ? null : status.Trim() })).ToList();
+
+        if (format.Equals("xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Purchases");
+            var headers = new[] { "Invoice No", "Date", "Supplier", "Grand Total", "Paid", "Due", "Purchase Status", "Payment Status" };
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c + 1); cell.Value = headers[c]; cell.Style.Font.Bold = true; cell.Style.Font.FontColor = XLColor.White; cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+            }
+            for (int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                ws.Cell(r + 2, 1).Value = Convert.ToString(row.InvoiceNo ?? "");
+                ws.Cell(r + 2, 2).Value = DateTime.TryParse(Convert.ToString(row.PurchaseDate ?? ""), out DateTime pd) ? pd.ToString("yyyy-MM-dd") : "";
+                ws.Cell(r + 2, 3).Value = Convert.ToString(row.SupplierName ?? "");
+                ws.Cell(r + 2, 4).Value = Convert.ToDecimal(row.GrandTotal ?? 0);
+                ws.Cell(r + 2, 5).Value = Convert.ToDecimal(row.PaidAmount ?? 0);
+                ws.Cell(r + 2, 6).Value = Convert.ToDecimal(row.DueAmount ?? 0);
+                ws.Cell(r + 2, 7).Value = Convert.ToString(row.PurchaseStatus ?? "");
+                ws.Cell(r + 2, 8).Value = Convert.ToString(row.PaymentStatus ?? "");
+            }
+            ws.Columns().AdjustToContents();
+            using var ms = new MemoryStream(); wb.SaveAs(ms);
+            return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"purchases_{DateTime.UtcNow:yyyyMMdd}.xlsx");
+        }
+        var sb = new StringBuilder("Invoice No,Date,Supplier,Grand Total,Paid,Due,Status,Payment Status\n");
+        foreach (var row in rows) sb.AppendLine($"\"{row.InvoiceNo}\",\"{row.PurchaseDate}\",\"{row.SupplierName}\",{row.GrandTotal},{row.PaidAmount},{row.DueAmount},\"{row.PurchaseStatus}\",\"{row.PaymentStatus}\"");
+        return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"purchases_{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("purchases/{id:guid}/print")]
+    public async Task<IActionResult> PrintPurchase(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var header = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT p.*, COALESCE(bp.""Name"", 'Unknown Supplier') AS ""SupplierName""
+            FROM ""purchases"" p LEFT JOIN ""businesspartners"" bp ON p.""SupplierId"" = bp.""Id""
+            WHERE p.""Id"" = @Id AND p.""TenantId"" = @TenantId AND p.""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
+        if (header == null) return NotFound(ApiResponse<object>.Fail("Purchase not found."));
+        var items = (await conn.QueryAsync<dynamic>(@"SELECT pi.*, COALESCE(prod.""Name"", 'Product') AS ""ProductName"" FROM ""purchaseitems"" pi LEFT JOIN ""products"" prod ON pi.""ProductId"" = prod.""Id"" WHERE pi.""PurchaseId"" = @Id;", new { Id = id })).ToList();
+        return Ok(ApiResponse<object>.Ok(new { VoucherTitle = "OFFICIAL PURCHASE INVOICE VOUCHER", Header = header, Items = items }));
+    }
+
     [HttpPost("purchases/{id:guid}/payments")]
     [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager,Accountant")]
     public async Task<IActionResult> RecordPurchasePayment(Guid id, [FromBody] RecordPaymentRequest req, [FromQuery] Guid? tenantId)
@@ -706,6 +786,82 @@ public class PurchasingController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Payment recorded successfully and purchase invoice updated."));
     }
 
+    [HttpDelete("payments/{id:guid}")]
+    [HttpDelete("payments/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager,Accountant")]
+    public async Task<IActionResult> DeletePayment(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var payment = await conn.QueryFirstOrDefaultAsync<dynamic>(@"SELECT ""Id"", ""PurchaseId"" FROM ""purchasepayments"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (payment == null) return NotFound(ApiResponse<bool>.Fail("Payment not found."));
+        Guid purchaseId = (Guid)payment.PurchaseId;
+        await conn.ExecuteAsync(@"DELETE FROM ""purchasepayments"" WHERE ""Id"" = @Id;", new { Id = id });
+        var totalPaid = await conn.ExecuteScalarAsync<decimal>(@"SELECT COALESCE(SUM(""Amount""), 0) FROM ""purchasepayments"" WHERE ""PurchaseId"" = @PurchaseId;", new { PurchaseId = purchaseId });
+        var grandTotal = await conn.ExecuteScalarAsync<decimal>(@"SELECT COALESCE(""GrandTotal"", 0) FROM ""purchases"" WHERE ""Id"" = @PurchaseId;", new { PurchaseId = purchaseId });
+        decimal due = Math.Max(0, grandTotal - totalPaid);
+        string pStatus = totalPaid >= grandTotal && grandTotal > 0 ? "paid" : (totalPaid > 0 ? "partial" : "unpaid");
+        await conn.ExecuteAsync(@"UPDATE ""purchases"" SET ""PaidAmount"" = @PaidAmount, ""DueAmount"" = @DueAmount, ""PaymentStatus"" = @PaymentStatus, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @PurchaseId;", new { PurchaseId = purchaseId, PaidAmount = totalPaid, DueAmount = due, PaymentStatus = pStatus });
+        return Ok(ApiResponse<bool>.Ok(true, "Payment deleted and invoice balance recalculated."));
+    }
+
+    [HttpGet("payments/export")]
+    public async Task<IActionResult> ExportPayments([FromQuery] Guid? tenantId, [FromQuery] string? search, [FromQuery] string format = "xlsx")
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = (await conn.QueryAsync<dynamic>(@"
+            SELECT pp.""PaymentDate"", pp.""ReferenceNo"", COALESCE(p.""InvoiceNo"", '-') AS ""InvoiceNo"",
+                   COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName"", pp.""PaymentMethod"", pp.""Amount"", COALESCE(pp.""Note"", '') AS ""Note""
+            FROM ""purchasepayments"" pp
+            LEFT JOIN ""purchases"" p ON pp.""PurchaseId"" = p.""Id""
+            LEFT JOIN ""businesspartners"" bp ON pp.""SupplierId"" = bp.""Id""
+            WHERE pp.""TenantId"" = @TenantId
+              AND (@Search IS NULL OR p.""InvoiceNo"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR pp.""ReferenceNo"" ILIKE CONCAT('%', @Search, '%'))
+            ORDER BY pp.""PaymentDate"" DESC;", new { TenantId = targetTenantId, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim() })).ToList();
+
+        if (format.Equals("xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Payments");
+            var headers = new[] { "Payment Date", "Reference No", "Invoice No", "Supplier", "Method", "Amount", "Note" };
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c + 1); cell.Value = headers[c]; cell.Style.Font.Bold = true; cell.Style.Font.FontColor = XLColor.White; cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+            }
+            for (int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                ws.Cell(r + 2, 1).Value = DateTime.TryParse(Convert.ToString(row.PaymentDate ?? ""), out DateTime pd) ? pd.ToString("yyyy-MM-dd") : "";
+                ws.Cell(r + 2, 2).Value = Convert.ToString(row.ReferenceNo ?? "");
+                ws.Cell(r + 2, 3).Value = Convert.ToString(row.InvoiceNo ?? "");
+                ws.Cell(r + 2, 4).Value = Convert.ToString(row.SupplierName ?? "");
+                ws.Cell(r + 2, 5).Value = Convert.ToString(row.PaymentMethod ?? "");
+                ws.Cell(r + 2, 6).Value = Convert.ToDecimal(row.Amount ?? 0);
+                ws.Cell(r + 2, 7).Value = Convert.ToString(row.Note ?? "");
+            }
+            ws.Columns().AdjustToContents();
+            using var ms = new MemoryStream(); wb.SaveAs(ms);
+            return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"purchase_payments_{DateTime.UtcNow:yyyyMMdd}.xlsx");
+        }
+        var sb = new StringBuilder("Payment Date,Reference No,Invoice No,Supplier,Method,Amount,Note\n");
+        foreach (var row in rows) sb.AppendLine($"\"{row.PaymentDate}\",\"{row.ReferenceNo}\",\"{row.InvoiceNo}\",\"{row.SupplierName}\",\"{row.PaymentMethod}\",{row.Amount},\"{row.Note}\"");
+        return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"purchase_payments_{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("payments/{id:guid}/print")]
+    public async Task<IActionResult> PrintPayment(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var voucher = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT pp.*, COALESCE(p.""InvoiceNo"", '-') AS ""InvoiceNo"", COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName""
+            FROM ""purchasepayments"" pp LEFT JOIN ""purchases"" p ON pp.""PurchaseId"" = p.""Id"" LEFT JOIN ""businesspartners"" bp ON pp.""SupplierId"" = bp.""Id""
+            WHERE pp.""Id"" = @Id AND pp.""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (voucher == null) return NotFound(ApiResponse<object>.Fail("Payment voucher not found."));
+        return Ok(ApiResponse<object>.Ok(new { VoucherTitle = "OFFICIAL SUPPLIER PAYMENT VOUCHER", Header = voucher }));
+    }
+
     [HttpPost("purchases/{id:guid}/status")]
     [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager,WarehouseManager")]
     public async Task<IActionResult> UpdatePurchaseStatus(Guid id, [FromBody] UpdatePurchaseStatusRequest req, [FromQuery] Guid? tenantId)
@@ -733,7 +889,7 @@ public class PurchasingController : ControllerBase
 
     // --- SUPPLIERS QUICK LIST ---
     [HttpGet("suppliers")]
-    public async Task<IActionResult> GetSuppliersDropdown([FromQuery] Guid? tenantId)
+    public async Task<IActionResult> GetSuppliersDropdown([FromQuery] Guid? tenantId, [FromQuery] string? search)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
@@ -742,8 +898,10 @@ public class PurchasingController : ControllerBase
                    ""CreditLimit"", ""CreditDays"", ""Balance"", ""IsActive"", ""CreatedAt""
             FROM ""businesspartners""
             WHERE ""TenantId"" = @TenantId AND ""Type"" IN (2, 3) AND ""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR ""Name"" ILIKE CONCAT('%', @Search, '%') OR ""Code"" ILIKE CONCAT('%', @Search, '%') OR ""Phone"" ILIKE CONCAT('%', @Search, '%'))
             ORDER BY ""Name"" ASC;";
-        var list = await conn.QueryAsync<SupplierRowDto>(sql, new { TenantId = targetTenantId });
+        var searchParam = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var list = await conn.QueryAsync<SupplierRowDto>(sql, new { TenantId = targetTenantId, Search = searchParam });
         return Ok(ApiResponse<IEnumerable<SupplierRowDto>>.Ok(list));
     }
 
@@ -1164,6 +1322,82 @@ public class PurchasingController : ControllerBase
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
         return Ok(ApiResponse<bool>.Ok(true, "Purchase order cancelled."));
+    }
+
+    [HttpDelete("orders/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await conn.ExecuteAsync(@"DELETE FROM ""purchaseorderitems"" WHERE ""PurchaseOrderId"" = @Id;", new { Id = id }, tx);
+            var rows = await conn.ExecuteAsync(@"DELETE FROM ""purchaseorders"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+            if (rows == 0) { tx.Rollback(); return NotFound(ApiResponse<bool>.Fail("Purchase order not found.")); }
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Purchase order permanently deleted."));
+        }
+        catch (Exception ex) { tx.Rollback(); return BadRequest(ApiResponse<bool>.Fail($"Hard delete failed: {ex.Message}")); }
+    }
+
+    [HttpGet("orders/export")]
+    public async Task<IActionResult> ExportOrders([FromQuery] Guid? tenantId, [FromQuery] string? search, [FromQuery] string? status, [FromQuery] string format = "xlsx")
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = (await conn.QueryAsync<dynamic>(@"
+            SELECT po.""PoNumber"", po.""OrderDate"", COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName"",
+                   COALESCE(po.""TotalAmount"", 0) AS ""TotalAmount"", po.""Status"", COALESCE(po.""Notes"", '') AS ""Notes""
+            FROM ""purchaseorders"" po
+            LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
+            WHERE po.""TenantId"" = @TenantId AND po.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Status IS NULL OR LOWER(po.""Status"") = LOWER(@Status))
+            ORDER BY po.""OrderDate"" DESC;", new { TenantId = targetTenantId, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(), Status = string.IsNullOrWhiteSpace(status) || status == "all" ? null : status.Trim() })).ToList();
+
+        if (format.Equals("xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("PurchaseOrders");
+            var headers = new[] { "PO Number", "Order Date", "Supplier", "Total Amount", "Status", "Notes" };
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c + 1); cell.Value = headers[c]; cell.Style.Font.Bold = true; cell.Style.Font.FontColor = XLColor.White; cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+            }
+            for (int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                ws.Cell(r + 2, 1).Value = Convert.ToString(row.PoNumber ?? "");
+                ws.Cell(r + 2, 2).Value = DateTime.TryParse(Convert.ToString(row.OrderDate ?? ""), out DateTime od) ? od.ToString("yyyy-MM-dd") : "";
+                ws.Cell(r + 2, 3).Value = Convert.ToString(row.SupplierName ?? "");
+                ws.Cell(r + 2, 4).Value = Convert.ToDecimal(row.TotalAmount ?? 0);
+                ws.Cell(r + 2, 5).Value = Convert.ToString(row.Status ?? "");
+                ws.Cell(r + 2, 6).Value = Convert.ToString(row.Notes ?? "");
+            }
+            ws.Columns().AdjustToContents();
+            using var ms = new MemoryStream(); wb.SaveAs(ms);
+            return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"purchase_orders_{DateTime.UtcNow:yyyyMMdd}.xlsx");
+        }
+        var sb = new StringBuilder("PO Number,Order Date,Supplier,Total Amount,Status,Notes\n");
+        foreach (var row in rows) sb.AppendLine($"\"{row.PoNumber}\",\"{row.OrderDate}\",\"{row.SupplierName}\",{row.TotalAmount},\"{row.Status}\",\"{row.Notes}\"");
+        return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"purchase_orders_{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("orders/{id:guid}/print")]
+    public async Task<IActionResult> PrintOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var header = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT po.*, COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName""
+            FROM ""purchaseorders"" po LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
+            WHERE po.""Id"" = @Id AND po.""TenantId"" = @TenantId AND po.""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
+        if (header == null) return NotFound(ApiResponse<object>.Fail("Purchase order not found."));
+        var items = (await conn.QueryAsync<dynamic>(@"SELECT poi.*, COALESCE(p.""Name"", 'Item') AS ""ProductName"" FROM ""purchaseorderitems"" poi LEFT JOIN ""products"" p ON poi.""ProductId"" = p.""Id"" WHERE poi.""PurchaseOrderId"" = @Id;", new { Id = id })).ToList();
+        return Ok(ApiResponse<object>.Ok(new { VoucherTitle = "OFFICIAL PURCHASE ORDER VOUCHER", Header = header, Items = items }));
     }
 
     [HttpGet("orders/{id}/three-way-match")]
@@ -2244,7 +2478,9 @@ public class PurchasingController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? status,
         [FromQuery] Guid? supplierId,
-        [FromQuery] Guid? requisitionId)
+        [FromQuery] Guid? requisitionId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
@@ -2286,6 +2522,8 @@ public class PurchasingController : ControllerBase
               AND (@Status IS NULL OR LOWER(q.""Status"") = LOWER(@Status))
               AND (@SupplierId IS NULL OR q.""SupplierId"" = @SupplierId)
               AND (@RequisitionId IS NULL OR q.""RequisitionId"" = @RequisitionId)
+              AND (@FromDate::timestamp IS NULL OR COALESCE(q.""QuotationDate"", q.""CreatedAt"") >= @FromDate::timestamp)
+              AND (@ToDate::timestamp IS NULL OR COALESCE(q.""QuotationDate"", q.""CreatedAt"") <= (@ToDate::timestamp + INTERVAL '1 day' - INTERVAL '1 second'))
             ORDER BY q.""CreatedAt"" DESC;";
 
         var list = (await conn.QueryAsync<SupplierQuotationListRowDto>(sql, new
@@ -2294,7 +2532,9 @@ public class PurchasingController : ControllerBase
             Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
             SupplierId = supplierId,
-            RequisitionId = requisitionId
+            RequisitionId = requisitionId,
+            FromDate = fromDate,
+            ToDate = toDate
         })).ToList();
 
         var kpi = new SupplierQuotationKpiDto
@@ -2621,6 +2861,360 @@ public class PurchasingController : ControllerBase
         var sql = @"UPDATE ""supplierquotations"" SET ""Status"" = 'Rejected', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         return Ok(ApiResponse<bool>.Ok(true, "Quotation rejected."));
+    }
+
+    // --- HARD DELETE (PERMANENT PURGE) ---
+    [HttpDelete("quotations/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteQuotation(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await conn.ExecuteAsync(@"DELETE FROM ""supplierquotationitems"" WHERE ""QuotationId"" = @Id;", new { Id = id }, tx);
+            var rows = await conn.ExecuteAsync(@"DELETE FROM ""supplierquotations"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+            if (rows == 0)
+            {
+                tx.Rollback();
+                return NotFound(ApiResponse<bool>.Fail("Supplier quotation not found."));
+            }
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Supplier quotation permanently deleted from database."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Hard delete failed: {ex.Message}"));
+        }
+    }
+
+    // --- EXPORT (CSV / EXCEL) ---
+    [HttpGet("quotations/export")]
+    public async Task<IActionResult> ExportQuotations(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] Guid? supplierId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] string format = "csv")
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"
+            SELECT 
+                q.""QuotationNumber"" AS ""QuotationNo"",
+                COALESCE(q.""QuotationDate"", q.""CreatedAt"") AS ""QuotationDate"",
+                q.""ValidUntil"",
+                COALESCE(bp.""Name"", 'Approved Supplier') AS ""SupplierName"",
+                COALESCE(pr.""PrNumber"", 'PR-DIRECT') AS ""RequisitionNo"",
+                COALESCE(q.""LeadTimeDays"", 7) AS ""LeadTimeDays"",
+                COALESCE(q.""GrandTotal"", 0) AS ""TotalAmount"",
+                COALESCE(q.""Status"", 'Pending') AS ""Status"",
+                COALESCE(q.""Notes"", '') AS ""Notes""
+            FROM ""supplierquotations"" q
+            LEFT JOIN ""purchaserequisitions"" pr ON q.""RequisitionId"" = pr.""Id""
+            LEFT JOIN ""businesspartners"" bp ON q.""SupplierId"" = bp.""Id""
+            WHERE q.""TenantId"" = @TenantId
+              AND q.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR q.""QuotationNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Status IS NULL OR LOWER(q.""Status"") = LOWER(@Status))
+              AND (@SupplierId IS NULL OR q.""SupplierId"" = @SupplierId)
+              AND (@FromDate::timestamp IS NULL OR COALESCE(q.""QuotationDate"", q.""CreatedAt"") >= @FromDate::timestamp)
+              AND (@ToDate::timestamp IS NULL OR COALESCE(q.""QuotationDate"", q.""CreatedAt"") <= (@ToDate::timestamp + INTERVAL '1 day' - INTERVAL '1 second'))
+            ORDER BY q.""CreatedAt"" DESC;";
+
+        var rows = (await conn.QueryAsync<dynamic>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
+            SupplierId = supplierId,
+            FromDate = fromDate,
+            ToDate = toDate
+        })).ToList();
+
+        if (format.Equals("xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Quotations");
+            var headers = new[] { "Quotation No", "Date", "Valid Until", "Supplier", "Reference PR", "Lead Time (Days)", "Total Amount", "Status", "Notes" };
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c + 1);
+                cell.Value = headers[c];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontColor = XLColor.White;
+                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+            }
+            for (int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                ws.Cell(r + 2, 1).Value = Convert.ToString(row.QuotationNo ?? "");
+                ws.Cell(r + 2, 2).Value = DateTime.TryParse(Convert.ToString(row.QuotationDate ?? ""), out DateTime qd) ? qd.ToString("yyyy-MM-dd") : "";
+                ws.Cell(r + 2, 3).Value = DateTime.TryParse(Convert.ToString(row.ValidUntil ?? ""), out DateTime vu) ? vu.ToString("yyyy-MM-dd") : "";
+                ws.Cell(r + 2, 4).Value = Convert.ToString(row.SupplierName ?? "");
+                ws.Cell(r + 2, 5).Value = Convert.ToString(row.RequisitionNo ?? "");
+                ws.Cell(r + 2, 6).Value = Convert.ToInt32(row.LeadTimeDays ?? 7);
+                ws.Cell(r + 2, 7).Value = Convert.ToDecimal(row.TotalAmount ?? 0);
+                ws.Cell(r + 2, 8).Value = Convert.ToString(row.Status ?? "");
+                ws.Cell(r + 2, 9).Value = Convert.ToString(row.Notes ?? "");
+            }
+            ws.Columns().AdjustToContents();
+            using var ms = new MemoryStream();
+            wb.SaveAs(ms);
+            return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"supplier_quotations_{DateTime.UtcNow:yyyyMMdd}.xlsx");
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Quotation No,Date,Valid Until,Supplier,Reference PR,Lead Time,Total Amount,Status,Notes");
+        foreach (var row in rows)
+        {
+            string qdStr = DateTime.TryParse(Convert.ToString(row.QuotationDate ?? ""), out DateTime qd) ? qd.ToString("yyyy-MM-dd") : "";
+            string vuStr = DateTime.TryParse(Convert.ToString(row.ValidUntil ?? ""), out DateTime vu) ? vu.ToString("yyyy-MM-dd") : "";
+            sb.AppendLine($"\"{row.QuotationNo}\",\"{qdStr}\",\"{vuStr}\",\"{row.SupplierName}\",\"{row.RequisitionNo}\",{row.LeadTimeDays},{row.TotalAmount},\"{row.Status}\",\"{Convert.ToString(row.Notes ?? "").Replace("\"", "\"\"")}\"");
+        }
+        return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"supplier_quotations_{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    // --- EXCEL IMPORT TEMPLATE (.XLSX) ---
+    [HttpGet("quotations/import-template")]
+    public async Task<IActionResult> DownloadQuotationImportTemplate([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sampleSupplier = await conn.QueryFirstOrDefaultAsync<string>(
+            @"SELECT ""Name"" FROM ""businesspartners"" WHERE ""TenantId"" = @TenantId AND ""Type"" IN (2, 3) AND ""IsDeleted"" = FALSE LIMIT 1;",
+            new { TenantId = targetTenantId });
+
+        var sampleProduct = await conn.QueryFirstOrDefaultAsync<dynamic>(
+            @"SELECT ""Code"", ""Name"", ""PurchasePrice"" FROM ""products"" WHERE ""TenantId"" = @TenantId LIMIT 1;",
+            new { TenantId = targetTenantId });
+
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("Quotations");
+        var headers = new[] { "QuotationNo", "SupplierName", "ProductCodeOrName", "Quantity", "UnitPrice", "LeadTimeDays", "Notes" };
+        for (int c = 0; c < headers.Length; c++)
+        {
+            var cell = ws.Cell(1, c + 1);
+            cell.Value = headers[c];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+        }
+
+        ws.Cell(2, 1).Value = $"SQ-IMP-{DateTime.UtcNow:yyyyMMdd}-01";
+        ws.Cell(2, 2).Value = sampleSupplier ?? "Approved Supplier";
+        ws.Cell(2, 3).Value = sampleProduct != null ? (string)(sampleProduct.Code ?? sampleProduct.Name) : "ITEM-001";
+        ws.Cell(2, 4).Value = 10;
+        ws.Cell(2, 5).Value = sampleProduct != null ? Convert.ToDecimal(sampleProduct.PurchasePrice ?? 0) : 500;
+        ws.Cell(2, 6).Value = 7;
+        ws.Cell(2, 7).Value = "Excel bulk import sample quotation";
+        ws.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "supplier_quotations_import_template.xlsx");
+    }
+
+    // --- EXCEL / CSV UPLOAD BULK IMPORT ---
+    [HttpPost("quotations/import-excel")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> ImportQuotationsExcel(IFormFile file, [FromQuery] Guid? tenantId)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(ApiResponse<object>.Fail("Please upload a valid Excel (.xlsx, .xls) or CSV (.csv) file."));
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext != ".xlsx" && ext != ".xls" && ext != ".csv")
+            return BadRequest(ApiResponse<object>.Fail("Unsupported file format. Please upload .xlsx, .xls, or .csv."));
+
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+        var rows = new List<(string QuoteNo, string SupplierName, string ProductTerm, decimal Qty, decimal UnitPrice, int LeadTime, string Notes)>();
+
+        using (var stream = file.OpenReadStream())
+        {
+            if (ext == ".csv")
+            {
+                using var reader = new StreamReader(stream);
+                bool isFirst = true;
+                string? line;
+                while ((line = await reader.ReadLineAsync()) != null)
+                {
+                    if (isFirst) { isFirst = false; continue; }
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    var parts = line.Split(',').Select(p => p.Trim().Trim('"')).ToArray();
+                    if (parts.Length < 3) continue;
+                    rows.Add((
+                        parts.ElementAtOrDefault(0) ?? "",
+                        parts.ElementAtOrDefault(1) ?? "",
+                        parts.ElementAtOrDefault(2) ?? "",
+                        decimal.TryParse(parts.ElementAtOrDefault(3), out var q) && q > 0 ? q : 1,
+                        decimal.TryParse(parts.ElementAtOrDefault(4), out var p) ? p : 0,
+                        int.TryParse(parts.ElementAtOrDefault(5), out var lt) && lt > 0 ? lt : 7,
+                        parts.ElementAtOrDefault(6) ?? "Imported via CSV"
+                    ));
+                }
+            }
+            else
+            {
+                using var wb = new XLWorkbook(stream);
+                var ws = wb.Worksheet(1);
+                foreach (var row in ws.RowsUsed().Skip(1))
+                {
+                    var sup = row.Cell(2).GetString().Trim();
+                    var prod = row.Cell(3).GetString().Trim();
+                    if (string.IsNullOrWhiteSpace(sup) && string.IsNullOrWhiteSpace(prod)) continue;
+                    decimal qty = row.Cell(4).TryGetValue(out decimal qVal) && qVal > 0 ? qVal : 1;
+                    decimal price = row.Cell(5).TryGetValue(out decimal pVal) ? pVal : 0;
+                    int lt = row.Cell(6).TryGetValue(out int ltVal) && ltVal > 0 ? ltVal : 7;
+                    rows.Add((
+                        row.Cell(1).GetString().Trim(),
+                        sup,
+                        prod,
+                        qty,
+                        price,
+                        lt,
+                        string.IsNullOrWhiteSpace(row.Cell(7).GetString().Trim()) ? "Imported via Excel" : row.Cell(7).GetString().Trim()
+                    ));
+                }
+            }
+        }
+
+        if (!rows.Any())
+            return BadRequest(ApiResponse<object>.Fail("No valid data rows found in the uploaded file."));
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            var defaultSupplierId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                @"SELECT ""Id"" FROM ""businesspartners"" WHERE ""TenantId"" = @TenantId AND ""Type"" IN (2, 3) AND ""IsDeleted"" = FALSE LIMIT 1;",
+                new { TenantId = targetTenantId }, tx);
+            var defaultProductId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                @"SELECT ""Id"" FROM ""products"" WHERE ""TenantId"" = @TenantId LIMIT 1;",
+                new { TenantId = targetTenantId }, tx);
+
+            if (!defaultSupplierId.HasValue || !defaultProductId.HasValue)
+                return BadRequest(ApiResponse<object>.Fail("Database must have at least one supplier and one product to import quotations."));
+
+            int headersCount = 0;
+            int linesCount = 0;
+
+            var grouped = rows.GroupBy(x => !string.IsNullOrWhiteSpace(x.QuoteNo) ? x.QuoteNo : $"SQ-XLS-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString()[..4].ToUpper()}");
+
+            foreach (var grp in grouped)
+            {
+                var newId = Guid.NewGuid();
+                var first = grp.First();
+                var matchedSupId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                    @"SELECT ""Id"" FROM ""businesspartners"" WHERE ""TenantId"" = @TenantId AND ""Type"" IN (2, 3) AND ""IsDeleted"" = FALSE AND ""Name"" ILIKE @Name LIMIT 1;",
+                    new { TenantId = targetTenantId, Name = first.SupplierName }, tx);
+
+                decimal subTotal = grp.Sum(x => x.Qty * x.UnitPrice);
+                decimal totalQty = grp.Sum(x => x.Qty);
+
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""supplierquotations"" (
+                        ""Id"", ""TenantId"", ""CompanyId"", ""QuotationNumber"", ""SupplierId"",
+                        ""QuotationDate"", ""ValidUntil"", ""Currency"", ""LeadTimeDays"",
+                        ""SubTotal"", ""GrandTotal"", ""TotalQty"", ""Status"", ""Notes"", ""CreatedAt""
+                    ) VALUES (
+                        @Id, @TenantId, @CompanyId, @QuotationNumber, @SupplierId,
+                        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '14 days', 'BDT', @LeadTimeDays,
+                        @SubTotal, @GrandTotal, @TotalQty, 'Pending', @Notes, CURRENT_TIMESTAMP
+                    );", new
+                {
+                    Id = newId,
+                    TenantId = targetTenantId,
+                    CompanyId = targetCompanyId,
+                    QuotationNumber = grp.Key,
+                    SupplierId = matchedSupId ?? defaultSupplierId.Value,
+                    LeadTimeDays = first.LeadTime,
+                    SubTotal = subTotal,
+                    GrandTotal = subTotal,
+                    TotalQty = totalQty,
+                    Notes = first.Notes
+                }, tx);
+
+                foreach (var line in grp)
+                {
+                    var matchedProdId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                        @"SELECT ""Id"" FROM ""products"" WHERE ""TenantId"" = @TenantId AND (""Code"" ILIKE @Term OR ""SKU"" ILIKE @Term OR ""Name"" ILIKE @Term) LIMIT 1;",
+                        new { TenantId = targetTenantId, Term = line.ProductTerm }, tx);
+
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""supplierquotationitems"" (
+                            ""Id"", ""QuotationId"", ""ProductId"", ""Quantity"", ""UnitPrice"", ""TotalPrice"", ""Remarks""
+                        ) VALUES (
+                            gen_random_uuid(), @QuotationId, @ProductId, @Quantity, @UnitPrice, @TotalPrice, @Remarks
+                        );", new
+                    {
+                        QuotationId = newId,
+                        ProductId = matchedProdId ?? defaultProductId.Value,
+                        Quantity = line.Qty,
+                        UnitPrice = line.UnitPrice,
+                        TotalPrice = line.Qty * line.UnitPrice,
+                        Remarks = line.Notes
+                    }, tx);
+                    linesCount++;
+                }
+                headersCount++;
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<object>.Ok(new { ImportedQuotations = headersCount, ImportedLines = linesCount }, $"Successfully imported {headersCount} quotation(s) with {linesCount} line item(s)."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<object>.Fail($"Quotation Excel import failed: {ex.Message}"));
+        }
+    }
+
+    // --- PRINT VOUCHER ---
+    [HttpGet("quotations/{id:guid}/print")]
+    public async Task<IActionResult> GetQuotationPrintVoucher(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var header = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT q.""Id"", q.""QuotationNumber"", q.""QuotationDate"", q.""ValidUntil"", q.""Currency"",
+                   q.""LeadTimeDays"", q.""PaymentTerms"", q.""DeliveryTerms"", q.""SubTotal"", q.""TaxAmount"",
+                   q.""GrandTotal"", q.""Status"", q.""Notes"",
+                   COALESCE(bp.""Name"", 'Approved Supplier') AS ""SupplierName"",
+                   bp.""Phone"" AS ""SupplierPhone"", bp.""Email"" AS ""SupplierEmail"",
+                   COALESCE(pr.""PrNumber"", 'PR-DIRECT') AS ""RequisitionNo"",
+                   COALESCE(c.""Name"", 'Enterprise ERP Corp.') AS ""CompanyName"",
+                   COALESCE(c.""AddressLine1"", 'Corporate Tower, Dhaka') AS ""CompanyAddress""
+            FROM ""supplierquotations"" q
+            LEFT JOIN ""businesspartners"" bp ON q.""SupplierId"" = bp.""Id""
+            LEFT JOIN ""purchaserequisitions"" pr ON q.""RequisitionId"" = pr.""Id""
+            LEFT JOIN ""companies"" c ON q.""CompanyId"" = c.""Id""
+            WHERE q.""Id"" = @Id AND q.""TenantId"" = @TenantId AND q.""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
+
+        if (header == null) return NotFound(ApiResponse<object>.Fail("Supplier quotation not found."));
+
+        var items = (await conn.QueryAsync<dynamic>(@"
+            SELECT qi.""Id"", qi.""Quantity"", qi.""UnitPrice"", qi.""TotalPrice"", qi.""Remarks"" AS ""Notes"",
+                   COALESCE(p.""Name"", 'Item') AS ""ProductName"", COALESCE(p.""SKU"", '') AS ""Sku""
+            FROM ""supplierquotationitems"" qi
+            LEFT JOIN ""products"" p ON qi.""ProductId"" = p.""Id""
+            WHERE qi.""QuotationId"" = @Id;", new { Id = id })).ToList();
+
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            VoucherTitle = "OFFICIAL SUPPLIER QUOTATION VOUCHER",
+            Header = header,
+            Items = items
+        }));
     }
 
     // =========================================================================
@@ -3446,6 +4040,90 @@ public class PurchasingController : ControllerBase
 
         var list = (await conn.QueryAsync<GrnListDto>(sql, new { TenantId = targetTenantId })).ToList();
         return Ok(ApiResponse<List<GrnListDto>>.Ok(list));
+    }
+
+    [HttpDelete("grn/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager,WarehouseManager")]
+    public async Task<IActionResult> DeleteGrn(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = await conn.ExecuteAsync(@"UPDATE ""goodsreceivednotes"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (rows == 0) return NotFound(ApiResponse<bool>.Fail("GRN not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "GRN deleted successfully (soft delete)."));
+    }
+
+    [HttpDelete("grn/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteGrn(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await conn.ExecuteAsync(@"DELETE FROM ""goodsreceivednoteitems"" WHERE ""GoodsReceivedNoteId"" = @Id;", new { Id = id }, tx);
+            var rows = await conn.ExecuteAsync(@"DELETE FROM ""goodsreceivednotes"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+            if (rows == 0) { tx.Rollback(); return NotFound(ApiResponse<bool>.Fail("GRN not found.")); }
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "GRN permanently deleted."));
+        }
+        catch (Exception ex) { tx.Rollback(); return BadRequest(ApiResponse<bool>.Fail($"Hard delete failed: {ex.Message}")); }
+    }
+
+    [HttpPost("grn/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager,WarehouseManager")]
+    public async Task<IActionResult> ApproveGrn(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = await conn.ExecuteAsync(@"UPDATE ""goodsreceivednotes"" SET ""Status"" = 'Approved', ""InspectionStatus"" = 'Passed' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
+        if (rows == 0) return NotFound(ApiResponse<bool>.Fail("GRN not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "GRN approved successfully."));
+    }
+
+    [HttpGet("grn/export")]
+    public async Task<IActionResult> ExportGrn([FromQuery] Guid? tenantId, [FromQuery] string format = "xlsx")
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = (await conn.QueryAsync<dynamic>(@"
+            SELECT grn.""GrnNumber"", grn.""ReceivedDate"", COALESCE(bp.""Name"", '-') AS ""SupplierName"",
+                   COALESCE(po.""PoNumber"", '-') AS ""PoNumber"", grn.""TotalReceivedQty"", grn.""TotalAcceptedQty"", grn.""Status""
+            FROM ""goodsreceivednotes"" grn
+            LEFT JOIN ""businesspartners"" bp ON grn.""SupplierId"" = bp.""Id""
+            LEFT JOIN ""purchaseorders"" po ON grn.""PurchaseOrderId"" = po.""Id""
+            WHERE grn.""TenantId"" = @TenantId AND grn.""IsDeleted"" = FALSE
+            ORDER BY grn.""ReceivedDate"" DESC;", new { TenantId = targetTenantId })).ToList();
+
+        if (format.Equals("xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("GRN");
+            var headers = new[] { "GRN Number", "Received Date", "Supplier", "PO Number", "Received Qty", "Accepted Qty", "Status" };
+            for (int c = 0; c < headers.Length; c++)
+            {
+                var cell = ws.Cell(1, c + 1); cell.Value = headers[c]; cell.Style.Font.Bold = true; cell.Style.Font.FontColor = XLColor.White; cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#4a37b3");
+            }
+            for (int r = 0; r < rows.Count; r++)
+            {
+                var row = rows[r];
+                ws.Cell(r + 2, 1).Value = Convert.ToString(row.GrnNumber ?? "");
+                ws.Cell(r + 2, 2).Value = DateTime.TryParse(Convert.ToString(row.ReceivedDate ?? ""), out DateTime rd) ? rd.ToString("yyyy-MM-dd") : "";
+                ws.Cell(r + 2, 3).Value = Convert.ToString(row.SupplierName ?? "");
+                ws.Cell(r + 2, 4).Value = Convert.ToString(row.PoNumber ?? "");
+                ws.Cell(r + 2, 5).Value = Convert.ToDecimal(row.TotalReceivedQty ?? 0);
+                ws.Cell(r + 2, 6).Value = Convert.ToDecimal(row.TotalAcceptedQty ?? 0);
+                ws.Cell(r + 2, 7).Value = Convert.ToString(row.Status ?? "");
+            }
+            ws.Columns().AdjustToContents();
+            using var ms = new MemoryStream(); wb.SaveAs(ms);
+            return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"grn_{DateTime.UtcNow:yyyyMMdd}.xlsx");
+        }
+        var sb = new StringBuilder("GRN Number,Received Date,Supplier,PO Number,Received Qty,Accepted Qty,Status\n");
+        foreach (var row in rows) sb.AppendLine($"\"{row.GrnNumber}\",\"{row.ReceivedDate}\",\"{row.SupplierName}\",\"{row.PoNumber}\",{row.TotalReceivedQty},{row.TotalAcceptedQty},\"{row.Status}\"");
+        return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"grn_{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
     [HttpGet("grn/{id:guid}")]
