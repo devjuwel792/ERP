@@ -3404,6 +3404,11 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""MinimumSupplier"", 1) AS ""MinimumSupplier"",
                 r.""ShippingAddress"", r.""Purpose"", r.""TermsAndConditions"", r.""AcceptanceCriteria"",
                 COALESCE(r.""Status"", 'Approved') AS ""Status"",
+                r.""ApprovalWorkflowId"",
+                COALESCE(r.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(r.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                r.""CurrentApproverRole"",
+                r.""RejectionReason"",
                 COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
                 COALESCE(r.""ItemType"", 'Inventory Item') AS ""ItemType"",
                 COALESCE(
@@ -3454,6 +3459,11 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""MinimumSupplier"", 1) AS ""MinimumSupplier"",
                 r.""ShippingAddress"", r.""Purpose"", r.""TermsAndConditions"", r.""AcceptanceCriteria"",
                 COALESCE(r.""Status"", 'Approved') AS ""Status"",
+                r.""ApprovalWorkflowId"",
+                COALESCE(r.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(r.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                r.""CurrentApproverRole"",
+                r.""RejectionReason"",
                 COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
                 COALESCE(r.""ItemType"", 'Inventory Item') AS ""ItemType"",
                 r.""CreatedAt""
@@ -3517,7 +3527,11 @@ public class PurchasingController : ControllerBase
             SELECT 
                 rs.""Id"", rs.""SupplierId"",
                 COALESCE(bp.""Name"", 'Supplier') AS ""SupplierName"",
-                bp.""Email"", bp.""Phone"", bp.""Address""
+                bp.""Email"", bp.""Phone"", bp.""Address"",
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM ""supplierquotations"" q
+                    WHERE q.""RfqId"" = rs.""RfqId"" AND q.""SupplierId"" = rs.""SupplierId"" AND q.""IsDeleted"" = FALSE
+                ) THEN 'Quoted' ELSE 'Invited' END AS ""ResponseStatus""
             FROM ""rfqsuppliers"" rs
             LEFT JOIN ""businesspartners"" bp ON rs.""SupplierId"" = bp.""Id""
             WHERE rs.""RfqId"" = @Id;";
@@ -3566,18 +3580,60 @@ public class PurchasingController : ControllerBase
 
         try
         {
+            decimal prAmount = 0m;
+            if (req.RequisitionId.HasValue)
+            {
+                prAmount = await conn.ExecuteScalarAsync<decimal>(@"
+                    SELECT COALESCE(""TotalEstimatedCost"", 0)
+                    FROM ""purchaserequisitions""
+                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
+                    new { Id = req.RequisitionId.Value, TenantId = targetTenantId }, tx);
+            }
+
+            var matchedWf = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT ""Id""
+                FROM ""approvalworkflows""
+                WHERE ""TenantId"" = @TenantId
+                  AND ""IsActive"" = TRUE
+                  AND LOWER(""TransactionType"") IN ('requestforquotation', 'rfq')
+                  AND @Amount >= COALESCE(""MinAmount"", 0)
+                  AND @Amount <= COALESCE(""MaxAmount"", 999999999)
+                ORDER BY COALESCE(""MinAmount"", 0) DESC, ""CreatedAt"" DESC
+                LIMIT 1;", new { TenantId = targetTenantId, Amount = prAmount }, tx);
+
+            Guid? workflowId = matchedWf?.Id;
+            int totalSteps = 1;
+            string? firstApproverRole = "PurchaseManager";
+
+            if (workflowId.HasValue)
+            {
+                var wfSteps = (await conn.QueryAsync<dynamic>(@"
+                    SELECT ""StepNumber"", ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId
+                    ORDER BY ""StepNumber"" ASC;", new { WorkflowId = workflowId.Value, TenantId = targetTenantId }, tx)).ToList();
+
+                if (wfSteps.Count > 0)
+                {
+                    totalSteps = wfSteps.Count;
+                    firstApproverRole = (string?)wfSteps[0].ApproverRole ?? "PurchaseManager";
+                }
+            }
+
             var insertSql = @"
                 INSERT INTO ""requestforquotations"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""RfqCode"", ""RequisitionId"",
                     ""RfqType"", ""RfqDate"", ""ExpectedDate"", ""TenderOpenDateTime"", ""SubmissionDateTime"",
                     ""Urgency"", ""Currency"", ""MinimumSupplier"", ""ShippingAddress"", ""Purpose"",
                     ""TermsAndConditions"", ""AcceptanceCriteria"", ""Status"", ""Office"", ""ItemType"",
+                    ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
                     ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @RfqCode, @RequisitionId,
                     @RfqType, @RfqDate, @ExpectedDate, @TenderOpenDateTime, @SubmissionDateTime,
                     @Urgency, @Currency, @MinimumSupplier, @ShippingAddress, @Purpose,
-                    @TermsAndConditions, @AcceptanceCriteria, 'Approved', @Office, @ItemType,
+                    @TermsAndConditions, @AcceptanceCriteria, 'Pending', @Office, @ItemType,
+                    @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
                     @CreatedBy, CURRENT_TIMESTAMP
                 );";
 
@@ -3603,6 +3659,9 @@ public class PurchasingController : ControllerBase
                 req.AcceptanceCriteria,
                 Office = !string.IsNullOrWhiteSpace(req.Office) ? req.Office : "MGM Head Office",
                 ItemType = !string.IsNullOrWhiteSpace(req.ItemType) ? req.ItemType : "Inventory Item",
+                ApprovalWorkflowId = workflowId,
+                TotalApprovalSteps = totalSteps,
+                CurrentApproverRole = firstApproverRole,
                 CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
             }, tx);
 
@@ -3752,14 +3811,114 @@ public class PurchasingController : ControllerBase
     }
 
     [HttpPost("rfqs/{id:guid}/approve")]
-    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager")]
     public async Task<IActionResult> ApproveRfq(Guid id, [FromQuery] Guid? tenantId)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
-        var sql = @"UPDATE ""requestforquotations"" SET ""Status"" = 'Approved', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
-        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
-        return Ok(ApiResponse<bool>.Ok(true, "RFQ approved."));
+
+        var rfq = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"", ""RfqCode"", ""Status"", ""ApprovalWorkflowId"",
+                   COALESCE(""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                   COALESCE(""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                   ""CurrentApproverRole""
+            FROM ""requestforquotations""
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
+            new { Id = id, TenantId = targetTenantId });
+
+        if (rfq == null) return NotFound(ApiResponse<bool>.Fail("RFQ not found."));
+
+        int currentStep = (int)rfq.CurrentApprovalStep;
+        int totalSteps = (int)rfq.TotalApprovalSteps;
+        Guid? workflowId = rfq.ApprovalWorkflowId;
+        string? requiredRole = rfq.CurrentApproverRole;
+        string prevStatus = (string?)rfq.Status ?? "Pending";
+
+        var userRoles = User.Claims
+            .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "role")
+            .Select(c => c.Value)
+            .ToList();
+        bool isAdmin = userRoles.Any(r => r.Equals("Admin", StringComparison.OrdinalIgnoreCase) || r.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase));
+        if (!isAdmin && !string.IsNullOrWhiteSpace(requiredRole) && !userRoles.Any(r => r.Equals(requiredRole, StringComparison.OrdinalIgnoreCase)))
+        {
+            return BadRequest(ApiResponse<bool>.Fail($"Step {currentStep}/{totalSteps} requires approval from role: {requiredRole}."));
+        }
+
+        string newStatus;
+        int nextStep = currentStep;
+        string? nextRole = null;
+        string message;
+
+        if (currentStep < totalSteps)
+        {
+            nextStep = currentStep + 1;
+            if (workflowId.HasValue)
+            {
+                nextRole = await conn.ExecuteScalarAsync<string?>(@"
+                    SELECT ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId AND ""StepNumber"" = @StepNumber
+                    LIMIT 1",
+                    new { WorkflowId = workflowId.Value, TenantId = targetTenantId, StepNumber = nextStep });
+            }
+            nextRole ??= nextStep == totalSteps ? "PurchaseManager" : "Admin";
+            newStatus = "UnderReview";
+            message = $"Step {currentStep}/{totalSteps} approved. Forwarded to {nextRole}.";
+        }
+        else
+        {
+            newStatus = "Approved";
+            nextRole = null;
+            message = totalSteps > 1
+                ? $"Final step ({currentStep}/{totalSteps}) approved. RFQ tender is now Approved & Released."
+                : "RFQ approved.";
+        }
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""requestforquotations""
+            SET ""Status"" = @NewStatus,
+                ""CurrentApprovalStep"" = @NextStep,
+                ""CurrentApproverRole"" = @NextRole,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new { NewStatus = newStatus, NextStep = nextStep, NextRole = nextRole, Id = id, TenantId = targetTenantId });
+
+        var actorName = User.Identity?.Name ?? "Approver";
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""documentapprovals"" (
+                ""Id"", ""TenantId"", ""DocumentType"", ""DocumentId"", ""DocumentNumber"",
+                ""Action"", ""ActionBy"", ""ActionByName"", ""ActionAt"", ""Comments"",
+                ""PreviousStatus"", ""NewStatus""
+            ) VALUES (
+                gen_random_uuid(), @TenantId, 'RequestForQuotation', @DocumentId, @DocumentNumber,
+                @Action, @ActionBy, @ActionByName, CURRENT_TIMESTAMP, @Comments,
+                @PreviousStatus, @NewStatus
+            )",
+            new
+            {
+                TenantId = targetTenantId,
+                DocumentId = id,
+                DocumentNumber = (string?)rfq.RfqCode ?? id.ToString()[..8],
+                Action = newStatus == "Approved" ? "Approve" : "StepApproved",
+                ActionBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                ActionByName = actorName,
+                Comments = message,
+                PreviousStatus = prevStatus,
+                NewStatus = newStatus
+            });
+
+        return Ok(ApiResponse<bool>.Ok(true, message));
+    }
+
+    [HttpPost("rfqs/{id:guid}/reject")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager")]
+    public async Task<IActionResult> RejectRfq(Guid id, [FromBody] RejectActionRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var sql = @"UPDATE ""requestforquotations"" SET ""Status"" = 'Rejected', ""RejectionReason"" = @Reason, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
+        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
+        return Ok(ApiResponse<bool>.Ok(true, "RFQ rejected."));
     }
 
     [HttpPost("rfqs/{id:guid}/close")]
@@ -5480,6 +5639,11 @@ public class RfqListRowDto
     public string? TermsAndConditions { get; set; }
     public string? AcceptanceCriteria { get; set; }
     public string Status { get; set; } = "Approved";
+    public Guid? ApprovalWorkflowId { get; set; }
+    public int CurrentApprovalStep { get; set; } = 1;
+    public int TotalApprovalSteps { get; set; } = 1;
+    public string? CurrentApproverRole { get; set; }
+    public string? RejectionReason { get; set; }
     public string Office { get; set; } = "MGM Head Office";
     public string ItemType { get; set; } = "Inventory Item";
     public int ItemsCount { get; set; }
@@ -5518,6 +5682,7 @@ public class RfqSupplierDetailDto
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public string? Address { get; set; }
+    public string ResponseStatus { get; set; } = "Invited";
 }
 
 public class RfqDropdownDto

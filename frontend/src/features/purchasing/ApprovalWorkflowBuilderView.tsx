@@ -310,6 +310,7 @@ export function ApprovalWorkflowBuilderView() {
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
                   >
                     <option value="PurchaseRequisition">Purchase Requisition (PR)</option>
+                    <option value="RequestForQuotation">Request For Quotation (RFQ)</option>
                     <option value="PurchaseOrder">Purchase Order (PO)</option>
                     <option value="PurchaseBill">Purchase Bill</option>
                     <option value="PurchaseReturn">Purchase Return</option>

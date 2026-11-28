@@ -45,7 +45,7 @@ export function RfqTenderView() {
   const perms = useModulePermission('Purchasing.Quotations');
 
   // Tabs
-  const [activeTab, setActiveTab] = useState<'ALL' | 'APPROVED' | 'CLOSED' | 'DRAFT'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'CLOSED' | 'DRAFT'>('ALL');
 
   // Filters
   const [search, setSearch] = useState('');
@@ -297,8 +297,8 @@ export function RfqTenderView() {
     if (!confirmed) return;
 
     try {
-      await approveRfq(id).unwrap();
-      showToast(`RFQ ${code} approved.`);
+      const res = await approveRfq(id).unwrap();
+      showToast(res?.message || `RFQ ${code} approved.`);
       refetch();
     } catch (err: any) {
       showToast(err?.data?.message || 'Failed to approve RFQ', true);
@@ -328,6 +328,7 @@ export function RfqTenderView() {
   // Filter items by tab
   const filteredRfqs = useMemo(() => {
     return rfqs.filter((r) => {
+      if (activeTab === 'PENDING') return r.status === 'Pending' || r.status === 'UnderReview';
       if (activeTab === 'APPROVED') return r.status === 'Approved';
       if (activeTab === 'CLOSED') return r.status === 'Closed';
       if (activeTab === 'DRAFT') return r.status === 'Draft';
@@ -453,6 +454,16 @@ export function RfqTenderView() {
           ALL RFQS
         </button>
         <button
+          onClick={() => setActiveTab('PENDING')}
+          className={`pb-2 transition ${
+            activeTab === 'PENDING'
+              ? 'text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] uppercase'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-[#ced4da]'
+          }`}
+        >
+          PENDING / IN REVIEW
+        </button>
+        <button
           onClick={() => setActiveTab('APPROVED')}
           className={`pb-2 transition ${
             activeTab === 'APPROVED'
@@ -509,7 +520,10 @@ export function RfqTenderView() {
               className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
               <option value="all">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="UnderReview">UnderReview</option>
               <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
               <option value="Closed">Closed</option>
               <option value="Draft">Draft</option>
             </select>
@@ -694,6 +708,10 @@ export function RfqTenderView() {
                           className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${
                             rfq.status === 'Approved'
                               ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                              : rfq.status === 'UnderReview'
+                              ? 'bg-blue-100 text-blue-700 border-blue-200'
+                              : rfq.status === 'Rejected'
+                              ? 'bg-rose-100 text-rose-700 border-rose-200'
                               : rfq.status === 'Closed'
                               ? 'bg-slate-100 dark:bg-[#31363c] text-slate-700 dark:text-[#ced4da] border-slate-200 dark:border-[#2a2f34]'
                               : 'bg-amber-100 text-amber-700 border-amber-200'
@@ -701,6 +719,11 @@ export function RfqTenderView() {
                         >
                           {rfq.status}
                         </span>
+                        {(rfq.status === 'Pending' || rfq.status === 'UnderReview' || rfq.status === 'Draft') && (rfq.totalApprovalSteps || 1) > 1 && (
+                          <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                            Step {rfq.currentApprovalStep || 1}/{rfq.totalApprovalSteps} • {rfq.currentApproverRole || 'Approver'}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

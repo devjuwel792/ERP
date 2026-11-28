@@ -20,6 +20,7 @@ import {
 import {
   useGetRfqByIdQuery,
   useApproveRfqMutation,
+  useRejectRfqMutation,
   useCloseRfqMutation,
 } from './purchasingApi';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -33,6 +34,7 @@ export function RfqDetailView() {
 
   const { data: rfq, isLoading, refetch } = useGetRfqByIdQuery(id!, { skip: !id });
   const [approveRfq, { isLoading: isApproving }] = useApproveRfqMutation();
+  const [rejectRfq, { isLoading: isRejecting }] = useRejectRfqMutation();
   const [closeRfq, { isLoading: isClosing }] = useCloseRfqMutation();
 
   const handlePrint = () => {
@@ -41,22 +43,49 @@ export function RfqDetailView() {
 
   const handleApprove = async () => {
     if (!id) return;
+    const isMultiStep = (rfq?.totalApprovalSteps || 1) > 1;
+    const stepLabel = isMultiStep
+      ? `Step ${rfq?.currentApprovalStep || 1}/${rfq?.totalApprovalSteps} (${rfq?.currentApproverRole || 'Approver'})`
+      : 'Approve & Release RFQ';
     const confirmed = await confirm({
-      title: 'Publish & Release RFQ Tender?',
-      message: 'Publish and release this RFQ tender for supplier bids? Invited vendors will be notified.',
+      title: `Approve ${stepLabel}?`,
+      message: isMultiStep && (rfq?.currentApprovalStep || 1) < (rfq?.totalApprovalSteps || 1)
+        ? 'Approve this layer and forward the RFQ tender to the next approver?'
+        : 'Approve and release this RFQ tender for supplier bids? Invited vendors will be notified.',
       recordName: rfq?.rfqCode,
       type: 'info',
-      confirmText: 'Publish Tender',
+      confirmText: 'Yes, Approve',
       cancelText: 'Cancel',
     });
     if (!confirmed) return;
 
     try {
-      await approveRfq(id).unwrap();
-      toast.success('RFQ tender published successfully.');
+      const res = await approveRfq(id).unwrap();
+      toast.success(res?.message || 'RFQ approval processed.');
       refetch();
     } catch (err: any) {
-      toast.error(err?.data?.message || 'Failed to publish RFQ');
+      toast.error(err?.data?.message || 'Failed to approve RFQ');
+    }
+  };
+
+  const handleReject = async () => {
+    if (!id) return;
+    const confirmed = await confirm({
+      title: 'Reject RFQ Tender?',
+      message: 'Reject this RFQ tender? It will be marked as Rejected.',
+      recordName: rfq?.rfqCode,
+      type: 'danger',
+      confirmText: 'Yes, Reject',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    try {
+      await rejectRfq({ id, reason: 'Rejected during multi-layer review' }).unwrap();
+      toast.success('RFQ tender rejected.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to reject RFQ');
     }
   };
 
@@ -125,15 +154,24 @@ export function RfqDetailView() {
               </h1>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                  rfq.status === 'Published'
-                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
-                    : rfq.status === 'Closed'
+                  rfq.status === 'Approved' || rfq.status === 'Published'
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                    : rfq.status === 'UnderReview'
+                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
+                    : rfq.status === 'Rejected'
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                    : rfq.status === 'Closed'
+                    ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300'
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
                 }`}
               >
-                {rfq.status || 'Draft'}
+                {rfq.status || 'Pending'}
               </span>
+              {(rfq.status === 'Pending' || rfq.status === 'UnderReview' || rfq.status === 'Draft') && (rfq.totalApprovalSteps || 1) > 1 && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  Step {rfq.currentApprovalStep || 1}/{rfq.totalApprovalSteps} • {rfq.currentApproverRole || 'Approver'}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Office: <strong className="text-slate-900 dark:text-white">{rfq.office}</strong> | Deadline:{' '}
@@ -157,17 +195,26 @@ export function RfqDetailView() {
             <Award className="w-4 h-4" /> View ACS Statement
           </button>
 
-          {rfq.status === 'Draft' && (
-            <button
-              onClick={handleApprove}
-              disabled={isApproving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" /> Publish Tender
-            </button>
+          {(rfq.status === 'Draft' || rfq.status === 'Pending' || rfq.status === 'UnderReview') && (
+            <>
+              <button
+                onClick={handleApprove}
+                disabled={isApproving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+              >
+                <Send className="w-4 h-4" /> {(rfq.totalApprovalSteps || 1) > 1 ? `Approve Step ${rfq.currentApprovalStep || 1}/${rfq.totalApprovalSteps}` : 'Approve & Release'}
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={isRejecting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+              >
+                <XCircle className="w-4 h-4" /> Reject
+              </button>
+            </>
           )}
 
-          {rfq.status === 'Published' && (
+          {(rfq.status === 'Published' || rfq.status === 'Approved') && (
             <button
               onClick={handleClose}
               disabled={isClosing}
@@ -360,8 +407,14 @@ export function RfqDetailView() {
                       <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{s.phone || '+880 1700 000000'}</td>
                       <td className="px-3 py-2.5 text-center text-slate-500">{new Date((s as any).invitationDate || rfq.createdAt).toLocaleDateString()}</td>
                       <td className="px-3 py-2.5 text-center">
-                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {(s as any).responseStatus || 'Invited'}
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                            s.responseStatus === 'Quoted'
+                              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                          }`}
+                        >
+                          {s.responseStatus || 'Invited'}
                         </span>
                       </td>
                     </tr>

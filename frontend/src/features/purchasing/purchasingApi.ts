@@ -23,6 +23,10 @@ export interface RfqListItem {
   termsAndConditions?: string;
   acceptanceCriteria?: string;
   status: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
   office: string;
   itemType: string;
   itemsCount: number;
@@ -53,6 +57,7 @@ export interface RfqSupplierDetail {
   email?: string;
   phone?: string;
   address?: string;
+  responseStatus?: string;
 }
 
 export interface RfqDetail extends RfqListItem {
@@ -1589,6 +1594,14 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Purchase'],
     }),
+    rejectRfq: builder.mutation<{ success: boolean; message: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/purchasing/rfqs/${id}/reject`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
     closeRfq: builder.mutation<{ success: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/rfqs/${id}/close`,
@@ -1833,6 +1846,7 @@ export const {
   useUpdateRfqMutation,
   useDeleteRfqMutation,
   useApproveRfqMutation,
+  useRejectRfqMutation,
   useCloseRfqMutation,
   // ACS & CS Hooks
   useGetAdvanceComparativeStatementsQuery,
