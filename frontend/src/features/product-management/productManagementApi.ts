@@ -84,6 +84,7 @@ export interface ProductEnhancedItem {
   unitId?: string;
   unitSymbol?: string;
   productType?: 'unmanufactured' | 'manufactured';
+  isSerialProduct?: boolean;
   purchasePrice: number;
   salePrice: number;
   standardCost: number;
@@ -500,6 +501,7 @@ export const productManagementApi = baseApi.injectEndpoints({
         minStock: number; maxStock: number; reorderPoint: number;
         publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
         lowStockThreshold?: number; quantity?: number;
+        isSerialProduct?: boolean;
       }>;
     }>({
       query: (body) => ({
@@ -516,6 +518,7 @@ export const productManagementApi = baseApi.injectEndpoints({
       description?: string; shortDescription?: string;
       categoryId?: string; brandId?: string; unitId?: string;
       productType?: 'unmanufactured' | 'manufactured';
+      isSerialProduct?: boolean;
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
@@ -543,6 +546,7 @@ export const productManagementApi = baseApi.injectEndpoints({
       description?: string; shortDescription?: string;
       categoryId?: string; brandId?: string; unitId?: string;
       productType?: 'unmanufactured' | 'manufactured';
+      isSerialProduct?: boolean;
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;

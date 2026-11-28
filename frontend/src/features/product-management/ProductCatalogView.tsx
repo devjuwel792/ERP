@@ -25,6 +25,7 @@ import {
   Check,
   X,
   Factory,
+  Hash,
 } from 'lucide-react';
 import {
   useGetProductsEnhancedQuery,
@@ -438,6 +439,11 @@ export function ProductCatalogView() {
                         {p.productType === 'manufactured' ? <Factory className="w-3 h-3" /> : <Boxes className="w-3 h-3" />}
                         {p.productType === 'manufactured' ? 'Manufactured' : 'Trading'}
                       </span>
+                      {p.isSerialProduct && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
+                          <Hash className="w-2.5 h-2.5" /> SERIAL
+                        </span>
+                      )}
                       {p.categoryName && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[var(--color-primary-soft,rgba(74,55,179,0.1))] text-[var(--color-primary,#4a37b3)]">
                           {p.categoryName}
@@ -560,6 +566,11 @@ export function ProductCatalogView() {
                           }`}>
                             {p.productType === 'manufactured' ? 'Mfg' : 'Trd'}
                           </span>
+                          {p.isSerialProduct && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                              SERIAL
+                            </span>
+                          )}
                         </div>
                         {p.shortDescription && (
                           <div className="text-[11px] text-[#878a99] truncate max-w-xs">{p.shortDescription}</div>
@@ -680,6 +691,12 @@ export function ProductCatalogView() {
                   <span className="text-[10px] text-[#878a99]">Operational Type</span>
                   <div className="font-semibold text-[#495057] dark:text-[#ced4da] capitalize">
                     {previewProduct.productType === 'manufactured' ? '🏭 Manufactured (BOM)' : '📦 Unmanufactured (Trading)'}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#878a99]">Tracking Type</span>
+                  <div className="font-semibold text-[#495057] dark:text-[#ced4da]">
+                    {previewProduct.isSerialProduct ? '🔢 Serialized (Serial Tracked)' : '📦 Standard (Quantity Tracked)'}
                   </div>
                 </div>
               </div>

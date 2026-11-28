@@ -72,17 +72,25 @@ function generateSlug(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function generateRandomEan13(): string {
-  let result = '890';
-  for (let i = 0; i < 9; i++) {
-    result += Math.floor(Math.random() * 10).toString();
+export function generateBasewiseBarcode(baseSkuOrCode: string, sequence: number = 0): string {
+  const clean = (baseSkuOrCode || 'ERP').trim().toUpperCase();
+  let hash = 0;
+  for (let i = 0; i < clean.length; i++) {
+    hash = ((hash << 5) - hash + clean.charCodeAt(i)) | 0;
   }
+  const positiveHash = Math.abs(hash);
+  // Format: '890' (3 digits) + 6 digits derived from base hash + 3 digits from sequence
+  const hashPart = (positiveHash % 1000000).toString().padStart(6, '0');
+  const seqPart = (sequence % 1000).toString().padStart(3, '0');
+  const payload = `890${hashPart}${seqPart}`;
+
+  // Calculate EAN-13 check digit modulo 10
   let sum = 0;
   for (let i = 0; i < 12; i++) {
-    sum += parseInt(result[i], 10) * (i % 2 === 0 ? 1 : 3);
+    sum += parseInt(payload[i], 10) * (i % 2 === 0 ? 1 : 3);
   }
   const checkDigit = (10 - (sum % 10)) % 10;
-  return result + checkDigit.toString();
+  return `${payload}${checkDigit}`;
 }
 
 function cleanSkuPart(text: string): string {
@@ -128,6 +136,7 @@ export function ProductCreateEditPage() {
     shortDescription: '',
     description: '',
     productType: 'unmanufactured' as 'unmanufactured' | 'manufactured',
+    isSerialProduct: false,
     categoryId: '',
     brandId: '',
     unitId: '',
@@ -184,6 +193,7 @@ export function ProductCreateEditPage() {
         shortDescription: src.shortDescription || '',
         description: src.description || '',
         productType: (src.productType as 'unmanufactured' | 'manufactured') || 'unmanufactured',
+        isSerialProduct: Boolean(src.isSerialProduct),
         categoryId: src.categoryId || '',
         brandId: src.brandId || '',
         unitId: src.unitId || '',
@@ -356,14 +366,14 @@ export function ProductCreateEditPage() {
       combos = nextCombos;
     }
 
-    const newRows: VariantMatrixRow[] = combos.map((combo) => {
+    const newRows: VariantMatrixRow[] = combos.map((combo, idx) => {
       const variantName = combo.map((c) => c.val).join(' / ');
       const skuSuffix = combo.map((c) => cleanSkuPart(c.val)).join('-');
       const rowSku = `${baseSku}-${skuSuffix}`;
       return {
         variantName,
         sku: rowSku,
-        barcode: generateRandomEan13(),
+        barcode: generateBasewiseBarcode(baseSku, idx + 1),
         price: Number(formData.salePrice) || 0,
         costPrice: Number(formData.purchasePrice) || 0,
         currentStock: 0,
@@ -387,7 +397,7 @@ export function ProductCreateEditPage() {
       {
         variantName: `Variant Option ${nextIdx}`,
         sku: `${baseSku}-VAR${nextIdx}`,
-        barcode: generateRandomEan13(),
+        barcode: generateBasewiseBarcode(baseSku, nextIdx),
         price: Number(formData.salePrice) || 0,
         costPrice: Number(formData.purchasePrice) || 0,
         currentStock: 0,
@@ -550,6 +560,7 @@ export function ProductCreateEditPage() {
           shortDescription: formData.shortDescription.trim() || undefined,
           description: formData.description.trim() || undefined,
           productType: formData.productType,
+          isSerialProduct: formData.isSerialProduct,
           categoryId: formData.categoryId || undefined,
           brandId: formData.brandId || undefined,
           unitId: formData.unitId || undefined,
@@ -579,6 +590,7 @@ export function ProductCreateEditPage() {
           shortDescription: formData.shortDescription.trim() || undefined,
           description: formData.description.trim() || undefined,
           productType: formData.productType,
+          isSerialProduct: formData.isSerialProduct,
           categoryId: formData.categoryId || undefined,
           brandId: formData.brandId || undefined,
           unitId: formData.unitId || undefined,
@@ -857,6 +869,96 @@ export function ProductCreateEditPage() {
                 </div>
               </div>
 
+              {/* ── PRODUCT SERIAL TRACKING TYPE (SERIALIZED VS STANDARD / NON-SERIAL) ── */}
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <Hash className="w-4 h-4 text-[var(--color-primary,#4a37b3)]" />
+                      Product Tracking Type (Serial vs Standard) <span className="text-rose-500">*</span>
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Select whether this product is tracked by individual serial numbers / IMEI or by standard quantity/batch.
+                    </p>
+                  </div>
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1 ${
+                    formData.isSerialProduct
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                      : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
+                  }`}>
+                    {formData.isSerialProduct ? (
+                      <>
+                        <Hash className="w-3 h-3" /> Serialized Item
+                      </>
+                    ) : (
+                      <>
+                        <Boxes className="w-3 h-3" /> Standard Item
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  {/* Option 1: Standard (Non-Serial) */}
+                  <div
+                    onClick={() => setFormData({ ...formData, isSerialProduct: false })}
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                      !formData.isSerialProduct
+                        ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/20 text-slate-900 dark:text-white shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      !formData.isSerialProduct
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-700 text-slate-500'
+                    }`}>
+                      <Boxes className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold text-xs">
+                        <span>Standard Product (Non-Serial)</span>
+                        {!formData.isSerialProduct && (
+                          <Check className="w-3.5 h-3.5 text-blue-600" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Tracked by aggregate quantity and batch/lot. Ideal for consumables, standard merchandise, supplies, and commodity goods.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Option 2: Serialized */}
+                  <div
+                    onClick={() => setFormData({ ...formData, isSerialProduct: true })}
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                      formData.isSerialProduct
+                        ? 'border-amber-600 bg-amber-50/50 dark:bg-amber-950/20 text-slate-900 dark:text-white shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      formData.isSerialProduct
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-700 text-slate-500'
+                    }`}>
+                      <Hash className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold text-xs">
+                        <span>Serialized Product (Serial Tracked)</span>
+                        {formData.isSerialProduct && (
+                          <Check className="w-3.5 h-3.5 text-amber-600" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Every individual unit requires a unique serial number, IMEI, or asset tag upon purchase, inventory receiving, warranty tracking, and sales delivery.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* BASIC DETAILS */}
               <div className="space-y-4">
                 <div>
@@ -959,23 +1061,38 @@ export function ProductCreateEditPage() {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                        <BarcodeIcon className="w-3.5 h-3.5 text-slate-400" /> Barcode (EAN-13 / UPC)
+                        <BarcodeIcon className="w-3.5 h-3.5 text-slate-400" /> Master Base Barcode (EAN-13 / Code)
                       </label>
                       <button
                         type="button"
-                        onClick={() => setFormData({ ...formData, barcode: generateRandomEan13() })}
-                        className="text-[10px] text-[var(--color-primary,#4a37b3)] hover:underline flex items-center gap-1 cursor-pointer"
+                        onClick={() => {
+                          const base = formData.sku || formData.code || formData.name || 'ERP';
+                          const generated = generateBasewiseBarcode(base, 0);
+                          setFormData({ ...formData, barcode: generated });
+                          toast.info(`Generated base-wise barcode: ${generated}`, 'Base Barcode');
+                        }}
+                        className="text-[10px] font-semibold text-[var(--color-primary,#4a37b3)] hover:underline flex items-center gap-1 cursor-pointer"
                       >
-                        <Sparkles className="w-3 h-3" /> Generate Random
+                        <Sparkles className="w-3 h-3" /> Generate Base Barcode
                       </button>
                     </div>
-                    <input
-                      type="text"
-                      value={formData.barcode}
-                      onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                      placeholder="e.g. 792942456789"
-                      className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono"
-                    />
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={formData.barcode}
+                        onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
+                        placeholder="e.g. 8901234560007"
+                        className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono"
+                      />
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+                      <span>Base barcode for master product. Child variants &amp; serial units derive from this base prefix.</span>
+                      {formData.barcode && (
+                        <span className="font-mono text-[9px] bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300">
+                          Base Prefix: {formData.barcode.substring(0, 9)}...
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
 
@@ -1779,6 +1896,39 @@ export function ProductCreateEditPage() {
                   setFormData((prev) => ({
                     ...prev,
                     productType: prev.productType === 'manufactured' ? 'unmanufactured' : 'manufactured',
+                  }));
+                }}
+                className="text-[11px] font-bold text-[var(--color-primary,#4a37b3)] hover:underline cursor-pointer"
+              >
+                Toggle
+              </button>
+            </div>
+
+            {/* PRODUCT SERIAL TRACKING MODE SUMMARY */}
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-7 h-7 rounded-md flex items-center justify-center ${
+                  formData.isSerialProduct
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                }`}>
+                  {formData.isSerialProduct ? <Hash className="w-4 h-4" /> : <Boxes className="w-4 h-4" />}
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    {formData.isSerialProduct ? 'Serialized Item' : 'Standard Item'}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formData.isSerialProduct ? 'Individual serial / IMEI tracked' : 'Quantity / batch tracked'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormData((prev) => ({
+                    ...prev,
+                    isSerialProduct: !prev.isSerialProduct,
                   }));
                 }}
                 className="text-[11px] font-bold text-[var(--color-primary,#4a37b3)] hover:underline cursor-pointer"
