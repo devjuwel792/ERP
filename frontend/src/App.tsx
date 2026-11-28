@@ -298,8 +298,11 @@ export function App() {
             <Route path="purchasing/requisitions/all" element={<PurchaseRequisitionsListView />} />
             <Route path="purchase-requisitions" element={<PurchaseRequisitionsListView />} />
             <Route path="purchasing/requisitions/create" element={<PurchaseRequisitionCreateEditView />} />
+            <Route path="purchase-requisitions/create" element={<PurchaseRequisitionCreateEditView />} />
             <Route path="purchasing/requisitions/:id/edit" element={<PurchaseRequisitionCreateEditView />} />
+            <Route path="purchase-requisitions/:id/edit" element={<PurchaseRequisitionCreateEditView />} />
             <Route path="purchasing/requisitions/:id" element={<PurchaseRequisitionDetailView />} />
+            <Route path="purchase-requisitions/:id" element={<PurchaseRequisitionDetailView />} />
 
             {/* Supplier Quotations & Comparisons */}
             <Route path="purchasing/quotations" element={<SupplierQuotationsListView />} />
@@ -450,6 +453,12 @@ export function App() {
           <Route path="security/roles" element={<Navigate to="/organization/roles" replace />} />
           <Route path="admin/roles" element={<Navigate to="/organization/roles" replace />} />
           <Route path="roles" element={<Navigate to="/organization/roles" replace />} />
+          {/* Security Permissions Matrix Dedicated Page */}
+          <Route path="security/permissions-matrix" element={<RolePermissionMatrixView />} />
+          <Route path="security/permissions" element={<RolePermissionMatrixView />} />
+          <Route path="organization/roles/permissions-matrix" element={<RolePermissionMatrixView />} />
+          <Route path="admin/permissions/matrix" element={<RolePermissionMatrixView />} />
+          <Route path="permissions-matrix" element={<RolePermissionMatrixView />} />
           <Route path="profile/sessions" element={<ActiveSessionsView />} />
           <Route path="sessions" element={<ActiveSessionsView />} />
           <Route path="profile/login-history" element={<ActiveSessionsView />} />

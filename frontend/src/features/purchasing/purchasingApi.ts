@@ -259,6 +259,7 @@ export interface PurchaseRequisitionRow {
   tenantId: string;
   companyId: string;
   branchId?: string;
+  branchName?: string;
   departmentId?: string;
   departmentName: string;
   warehouseId?: string;
@@ -1246,6 +1247,10 @@ export const purchasingApi = baseApi.injectEndpoints({
       priority?: string;
       status?: string;
       departmentId?: string;
+      warehouseId?: string;
+      branchId?: string;
+      fromDate?: string;
+      toDate?: string;
     } | void>({
       query: (params) => ({
         url: '/purchasing/requisitions',
@@ -1285,6 +1290,30 @@ export const purchasingApi = baseApi.injectEndpoints({
         params: { tenantId },
       }),
       invalidatesTags: ['PurchaseRequisition'],
+    }),
+    hardDeletePurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/requisitions/${id}/permanent`,
+        method: 'DELETE',
+        params: { tenantId },
+      }),
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
+    importPurchaseRequisitions: builder.mutation<{ success: boolean; data: any; message: string }, { requisitions?: any[]; flatItems?: any[]; tenantId?: string }>({
+      query: ({ tenantId, ...body }) => ({
+        url: '/purchasing/requisitions/import',
+        method: 'POST',
+        params: { tenantId },
+        body,
+      }),
+      invalidatesTags: ['PurchaseRequisition'],
+    }),
+    getPurchaseRequisitionPrintVoucher: builder.query<any, { id: string; tenantId?: string }>({
+      query: ({ id, tenantId }) => ({
+        url: `/purchasing/requisitions/${id}/print`,
+        params: { tenantId },
+      }),
+      transformResponse: (response: any) => response?.data,
     }),
     approvePurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
@@ -1665,6 +1694,9 @@ export const {
   useCreatePurchaseRequisitionFullMutation,
   useUpdatePurchaseRequisitionFullMutation,
   useDeletePurchaseRequisitionMutation,
+  useHardDeletePurchaseRequisitionMutation,
+  useImportPurchaseRequisitionsMutation,
+  useGetPurchaseRequisitionPrintVoucherQuery,
   useApprovePurchaseRequisitionMutation,
   useRejectPurchaseRequisitionMutation,
   useGetPurchaseRequisitionsDropdownQuery,

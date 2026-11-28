@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FileText,
   Plus,
   Search,
   Eye,
@@ -11,7 +10,6 @@ import {
   XCircle,
   Download,
   Building2,
-  Calendar,
   Layers,
   TrendingUp,
   X,
@@ -19,8 +17,6 @@ import {
   Printer,
   ChevronLeft,
   ChevronRight,
-  AlertTriangle,
-  CheckCircle2,
 } from 'lucide-react';
 import {
   useGetPurchaseRequisitionsListQuery,
@@ -30,22 +26,29 @@ import {
   useDeletePurchaseRequisitionMutation,
   type PurchaseRequisitionRow,
 } from './purchasingApi';
+import {
+  useGetBranchesQuery,
+  useGetWarehousesQuery,
+  useGetDepartmentsQuery,
+} from '../organization/organizationApi';
+import { useConfirm } from '../../context/ConfirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export function PurchaseRequisitionsListView() {
   const navigate = useNavigate();
+  const { confirm, prompt } = useConfirm();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<'requisition' | 'summary'>('requisition');
 
-  // Filters (matching Managerium PO layout)
+  // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [officeFilter, setOfficeFilter] = useState('all');
   const [warehouseFilter, setWarehouseFilter] = useState('all');
-  const [requestTypeFilter, setRequestTypeFilter] = useState('all');
-  const [sectionFilter, setSectionFilter] = useState('all');
-  const [buyerOfficeFilter, setBuyerOfficeFilter] = useState('all');
+  const [departmentFilter, setDepartmentFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
-  const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   // Pagination
   const [rowsPerPage, setRowsPerPage] = useState(50);
@@ -53,14 +56,11 @@ export function PurchaseRequisitionsListView() {
 
   // Modals
   const [viewingPrId, setViewingPrId] = useState<string | null>(null);
-  const [deleteModal, setDeleteModal] = useState<{ open: boolean; item: PurchaseRequisitionRow | null }>({ open: false, item: null });
-  const [rejectModal, setRejectModal] = useState<{ open: boolean; id: string | null; reason: string }>({ open: false, id: null, reason: '' });
-  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMessage({ type, text });
-    setTimeout(() => setToastMessage(null), 4000);
-  };
+  // Master data queries
+  const { data: branches = [] } = useGetBranchesQuery();
+  const { data: warehouses = [] } = useGetWarehousesQuery();
+  const { data: departments = [] } = useGetDepartmentsQuery();
 
   // Queries
   const { data, isLoading, refetch, isFetching } = useGetPurchaseRequisitionsListQuery({
@@ -88,13 +88,42 @@ export function PurchaseRequisitionsListView() {
     approvedCount: items.filter((i) => i.status === 'Approved').length,
   };
 
-  // Filter items locally based on office, warehouse, requestType
+  // Filter items dynamically
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      if (warehouseFilter !== 'all' && item.warehouseName && item.warehouseName !== warehouseFilter) return false;
+      if (officeFilter !== 'all') {
+        const matchOffice = item.branchName === officeFilter || item.branchId === officeFilter;
+        if (!matchOffice) return false;
+      }
+      if (warehouseFilter !== 'all') {
+        const matchWh = item.warehouseName === warehouseFilter || item.warehouseId === warehouseFilter;
+        if (!matchWh) return false;
+      }
+      if (departmentFilter !== 'all') {
+        const matchDept = item.departmentName === departmentFilter || item.departmentId === departmentFilter;
+        if (!matchDept) return false;
+      }
+      if (fromDate) {
+        const dateStr = item.requisitionDate ? item.requisitionDate.split('T')[0] : '';
+        if (dateStr && dateStr < fromDate) return false;
+      }
+      if (toDate) {
+        const dateStr = item.requisitionDate ? item.requisitionDate.split('T')[0] : '';
+        if (dateStr && dateStr > toDate) return false;
+      }
       return true;
     });
-  }, [items, warehouseFilter]);
+  }, [items, officeFilter, warehouseFilter, departmentFilter, fromDate, toDate]);
+
+  // Dynamic departmental budget calculations for Summary tab
+  const deptBudgets = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) {
+      const dept = item.departmentName || 'General Operations';
+      map.set(dept, (map.get(dept) || 0) + (Number(item.totalEstimated) || 0));
+    }
+    return Array.from(map.entries()).map(([department, total]) => ({ department, total }));
+  }, [items]);
 
   // Paginated slice
   const totalItems = filteredItems.length;
@@ -102,44 +131,73 @@ export function PurchaseRequisitionsListView() {
   const startIndex = (currentPage - 1) * rowsPerPage;
   const paginatedItems = filteredItems.slice(startIndex, startIndex + rowsPerPage);
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (row: PurchaseRequisitionRow) => {
+    const confirmed = await confirm({
+      title: 'Approve Requisition?',
+      message: 'Are you sure you want to approve this purchase requisition? It will be ready for quotation and procurement tendering.',
+      recordName: row.requisitionNo,
+      type: 'success',
+      confirmText: 'Yes, Approve',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
     try {
-      await approveRequisition(id).unwrap();
-      showToast('Requisition approved successfully');
+      await approveRequisition(row.id).unwrap();
+      toast.success('Requisition approved successfully');
       refetch();
     } catch (err: any) {
-      showToast(err?.data?.message || 'Failed to approve requisition', 'error');
+      toast.error(err?.data?.message || 'Failed to approve requisition');
     }
   };
 
-  const handleRejectConfirm = async () => {
-    if (!rejectModal.id) return;
+  const handleReject = async (row: PurchaseRequisitionRow) => {
+    const reason = await prompt({
+      title: 'Reject Requisition?',
+      message: 'Please provide a reason for rejecting this purchase requisition:',
+      recordName: row.requisitionNo,
+      type: 'danger',
+      inputPrompt: 'Rejection Reason',
+      inputPlaceholder: 'Enter reason for rejection...',
+      inputRequired: true,
+      confirmText: 'Reject Requisition',
+      cancelText: 'Cancel',
+    });
+    if (reason === null) return;
+
     try {
-      await rejectRequisition({ id: rejectModal.id, reason: rejectModal.reason }).unwrap();
-      showToast('Requisition rejected');
-      setRejectModal({ open: false, id: null, reason: '' });
+      await rejectRequisition({ id: row.id, reason }).unwrap();
+      toast.success('Requisition rejected');
       refetch();
     } catch (err: any) {
-      showToast(err?.data?.message || 'Failed to reject requisition', 'error');
+      toast.error(err?.data?.message || 'Failed to reject requisition');
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteModal.item) return;
+  const handleDelete = async (row: PurchaseRequisitionRow) => {
+    const confirmed = await confirm({
+      title: 'Delete Requisition?',
+      message: 'Are you sure you want to delete this purchase requisition? This action cannot be undone.',
+      recordName: row.requisitionNo,
+      type: 'danger',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
     try {
-      await deleteRequisition({ id: deleteModal.item.id }).unwrap();
-      showToast('Requisition deleted successfully');
-      setDeleteModal({ open: false, item: null });
+      await deleteRequisition({ id: row.id }).unwrap();
+      toast.success('Requisition deleted successfully');
       refetch();
     } catch (err: any) {
-      showToast(err?.data?.message || 'Failed to delete requisition', 'error');
+      toast.error(err?.data?.message || 'Failed to delete requisition');
     }
   };
 
   const handleExcelExport = () => {
     const csvContent =
       'data:text/csv;charset=utf-8,' +
-      ['SL,Requisition Code,Ref Document,Date,Office,Warehouse,Buyer Office,Request Type,Department,Requester,Budget (BDT),Priority,Status']
+      ['SL,Requisition Code,Ref Document,Date,Office,Warehouse,Department,Requester,Budget (BDT),Priority,Status']
         .concat(
           filteredItems.map((r, idx) =>
             [
@@ -147,12 +205,10 @@ export function PurchaseRequisitionsListView() {
               r.requisitionNo,
               r.referenceNumber || 'Direct',
               r.requisitionDate?.split('T')[0] || '',
-              'MGM Head Office',
-              r.warehouseName || 'Central Logistics Depot',
-              'MGM Head Office',
-              'Department',
-              `"${r.departmentName}"`,
-              'Tariq Zaman',
+              `"${r.branchName || 'Main Office'}"`,
+              `"${r.warehouseName || 'Central Logistics Depot'}"`,
+              `"${r.departmentName || 'General Operations'}"`,
+              `"${r.requesterName || 'Enterprise Admin'}"`,
               r.totalEstimated || 0,
               r.priority || 'Medium',
               r.status,
@@ -163,67 +219,58 @@ export function PurchaseRequisitionsListView() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Purchase_Requisitions_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `purchase_requisitions_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
   const renderStatusBadge = (status: string) => {
-    const s = (status || 'draft').toLowerCase();
-    switch (s) {
+    switch (status?.toLowerCase()) {
       case 'approved':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
             Approved
           </span>
         );
-      case 'pending':
+      case 'rejected':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
-            Pending
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+            Rejected
           </span>
         );
       case 'completed':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
             Completed
-          </span>
-        );
-      case 'rejected':
-      case 'cancelled':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
-            {status}
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
-            {status}
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+            Pending
           </span>
         );
     }
   };
 
   const renderPriorityBadge = (priority: string) => {
-    const p = (priority || 'medium').toLowerCase();
-    switch (p) {
+    switch (priority?.toLowerCase()) {
       case 'urgent':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
             Urgent
           </span>
         );
       case 'high':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
             High
           </span>
         );
       case 'low':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-slate-50 text-slate-600 border border-slate-200">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-slate-50 text-slate-700 border border-slate-200">
             Low
           </span>
         );
@@ -238,27 +285,6 @@ export function PurchaseRequisitionsListView() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4">
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded shadow-lg border text-sm font-medium animate-in fade-in ${
-            toastMessage.type === 'success'
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-              : 'bg-rose-50 border-rose-300 text-rose-800'
-          }`}
-        >
-          {toastMessage.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          ) : (
-            <AlertTriangle className="w-5 h-5 text-rose-600" />
-          )}
-          <span>{toastMessage.text}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Main Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800 tracking-tight">Purchase Requisition</h1>
@@ -267,7 +293,7 @@ export function PurchaseRequisitionsListView() {
           <div className="relative w-64">
             <input
               type="text"
-              placeholder="Search...."
+              placeholder="Search by PR #, dept, note..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded shadow-xs focus:outline-hidden focus:border-blue-500"
@@ -321,21 +347,23 @@ export function PurchaseRequisitionsListView() {
 
       {activeTab === 'requisition' ? (
         <>
-          {/* Filter Bar Card */}
+          {/* Dynamic Filter Bar Card */}
           <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-              {/* Office */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3 text-xs">
+              {/* Office / Branch */}
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Office</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Office / Branch</label>
                 <select
                   value={officeFilter}
                   onChange={(e) => setOfficeFilter(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="all">All Offices</option>
-                  <option value="MGM Head Office">MGM Head Office</option>
-                  <option value="Rangpur Office">Rangpur Office</option>
-                  <option value="Chattogram Branch">Chattogram Branch</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.name}>
+                      {b.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -348,23 +376,28 @@ export function PurchaseRequisitionsListView() {
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
                   <option value="all">All Warehouses</option>
-                  <option value="Central Logistics Depot">Central Logistics Depot</option>
-                  <option value="Dhaka Main Warehouse">Dhaka Main Warehouse</option>
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.name}>
+                      {w.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              {/* Request Type */}
+              {/* Department */}
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Request Type</label>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Department</label>
                 <select
-                  value={requestTypeFilter}
-                  onChange={(e) => setRequestTypeFilter(e.target.value)}
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 >
-                  <option value="all">All Types</option>
-                  <option value="Employee">Employee</option>
-                  <option value="Department">Department</option>
-                  <option value="Project">Project</option>
+                  <option value="all">All Departments</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.name}>
+                      {d.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -410,16 +443,43 @@ export function PurchaseRequisitionsListView() {
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
                 />
               </div>
+
+              {/* To Date */}
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-slate-700 focus:outline-hidden focus:border-blue-500 text-xs"
+                />
+              </div>
             </div>
 
-            {/* View Action Button */}
-            <div>
+            {/* Filter Action Buttons */}
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => refetch()}
                 className="px-5 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-semibold rounded shadow-xs transition"
               >
-                View
+                Apply Filters
               </button>
+              {(officeFilter !== 'all' || warehouseFilter !== 'all' || departmentFilter !== 'all' || priorityFilter !== 'all' || statusFilter !== 'all' || fromDate || toDate) && (
+                <button
+                  onClick={() => {
+                    setOfficeFilter('all');
+                    setWarehouseFilter('all');
+                    setDepartmentFilter('all');
+                    setPriorityFilter('all');
+                    setStatusFilter('all');
+                    setFromDate('');
+                    setToDate('');
+                  }}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded transition"
+                >
+                  Reset
+                </button>
+              )}
             </div>
           </div>
 
@@ -428,71 +488,69 @@ export function PurchaseRequisitionsListView() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300 select-none">
-                    <th className="px-3 py-2.5 text-center w-10">SL</th>
-                    <th className="px-3 py-2.5 text-center w-28">Actions</th>
-                    <th className="px-3 py-2.5">Requisition Code</th>
-                    <th className="px-3 py-2.5">Reference Document</th>
-                    <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5">Office</th>
-                    <th className="px-3 py-2.5">Warehouse</th>
-                    <th className="px-3 py-2.5">Department</th>
-                    <th className="px-3 py-2.5">Requester</th>
-                    <th className="px-3 py-2.5 text-right">Budget (BDT)</th>
-                    <th className="px-3 py-2.5 text-center">Priority</th>
-                    <th className="px-3 py-2.5 text-center">Status</th>
+                  <tr className="bg-[#e9f2fb] text-slate-700 font-bold border-b border-slate-300">
+                    <th className="py-2.5 px-3 w-10 text-center">SL</th>
+                    <th className="py-2.5 px-3 w-28 text-center">Action</th>
+                    <th className="py-2.5 px-3">Requisition Code</th>
+                    <th className="py-2.5 px-3">Ref Document</th>
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Office</th>
+                    <th className="py-2.5 px-3">Warehouse</th>
+                    <th className="py-2.5 px-3">Department</th>
+                    <th className="py-2.5 px-3">Requester</th>
+                    <th className="py-2.5 px-3 text-right">Budget (BDT)</th>
+                    <th className="py-2.5 px-3 text-center">Priority</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {isLoading ? (
+                  {isLoading || isFetching ? (
                     <tr>
-                      <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
-                        <div className="flex items-center justify-center gap-2">
-                          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                          Loading purchase requisitions...
-                        </div>
+                      <td colSpan={12} className="py-8 text-center text-slate-400">
+                        <div className="inline-block w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mr-2 align-middle"></div>
+                        Loading purchase requisitions from database...
                       </td>
                     </tr>
                   ) : paginatedItems.length === 0 ? (
                     <tr>
-                      <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
-                        No purchase requisitions found matching the filter criteria.
+                      <td colSpan={12} className="py-8 text-center text-slate-400">
+                        No purchase requisitions found matching the criteria.
                       </td>
                     </tr>
                   ) : (
-                    paginatedItems.map((row, idx) => {
-                      const sl = startIndex + idx + 1;
+                    paginatedItems.map((row, index) => {
+                      const sl = startIndex + index + 1;
                       const reqDate = row.requisitionDate
                         ? new Date(row.requisitionDate).toLocaleDateString('en-GB')
                         : '-';
 
                       return (
-                        <tr key={row.id} className="hover:bg-blue-50/40 transition-colors">
-                          <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
+                        <tr key={row.id} className="hover:bg-slate-50 transition border-b border-slate-100">
+                          <td className="px-3 py-2 text-center text-slate-400">{sl}</td>
                           <td className="px-3 py-2 text-center">
-                            <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                              {/* Edit */}
-                              <button
-                                onClick={() => navigate(`/purchasing/requisitions/${row.id}/edit`)}
-                                title="Edit Requisition"
-                                className="hover:text-blue-600 transition"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
-
-                              {/* View Eye (Popup Modal) */}
+                            <div className="inline-flex items-center gap-1.5 text-slate-500">
+                              {/* View Details Popup */}
                               <button
                                 onClick={() => setViewingPrId(row.id)}
-                                title="View Requisition Details (Popup Modal)"
-                                className="hover:text-indigo-600 transition"
+                                title="Quick View Requisition"
+                                className="hover:text-blue-600 transition"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
 
-                              {/* Approve if pending */}
+                              {/* Edit */}
+                              <button
+                                onClick={() => navigate(`/purchasing/requisitions/${row.id}/edit`)}
+                                title="Edit Requisition"
+                                className="hover:text-amber-600 transition"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </button>
+
+                              {/* Approve */}
                               {row.status === 'Pending' && (
                                 <button
-                                  onClick={() => handleApprove(row.id)}
+                                  onClick={() => handleApprove(row)}
                                   title="Approve Requisition"
                                   className="hover:text-emerald-600 transition"
                                 >
@@ -500,9 +558,20 @@ export function PurchaseRequisitionsListView() {
                                 </button>
                               )}
 
+                              {/* Reject */}
+                              {row.status === 'Pending' && (
+                                <button
+                                  onClick={() => handleReject(row)}
+                                  title="Reject Requisition"
+                                  className="hover:text-rose-600 transition"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
                               {/* Delete */}
                               <button
-                                onClick={() => setDeleteModal({ open: true, item: row })}
+                                onClick={() => handleDelete(row)}
                                 title="Delete Requisition"
                                 className="hover:text-rose-600 transition"
                               >
@@ -529,14 +598,18 @@ export function PurchaseRequisitionsListView() {
                             {row.referenceNumber || 'Direct'}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-slate-700">{reqDate}</td>
-                          <td className="px-3 py-2 whitespace-nowrap text-slate-700">MGM Head Office</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-700">
+                            {row.branchName || 'Main Office'}
+                          </td>
                           <td className="px-3 py-2 whitespace-nowrap text-slate-600">
                             {row.warehouseName || 'Central Logistics Depot'}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800">
-                            {row.departmentName}
+                            {row.departmentName || 'General Operations'}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-slate-600">Tariq Zaman</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                            {row.requesterName || 'Enterprise Admin'}
+                          </td>
                           <td className="px-3 py-2 whitespace-nowrap text-right font-medium text-slate-800">
                             {Number(row.totalEstimated || 0).toLocaleString('en-US', {
                               minimumFractionDigits: 2,
@@ -609,14 +682,18 @@ export function PurchaseRequisitionsListView() {
                 Departmental Budget Allocation
               </h3>
               <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                  <span className="text-slate-600">Information Technology</span>
-                  <span className="font-bold text-emerald-600">৳1,090,000.00</span>
-                </div>
-                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                  <span className="text-slate-600">Corporate Administration</span>
-                  <span className="font-bold text-emerald-600">৳450,000.00</span>
-                </div>
+                {deptBudgets.length === 0 ? (
+                  <p className="text-slate-400">No departmental budget data available.</p>
+                ) : (
+                  deptBudgets.map(({ department, total }) => (
+                    <div key={department} className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                      <span className="text-slate-600">{department}</span>
+                      <span className="font-bold text-emerald-600">
+                        ৳{total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -652,7 +729,7 @@ export function PurchaseRequisitionsListView() {
       )}
 
       {/* ========================================================================= */}
-      {/* VIEW REQUISITION POPUP MODAL */}
+      {/* VIEW REQUISITION POPUP MODAL (100% Real Database Data) */}
       {/* ========================================================================= */}
       {viewingPrId && viewingPrDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs overflow-y-auto">
@@ -789,43 +866,6 @@ export function PurchaseRequisitionsListView() {
                 className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 transition"
               >
                 Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deleteModal.open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded max-w-md w-full p-5 border border-slate-200 shadow-xl space-y-3 text-slate-800">
-            <div className="flex items-center gap-2.5 text-rose-600">
-              <Trash2 className="w-5 h-5" />
-              <h3 className="text-base font-bold text-slate-900">
-                Delete Requisition?
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600">
-              Are you sure you want to delete purchase requisition{' '}
-              <strong className="text-slate-800">
-                {deleteModal.item?.requisitionNo}
-              </strong>
-              ? This action cannot be undone.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteModal({ open: false, item: null })}
-                className="px-3.5 py-1.5 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold shadow-xs"
-              >
-                Delete
               </button>
             </div>
           </div>

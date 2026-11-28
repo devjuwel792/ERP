@@ -224,7 +224,19 @@ export function PurchaseRequisitionDetailView() {
         </div>
 
         {/* Requisition Meta Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-6 border-b border-slate-200 dark:border-slate-800 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 py-6 border-b border-slate-200 dark:border-slate-800 text-xs">
+          <div>
+            <span className="font-semibold text-slate-400 uppercase tracking-wider block mb-1">
+              Office / Branch
+            </span>
+            <p className="font-bold text-slate-900 dark:text-white text-sm">
+              {req.branchName || 'Main Office'}
+            </p>
+            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+              Ref #: {req.referenceNumber || 'Direct'}
+            </p>
+          </div>
+
           <div>
             <span className="font-semibold text-slate-400 uppercase tracking-wider block mb-1">
               Requesting Department
@@ -233,7 +245,7 @@ export function PurchaseRequisitionDetailView() {
               {req.departmentName || 'General Operations'}
             </p>
             <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-              Requester: {req.requesterName || 'Admin'}
+              Requester: {req.requesterName || 'Enterprise Admin'}
             </p>
           </div>
 
@@ -245,7 +257,7 @@ export function PurchaseRequisitionDetailView() {
               {req.warehouseName || 'Central Logistics Depot'}
             </p>
             <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-              Ref #: {req.referenceNumber || 'N/A'}
+              Priority: {req.priority || 'Medium'}
             </p>
           </div>
 

@@ -23,7 +23,11 @@ import {
   useGetProductsDropdownQuery,
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
-import { useGetWarehousesQuery } from '../organization/organizationApi';
+import {
+  useGetWarehousesQuery,
+  useGetBranchesQuery,
+  useGetDepartmentsQuery,
+} from '../organization/organizationApi';
 import { useToast } from '../../context/ToastContext';
 
 interface FormItem {
@@ -58,6 +62,12 @@ export function PurchaseRequisitionCreateEditView() {
   const { data: warehousesData } = useGetWarehousesQuery();
   const warehouses = warehousesData || [];
 
+  const { data: branchesData } = useGetBranchesQuery();
+  const branches = branchesData || [];
+
+  const { data: departmentsData } = useGetDepartmentsQuery();
+  const departments = departmentsData || [];
+
   // Mutations
   const [createRequisition, { isLoading: isCreating }] = useCreatePurchaseRequisitionFullMutation();
   const [updateRequisition, { isLoading: isUpdating }] = useUpdatePurchaseRequisitionFullMutation();
@@ -67,6 +77,8 @@ export function PurchaseRequisitionCreateEditView() {
   const [requisitionDate, setRequisitionDate] = useState(new Date().toISOString().split('T')[0]);
   const [requiredDate, setRequiredDate] = useState('');
   const [priority, setPriority] = useState('Medium');
+  const [branchId, setBranchId] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
   const [department, setDepartment] = useState('Information Technology');
   const [warehouseId, setWarehouseId] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -111,6 +123,8 @@ export function PurchaseRequisitionCreateEditView() {
           : ''
       );
       setPriority(requisitionDetail.priority || 'Medium');
+      setBranchId(requisitionDetail.branchId || '');
+      setDepartmentId(requisitionDetail.departmentId || '');
       setDepartment(requisitionDetail.departmentName || requisitionDetail.departmentId || 'General Operations');
       setWarehouseId(requisitionDetail.warehouseId || '');
       setReferenceNumber(requisitionDetail.referenceNumber || '');
@@ -202,12 +216,14 @@ export function PurchaseRequisitionCreateEditView() {
     }
 
     const payload = {
+      branchId: branchId || undefined,
+      departmentId: departmentId || undefined,
+      department: department || undefined,
+      warehouseId: warehouseId || undefined,
       requisitionNo: requisitionNo.trim(),
       requisitionDate: requisitionDate ? new Date(requisitionDate).toISOString() : new Date().toISOString(),
       requiredDate: requiredDate ? new Date(requiredDate).toISOString() : undefined,
       priority,
-      department,
-      warehouseId: warehouseId || undefined,
       referenceNumber: referenceNumber || undefined,
       status,
       note,
@@ -367,18 +383,46 @@ export function PurchaseRequisitionCreateEditView() {
             />
           </div>
 
+          {/* Office / Branch */}
+          <div>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              Office / Branch
+            </label>
+            <select
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Select Branch / Office (Optional)</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code || 'BR'})
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Department */}
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Requesting Department
             </label>
-            <input
-              type="text"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              placeholder="e.g. Information Technology, Operations, HR"
+            <select
+              value={departmentId}
+              onChange={(e) => {
+                setDepartmentId(e.target.value);
+                const sel = departments.find((d) => d.id === e.target.value);
+                if (sel) setDepartment(sel.name);
+              }}
               className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+            >
+              <option value="">Select Department</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.code || 'DEPT'})
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Target Warehouse */}

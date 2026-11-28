@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text;
 using Dapper;
 using ERP.Application.Common.Interfaces;
 using ERP.Application.Features.Purchasing;
@@ -1189,20 +1190,26 @@ public class PurchasingController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? priority,
         [FromQuery] string? status,
-        [FromQuery] Guid? departmentId)
+        [FromQuery] Guid? departmentId,
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] Guid? branchId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
 
         var sql = @"
             SELECT 
-                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"", r.""DepartmentId"",
+                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"",
+                COALESCE(b.""Name"", 'Head Office') AS ""BranchName"",
+                r.""DepartmentId"",
                 COALESCE(d.""Name"", r.""Department"", 'General') AS ""DepartmentName"",
                 r.""WarehouseId"",
                 COALESCE(w.""Name"", 'Central Logistics Depot') AS ""WarehouseName"",
                 r.""PrNumber"" AS ""RequisitionNo"",
                 r.""RequestedBy"",
-                COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'Enterprise Admin') AS ""RequesterName"",
+                COALESCE(NULLIF(TRIM(CONCAT(u.""FirstName"", ' ', u.""LastName"")), ''), 'Enterprise Admin') AS ""RequesterName"",
                 COALESCE(r.""RequisitionDate"", r.""CreatedAt"") AS ""RequisitionDate"",
                 r.""RequiredDate"",
                 COALESCE(r.""Priority"", 'Medium') AS ""Priority"",
@@ -1215,6 +1222,7 @@ public class PurchasingController : ControllerBase
                 (SELECT COUNT(*) FROM ""purchaserequisitionlines"" l WHERE l.""PurchaseRequisitionId"" = r.""Id"") AS ""ItemsCount"",
                 r.""CreatedAt""
             FROM ""purchaserequisitions"" r
+            LEFT JOIN ""branches"" b ON r.""BranchId"" = b.""Id""
             LEFT JOIN ""departments"" d ON r.""DepartmentId"" = d.""Id""
             LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
             LEFT JOIN ""users"" u ON r.""RequestedBy"" = u.""Id""
@@ -1223,7 +1231,11 @@ public class PurchasingController : ControllerBase
               AND (@Search IS NULL OR r.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR r.""Notes"" ILIKE CONCAT('%', @Search, '%') OR r.""Department"" ILIKE CONCAT('%', @Search, '%'))
               AND (@Priority IS NULL OR LOWER(r.""Priority"") = LOWER(@Priority))
               AND (@Status IS NULL OR LOWER(r.""Status"") = LOWER(@Status))
-              AND (@DepartmentId IS NULL OR r.""DepartmentId"" = @DepartmentId)
+              AND (@DepartmentId::uuid IS NULL OR r.""DepartmentId"" = @DepartmentId::uuid)
+              AND (@WarehouseId::uuid IS NULL OR r.""WarehouseId"" = @WarehouseId::uuid)
+              AND (@BranchId::uuid IS NULL OR r.""BranchId"" = @BranchId::uuid)
+              AND (@FromDate::timestamp IS NULL OR r.""RequisitionDate"" >= @FromDate::timestamp)
+              AND (@ToDate::timestamp IS NULL OR r.""RequisitionDate"" <= @ToDate::timestamp)
             ORDER BY r.""CreatedAt"" DESC;";
 
         var list = (await conn.QueryAsync<PurchaseRequisitionListRowDto>(sql, new
@@ -1232,7 +1244,11 @@ public class PurchasingController : ControllerBase
             Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             Priority = string.IsNullOrWhiteSpace(priority) || priority.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : priority.Trim(),
             Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
-            DepartmentId = departmentId
+            DepartmentId = departmentId,
+            WarehouseId = warehouseId,
+            BranchId = branchId,
+            FromDate = fromDate,
+            ToDate = toDate
         })).ToList();
 
         var kpi = new PurchaseRequisitionKpiDto
@@ -1260,13 +1276,15 @@ public class PurchasingController : ControllerBase
 
         var headerSql = @"
             SELECT 
-                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"", r.""DepartmentId"",
+                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"",
+                COALESCE(b.""Name"", 'Head Office') AS ""BranchName"",
+                r.""DepartmentId"",
                 COALESCE(d.""Name"", r.""Department"", 'General') AS ""DepartmentName"",
                 r.""WarehouseId"",
                 COALESCE(w.""Name"", 'Central Logistics Depot') AS ""WarehouseName"",
                 r.""PrNumber"" AS ""RequisitionNo"",
                 r.""RequestedBy"",
-                COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'Enterprise Admin') AS ""RequesterName"",
+                COALESCE(NULLIF(TRIM(CONCAT(u.""FirstName"", ' ', u.""LastName"")), ''), 'Enterprise Admin') AS ""RequesterName"",
                 COALESCE(r.""RequisitionDate"", r.""CreatedAt"") AS ""RequisitionDate"",
                 r.""RequiredDate"",
                 COALESCE(r.""Priority"", 'Medium') AS ""Priority"",
@@ -1278,6 +1296,7 @@ public class PurchasingController : ControllerBase
                 r.""RejectionReason"",
                 r.""CreatedAt""
             FROM ""purchaserequisitions"" r
+            LEFT JOIN ""branches"" b ON r.""BranchId"" = b.""Id""
             LEFT JOIN ""departments"" d ON r.""DepartmentId"" = d.""Id""
             LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
             LEFT JOIN ""users"" u ON r.""RequestedBy"" = u.""Id""
@@ -1417,7 +1436,8 @@ public class PurchasingController : ControllerBase
         {
             var updateSql = @"
                 UPDATE ""purchaserequisitions""
-                SET ""DepartmentId"" = @DepartmentId,
+                SET ""BranchId"" = COALESCE(@BranchId, ""BranchId""),
+                    ""DepartmentId"" = @DepartmentId,
                     ""Department"" = @Department,
                     ""WarehouseId"" = @WarehouseId,
                     ""RequiredDate"" = @RequiredDate,
@@ -1433,6 +1453,7 @@ public class PurchasingController : ControllerBase
             {
                 Id = id,
                 TenantId = targetTenantId,
+                req.BranchId,
                 req.DepartmentId,
                 Department = !string.IsNullOrWhiteSpace(req.Department) ? req.Department : "General Operations",
                 req.WarehouseId,
@@ -1534,6 +1555,432 @@ public class PurchasingController : ControllerBase
         var sql = @"UPDATE ""purchaserequisitions"" SET ""Status"" = 'Rejected', ""RejectionReason"" = @Reason, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
         return Ok(ApiResponse<bool>.Ok(true, "Purchase requisition rejected."));
+    }
+
+    // --- HARD DELETE (PERMANENT PURGE FROM DATABASE) ---
+    [HttpDelete("requisitions/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteRequisition(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            // 1. Delete associated child lines first
+            await conn.ExecuteAsync(@"DELETE FROM ""purchaserequisitionlines"" WHERE ""PurchaseRequisitionId"" = @Id;", new { Id = id }, tx);
+
+            // 2. Permanently delete the requisition header
+            var rows = await conn.ExecuteAsync(@"DELETE FROM ""purchaserequisitions"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+            if (rows == 0)
+            {
+                tx.Rollback();
+                return NotFound(ApiResponse<bool>.Fail("Purchase requisition record not found or already permanently deleted."));
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Purchase requisition permanently deleted from database."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Failed to permanently delete requisition: {ex.Message}"));
+        }
+    }
+
+    // --- EXPORT (CSV / EXCEL DATA STREAM) ---
+    [HttpGet("requisitions/export")]
+    public async Task<IActionResult> ExportRequisitions(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] string? priority,
+        [FromQuery] string? status,
+        [FromQuery] Guid? departmentId,
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] Guid? branchId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] string format = "csv")
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var sql = @"
+            SELECT 
+                r.""PrNumber"" AS ""RequisitionNo"",
+                COALESCE(r.""RequisitionDate"", r.""CreatedAt"") AS ""RequisitionDate"",
+                r.""RequiredDate"",
+                COALESCE(d.""Name"", r.""Department"", 'General') AS ""Department"",
+                COALESCE(NULLIF(TRIM(CONCAT(u.""FirstName"", ' ', u.""LastName"")), ''), 'Enterprise Admin') AS ""Requester"",
+                COALESCE(r.""Priority"", 'Medium') AS ""Priority"",
+                COALESCE(r.""Status"", 'Pending') AS ""Status"",
+                (SELECT COUNT(*) FROM ""purchaserequisitionlines"" l WHERE l.""PurchaseRequisitionId"" = r.""Id"") AS ""ItemsCount"",
+                COALESCE(r.""TotalEstimatedCost"", 0) AS ""TotalEstimatedCost"",
+                COALESCE(w.""Name"", 'Central Depot') AS ""Warehouse"",
+                COALESCE(b.""Name"", 'Head Office') AS ""Branch"",
+                COALESCE(r.""Notes"", '') AS ""Notes""
+            FROM ""purchaserequisitions"" r
+            LEFT JOIN ""branches"" b ON r.""BranchId"" = b.""Id""
+            LEFT JOIN ""departments"" d ON r.""DepartmentId"" = d.""Id""
+            LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
+            LEFT JOIN ""users"" u ON r.""RequestedBy"" = u.""Id""
+            WHERE r.""TenantId"" = @TenantId
+              AND r.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR r.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR r.""Notes"" ILIKE CONCAT('%', @Search, '%') OR r.""Department"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Priority IS NULL OR LOWER(r.""Priority"") = LOWER(@Priority))
+              AND (@Status IS NULL OR LOWER(r.""Status"") = LOWER(@Status))
+              AND (@DepartmentId::uuid IS NULL OR r.""DepartmentId"" = @DepartmentId::uuid)
+              AND (@WarehouseId::uuid IS NULL OR r.""WarehouseId"" = @WarehouseId::uuid)
+              AND (@BranchId::uuid IS NULL OR r.""BranchId"" = @BranchId::uuid)
+              AND (@FromDate::timestamp IS NULL OR r.""RequisitionDate"" >= @FromDate::timestamp)
+              AND (@ToDate::timestamp IS NULL OR r.""RequisitionDate"" <= @ToDate::timestamp)
+            ORDER BY r.""CreatedAt"" DESC;";
+
+        var rows = (await conn.QueryAsync<dynamic>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            Priority = string.IsNullOrWhiteSpace(priority) || priority.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : priority.Trim(),
+            Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
+            DepartmentId = departmentId,
+            WarehouseId = warehouseId,
+            BranchId = branchId,
+            FromDate = fromDate,
+            ToDate = toDate
+        })).ToList();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Requisition No,Requisition Date,Required Date,Department,Requester,Priority,Status,Items Count,Total Estimated (BDT),Warehouse,Branch,Notes");
+
+        foreach (var r in rows)
+        {
+            string reqDateStr = Convert.ToString(r.RequisitionDate ?? "");
+            if (DateTime.TryParse(reqDateStr, out DateTime parsedReq)) reqDateStr = parsedReq.ToString("yyyy-MM-dd");
+            string reqdDateStr = Convert.ToString(r.RequiredDate ?? "");
+            if (DateTime.TryParse(reqdDateStr, out DateTime parsedReqd)) reqdDateStr = parsedReqd.ToString("yyyy-MM-dd");
+            string notes = Convert.ToString(r.Notes ?? "").Replace("\"", "\"\"");
+            decimal totalEst = Convert.ToDecimal(r.TotalEstimatedCost ?? 0);
+
+            sb.AppendLine($"\"{r.RequisitionNo}\",\"{reqDateStr}\",\"{reqdDateStr}\",\"{r.Department}\",\"{r.Requester}\",\"{r.Priority}\",\"{r.Status}\",{r.ItemsCount},{totalEst:F2},\"{r.Warehouse}\",\"{r.Branch}\",\"{notes}\"");
+        }
+
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        var fileName = $"Purchase_Requisitions_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+
+    // --- BULK DATA IMPORT ---
+    [HttpPost("requisitions/import")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> ImportRequisitions([FromBody] BulkImportRequisitionRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var targetBranchId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        if (req == null || ((req.Requisitions == null || !req.Requisitions.Any()) && (req.FlatItems == null || !req.FlatItems.Any())))
+        {
+            return BadRequest(ApiResponse<object>.Fail("No requisition data provided for bulk import."));
+        }
+
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        try
+        {
+            int importedHeadersCount = 0;
+            int importedLinesCount = 0;
+
+            if (req.Requisitions != null && req.Requisitions.Any())
+            {
+                var insertSql = @"
+                    INSERT INTO ""purchaserequisitions"" (
+                        ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""DepartmentId"", ""Department"",
+                        ""WarehouseId"", ""PrNumber"", ""RequisitionDate"", ""RequiredDate"", ""Priority"",
+                        ""ReferenceNumber"", ""Status"", ""TotalEstimatedCost"", ""TotalQty"", ""Notes"",
+                        ""RequestedBy"", ""CreatedBy"", ""CreatedAt""
+                    ) VALUES (
+                        @Id, @TenantId, @CompanyId, @BranchId, @DepartmentId, @Department,
+                        @WarehouseId, @PrNumber, @RequisitionDate, @RequiredDate, @Priority,
+                        @ReferenceNumber, @Status, @TotalEstimatedCost, @TotalQty, @Notes,
+                        @RequestedBy, @CreatedBy, CURRENT_TIMESTAMP
+                    );";
+
+                var insertLineSql = @"
+                    INSERT INTO ""purchaserequisitionlines"" (
+                        ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"",
+                        ""EstimatedUnitPrice"", ""EstimatedTotalAmount"", ""UnitId"", ""Notes""
+                    ) VALUES (
+                        gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @Quantity,
+                        @EstimatedUnitPrice, @EstimatedTotalAmount, @UnitId, @Notes
+                    );";
+
+                foreach (var item in req.Requisitions)
+                {
+                    var newId = Guid.NewGuid();
+                    var prNum = !string.IsNullOrWhiteSpace(item.RequisitionNo)
+                        ? item.RequisitionNo.Trim()
+                        : $"PR-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(1000, 9999)}";
+
+                    decimal totalEst = item.Items?.Sum(i => i.Quantity * i.EstimatedPrice) ?? 0;
+                    decimal totalQty = item.Items?.Sum(i => i.Quantity) ?? 0;
+
+                    await conn.ExecuteAsync(insertSql, new
+                    {
+                        Id = newId,
+                        TenantId = targetTenantId,
+                        CompanyId = item.CompanyId ?? targetCompanyId,
+                        BranchId = item.BranchId ?? targetBranchId,
+                        item.DepartmentId,
+                        Department = !string.IsNullOrWhiteSpace(item.Department) ? item.Department : "General Operations",
+                        item.WarehouseId,
+                        PrNumber = prNum,
+                        RequisitionDate = item.RequisitionDate ?? DateTime.UtcNow,
+                        RequiredDate = item.RequiredDate ?? DateTime.UtcNow.AddDays(7),
+                        Priority = !string.IsNullOrWhiteSpace(item.Priority) ? item.Priority : "Medium",
+                        item.ReferenceNumber,
+                        Status = !string.IsNullOrWhiteSpace(item.Status) ? item.Status : "Pending",
+                        TotalEstimatedCost = totalEst,
+                        TotalQty = totalQty,
+                        Notes = item.Note ?? "Imported from bulk file",
+                        RequestedBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                        CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                    }, tx);
+
+                    if (item.Items != null)
+                    {
+                        foreach (var line in item.Items)
+                        {
+                            await conn.ExecuteAsync(insertLineSql, new
+                            {
+                                PurchaseRequisitionId = newId,
+                                line.ProductId,
+                                line.Quantity,
+                                EstimatedUnitPrice = line.EstimatedPrice,
+                                EstimatedTotalAmount = line.Quantity * line.EstimatedPrice,
+                                line.UnitId,
+                                Notes = line.Note
+                            }, tx);
+                            importedLinesCount++;
+                        }
+                    }
+
+                    importedHeadersCount++;
+                }
+            }
+            else if (req.FlatItems != null && req.FlatItems.Any())
+            {
+                var defaultProduct = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                    @"SELECT ""Id"", ""Name"" FROM ""products"" WHERE ""TenantId"" = @TenantId LIMIT 1;",
+                    new { TenantId = targetTenantId }, tx);
+                var defaultProductId = defaultProduct != null ? (Guid)defaultProduct.Id : Guid.NewGuid();
+
+                var grouped = req.FlatItems
+                    .GroupBy(x => !string.IsNullOrWhiteSpace(x.RequisitionNo) ? x.RequisitionNo : $"PR-IMP-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString().Substring(0, 4)}");
+
+                foreach (var grp in grouped)
+                {
+                    var newId = Guid.NewGuid();
+                    var firstRow = grp.First();
+                    decimal totalEst = grp.Sum(x => x.Quantity * x.EstimatedPrice);
+                    decimal totalQty = grp.Sum(x => x.Quantity);
+
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""purchaserequisitions"" (
+                            ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""Department"",
+                            ""PrNumber"", ""RequisitionDate"", ""RequiredDate"", ""Priority"",
+                            ""Status"", ""TotalEstimatedCost"", ""TotalQty"", ""Notes"",
+                            ""RequestedBy"", ""CreatedBy"", ""CreatedAt""
+                        ) VALUES (
+                            @Id, @TenantId, @CompanyId, @BranchId, @Department,
+                            @PrNumber, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7 days', @Priority,
+                            'Pending', @TotalEstimatedCost, @TotalQty, @Notes,
+                            @RequestedBy, @CreatedBy, CURRENT_TIMESTAMP
+                        );", new
+                    {
+                        Id = newId,
+                        TenantId = targetTenantId,
+                        CompanyId = targetCompanyId,
+                        BranchId = targetBranchId,
+                        Department = !string.IsNullOrWhiteSpace(firstRow.Department) ? firstRow.Department : "General Operations",
+                        PrNumber = grp.Key,
+                        Priority = !string.IsNullOrWhiteSpace(firstRow.Priority) ? firstRow.Priority : "Medium",
+                        TotalEstimatedCost = totalEst,
+                        TotalQty = totalQty,
+                        Notes = firstRow.Note ?? "Bulk Imported Requisition",
+                        RequestedBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                        CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                    }, tx);
+
+                    foreach (var line in grp)
+                    {
+                        Guid prodId = defaultProductId;
+                        if (!string.IsNullOrWhiteSpace(line.ProductCode) || !string.IsNullOrWhiteSpace(line.ProductName))
+                        {
+                            var matchedProd = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                                @"SELECT ""Id"" FROM ""products"" WHERE ""TenantId"" = @TenantId AND (""Code"" = @Code OR ""Name"" ILIKE @Name) LIMIT 1;",
+                                new { TenantId = targetTenantId, Code = line.ProductCode ?? "", Name = line.ProductName ?? "" }, tx);
+                            if (matchedProd != null) prodId = (Guid)matchedProd.Id;
+                        }
+
+                        await conn.ExecuteAsync(@"
+                            INSERT INTO ""purchaserequisitionlines"" (
+                                ""Id"", ""PurchaseRequisitionId"", ""ProductId"", ""Quantity"",
+                                ""EstimatedUnitPrice"", ""EstimatedTotalAmount"", ""Notes""
+                            ) VALUES (
+                                gen_random_uuid(), @PurchaseRequisitionId, @ProductId, @Quantity,
+                                @EstimatedUnitPrice, @EstimatedTotalAmount, @Notes
+                            );", new
+                        {
+                            PurchaseRequisitionId = newId,
+                            ProductId = prodId,
+                            line.Quantity,
+                            EstimatedUnitPrice = line.EstimatedPrice,
+                            EstimatedTotalAmount = line.Quantity * line.EstimatedPrice,
+                            Notes = line.Note ?? line.ProductName
+                        }, tx);
+
+                        importedLinesCount++;
+                    }
+
+                    importedHeadersCount++;
+                }
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<object>.Ok(new
+            {
+                ImportedRequisitions = importedHeadersCount,
+                ImportedLines = importedLinesCount
+            }, $"Successfully imported {importedHeadersCount} purchase requisition(s) with {importedLinesCount} line item(s)."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<object>.Fail($"Bulk import failed: {ex.Message}"));
+        }
+    }
+
+    // --- PRINT (OFFICIAL VOUCHER PAYLOAD) ---
+    [HttpGet("requisitions/{id:guid}/print")]
+    public async Task<IActionResult> GetRequisitionPrintVoucher(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var headerSql = @"
+            SELECT 
+                r.""Id"", r.""TenantId"", r.""CompanyId"", r.""BranchId"",
+                COALESCE(b.""Name"", 'Headquarters Dhaka') AS ""BranchName"",
+                r.""DepartmentId"",
+                COALESCE(d.""Name"", r.""Department"", 'Operations & Logistics') AS ""DepartmentName"",
+                r.""WarehouseId"",
+                COALESCE(w.""Name"", 'Central Logistics Warehouse') AS ""WarehouseName"",
+                r.""PrNumber"" AS ""RequisitionNo"",
+                COALESCE(r.""RequisitionDate"", r.""CreatedAt"") AS ""RequisitionDate"",
+                r.""RequiredDate"",
+                COALESCE(r.""Priority"", 'Medium') AS ""Priority"",
+                r.""ReferenceNumber"",
+                COALESCE(r.""Status"", 'Pending') AS ""Status"",
+                COALESCE(r.""TotalEstimatedCost"", 0) AS ""TotalEstimatedCost"",
+                COALESCE(r.""TotalQty"", 0) AS ""TotalQty"",
+                r.""Notes"" AS ""Note"",
+                r.""RejectionReason"",
+                r.""CreatedAt"",
+                COALESCE(NULLIF(TRIM(CONCAT(u.""FirstName"", ' ', u.""LastName"")), ''), 'Enterprise Admin') AS ""RequesterName"",
+                u.""Email"" AS ""RequesterEmail"",
+                c.""Name"" AS ""CompanyName"",
+                COALESCE(c.""AddressLine1"", b.""Address"", 'Corporate Tower, Level 8, Dhaka, Bangladesh') AS ""CompanyAddress"",
+                c.""Phone"" AS ""CompanyPhone"",
+                c.""Email"" AS ""CompanyEmail"",
+                c.""TaxNumber"" AS ""CompanyTaxNumber""
+            FROM ""purchaserequisitions"" r
+            LEFT JOIN ""branches"" b ON r.""BranchId"" = b.""Id""
+            LEFT JOIN ""departments"" d ON r.""DepartmentId"" = d.""Id""
+            LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
+            LEFT JOIN ""users"" u ON r.""RequestedBy"" = u.""Id""
+            LEFT JOIN ""companies"" c ON r.""CompanyId"" = c.""Id""
+            WHERE r.""Id"" = @Id AND r.""TenantId"" = @TenantId AND r.""IsDeleted"" = FALSE;";
+
+        var header = await conn.QuerySingleOrDefaultAsync<dynamic>(headerSql, new { Id = id, TenantId = targetTenantId });
+        if (header == null) return NotFound(ApiResponse<object>.Fail("Purchase requisition not found."));
+
+        var linesSql = @"
+            SELECT 
+                l.""Id"", l.""Quantity"", l.""EstimatedUnitPrice"", l.""EstimatedTotalAmount"", l.""Notes"",
+                COALESCE(p.""Name"", 'Standard Item') AS ""ProductName"",
+                COALESCE(p.""Code"", '') AS ""ProductCode"",
+                COALESCE(p.""SKU"", '') AS ""SKU"",
+                COALESCE(u.""Name"", 'Pcs') AS ""UnitName""
+            FROM ""purchaserequisitionlines"" l
+            LEFT JOIN ""products"" p ON l.""ProductId"" = p.""Id""
+            LEFT JOIN ""units"" u ON l.""UnitId"" = u.""Id""
+            WHERE l.""PurchaseRequisitionId"" = @Id
+            ORDER BY l.""Id"" ASC;";
+
+        var rawLines = (await conn.QueryAsync<dynamic>(linesSql, new { Id = id })).ToList();
+        var printLines = new List<PurchaseRequisitionPrintLineDto>();
+        int sl = 1;
+        foreach (var l in rawLines)
+        {
+            printLines.Add(new PurchaseRequisitionPrintLineDto
+            {
+                SlNo = sl++,
+                ProductName = Convert.ToString(l.ProductName ?? ""),
+                ProductCode = Convert.ToString(l.ProductCode ?? ""),
+                UnitName = Convert.ToString(l.UnitName ?? "Pcs"),
+                Quantity = Convert.ToDecimal(l.Quantity ?? 0),
+                EstimatedUnitPrice = Convert.ToDecimal(l.EstimatedUnitPrice ?? 0),
+                EstimatedTotalAmount = Convert.ToDecimal(l.EstimatedTotalAmount ?? 0),
+                Notes = Convert.ToString(l.Notes ?? "")
+            });
+        }
+
+        string rawReqDate = Convert.ToString(header.RequisitionDate ?? "");
+        DateTime reqDate = DateTime.UtcNow;
+        if (DateTime.TryParse(rawReqDate, out DateTime parsedDt))
+            reqDate = parsedDt;
+
+        string rawReqdDate = Convert.ToString(header.RequiredDate ?? "");
+        DateTime? reqdDate = null;
+        if (DateTime.TryParse(rawReqdDate, out DateTime parsedReqd))
+            reqdDate = parsedReqd;
+
+        var voucher = new PurchaseRequisitionPrintVoucherDto
+        {
+            Id = header.Id,
+            VoucherNo = Convert.ToString(header.RequisitionNo ?? ""),
+            VoucherTitle = "OFFICIAL PURCHASE REQUISITION VOUCHER",
+            PrintedAt = DateTime.UtcNow,
+            PrintedBy = "System Administrator",
+            CompanyName = Convert.ToString(header.CompanyName ?? "Ultimate Enterprise ERP"),
+            CompanyAddress = Convert.ToString(header.CompanyAddress ?? "Level 8, Motijheel C/A, Dhaka-1000"),
+            CompanyPhone = Convert.ToString(header.CompanyPhone ?? "+880 2-9568421"),
+            CompanyEmail = Convert.ToString(header.CompanyEmail ?? "procurement@enterpriseerp.com"),
+            RequisitionNo = Convert.ToString(header.RequisitionNo ?? ""),
+            RequisitionDate = reqDate,
+            RequiredDate = reqdDate,
+            Priority = Convert.ToString(header.Priority ?? "Medium"),
+            Status = Convert.ToString(header.Status ?? "Pending"),
+            DepartmentName = Convert.ToString(header.DepartmentName ?? "General Operations"),
+            WarehouseName = Convert.ToString(header.WarehouseName ?? "Central Warehouse"),
+            BranchName = Convert.ToString(header.BranchName ?? "Head Office"),
+            RequesterName = Convert.ToString(header.RequesterName ?? "Enterprise Admin"),
+            ReferenceNumber = Convert.ToString(header.ReferenceNumber ?? ""),
+            Note = Convert.ToString(header.Note ?? ""),
+            TotalEstimatedCost = Convert.ToDecimal(header.TotalEstimatedCost ?? 0),
+            TotalQty = Convert.ToDecimal(header.TotalQty ?? 0),
+            Items = printLines,
+            PreparedBy = Convert.ToString(header.RequesterName ?? "Enterprise Admin"),
+            VerifiedBy = "Internal Audit & Accounts",
+            ApprovedBy = header.Status == "Approved" ? "Authorized Signatory (Approved)" : "Pending Approval",
+            ApprovalStatusText = Convert.ToString(header.Status ?? "Pending")
+        };
+
+        return Ok(ApiResponse<PurchaseRequisitionPrintVoucherDto>.Ok(voucher));
     }
 
     // =========================================================================
@@ -3612,6 +4059,7 @@ public class PurchaseRequisitionListRowDto
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid? BranchId { get; set; }
+    public string BranchName { get; set; } = string.Empty;
     public Guid? DepartmentId { get; set; }
     public string DepartmentName { get; set; } = string.Empty;
     public Guid? WarehouseId { get; set; }
@@ -3700,6 +4148,69 @@ public class PurchaseRequisitionDropdownDto
     public string Department { get; set; } = string.Empty;
     public DateTime? RequiredDate { get; set; }
     public decimal TotalEstimated { get; set; }
+}
+
+public class BulkImportRequisitionItemDto
+{
+    public string? RequisitionNo { get; set; }
+    public string? Department { get; set; }
+    public string? Priority { get; set; }
+    public string? RequiredDate { get; set; }
+    public string? Note { get; set; }
+    public string? ProductName { get; set; }
+    public string? ProductCode { get; set; }
+    public decimal Quantity { get; set; } = 1;
+    public decimal EstimatedPrice { get; set; } = 0;
+    public string? Unit { get; set; }
+}
+
+public class BulkImportRequisitionRequest
+{
+    public List<CreatePurchaseRequisitionRequest>? Requisitions { get; set; }
+    public List<BulkImportRequisitionItemDto>? FlatItems { get; set; }
+}
+
+public class PurchaseRequisitionPrintVoucherDto
+{
+    public Guid Id { get; set; }
+    public string VoucherNo { get; set; } = string.Empty;
+    public string VoucherTitle { get; set; } = "OFFICIAL PURCHASE REQUISITION VOUCHER";
+    public DateTime PrintedAt { get; set; } = DateTime.UtcNow;
+    public string PrintedBy { get; set; } = "Enterprise System";
+    public string CompanyName { get; set; } = "Enterprise ERP Corp.";
+    public string CompanyAddress { get; set; } = "Corporate Tower, Level 8, Dhaka, Bangladesh";
+    public string CompanyPhone { get; set; } = "+880 1700-000000";
+    public string CompanyEmail { get; set; } = "info@enterpriseerp.com";
+    public string RequisitionNo { get; set; } = string.Empty;
+    public DateTime RequisitionDate { get; set; }
+    public DateTime? RequiredDate { get; set; }
+    public string Priority { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string DepartmentName { get; set; } = string.Empty;
+    public string WarehouseName { get; set; } = string.Empty;
+    public string BranchName { get; set; } = string.Empty;
+    public string RequesterName { get; set; } = string.Empty;
+    public string? ReferenceNumber { get; set; }
+    public string? Note { get; set; }
+    public decimal TotalEstimatedCost { get; set; }
+    public decimal TotalQty { get; set; }
+    public List<PurchaseRequisitionPrintLineDto> Items { get; set; } = new();
+    public string PreparedBy { get; set; } = string.Empty;
+    public string VerifiedBy { get; set; } = "Purchase Auditor";
+    public string ApprovedBy { get; set; } = string.Empty;
+    public string ApprovalStatusText { get; set; } = string.Empty;
+}
+
+public class PurchaseRequisitionPrintLineDto
+{
+    public int SlNo { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string ProductCode { get; set; } = string.Empty;
+    public string UnitName { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal EstimatedUnitPrice { get; set; }
+    public decimal EstimatedTotalAmount { get; set; }
+    public string? Notes { get; set; }
 }
 
 // SUPPLIER QUOTATION DTOs
