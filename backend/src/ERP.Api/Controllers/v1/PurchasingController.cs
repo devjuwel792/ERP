@@ -1472,6 +1472,10 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""TotalQty"", 0) AS ""TotalQty"",
                 r.""Notes"" AS ""Note"",
                 r.""RejectionReason"",
+                r.""ApprovalWorkflowId"",
+                COALESCE(r.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(r.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                r.""CurrentApproverRole"",
                 (SELECT COUNT(*) FROM ""purchaserequisitionlines"" l WHERE l.""PurchaseRequisitionId"" = r.""Id"") AS ""ItemsCount"",
                 r.""CreatedAt""
             FROM ""purchaserequisitions"" r
@@ -1549,6 +1553,10 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""TotalQty"", 0) AS ""TotalQty"",
                 r.""Notes"" AS ""Note"",
                 r.""RejectionReason"",
+                r.""ApprovalWorkflowId"",
+                COALESCE(r.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(r.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                r.""CurrentApproverRole"",
                 r.""CreatedAt""
             FROM ""purchaserequisitions"" r
             LEFT JOIN ""branches"" b ON r.""BranchId"" = b.""Id""
@@ -1606,16 +1614,48 @@ public class PurchasingController : ControllerBase
 
         try
         {
+            var matchedWf = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT ""Id""
+                FROM ""approvalworkflows""
+                WHERE ""TenantId"" = @TenantId
+                  AND ""IsActive"" = TRUE
+                  AND LOWER(""TransactionType"") IN ('purchaserequisition', 'purchase_requisition')
+                  AND @Amount >= COALESCE(""MinAmount"", 0)
+                  AND @Amount <= COALESCE(""MaxAmount"", 999999999)
+                ORDER BY COALESCE(""MinAmount"", 0) DESC, ""CreatedAt"" DESC
+                LIMIT 1;", new { TenantId = targetTenantId, Amount = totalEst }, tx);
+
+            Guid? workflowId = matchedWf?.Id;
+            int totalSteps = 1;
+            string? firstApproverRole = "PurchaseManager";
+
+            if (workflowId.HasValue)
+            {
+                var wfSteps = (await conn.QueryAsync<dynamic>(@"
+                    SELECT ""StepNumber"", ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId
+                    ORDER BY ""StepNumber"" ASC;", new { WorkflowId = workflowId.Value, TenantId = targetTenantId }, tx)).ToList();
+
+                if (wfSteps.Count > 0)
+                {
+                    totalSteps = wfSteps.Count;
+                    firstApproverRole = (string?)wfSteps[0].ApproverRole ?? "PurchaseManager";
+                }
+            }
+
             var insertSql = @"
                 INSERT INTO ""purchaserequisitions"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""DepartmentId"", ""Department"",
                     ""WarehouseId"", ""PrNumber"", ""RequisitionDate"", ""RequiredDate"", ""Priority"",
                     ""ReferenceNumber"", ""Status"", ""TotalEstimatedCost"", ""TotalQty"", ""Notes"",
+                    ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
                     ""RequestedBy"", ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @DepartmentId, @Department,
                     @WarehouseId, @PrNumber, @RequisitionDate, @RequiredDate, @Priority,
                     @ReferenceNumber, @Status, @TotalEstimatedCost, @TotalQty, @Notes,
+                    @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
                     @RequestedBy, @CreatedBy, CURRENT_TIMESTAMP
                 );";
 
@@ -1637,6 +1677,9 @@ public class PurchasingController : ControllerBase
                 TotalEstimatedCost = totalEst,
                 TotalQty = totalQty,
                 Notes = req.Note,
+                ApprovalWorkflowId = workflowId,
+                TotalApprovalSteps = totalSteps,
+                CurrentApproverRole = firstApproverRole,
                 RequestedBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
                 CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
             }, tx);
@@ -1793,16 +1836,105 @@ public class PurchasingController : ControllerBase
         return Ok(ApiResponse<IEnumerable<PurchaseRequisitionDropdownDto>>.Ok(list));
     }
 
-    // --- PURCHASE REQUISITION APPROVALS (STANDARD WORKFLOW) ---
+    // --- PURCHASE REQUISITION APPROVALS (MULTI-LAYER WORKFLOW) ---
     [HttpPost("requisitions/{id:guid}/approve")]
-    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager")]
     public async Task<IActionResult> ApproveRequisition(Guid id, [FromQuery] Guid? tenantId)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
-        var sql = @"UPDATE ""purchaserequisitions"" SET ""Status"" = 'Approved', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
-        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
-        return Ok(ApiResponse<bool>.Ok(true, "Purchase requisition approved."));
+
+        var pr = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"", ""PrNumber"", ""Status"", ""ApprovalWorkflowId"",
+                   COALESCE(""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                   COALESCE(""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                   ""CurrentApproverRole""
+            FROM ""purchaserequisitions""
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
+            new { Id = id, TenantId = targetTenantId });
+
+        if (pr == null) return NotFound(ApiResponse<bool>.Fail("Purchase requisition not found."));
+
+        int currentStep = (int)pr.CurrentApprovalStep;
+        int totalSteps = (int)pr.TotalApprovalSteps;
+        Guid? workflowId = pr.ApprovalWorkflowId;
+        string? requiredRole = pr.CurrentApproverRole;
+        string prevStatus = (string?)pr.Status ?? "Pending";
+
+        var userRoles = User.Claims
+            .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "role")
+            .Select(c => c.Value)
+            .ToList();
+        bool isAdmin = userRoles.Any(r => r.Equals("Admin", StringComparison.OrdinalIgnoreCase) || r.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase));
+        if (!isAdmin && !string.IsNullOrWhiteSpace(requiredRole) && !userRoles.Any(r => r.Equals(requiredRole, StringComparison.OrdinalIgnoreCase)))
+        {
+            return BadRequest(ApiResponse<bool>.Fail($"Step {currentStep}/{totalSteps} requires approval from role: {requiredRole}."));
+        }
+
+        string newStatus;
+        int nextStep = currentStep;
+        string? nextRole = null;
+        string message;
+
+        if (currentStep < totalSteps)
+        {
+            nextStep = currentStep + 1;
+            if (workflowId.HasValue)
+            {
+                nextRole = await conn.ExecuteScalarAsync<string?>(@"
+                    SELECT ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId AND ""StepNumber"" = @StepNumber
+                    LIMIT 1",
+                    new { WorkflowId = workflowId.Value, TenantId = targetTenantId, StepNumber = nextStep });
+            }
+            nextRole ??= nextStep == totalSteps ? "PurchaseManager" : "Admin";
+            newStatus = "UnderReview";
+            message = $"Step {currentStep}/{totalSteps} approved. Forwarded to {nextRole}.";
+        }
+        else
+        {
+            newStatus = "Approved";
+            nextRole = null;
+            message = totalSteps > 1
+                ? $"Final step ({currentStep}/{totalSteps}) approved. Requisition is now Approved."
+                : "Purchase requisition approved.";
+        }
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""purchaserequisitions""
+            SET ""Status"" = @NewStatus,
+                ""CurrentApprovalStep"" = @NextStep,
+                ""CurrentApproverRole"" = @NextRole,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new { NewStatus = newStatus, NextStep = nextStep, NextRole = nextRole, Id = id, TenantId = targetTenantId });
+
+        var actorName = User.Identity?.Name ?? "Approver";
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""documentapprovals"" (
+                ""Id"", ""TenantId"", ""DocumentType"", ""DocumentId"", ""DocumentNumber"",
+                ""Action"", ""ActionBy"", ""ActionByName"", ""ActionAt"", ""Comments"",
+                ""PreviousStatus"", ""NewStatus""
+            ) VALUES (
+                gen_random_uuid(), @TenantId, 'PurchaseRequisition', @DocumentId, @DocumentNumber,
+                @Action, @ActionBy, @ActionByName, CURRENT_TIMESTAMP, @Comments,
+                @PreviousStatus, @NewStatus
+            )",
+            new
+            {
+                TenantId = targetTenantId,
+                DocumentId = id,
+                DocumentNumber = (string?)pr.PrNumber ?? id.ToString()[..8],
+                Action = newStatus == "Approved" ? "Approve" : "StepApproved",
+                ActionBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                ActionByName = actorName,
+                Comments = message,
+                PreviousStatus = prevStatus,
+                NewStatus = newStatus
+            });
+
+        return Ok(ApiResponse<bool>.Ok(true, message));
     }
 
     [HttpPost("requisitions/{id:guid}/reject")]
@@ -2397,6 +2529,10 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""TotalQty"", 0) AS ""TotalQty"",
                 r.""Notes"" AS ""Note"",
                 r.""RejectionReason"",
+                r.""ApprovalWorkflowId"",
+                COALESCE(r.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(r.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                r.""CurrentApproverRole"",
                 r.""CreatedAt"",
                 COALESCE(NULLIF(TRIM(CONCAT(u.""FirstName"", ' ', u.""LastName"")), ''), 'Enterprise Admin') AS ""RequesterName"",
                 u.""Email"" AS ""RequesterEmail"",
@@ -5066,6 +5202,10 @@ public class PurchaseRequisitionListRowDto
     public decimal TotalQty { get; set; }
     public string? Note { get; set; }
     public string? RejectionReason { get; set; }
+    public Guid? ApprovalWorkflowId { get; set; }
+    public int CurrentApprovalStep { get; set; } = 1;
+    public int TotalApprovalSteps { get; set; } = 1;
+    public string? CurrentApproverRole { get; set; }
     public int ItemsCount { get; set; }
     public DateTime CreatedAt { get; set; }
 }

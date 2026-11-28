@@ -278,6 +278,9 @@ export interface PurchaseRequisitionRow {
   priority: string;
   referenceNumber?: string;
   status: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
   totalEstimated: number;
   totalQty: number;
   note?: string;

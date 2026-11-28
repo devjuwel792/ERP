@@ -86,6 +86,10 @@ public class DatabaseInitializer
                 ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""DocumentNumber"" VARCHAR(100);
                 ALTER TABLE ""purchaserequisitionlines"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
                 ALTER TABLE ""rfqitems"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""ApprovalWorkflowId"" UUID;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""CurrentApprovalStep"" INT NOT NULL DEFAULT 1;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""TotalApprovalSteps"" INT NOT NULL DEFAULT 1;
+                ALTER TABLE ""purchaserequisitions"" ADD COLUMN IF NOT EXISTS ""CurrentApproverRole"" VARCHAR(100);
 
                 -- Extended Supplier columns on businesspartners
                 ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""ContactPerson"" VARCHAR(150);

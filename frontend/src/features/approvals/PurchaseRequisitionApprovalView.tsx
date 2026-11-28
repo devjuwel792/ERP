@@ -30,6 +30,9 @@ interface RequisitionRow {
   budget: number;
   remarks: string;
   status: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
   estimatedTotalAmount: number;
   itemsCount: number;
 }
@@ -395,6 +398,11 @@ export function PurchaseRequisitionApprovalView() {
                         >
                           {row.status}
                         </span>
+                        {!isApproved && !isRejected && (row.totalApprovalSteps || 1) > 1 && (
+                          <div className="text-[10px] font-semibold text-indigo-600 mt-0.5">
+                            Step {row.currentApprovalStep || 1}/{row.totalApprovalSteps} • {row.currentApproverRole || 'Approver'}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <button

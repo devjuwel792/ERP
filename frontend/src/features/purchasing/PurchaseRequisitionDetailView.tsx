@@ -134,11 +134,18 @@ export function PurchaseRequisitionDetailView() {
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
                     : req.status === 'Rejected'
                     ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                    : req.status === 'UnderReview'
+                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
                 }`}
               >
                 {req.status}
               </span>
+              {(req.status === 'Pending' || req.status === 'UnderReview') && (req.totalApprovalSteps || 1) > 1 && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  Step {req.currentApprovalStep || 1}/{req.totalApprovalSteps} • {req.currentApproverRole || 'Approver'}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Created on {new Date(req.createdAt).toLocaleDateString()} by {req.requesterName || 'Admin'}
@@ -147,14 +154,14 @@ export function PurchaseRequisitionDetailView() {
         </div>
 
         <div className="flex items-center gap-3">
-          {req.status === 'Pending' && (
+          {(req.status === 'Pending' || req.status === 'UnderReview') && (
             <>
               <button
                 onClick={handleApprove}
                 disabled={isApproving}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs"
               >
-                <CheckCircle className="w-4 h-4" /> Approve
+                <CheckCircle className="w-4 h-4" /> {(req.totalApprovalSteps || 1) > 1 ? `Approve Step ${req.currentApprovalStep || 1}/${req.totalApprovalSteps}` : 'Approve'}
               </button>
               <button
                 onClick={handleReject}

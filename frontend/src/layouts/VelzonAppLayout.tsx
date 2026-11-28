@@ -187,6 +187,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/approvals', label: 'Approval Hub' },
           { path: '/approvals/purchase-requisitions', label: 'Purchase Requisition Approval' },
           { path: '/approvals/center', label: 'Universal Approval Queue' },
+          { path: '/purchasing/approval-workflows', label: 'Approval Workflow Rules' },
         ],
       },
       {
