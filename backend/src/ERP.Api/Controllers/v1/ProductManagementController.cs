@@ -456,7 +456,7 @@ public class ProductManagementController : ControllerBase
                 req.MinStock ?? 0, req.MaxStock ?? 1000, req.ReorderPoint ?? 10,
                 req.PublishStatus ?? "publish", req.ManageStock ?? true, req.SoldIndividually ?? false,
                 req.LowStockThreshold ?? 1, req.Quantity ?? 0, GetUserId(),
-                req.ProductType ?? "unmanufactured", variants),
+                req.ProductType ?? "unmanufactured", req.IsSerialProduct ?? false, variants),
             cancellationToken);
         if (result.IsFailure) return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Product created successfully."));
@@ -480,7 +480,7 @@ public class ProductManagementController : ControllerBase
                 req.MinStock, req.MaxStock, req.ReorderPoint,
                 req.PublishStatus, req.ManageStock, req.SoldIndividually,
                 req.LowStockThreshold, req.Quantity, req.IsActive, GetUserId(),
-                req.ProductType, variants),
+                req.ProductType, req.IsSerialProduct, variants),
             cancellationToken);
         if (result.IsFailure) return BadRequest(ApiResponse<bool>.Fail(result.Error!));
         return Ok(ApiResponse<bool>.Ok(result.Value, "Product updated successfully."));
@@ -602,6 +602,7 @@ public record CreateProductEnhancedReq(
     string? PublishStatus, bool? ManageStock, bool? SoldIndividually,
     decimal? LowStockThreshold, decimal? Quantity,
     string? ProductType,
+    bool? IsSerialProduct,
     List<CreateProductVariantReq>? Variants);
 
 public record UpdateProductEnhancedReq(
@@ -612,4 +613,5 @@ public record UpdateProductEnhancedReq(
     string? PublishStatus, bool? ManageStock, bool? SoldIndividually,
     decimal? LowStockThreshold, decimal? Quantity, bool? IsActive,
     string? ProductType,
+    bool? IsSerialProduct,
     List<CreateProductVariantReq>? Variants);

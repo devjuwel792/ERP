@@ -947,6 +947,7 @@ public class ProductEnhancedDto
     public Guid? UnitId { get; init; }
     public string? UnitSymbol { get; init; }
     public string ProductType { get; init; } = "unmanufactured";
+    public bool IsSerialProduct { get; init; } = false;
     public decimal PurchasePrice { get; init; }
     public decimal SalePrice { get; init; }
     public decimal StandardCost { get; init; }
@@ -999,6 +1000,8 @@ public class GetProductsEnhancedQueryHandler : IRequestHandler<GetProductsEnhanc
                       p.""ShortDescription"", p.""Slug"", p.""CategoryId"", c.""Name"" AS ""CategoryName"",
                       p.""BrandId"", b.""Name"" AS ""BrandName"", p.""UnitId"", u.""Symbol"" AS ""UnitSymbol"",
                       COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
+                     COALESCE(p.""IsSerialProduct"", FALSE) AS ""IsSerialProduct"",
+                      COALESCE(p.""IsSerialProduct"", FALSE) AS ""IsSerialProduct"",
                       p.""PurchasePrice"", p.""SalePrice"", p.""StandardCost"",
                       p.""MinStock"", p.""MaxStock"", p.""ReorderPoint"",
                       p.""PublishStatus"", p.""ManageStock"", p.""SoldIndividually"",
@@ -1031,6 +1034,7 @@ public class GetProductByIdEnhancedQueryHandler : IRequestHandler<GetProductById
                      p.""ShortDescription"", p.""Slug"", p.""CategoryId"", c.""Name"" AS ""CategoryName"",
                      p.""BrandId"", b.""Name"" AS ""BrandName"", p.""UnitId"", u.""Symbol"" AS ""UnitSymbol"",
                      COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
+                     COALESCE(p.""IsSerialProduct"", FALSE) AS ""IsSerialProduct"",
                      p.""PurchasePrice"", p.""SalePrice"", p.""StandardCost"",
                      p.""MinStock"", p.""MaxStock"", p.""ReorderPoint"",
                      p.""PublishStatus"", p.""ManageStock"", p.""SoldIndividually"",
@@ -1067,6 +1071,7 @@ public record CreateProductEnhancedCommand(
     decimal LowStockThreshold, decimal Quantity,
     Guid CreatedBy,
     string ProductType = "unmanufactured",
+    bool IsSerialProduct = false,
     List<CreateProductVariantDto>? Variants = null
 ) : IRequest<Result<Guid>>;
 
@@ -1089,11 +1094,11 @@ public class CreateProductEnhancedCommandHandler : IRequestHandler<CreateProduct
         await conn.ExecuteAsync(
             @"INSERT INTO ""products""
                 (""Id"",""TenantId"",""CompanyId"",""Code"",""SKU"",""Barcode"",""Name"",""Description"",""ShortDescription"",""Slug"",
-                 ""CategoryId"",""BrandId"",""UnitId"",""ProductType"",""PurchasePrice"",""SalePrice"",""StandardCost"",
+                 ""CategoryId"",""BrandId"",""UnitId"",""ProductType"",""IsSerialProduct"",""PurchasePrice"",""SalePrice"",""StandardCost"",
                  ""MinStock"",""MaxStock"",""ReorderPoint"",""PublishStatus"",""ManageStock"",""SoldIndividually"",
                  ""LowStockThreshold"",""Quantity"",""CreatedBy"")
               VALUES (@Id,@TenantId,@CompanyId,@Code,@SKU,@Barcode,@Name,@Description,@ShortDescription,@Slug,
-                 @CategoryId,@BrandId,@UnitId,@ProductType,@PurchasePrice,@SalePrice,@StandardCost,
+                 @CategoryId,@BrandId,@UnitId,@ProductType,@IsSerialProduct,@PurchasePrice,@SalePrice,@StandardCost,
                  @MinStock,@MaxStock,@ReorderPoint,@PublishStatus,@ManageStock,@SoldIndividually,
                  @LowStockThreshold,@Quantity,@CreatedBy)",
             new
@@ -1102,6 +1107,7 @@ public class CreateProductEnhancedCommandHandler : IRequestHandler<CreateProduct
                 cmd.Name, cmd.Description, cmd.ShortDescription, Slug = slug,
                 cmd.CategoryId, cmd.BrandId, cmd.UnitId,
                 ProductType = string.IsNullOrWhiteSpace(cmd.ProductType) ? "unmanufactured" : cmd.ProductType,
+                cmd.IsSerialProduct,
                 cmd.PurchasePrice, cmd.SalePrice, cmd.StandardCost,
                 cmd.MinStock, cmd.MaxStock, cmd.ReorderPoint,
                 cmd.PublishStatus, cmd.ManageStock, cmd.SoldIndividually,
@@ -1144,6 +1150,7 @@ public record UpdateProductEnhancedCommand(
     decimal? LowStockThreshold, decimal? Quantity, bool? IsActive,
     Guid UpdatedBy,
     string? ProductType = null,
+    bool? IsSerialProduct = null,
     List<CreateProductVariantDto>? Variants = null
 ) : IRequest<Result<bool>>;
 
@@ -1159,6 +1166,7 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
             @"SELECT p.""Id"",p.""Code"",p.""SKU"",p.""Barcode"",p.""Name"",p.""Description"",p.""ShortDescription"",p.""Slug"",
                      p.""CategoryId"",null AS ""CategoryName"",p.""BrandId"",null AS ""BrandName"",p.""UnitId"",null AS ""UnitSymbol"",
                      COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
+                     COALESCE(p.""IsSerialProduct"", FALSE) AS ""IsSerialProduct"",
                      p.""PurchasePrice"",p.""SalePrice"",p.""StandardCost"",p.""MinStock"",p.""MaxStock"",p.""ReorderPoint"",
                      p.""PublishStatus"",p.""ManageStock"",p.""SoldIndividually"",p.""LowStockThreshold"",p.""Quantity"",p.""IsActive"",p.""CreatedAt""
               FROM ""products"" p WHERE p.""Id"" = @Id AND p.""TenantId"" = @TenantId AND p.""IsDeleted"" = FALSE",
@@ -1172,6 +1180,7 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
                 ""Description"" = @Description, ""ShortDescription"" = @ShortDescription, ""Slug"" = @Slug,
                 ""CategoryId"" = @CategoryId, ""BrandId"" = @BrandId, ""UnitId"" = @UnitId,
                 ""ProductType"" = COALESCE(@ProductType, ""ProductType""),
+                ""IsSerialProduct"" = COALESCE(@IsSerialProduct, ""IsSerialProduct""),
                 ""PurchasePrice"" = @PurchasePrice, ""SalePrice"" = @SalePrice, ""StandardCost"" = @StandardCost,
                 ""MinStock"" = @MinStock, ""MaxStock"" = @MaxStock, ""ReorderPoint"" = @ReorderPoint,
                 ""PublishStatus"" = @PublishStatus, ""ManageStock"" = @ManageStock, ""SoldIndividually"" = @SoldIndividually,
@@ -1187,6 +1196,7 @@ public class UpdateProductEnhancedCommandHandler : IRequestHandler<UpdateProduct
                 CategoryId = cmd.CategoryId ?? current.CategoryId, BrandId = cmd.BrandId ?? current.BrandId,
                 UnitId = cmd.UnitId ?? current.UnitId,
                 ProductType = cmd.ProductType ?? current.ProductType,
+                IsSerialProduct = cmd.IsSerialProduct ?? current.IsSerialProduct,
                 PurchasePrice = cmd.PurchasePrice ?? current.PurchasePrice,
                 SalePrice = cmd.SalePrice ?? current.SalePrice,
                 StandardCost = cmd.StandardCost ?? current.StandardCost,
@@ -1289,6 +1299,8 @@ public class GetProductByBarcodeQueryHandler : IRequestHandler<GetProductByBarco
             @"SELECT p.""Id"", p.""Code"", p.""SKU"", p.""Barcode"", p.""Name"", p.""Description"",
                      p.""ShortDescription"", p.""Slug"", p.""CategoryId"", c.""Name"" AS ""CategoryName"",
                      p.""BrandId"", b.""Name"" AS ""BrandName"", p.""UnitId"", u.""Symbol"" AS ""UnitSymbol"",
+                     COALESCE(p.""ProductType"", 'unmanufactured') AS ""ProductType"",
+                     COALESCE(p.""IsSerialProduct"", FALSE) AS ""IsSerialProduct"",
                      p.""PurchasePrice"", p.""SalePrice"", p.""StandardCost"",
                      p.""MinStock"", p.""MaxStock"", p.""ReorderPoint"",
                      p.""PublishStatus"", p.""ManageStock"", p.""SoldIndividually"",
@@ -1309,7 +1321,8 @@ public record BulkProductItem(
     decimal PurchasePrice, decimal SalePrice, decimal StandardCost,
     int MinStock, int MaxStock, int ReorderPoint,
     string PublishStatus, bool ManageStock, bool SoldIndividually,
-    decimal LowStockThreshold, decimal Quantity);
+    decimal LowStockThreshold, decimal Quantity,
+    bool IsSerialProduct = false);
 
 public record CreateBulkProductsCommand(
     Guid TenantId, Guid CompanyId, IReadOnlyList<BulkProductItem> Products, Guid CreatedBy
@@ -1341,11 +1354,11 @@ public class CreateBulkProductsCommandHandler : IRequestHandler<CreateBulkProduc
             await conn.ExecuteAsync(
                 @"INSERT INTO ""products""
                     (""Id"",""TenantId"",""CompanyId"",""Code"",""SKU"",""Barcode"",""Name"",""Description"",""ShortDescription"",""Slug"",
-                     ""CategoryId"",""BrandId"",""UnitId"",""PurchasePrice"",""SalePrice"",""StandardCost"",
+                     ""CategoryId"",""BrandId"",""UnitId"",""IsSerialProduct"",""PurchasePrice"",""SalePrice"",""StandardCost"",
                      ""MinStock"",""MaxStock"",""ReorderPoint"",""PublishStatus"",""ManageStock"",""SoldIndividually"",
                      ""LowStockThreshold"",""Quantity"",""CreatedBy"")
                   VALUES (@Id,@TenantId,@CompanyId,@Code,@SKU,@Barcode,@Name,@Description,@ShortDescription,@Slug,
-                     @CategoryId,@BrandId,@UnitId,@PurchasePrice,@SalePrice,@StandardCost,
+                     @CategoryId,@BrandId,@UnitId,@IsSerialProduct,@PurchasePrice,@SalePrice,@StandardCost,
                      @MinStock,@MaxStock,@ReorderPoint,@PublishStatus,@ManageStock,@SoldIndividually,
                      @LowStockThreshold,@Quantity,@CreatedBy)",
                 new
@@ -1353,6 +1366,7 @@ public class CreateBulkProductsCommandHandler : IRequestHandler<CreateBulkProduc
                     Id = id, cmd.TenantId, cmd.CompanyId, p.Code, p.SKU, p.Barcode,
                     p.Name, p.Description, p.ShortDescription, Slug = slug,
                     p.CategoryId, p.BrandId, p.UnitId,
+                    p.IsSerialProduct,
                     p.PurchasePrice, p.SalePrice, p.StandardCost,
                     p.MinStock, p.MaxStock, p.ReorderPoint,
                     p.PublishStatus, p.ManageStock, p.SoldIndividually,

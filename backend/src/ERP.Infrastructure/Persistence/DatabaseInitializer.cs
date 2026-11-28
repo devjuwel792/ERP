@@ -81,6 +81,7 @@ public class DatabaseInitializer
                 ALTER TABLE ""stockitems"" ADD COLUMN IF NOT EXISTS ""CurrentStock"" NUMERIC(18,2) DEFAULT 0;
                 ALTER TABLE ""stockitems"" ADD COLUMN IF NOT EXISTS ""AllocatedStock"" NUMERIC(18,2) DEFAULT 0;
                 ALTER TABLE ""stockitems"" ADD COLUMN IF NOT EXISTS ""AvailableStock"" NUMERIC(18,2) DEFAULT 0;
+                ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""IsSerialProduct"" BOOLEAN NOT NULL DEFAULT FALSE;
                 ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""ActionDate"" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
                 ALTER TABLE ""documentapprovals"" ADD COLUMN IF NOT EXISTS ""DocumentNumber"" VARCHAR(100);
 
