@@ -581,10 +581,10 @@ export function PurchasesListView() {
                       <td className="px-2 py-1 text-center text-slate-500 dark:text-slate-400">{sl}</td>
                       <td className="px-2 py-1 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
-                          {/* View Invoice Modal */}
+                          {/* View Invoice Details Page */}
                           <button
-                            onClick={() => setViewingPurchaseId(purchase.id)}
-                            title="View Invoice Modal"
+                            onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
+                            title="View Invoice Details"
                             className="hover:text-indigo-600 transition"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -669,7 +669,7 @@ export function PurchasesListView() {
                       <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{billDate}</td>
                       <td
                         className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                        onClick={() => setViewingPurchaseId(purchase.id)}
+                        onClick={() => navigate(`/purchasing/purchases/${purchase.id}`)}
                       >
                         {purchase.invoiceNo}
                       </td>

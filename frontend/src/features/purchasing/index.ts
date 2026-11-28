@@ -16,6 +16,7 @@ export { QuotationComparisonView } from './QuotationComparisonView';
 export { AdvanceComparativeStatementView } from './AdvanceComparativeStatementView';
 export { ComparativeStatementView } from './ComparativeStatementView';
 export { RfqTenderView } from './RfqTenderView';
+export { RfqCreateEditView } from './RfqCreateEditView';
 export { RfqDetailView } from './RfqDetailView';
 export { PurchasesListView } from './PurchasesListView';
 export { PurchaseCreateEditView } from './PurchaseCreateEditView';

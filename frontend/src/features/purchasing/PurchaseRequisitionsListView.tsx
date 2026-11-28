@@ -670,11 +670,11 @@ export function PurchaseRequisitionsListView() {
                           <td className="px-2 py-1 text-center text-slate-400 dark:text-slate-500">{sl}</td>
                           <td className="px-2 py-1 text-center">
                             <div className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                              {/* View Details Popup */}
+                              {/* View Details Page */}
                               {perms.canDetailsView && (
                                 <button
-                                  onClick={() => setViewingPrId(row.id)}
-                                  title="Quick View Requisition"
+                                  onClick={() => navigate(`/purchasing/requisitions/${row.id}`)}
+                                  title="View Requisition Details"
                                   className="hover:text-blue-600 dark:hover:text-blue-400 transition"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
@@ -755,7 +755,7 @@ export function PurchaseRequisitionsListView() {
                                 : 'text-slate-700 dark:text-[#ced4da]'
                             }`}
                             onClick={() => {
-                              if (perms.canDetailsView) setViewingPrId(row.id);
+                              if (perms.canDetailsView) navigate(`/purchasing/requisitions/${row.id}`);
                             }}
                           >
                             {row.requisitionNo}

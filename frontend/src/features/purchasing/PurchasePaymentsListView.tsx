@@ -834,8 +834,8 @@ export function PurchasePaymentsListView() {
                           <div className="flex items-center justify-center gap-1.5">
                             {perms.canDetailsView && (
                               <button
-                                onClick={() => setViewingVoucher(v)}
-                                title="View Voucher Modal"
+                                onClick={() => navigate(`/purchasing/payments/${v.id}`)}
+                                title="View Payment Voucher"
                                 className="p-1 text-slate-500 hover:text-indigo-600 transition"
                               >
                                 <Eye className="w-3.5 h-3.5" />
@@ -881,7 +881,7 @@ export function PurchasePaymentsListView() {
                         <td className="px-3 py-2 text-slate-700">{v.paymentDate?.split('T')[0]}</td>
                         <td 
                           className="px-3 py-2 font-mono text-[11px] text-blue-700 font-medium hover:underline cursor-pointer"
-                          onClick={() => setViewingVoucher(v)}
+                          onClick={() => navigate(`/purchasing/payments/${v.id}`)}
                         >
                           {v.referenceNo || 'PAY-REF'}
                         </td>

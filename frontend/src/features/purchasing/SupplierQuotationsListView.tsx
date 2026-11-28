@@ -575,8 +575,8 @@ export function SupplierQuotationsListView() {
                         <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {perms.canDetailsView && (
                             <button
-                              onClick={() => setViewingQuotationId(row.id)}
-                              title="Quick View Quotation"
+                              onClick={() => navigate(`/purchasing/quotations/${row.id}`)}
+                              title="View Quotation Details"
                               className="hover:text-[var(--color-primary)] transition"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -652,7 +652,7 @@ export function SupplierQuotationsListView() {
                             : 'text-slate-700 dark:text-[#ced4da]'
                         }`}
                         onClick={() => {
-                          if (perms.canDetailsView) setViewingQuotationId(row.id);
+                          if (perms.canDetailsView) navigate(`/purchasing/quotations/${row.id}`);
                         }}
                       >
                         {row.quotationNo}

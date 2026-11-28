@@ -59,6 +59,7 @@ import {
   AdvanceComparativeStatementView,
   ComparativeStatementView,
   RfqTenderView,
+  RfqCreateEditView,
   RfqDetailView,
   PurchasesListView,
   PurchaseCreateEditView,
@@ -326,6 +327,10 @@ export function App() {
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />
             <Route path="purchasing/tenders" element={<RfqTenderView />} />
             <Route path="rfqs" element={<RfqTenderView />} />
+            <Route path="purchasing/rfqs/create" element={<RfqCreateEditView />} />
+            <Route path="rfqs/create" element={<RfqCreateEditView />} />
+            <Route path="purchasing/rfqs/:id/edit" element={<RfqCreateEditView />} />
+            <Route path="rfqs/:id/edit" element={<RfqCreateEditView />} />
             <Route path="purchasing/rfqs/:id" element={<RfqDetailView />} />
             <Route path="purchasing/tenders/:id" element={<RfqDetailView />} />
             <Route path="rfqs/:id" element={<RfqDetailView />} />

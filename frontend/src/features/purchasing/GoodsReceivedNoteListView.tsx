@@ -547,9 +547,9 @@ export function GoodsReceivedNoteListView() {
                           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                             {perms.canDetailsView && (
                               <button
-                                onClick={() => setSelectedGrnId(grn.id)}
+                                onClick={() => navigate(`/purchasing/grn/detail/${grn.id}`)}
                                 className="hover:text-blue-600 transition"
-                                title="View Received Details (Popup Modal)"
+                                title="View Received Details"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>

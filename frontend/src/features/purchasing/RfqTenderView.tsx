@@ -6,6 +6,7 @@ import {
   X,
   Search,
   Eye,
+  Edit,
   CheckCircle2,
   Calendar,
   Building2,
@@ -426,10 +427,10 @@ export function RfqTenderView() {
             </button>
           )}
 
-          {/* Create RFQ Button */}
+          {/* Create RFQ Button (Dedicated Page) */}
           {perms.canCreate && (
             <button
-              onClick={handleOpenCreate}
+              onClick={() => navigate('/purchasing/rfqs/create')}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded-lg shadow-xs transition"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -594,11 +595,20 @@ export function RfqTenderView() {
                         <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                           {perms.canDetailsView && (
                             <button
-                              onClick={() => setViewingRfqId(rfq.id)}
-                              title="View Details (Popup Modal)"
+                              onClick={() => navigate(`/purchasing/rfqs/${rfq.id}`)}
+                              title="View RFQ Details"
                               className="hover:text-indigo-600 transition"
                             >
                               <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {perms.canUpdate && (
+                            <button
+                              onClick={() => navigate(`/purchasing/rfqs/${rfq.id}/edit`)}
+                              title="Edit RFQ"
+                              className="hover:text-amber-600 transition"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
                             </button>
                           )}
                           {perms.canApprove && rfq.status !== 'Approved' && (
@@ -641,7 +651,7 @@ export function RfqTenderView() {
                       </td>
                       <td
                         className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
-                        onClick={() => setViewingRfqId(rfq.id)}
+                        onClick={() => navigate(`/purchasing/rfqs/${rfq.id}`)}
                       >
                         {rfq.rfqCode}
                       </td>

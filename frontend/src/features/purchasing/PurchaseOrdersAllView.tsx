@@ -522,8 +522,8 @@ export function PurchaseOrdersAllView() {
 
                           {perms.canDetailsView && (
                             <button
-                              onClick={() => setViewOrderId(order.id)}
-                              title="View PO Details (Popup Modal)"
+                              onClick={() => navigate(`/purchasing/orders/${order.id}`)}
+                              title="View PO Details"
                               className="hover:text-indigo-600 transition"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -564,7 +564,7 @@ export function PurchaseOrdersAllView() {
                       <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{poDate}</td>
                       <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{receDate}</td>
                       <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400 font-mono text-[11px]">{refNo}</td>
-                      <td className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer" onClick={() => setViewOrderId(order.id)}>
+                      <td className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer" onClick={() => navigate(`/purchasing/orders/${order.id}`)}>
                         {order.poNumber}
                       </td>
                       <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">MGM Head Office</td>
