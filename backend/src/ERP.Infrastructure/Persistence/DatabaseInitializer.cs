@@ -97,6 +97,11 @@ public class DatabaseInitializer
                 ALTER TABLE ""requestforquotations"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
                 ALTER TABLE ""supplierquotations"" ADD COLUMN IF NOT EXISTS ""RfqId"" UUID;
                 ALTER TABLE ""supplierquotationitems"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""ApprovalWorkflowId"" UUID;
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""CurrentApprovalStep"" INT NOT NULL DEFAULT 1;
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""TotalApprovalSteps"" INT NOT NULL DEFAULT 1;
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""CurrentApproverRole"" VARCHAR(100);
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
 
                 -- Extended Supplier columns on businesspartners
                 ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""ContactPerson"" VARCHAR(150);
@@ -1215,6 +1220,11 @@ public class DatabaseInitializer
                     '66667777-8888-9999-0000-000000000003', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
                     'RFQ Tender Multi-Tier Approval', 'WF-RFQ-DEFAULT', 'RequestForQuotation',
                     'Sequential', 0.00, 999999999.00, 3, TRUE
+                ),
+                (
+                    '66667777-8888-9999-0000-000000000004', '00000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+                    'Comparative Statement Multi-Tier Approval', 'WF-CS-DEFAULT', 'ComparativeStatement',
+                    'Sequential', 0.00, 999999999.00, 3, TRUE
                 )
                 ON CONFLICT (""Id"") DO NOTHING;
 
@@ -1227,7 +1237,10 @@ public class DatabaseInitializer
                 ('77778888-9999-0000-1111-000000000003', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000001', 3, 'FinanceDirector', 72, TRUE),
                 ('77778888-9999-0000-1111-000000000004', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000003', 1, 'ProcurementOfficer', 24, TRUE),
                 ('77778888-9999-0000-1111-000000000005', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000003', 2, 'PurchaseManager', 48, TRUE),
-                ('77778888-9999-0000-1111-000000000006', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000003', 3, 'Admin', 72, TRUE)
+                ('77778888-9999-0000-1111-000000000006', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000003', 3, 'Admin', 72, TRUE),
+                ('77778888-9999-0000-1111-000000000007', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 1, 'ProcurementOfficer', 24, TRUE),
+                ('77778888-9999-0000-1111-000000000008', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 2, 'PurchaseManager', 48, TRUE),
+                ('77778888-9999-0000-1111-000000000009', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 3, 'Admin', 72, TRUE)
                 ON CONFLICT (""Id"") DO NOTHING;
 
                 -- Seed Supplier Performance Evaluations

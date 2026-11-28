@@ -18,6 +18,7 @@ import {
 import {
   useGetSupplierQuotationsListQuery,
   useGetPurchaseRequisitionsDropdownQuery,
+  useGetRfqsDropdownQuery,
   useSelectSupplierQuotationMutation,
   type SupplierQuotationRow,
 } from './purchasingApi';
@@ -29,23 +30,31 @@ export function QuotationComparisonView() {
   const { confirm } = useConfirm();
   const toast = useToast();
   const [selectedPrId, setSelectedPrId] = useState<string>('all');
+  const [selectedRfqId, setSelectedRfqId] = useState<string>('all');
 
   const { data: requisitionsData } = useGetPurchaseRequisitionsDropdownQuery();
   const requisitions = requisitionsData || [];
 
+  const { data: rfqsData } = useGetRfqsDropdownQuery();
+  const rfqs = rfqsData || [];
+
   const { data: quotationsData, isLoading, refetch } = useGetSupplierQuotationsListQuery({
     requisitionId: selectedPrId !== 'all' ? selectedPrId : undefined,
+    rfqId: selectedRfqId !== 'all' ? selectedRfqId : undefined,
   });
 
   const [selectQuotation, { isLoading: isSelecting }] = useSelectSupplierQuotationMutation();
 
   const quotations = quotationsData?.items || [];
 
-  // Group quotations by Requisition or view selected
+  // Group quotations by Requisition / RFQ or view selected
   const filteredQuotations = useMemo(() => {
-    if (selectedPrId === 'all') return quotations;
-    return quotations.filter((q) => q.requisitionId === selectedPrId);
-  }, [quotations, selectedPrId]);
+    return quotations.filter((q) => {
+      if (selectedPrId !== 'all' && q.requisitionId !== selectedPrId) return false;
+      if (selectedRfqId !== 'all' && q.rfqId !== selectedRfqId) return false;
+      return true;
+    });
+  }, [quotations, selectedPrId, selectedRfqId]);
 
   // Find lowest price
   const lowestTotal = useMemo(() => {
@@ -113,21 +122,37 @@ export function QuotationComparisonView() {
         </div>
       </div>
 
-      {/* Requisition Filter Selector */}
-      <div className="bg-white dark:bg-slate-900 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+      {/* Requisition & RFQ Filter Selector */}
+      <div className="bg-white dark:bg-slate-900 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-            Compare By PR:
+            Compare By RFQ:
+          </span>
+          <select
+            value={selectedRfqId}
+            onChange={(e) => setSelectedRfqId(e.target.value)}
+            className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500 min-w-[200px]"
+          >
+            <option value="all">All RFQs</option>
+            {rfqs.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.rfqCode} ({r.itemsCount} Items)
+              </option>
+            ))}
+          </select>
+
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap ml-1">
+            By PR:
           </span>
           <select
             value={selectedPrId}
             onChange={(e) => setSelectedPrId(e.target.value)}
-            className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500 min-w-[220px]"
+            className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500 min-w-[200px]"
           >
-            <option value="all">All Requisitions ({quotations.length} Bids)</option>
+            <option value="all">All PRs ({quotations.length} Bids)</option>
             {requisitions.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.requisitionNo} - {r.department} (Est: ৳{r.totalEstimated.toLocaleString()})
+                {r.requisitionNo} - {r.department}
               </option>
             ))}
           </select>

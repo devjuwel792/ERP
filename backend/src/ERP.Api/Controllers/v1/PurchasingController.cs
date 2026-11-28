@@ -4020,11 +4020,16 @@ public class PurchasingController : ControllerBase
         var headerSql = @"
             SELECT 
                 r.""Id"" AS ""RfqId"",
+                cs.""Id"" AS ""CsId"",
                 r.""RfqCode"",
                 r.""RfqDate"",
                 COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
                 COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'Enterprise Admin') AS ""RequestedBy"",
                 COALESCE(cs.""Status"", 'Pending') AS ""CsStatus"",
+                COALESCE(cs.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(cs.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                cs.""CurrentApproverRole"",
+                cs.""RejectionReason"",
                 cs.""ReviewComment"",
                 COALESCE(r.""Currency"", 'BDT') AS ""Currency"",
                 r.""Purpose""
@@ -4055,20 +4060,43 @@ public class PurchasingController : ControllerBase
         var suppliers = (await conn.QueryAsync<AdvanceCsSupplierColumnDto>(suppliersSql, new { RfqId = rfqId, TenantId = targetTenantId })).ToList();
         matrix.Suppliers = suppliers;
 
-        // Get RFQ line items
+        // Get RFQ line items (with fallback to linked PR lines)
         var itemsSql = @"
             SELECT 
                 ri.""ProductId"",
                 COALESCE(p.""Name"", 'Item') AS ""ProductName"",
                 COALESCE(p.""Code"", '') AS ""ProductCode"",
+                NULL AS ""ImageUrl"",
+                COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 COALESCE(ri.""Uom"", 'PCS') AS ""Uom"",
                 ri.""Quantity"",
                 ri.""Description""
             FROM ""rfqitems"" ri
             LEFT JOIN ""products"" p ON ri.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON ri.""ProductVariantId"" = pv.""Id""
             WHERE ri.""RfqId"" = @RfqId;";
 
         var items = (await conn.QueryAsync<AdvanceCsMatrixRowDto>(itemsSql, new { RfqId = rfqId })).ToList();
+        if (items.Count == 0)
+        {
+            var prFallbackSql = @"
+                SELECT 
+                    pri.""ProductId"",
+                    COALESCE(p.""Name"", 'Item') AS ""ProductName"",
+                    COALESCE(p.""Code"", '') AS ""ProductCode"",
+                    p.""ImageUrl"",
+                    COALESCE(pv.""VariantName"", '') AS ""VariantName"",
+                    COALESCE(u.""Symbol"", 'pcs') AS ""Uom"",
+                    pri.""Quantity"",
+                    COALESCE(pri.""Notes"", p.""Name"", '') AS ""Description""
+                FROM ""requestforquotations"" r
+                JOIN ""purchaserequisitionlines"" pri ON pri.""PurchaseRequisitionId"" = r.""RequisitionId""
+                LEFT JOIN ""products"" p ON pri.""ProductId"" = p.""Id""
+                LEFT JOIN ""productvariants"" pv ON pri.""ProductVariantId"" = pv.""Id""
+                LEFT JOIN ""units"" u ON u.""Id"" = COALESCE(pri.""UnitId"", p.""UnitId"") AND u.""IsDeleted"" = FALSE
+                WHERE r.""Id"" = @RfqId AND r.""RequisitionId"" IS NOT NULL;";
+            items = (await conn.QueryAsync<AdvanceCsMatrixRowDto>(prFallbackSql, new { RfqId = rfqId })).ToList();
+        }
 
         // Get all quotation line bids for this RFQ
         var bidsSql = @"
@@ -4163,17 +4191,34 @@ public class PurchasingController : ControllerBase
                 }
             }
 
-            var upsertCsSql = @"
-                INSERT INTO ""comparativestatements"" (
-                    ""Id"", ""TenantId"", ""CompanyId"", ""RfqId"", ""CsNumber"", ""Status"", ""ReviewComment"", ""ApprovedBy"", ""ApprovedAt"", ""CreatedAt""
-                ) VALUES (
-                    gen_random_uuid(), @TenantId, @CompanyId, @RfqId, @CsNumber, @Status, @ReviewComment, @ApprovedBy, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-                )
-                ON CONFLICT (""Id"") DO UPDATE
-                SET ""Status"" = @Status,
-                    ""ReviewComment"" = @ReviewComment,
-                    ""ApprovedBy"" = @ApprovedBy,
-                    ""ApprovedAt"" = CURRENT_TIMESTAMP;";
+            decimal awardedTotal = req.Items?.Where(i => i.IsAwarded).Sum(i => i.NegotiatedTotal) ?? 0m;
+            var matchedWf = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT ""Id""
+                FROM ""approvalworkflows""
+                WHERE ""TenantId"" = @TenantId
+                  AND ""IsActive"" = TRUE
+                  AND LOWER(""TransactionType"") IN ('comparativestatement', 'cs', 'acs')
+                  AND @Amount >= COALESCE(""MinAmount"", 0)
+                  AND @Amount <= COALESCE(""MaxAmount"", 999999999)
+                ORDER BY COALESCE(""MinAmount"", 0) DESC, ""CreatedAt"" DESC
+                LIMIT 1;", new { TenantId = targetTenantId, Amount = awardedTotal }, tx);
+
+            Guid? workflowId = matchedWf?.Id;
+            int totalSteps = 1;
+            string? firstApproverRole = "PurchaseManager";
+            if (workflowId.HasValue)
+            {
+                var wfSteps = (await conn.QueryAsync<dynamic>(@"
+                    SELECT ""StepNumber"", ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId
+                    ORDER BY ""StepNumber"" ASC;", new { WorkflowId = workflowId.Value, TenantId = targetTenantId }, tx)).ToList();
+                if (wfSteps.Count > 0)
+                {
+                    totalSteps = wfSteps.Count;
+                    firstApproverRole = (string?)wfSteps[0].ApproverRole ?? "PurchaseManager";
+                }
+            }
 
             // Check if comparative statement already exists for this RFQ
             var existingCsId = await conn.QuerySingleOrDefaultAsync<Guid?>(
@@ -4184,30 +4229,44 @@ public class PurchasingController : ControllerBase
             {
                 await conn.ExecuteAsync(@"
                     UPDATE ""comparativestatements""
-                    SET ""Status"" = @Status,
+                    SET ""Status"" = 'Pending',
                         ""ReviewComment"" = @ReviewComment,
-                        ""ApprovedBy"" = @ApprovedBy,
-                        ""ApprovedAt"" = CURRENT_TIMESTAMP
+                        ""ApprovalWorkflowId"" = @ApprovalWorkflowId,
+                        ""CurrentApprovalStep"" = 1,
+                        ""TotalApprovalSteps"" = @TotalApprovalSteps,
+                        ""CurrentApproverRole"" = @CurrentApproverRole,
+                        ""RejectionReason"" = NULL
                     WHERE ""Id"" = @Id;",
                     new
                     {
                         Id = existingCsId.Value,
-                        Status = !string.IsNullOrWhiteSpace(req.CsStatus) ? req.CsStatus : "Under Review",
                         req.ReviewComment,
-                        ApprovedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                        ApprovalWorkflowId = workflowId,
+                        TotalApprovalSteps = totalSteps,
+                        CurrentApproverRole = firstApproverRole
                     }, tx);
             }
             else
             {
-                await conn.ExecuteAsync(upsertCsSql, new
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""comparativestatements"" (
+                        ""Id"", ""TenantId"", ""CompanyId"", ""RfqId"", ""CsNumber"", ""Status"", ""ReviewComment"",
+                        ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
+                        ""CreatedAt""
+                    ) VALUES (
+                        gen_random_uuid(), @TenantId, @CompanyId, @RfqId, @CsNumber, 'Pending', @ReviewComment,
+                        @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
+                        CURRENT_TIMESTAMP
+                    );", new
                 {
                     TenantId = targetTenantId,
                     CompanyId = targetCompanyId,
                     req.RfqId,
                     CsNumber = $"CS-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(100, 999)}",
-                    Status = !string.IsNullOrWhiteSpace(req.CsStatus) ? req.CsStatus : "Under Review",
                     req.ReviewComment,
-                    ApprovedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+                    ApprovalWorkflowId = workflowId,
+                    TotalApprovalSteps = totalSteps,
+                    CurrentApproverRole = firstApproverRole
                 }, tx);
             }
 
@@ -4352,10 +4411,18 @@ public class PurchasingController : ControllerBase
                 r.""RfqCode"",
                 COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
                 cs.""Status"", cs.""ReviewComment"",
+                COALESCE(cs.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(cs.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                cs.""CurrentApproverRole"",
+                cs.""RejectionReason"",
                 COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'System Admin') AS ""ApprovedByName"",
                 cs.""ApprovedAt"", cs.""CreatedAt"",
                 (SELECT COUNT(*) FROM ""supplierquotations"" sq WHERE sq.""RfqId"" = cs.""RfqId"") AS ""SuppliersCount"",
-                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = cs.""RfqId"") AS ""ItemsCount""
+                COALESCE(
+                    NULLIF((SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = cs.""RfqId""), 0),
+                    (SELECT COUNT(*) FROM ""purchaserequisitionlines"" pri WHERE pri.""PurchaseRequisitionId"" = r.""RequisitionId""),
+                    0
+                ) AS ""ItemsCount""
             FROM ""comparativestatements"" cs
             JOIN ""requestforquotations"" r ON cs.""RfqId"" = r.""Id""
             LEFT JOIN ""users"" u ON cs.""ApprovedBy"" = u.""Id""
@@ -4374,6 +4441,129 @@ public class PurchasingController : ControllerBase
         })).ToList();
 
         return Ok(ApiResponse<List<ComparativeStatementListDto>>.Ok(list));
+    }
+
+    [HttpPost("comparative-statements/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager,FinanceDirector")]
+    public async Task<IActionResult> ApproveComparativeStatement(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var cs = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"", ""CsNumber"", ""Status"", ""ApprovalWorkflowId"",
+                   COALESCE(""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                   COALESCE(""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                   ""CurrentApproverRole""
+            FROM ""comparativestatements""
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new { Id = id, TenantId = targetTenantId });
+
+        if (cs == null) return NotFound(ApiResponse<bool>.Fail("Comparative statement not found."));
+
+        int currentStep = (int)cs.CurrentApprovalStep;
+        int totalSteps = (int)cs.TotalApprovalSteps;
+        Guid? workflowId = cs.ApprovalWorkflowId;
+        string? requiredRole = cs.CurrentApproverRole;
+        string prevStatus = (string?)cs.Status ?? "Pending";
+
+        var userRoles = User.Claims
+            .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "role")
+            .Select(c => c.Value)
+            .ToList();
+        bool isAdmin = userRoles.Any(r => r.Equals("Admin", StringComparison.OrdinalIgnoreCase) || r.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase));
+        if (!isAdmin && !string.IsNullOrWhiteSpace(requiredRole) && !userRoles.Any(r => r.Equals(requiredRole, StringComparison.OrdinalIgnoreCase)))
+        {
+            return BadRequest(ApiResponse<bool>.Fail($"Step {currentStep}/{totalSteps} requires approval from role: {requiredRole}."));
+        }
+
+        string newStatus;
+        int nextStep = currentStep;
+        string? nextRole = null;
+        string message;
+
+        if (currentStep < totalSteps)
+        {
+            nextStep = currentStep + 1;
+            if (workflowId.HasValue)
+            {
+                nextRole = await conn.ExecuteScalarAsync<string?>(@"
+                    SELECT ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId AND ""StepNumber"" = @StepNumber
+                    LIMIT 1",
+                    new { WorkflowId = workflowId.Value, TenantId = targetTenantId, StepNumber = nextStep });
+            }
+            nextRole ??= nextStep == totalSteps ? "Admin" : "PurchaseManager";
+            newStatus = "UnderReview";
+            message = $"Step {currentStep}/{totalSteps} approved. Forwarded to {nextRole}.";
+        }
+        else
+        {
+            newStatus = "Approved";
+            nextRole = null;
+            message = totalSteps > 1
+                ? $"Final step ({currentStep}/{totalSteps}) approved. Comparative Statement is now Approved."
+                : "Comparative Statement approved.";
+        }
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""comparativestatements""
+            SET ""Status"" = @NewStatus,
+                ""CurrentApprovalStep"" = @NextStep,
+                ""CurrentApproverRole"" = @NextRole,
+                ""ApprovedBy"" = CASE WHEN @NewStatus = 'Approved' THEN @ActorId ELSE ""ApprovedBy"" END,
+                ""ApprovedAt"" = CASE WHEN @NewStatus = 'Approved' THEN CURRENT_TIMESTAMP ELSE ""ApprovedAt"" END
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new
+            {
+                NewStatus = newStatus,
+                NextStep = nextStep,
+                NextRole = nextRole,
+                ActorId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                Id = id,
+                TenantId = targetTenantId
+            });
+
+        var actorName = User.Identity?.Name ?? "Approver";
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""documentapprovals"" (
+                ""Id"", ""TenantId"", ""DocumentType"", ""DocumentId"", ""DocumentNumber"",
+                ""Action"", ""ActionBy"", ""ActionByName"", ""ActionAt"", ""Comments"",
+                ""PreviousStatus"", ""NewStatus""
+            ) VALUES (
+                gen_random_uuid(), @TenantId, 'ComparativeStatement', @DocumentId, @DocumentNumber,
+                @Action, @ActionBy, @ActionByName, CURRENT_TIMESTAMP, @Comments,
+                @PreviousStatus, @NewStatus
+            )",
+            new
+            {
+                TenantId = targetTenantId,
+                DocumentId = id,
+                DocumentNumber = (string?)cs.CsNumber ?? id.ToString()[..8],
+                Action = newStatus == "Approved" ? "Approve" : "StepApproved",
+                ActionBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                ActionByName = actorName,
+                Comments = message,
+                PreviousStatus = prevStatus,
+                NewStatus = newStatus
+            });
+
+        return Ok(ApiResponse<bool>.Ok(true, message));
+    }
+
+    [HttpPost("comparative-statements/{id:guid}/reject")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager,FinanceDirector")]
+    public async Task<IActionResult> RejectComparativeStatement(Guid id, [FromBody] RejectActionRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"
+            UPDATE ""comparativestatements""
+            SET ""Status"" = 'Rejected', ""RejectionReason"" = @Reason
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
+        return Ok(ApiResponse<bool>.Ok(true, "Comparative statement rejected."));
     }
 
     // =========================================================================
@@ -5777,11 +5967,16 @@ public class AdvanceCsListRowDto
 public class AdvanceCsMatrixDto
 {
     public Guid RfqId { get; set; }
+    public Guid? CsId { get; set; }
     public string RfqCode { get; set; } = string.Empty;
     public DateTime RfqDate { get; set; }
     public string Office { get; set; } = string.Empty;
     public string RequestedBy { get; set; } = string.Empty;
     public string CsStatus { get; set; } = "Pending";
+    public int CurrentApprovalStep { get; set; } = 1;
+    public int TotalApprovalSteps { get; set; } = 1;
+    public string? CurrentApproverRole { get; set; }
+    public string? RejectionReason { get; set; }
     public string? ReviewComment { get; set; }
     public string Currency { get; set; } = "BDT";
     public string? Purpose { get; set; }
@@ -5806,6 +6001,8 @@ public class AdvanceCsMatrixRowDto
     public Guid ProductId { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public string ProductCode { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public string? VariantName { get; set; }
     public string Uom { get; set; } = "PCS";
     public decimal Quantity { get; set; }
     public string? Description { get; set; }
@@ -5883,6 +6080,10 @@ public class ComparativeStatementListDto
     public string RfqCode { get; set; } = string.Empty;
     public string Office { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public int CurrentApprovalStep { get; set; } = 1;
+    public int TotalApprovalSteps { get; set; } = 1;
+    public string? CurrentApproverRole { get; set; }
+    public string? RejectionReason { get; set; }
     public string? ReviewComment { get; set; }
     public string ApprovedByName { get; set; } = string.Empty;
     public DateTime? ApprovedAt { get; set; }

@@ -159,6 +159,8 @@ export interface AdvanceCsMatrixRow {
   productId: string;
   productName: string;
   productCode: string;
+  imageUrl?: string;
+  variantName?: string;
   uom: string;
   quantity: number;
   description?: string;
@@ -167,11 +169,16 @@ export interface AdvanceCsMatrixRow {
 
 export interface AdvanceCsMatrix {
   rfqId: string;
+  csId?: string;
   rfqCode: string;
   rfqDate: string;
   office: string;
   requestedBy: string;
   csStatus: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
   reviewComment?: string;
   currency: string;
   purpose?: string;
@@ -205,6 +212,10 @@ export interface ComparativeStatementItem {
   rfqCode: string;
   office: string;
   status: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
   reviewComment?: string;
   approvedByName: string;
   approvedAt?: string;
@@ -1415,6 +1426,7 @@ export const purchasingApi = baseApi.injectEndpoints({
       status?: string;
       supplierId?: string;
       requisitionId?: string;
+      rfqId?: string;
       fromDate?: string;
       toDate?: string;
       page?: number;
@@ -1646,6 +1658,21 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Purchase'],
     }),
+    approveComparativeStatement: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/comparative-statements/${id}/approve`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    rejectComparativeStatement: builder.mutation<{ success: boolean; message: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/purchasing/comparative-statements/${id}/reject`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
     getComparativeStatements: builder.query<ComparativeStatementItem[], { search?: string; fromDate?: string; toDate?: string } | void>({
       query: (params) => ({
         url: '/purchasing/comparative-statements',
@@ -1859,6 +1886,8 @@ export const {
   useGetAdvanceCsMatrixQuery,
   useSaveAdvanceCsMutation,
   useCreatePoFromCsMutation,
+  useApproveComparativeStatementMutation,
+  useRejectComparativeStatementMutation,
   useGetComparativeStatementsQuery,
   // Extended Modules Hooks (Phases 8-14)
   useGetProcurementDashboardSummaryQuery,

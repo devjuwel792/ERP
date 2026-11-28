@@ -28,6 +28,8 @@ import {
   useGetAdvanceCsMatrixQuery,
   useSaveAdvanceCsMutation,
   useCreatePoFromCsMutation,
+  useApproveComparativeStatementMutation,
+  useRejectComparativeStatementMutation,
   type AdvanceCsListItem,
   type AdvanceCsMatrix,
 } from './purchasingApi';
@@ -486,6 +488,8 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
   const { data: matrix, isLoading, refetch } = useGetAdvanceCsMatrixQuery(rfqId);
   const [saveAdvanceCs, { isLoading: isSaving }] = useSaveAdvanceCsMutation();
   const [createPo, { isLoading: isCreatingPo }] = useCreatePoFromCsMutation();
+  const [approveCs, { isLoading: isApprovingCs }] = useApproveComparativeStatementMutation();
+  const [rejectCs, { isLoading: isRejectingCs }] = useRejectComparativeStatementMutation();
 
   // Local state for interactive matrix inputs & awards
   // key: quotationItemId -> { negotiatedRate, isAwarded }
@@ -657,6 +661,11 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
                 <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                   {matrix.csStatus}
                 </span>
+                {(matrix.csStatus === 'Pending' || matrix.csStatus === 'UnderReview' || matrix.csStatus === 'Under Review') && (matrix.totalApprovalSteps || 1) > 1 && (
+                  <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                    Step {matrix.currentApprovalStep || 1}/{matrix.totalApprovalSteps} • {matrix.currentApproverRole || 'Approver'}
+                  </span>
+                )}
               </div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
                 Advance Comparative Statement Matrix
@@ -665,11 +674,48 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {matrix.csId && (matrix.csStatus === 'Pending' || matrix.csStatus === 'UnderReview' || matrix.csStatus === 'Under Review') && (
+              <>
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await approveCs(matrix.csId!).unwrap();
+                      toast.success(res?.message || 'Comparative Statement approved.');
+                      refetch();
+                    } catch (err: any) {
+                      toast.error(err?.data?.message || 'Failed to approve CS');
+                    }
+                  }}
+                  disabled={isApprovingCs}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  {(matrix.totalApprovalSteps || 1) > 1
+                    ? `Approve Step ${matrix.currentApprovalStep || 1}/${matrix.totalApprovalSteps}`
+                    : 'Approve CS'}
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      await rejectCs({ id: matrix.csId!, reason: reviewComment || 'Rejected during review' }).unwrap();
+                      toast.success('Comparative Statement rejected.');
+                      refetch();
+                    } catch (err: any) {
+                      toast.error(err?.data?.message || 'Failed to reject CS');
+                    }
+                  }}
+                  disabled={isRejectingCs}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  Reject
+                </button>
+              </>
+            )}
             <button
               onClick={handleSaveStatement}
               disabled={isSaving}
-              className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-bold transition-all shadow-md cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               {isSaving ? 'Saving...' : 'Save Statement'}
@@ -811,12 +857,33 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
                   <td className="py-3 px-3 text-center font-medium text-slate-400 border-r border-slate-200 dark:border-slate-800">
                     {idx + 1}
                   </td>
-                  <td className="py-3 px-3 border-r border-slate-200 dark:border-slate-800">
-                    <div className="font-bold text-slate-900 dark:text-white">{item.productName}</div>
-                    <div className="text-[11px] font-mono text-slate-400">{item.productCode}</div>
-                    {item.description && (
-                      <div className="text-[11px] text-slate-500 mt-0.5">{item.description}</div>
-                    )}
+                  <td className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.productName}
+                          className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0">
+                          <Package className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white">{item.productName}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {item.productCode && (
+                            <span className="text-[10px] font-mono text-slate-400">{item.productCode}</span>
+                          )}
+                          {item.variantName && (
+                            <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">
+                              {item.variantName}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3 px-3 text-center border-r border-slate-200 dark:border-slate-800 font-medium">
                     {item.uom}

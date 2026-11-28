@@ -311,6 +311,7 @@ export function ApprovalWorkflowBuilderView() {
                   >
                     <option value="PurchaseRequisition">Purchase Requisition (PR)</option>
                     <option value="RequestForQuotation">Request For Quotation (RFQ)</option>
+                    <option value="ComparativeStatement">Comparative Statement (CS / ACS)</option>
                     <option value="PurchaseOrder">Purchase Order (PO)</option>
                     <option value="PurchaseBill">Purchase Bill</option>
                     <option value="PurchaseReturn">Purchase Return</option>
