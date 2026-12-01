@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -30,18 +30,26 @@ import {
   useGetSuppliersQuery,
   useGetPurchaseRequisitionsDropdownQuery,
   useGetPurchaseRequisitionByIdQuery,
+  useGetRfqsDropdownQuery,
+  useGetRfqByIdQuery,
   type CreatePurchaseOrderFullPayload
 } from './purchasingApi';
 import {
   useGetProductsDropdownQuery,
-  useGetCategoriesQuery
+  useGetCategoriesQuery,
+  useGetUnitsDropdownQuery
 } from '../product-management/productManagementApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { ProductVariantSelect } from '../../components/ui/ProductVariantSelect';
+import { useModulePermission } from '../security/useModulePermission';
 
 interface FormLineItem {
   id?: string;
   productId: string;
   productName: string;
+  productVariantId?: string;
+  variantName?: string;
   sku: string;
   quantity: number;
   unitPrice: number;
@@ -60,6 +68,7 @@ export function PurchaseOrderCreateEditView() {
   const [searchParams] = useSearchParams();
   const orderId = params.id || searchParams.get('id') || null;
   const isEditMode = Boolean(orderId);
+  const perms = useModulePermission('Purchasing.PurchaseOrders');
 
   // Queries
   const { data: existingOrder, isLoading: isLoadingExisting } = useGetPurchaseOrderFullByIdQuery(
@@ -68,8 +77,10 @@ export function PurchaseOrderCreateEditView() {
   );
   const { data: suppliers = [] } = useGetSuppliersQuery();
   const { data: requisitions = [] } = useGetPurchaseRequisitionsDropdownQuery();
+  const { data: rfqs = [] } = useGetRfqsDropdownQuery();
   const { data: products = [] } = useGetProductsDropdownQuery();
   const { data: categories = [] } = useGetCategoriesQuery();
+  const { data: units = [] } = useGetUnitsDropdownQuery();
   const { data: warehouses = [] } = useGetWarehousesQuery();
 
   // Mutations
@@ -79,7 +90,8 @@ export function PurchaseOrderCreateEditView() {
   // Form State
   const [poNumber, setPoNumber] = useState('');
   const [supplierId, setSupplierId] = useState('');
-  const [requisitionId, setRequisitionId] = useState('');
+  const [requisitionId, setRequisitionId] = useState(searchParams.get('requisitionId') || '');
+  const [rfqId, setRfqId] = useState(searchParams.get('rfqId') || '');
   const [warehouseId, setWarehouseId] = useState('');
   const [orderDate, setOrderDate] = useState(new Date().toISOString().split('T')[0]);
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(
@@ -112,6 +124,12 @@ export function PurchaseOrderCreateEditView() {
       setPoNumber(existingOrder.poNumber || '');
       setSupplierId(existingOrder.supplierId || '');
       setRequisitionId(existingOrder.requisitionId || '');
+      setRfqId((existingOrder as any).rfqId || '');
+      lastLoadedSourceRef.current = existingOrder.requisitionId
+        ? `PR:${existingOrder.requisitionId}`
+        : (existingOrder as any).rfqId
+        ? `RFQ:${(existingOrder as any).rfqId}`
+        : 'EXISTING';
       if (existingOrder.orderDate) {
         setOrderDate(existingOrder.orderDate.split('T')[0]);
       }
@@ -129,6 +147,8 @@ export function PurchaseOrderCreateEditView() {
             id: l.id,
             productId: l.productId,
             productName: l.productName,
+            productVariantId: l.productVariantId,
+            variantName: l.variantName,
             sku: l.sku,
             quantity: l.quantity,
             unitPrice: l.unitPrice,
@@ -159,39 +179,94 @@ export function PurchaseOrderCreateEditView() {
     return suppliers.find((s: any) => s.id === supplierId);
   }, [suppliers, supplierId]);
 
+  const lastLoadedSourceRef = useRef<string>('');
+
   // Requisition query when selected
   const { data: selectedRequisition } = useGetPurchaseRequisitionByIdQuery(
     { id: requisitionId },
     { skip: !requisitionId }
   );
 
-  // Auto populate items when requisition is chosen
-  const handleRequisitionChange = (reqId: string) => {
-    setRequisitionId(reqId);
-    if (!reqId) return;
+  // RFQ query when selected
+  const { data: rfqDetail } = useGetRfqByIdQuery(
+    rfqId,
+    { skip: !rfqId }
+  );
 
-    if (selectedRequisition && selectedRequisition.items && selectedRequisition.items.length > 0) {
-      const requisitionLines: FormLineItem[] = selectedRequisition.items.map((i) => {
-        const qty = Number(i.quantity) || 1;
-        const price = Number(i.estimatedPrice) || 100;
-        return {
-          productId: i.productId,
-          productName: i.productName || 'Procurement Item',
-          sku: 'SKU-' + i.productId.slice(0, 6).toUpperCase(),
-          quantity: qty,
-          unitPrice: price,
-          unitId: i.unitId,
-          unitName: i.unitName || 'Pcs',
-          discountAmount: 0,
-          taxPercent: 5,
-          taxAmount: Math.round(qty * price * 0.05 * 100) / 100,
-          totalLineAmount: Math.round(qty * price * 1.05 * 100) / 100,
-          notes: i.note,
-        };
-      });
-      setLines(requisitionLines);
-      showToast(`Loaded ${requisitionLines.length} item lines from Requisition ${selectedRequisition.requisitionNo}`);
+  // Auto populate items when requisition is loaded
+  useEffect(() => {
+    if (!requisitionId || !selectedRequisition?.items?.length) return;
+    const sourceKey = `PR:${requisitionId}`;
+    if (lastLoadedSourceRef.current === sourceKey) return;
+    lastLoadedSourceRef.current = sourceKey;
+
+    const requisitionLines: FormLineItem[] = selectedRequisition.items.map((i: any) => {
+      const qty = Number(i.quantity) || 1;
+      const price = Number(i.estimatedPrice) || 100;
+      return {
+        productId: i.productId,
+        productName: i.productName || 'Procurement Item',
+        productVariantId: i.productVariantId,
+        variantName: i.variantName,
+        sku: i.productSku || 'SKU-' + String(i.productId).slice(0, 6).toUpperCase(),
+        quantity: qty,
+        unitPrice: price,
+        unitId: i.unitId,
+        unitName: i.unitName || 'Pcs',
+        discountAmount: 0,
+        taxPercent: 5,
+        taxAmount: Math.round(qty * price * 0.05 * 100) / 100,
+        totalLineAmount: Math.round(qty * price * 1.05 * 100) / 100,
+        notes: i.note,
+      };
+    });
+    setLines(requisitionLines);
+    showToast(`Loaded ${requisitionLines.length} item lines from Requisition ${selectedRequisition.requisitionNo}`);
+  }, [requisitionId, selectedRequisition]);
+
+  // Auto populate items when RFQ is loaded
+  useEffect(() => {
+    if (!rfqId || !rfqDetail?.items?.length) return;
+    const sourceKey = `RFQ:${rfqId}`;
+    if (lastLoadedSourceRef.current === sourceKey) return;
+    lastLoadedSourceRef.current = sourceKey;
+
+    if (rfqDetail.requisitionId && !requisitionId) {
+      setRequisitionId(rfqDetail.requisitionId);
     }
+
+    const rfqLines: FormLineItem[] = rfqDetail.items.map((i: any) => {
+      const qty = Number(i.quantity) || 1;
+      const price = Number(i.targetPrice) || 100;
+      return {
+        productId: i.productId,
+        productName: i.productName || 'RFQ Item',
+        productVariantId: i.productVariantId,
+        variantName: i.variantName,
+        sku: i.productSku || 'SKU-' + String(i.productId).slice(0, 6).toUpperCase(),
+        quantity: qty,
+        unitPrice: price,
+        unitId: i.unitId,
+        unitName: i.unitName || 'Pcs',
+        discountAmount: 0,
+        taxPercent: 5,
+        taxAmount: Math.round(qty * price * 0.05 * 100) / 100,
+        totalLineAmount: Math.round(qty * price * 1.05 * 100) / 100,
+        notes: i.specifications,
+      };
+    });
+    setLines(rfqLines);
+    showToast(`Loaded ${rfqLines.length} item lines from RFQ ${rfqDetail.rfqCode || rfqId}`);
+  }, [rfqId, rfqDetail]);
+
+  const handleRequisitionChange = (reqId: string) => {
+    lastLoadedSourceRef.current = '';
+    setRequisitionId(reqId);
+  };
+
+  const handleRfqChange = (selectedRfqId: string) => {
+    lastLoadedSourceRef.current = '';
+    setRfqId(selectedRfqId);
   };
 
   // Line item manipulation
@@ -284,6 +359,14 @@ export function PurchaseOrderCreateEditView() {
 
   // Submit Handler
   const handleSubmit = async (submitStatus: 'draft' | 'sent') => {
+    if (isEditMode && !perms.canUpdate) {
+      showToast('You do not have permission to update Purchase Orders.', 'error');
+      return;
+    }
+    if (!isEditMode && !perms.canCreate) {
+      showToast('You do not have permission to create Purchase Orders.', 'error');
+      return;
+    }
     if (!supplierId) {
       showToast('Please select a supplier', 'error');
       return;
@@ -299,6 +382,7 @@ export function PurchaseOrderCreateEditView() {
       orderDate,
       expectedDeliveryDate: expectedDeliveryDate || undefined,
       requisitionId: requisitionId || undefined,
+      rfqId: rfqId || undefined,
       subTotal,
       discountAmount,
       taxAmount,
@@ -309,6 +393,7 @@ export function PurchaseOrderCreateEditView() {
       termsAndConditions,
       lines: lines.map((l) => ({
         productId: l.productId,
+        productVariantId: l.productVariantId || undefined,
         quantity: l.quantity,
         unitPrice: l.unitPrice,
         unitId: l.unitId,
@@ -335,42 +420,42 @@ export function PurchaseOrderCreateEditView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5">
       {/* Toast Notification */}
       {toastMessage && (
         <div
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium animate-in fade-in slide-in-from-top-4 duration-200 ${
+          className={`fixed top-4 right-4 z-50 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl shadow-lg border text-xs font-medium animate-in fade-in slide-in-from-top-4 duration-200 ${
             toastMessage.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/80 dark:border-emerald-800 dark:text-emerald-200'
               : 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/80 dark:border-rose-800 dark:text-rose-200'
           }`}
         >
           {toastMessage.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
           )}
           <span>{toastMessage.text}</span>
-          <button onClick={() => setToastMessage(null)} className="ml-2 hover:opacity-75">
-            <X className="w-4 h-4" />
+          <button onClick={() => setToastMessage(null)} className="ml-1.5 hover:opacity-75">
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      {/* Top Header - matching SupplierQuotationDetailView */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-3">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => navigate('/purchasing/orders')}
-            className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               {isEditMode ? `Edit Purchase Order #${poNumber}` : 'Create Purchase Order'}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isEditMode
                 ? 'Modify purchase order lines, supplier or delivery details'
                 : 'Issue a formal procurement purchase order to a certified vendor'}
@@ -379,97 +464,127 @@ export function PurchaseOrderCreateEditView() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsPrintPreviewOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Printer className="w-4 h-4" />
-            Print Preview
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSubmit('draft')}
-            disabled={isCreating || isUpdating}
-            className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Save className="w-4 h-4" />
-            Save as Draft
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSubmit('sent')}
-            disabled={isCreating || isUpdating}
-            className="inline-flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs"
-          >
-            <Send className="w-4 h-4" />
-            {isCreating || isUpdating ? 'Saving...' : 'Submit & Send Order'}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {perms.canPrint && (
+            <button
+              type="button"
+              onClick={() => setIsPrintPreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print Preview
+            </button>
+          )}
+          {(isEditMode ? perms.canUpdate : perms.canCreate) && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleSubmit('draft')}
+                disabled={isCreating || isUpdating}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Save Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSubmit('sent')}
+                disabled={isCreating || isUpdating}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {isCreating || isUpdating ? 'Saving...' : 'Submit & Send'}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
       {/* Main Order Details Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
-        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <Building2 className="w-4 h-4 text-blue-600" /> Order & Vendor Information
-        </h2>
+      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Building2 className="w-3.5 h-3.5 text-blue-600" /> Order & Vendor Information
+          </h2>
+          {selectedSupplier && (
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {selectedSupplier.phone || 'No phone'} • {selectedSupplier.email || 'No email'}
+            </span>
+          )}
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {/* Supplier Selection */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Select Supplier <span className="text-rose-500">*</span>
-            </label>
-            <select
+            <SearchableSelect
+              label="Supplier / Vendor"
+              required
+              size="sm"
+              placeholder="-- Choose Supplier --"
               value={supplierId}
-              onChange={(e) => setSupplierId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">-- Choose Supplier --</option>
-              {suppliers.map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code || 'SUP'})
-                </option>
-              ))}
-            </select>
-
-            {/* Supplier Info Snippet */}
-            {selectedSupplier && (
-              <div className="mt-2 p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
-                <p className="font-semibold text-slate-900 dark:text-white">{selectedSupplier.name}</p>
-                <p>Phone: {selectedSupplier.phone || 'N/A'}</p>
-                <p>Email: {selectedSupplier.email || 'N/A'}</p>
-                <p className="truncate">Address: {selectedSupplier.address || 'Dhaka, Bangladesh'}</p>
-              </div>
-            )}
+              onChange={(val) => setSupplierId(val)}
+              options={suppliers.map((s: any) => ({
+                value: s.id,
+                label: s.name,
+                sublabel: s.code || 'SUP',
+              }))}
+            />
           </div>
 
           {/* Requisition Reference */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Requisition Reference (Optional)
-            </label>
-            <select
+            <SearchableSelect
+              label="Requisition Reference (PR)"
+              size="sm"
+              isClearable
+              placeholder="-- Direct PO (No PR) --"
               value={requisitionId}
-              onChange={(e) => handleRequisitionChange(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-purple-600 dark:text-purple-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="">-- Direct PO (No Requisition) --</option>
-              {requisitions.map((r: any) => (
-                <option key={r.id} value={r.id}>
-                  {r.requisitionNo || r.prNumber} - {r.departmentName || 'General'}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Selecting a Requisition auto-populates the requested line items.
-            </p>
+              onChange={(val) => handleRequisitionChange(val)}
+              options={requisitions.map((r: any) => ({
+                value: r.id,
+                label: r.requisitionNo || r.prNumber || r.code,
+                sublabel: r.departmentName || 'General',
+              }))}
+            />
+          </div>
+
+          {/* RFQ Reference */}
+          <div>
+            <SearchableSelect
+              label="RFQ Reference"
+              size="sm"
+              isClearable
+              placeholder="-- Optional RFQ --"
+              value={rfqId}
+              onChange={(val) => handleRfqChange(val)}
+              options={rfqs.map((r: any) => ({
+                value: r.id,
+                label: r.rfqCode || r.rfqNumber || r.name || 'RFQ',
+                sublabel: r.title || r.status,
+              }))}
+            />
+          </div>
+
+          {/* Receiving Warehouse */}
+          <div>
+            <SearchableSelect
+              label="Receiving Warehouse"
+              size="sm"
+              isClearable
+              placeholder="-- Central Logistics Depot --"
+              value={warehouseId}
+              onChange={(val) => setWarehouseId(val)}
+              options={warehouses.map((w: any) => ({
+                value: w.id,
+                label: w.name,
+                sublabel: w.code || 'WH',
+              }))}
+            />
           </div>
 
           {/* PO Number */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               PO Number <span className="text-rose-500">*</span>
             </label>
             <input
@@ -477,157 +592,192 @@ export function PurchaseOrderCreateEditView() {
               value={poNumber}
               onChange={(e) => setPoNumber(e.target.value)}
               placeholder="e.g. PO-202611-001"
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
           {/* Order Date */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Order Date <span className="text-rose-500">*</span>
             </label>
             <input
               type="date"
               value={orderDate}
               onChange={(e) => setOrderDate(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
           {/* Expected Delivery Date */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Expected Delivery Date
             </label>
             <input
               type="date"
               value={expectedDeliveryDate}
               onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-          </div>
-
-          {/* Receiving Warehouse */}
-          <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-              Receiving Warehouse
-            </label>
-            <select
-              value={warehouseId}
-              onChange={(e) => setWarehouseId(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">-- Central Logistics Depot (Default) --</option>
-              {warehouses.map((w: any) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code || 'WH'})
-                </option>
-              ))}
-            </select>
           </div>
         </div>
       </div>
 
       {/* Line Items Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Package className="w-4 h-4 text-emerald-600" />
-              Line Items ({lines.length})
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Specify product quantities, unit rates, discounts and applicable taxes
-            </p>
+      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Package className="w-3.5 h-3.5 text-emerald-600" />
+            Line Items ({lines.length})
+          </h2>
+          <div className="flex items-center gap-2">
+            <div className="w-64">
+              <SearchableSelect
+                size="sm"
+                placeholder="Quick add product..."
+                value=""
+                onChange={(val) => {
+                  const prod = products.find((p: any) => p.id === val);
+                  if (prod) handleAddProduct(prod);
+                }}
+                options={products.map((p: any) => ({
+                  value: p.id,
+                  label: p.name,
+                  sublabel: p.sku || `৳${p.purchasePrice || p.price || 0}`,
+                }))}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsProductDialogOpen(true)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Catalog
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsProductDialogOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 rounded-xl border border-emerald-200 dark:border-emerald-800 transition-colors shadow-2xs"
-          >
-            <Plus className="w-4 h-4" />
-            Add Product Item
-          </button>
         </div>
 
-        {/* Lines Table matching SupplierQuotationDetailView */}
+        {/* Lines Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[750px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
-              <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                <th className="px-4 py-3">Product Description</th>
-                <th className="px-4 py-3 w-28 text-center">Quantity</th>
-                <th className="px-4 py-3 w-24 text-center">Unit</th>
-                <th className="px-4 py-3 w-32 text-right">Unit Price (৳)</th>
-                <th className="px-4 py-3 w-28 text-right">Discount (৳)</th>
-                <th className="px-4 py-3 w-24 text-right">Tax (%)</th>
-                <th className="px-4 py-3 w-36 text-right">Total (৳)</th>
-                <th className="px-4 py-3 w-12 text-center"></th>
+              <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                <th className="px-2 py-1.5">Product & Variant</th>
+                <th className="px-2 py-1.5 w-20 text-center">Qty</th>
+                <th className="px-2 py-1.5 w-32 text-center">Unit</th>
+                <th className="px-2 py-1.5 w-28 text-right">Unit Price (৳)</th>
+                <th className="px-2 py-1.5 w-24 text-right">Disc (৳)</th>
+                <th className="px-2 py-1.5 w-20 text-right">Tax (%)</th>
+                <th className="px-2 py-1.5 w-28 text-right">Total (৳)</th>
+                <th className="px-2 py-1.5 w-10 text-center"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
               {lines.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
-                    <Package className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
-                    <p className="font-semibold text-slate-600 dark:text-slate-300">No items added to this purchase order</p>
-                    <p className="text-xs text-slate-400 mt-1">Click "Add Product Item" above to choose from your catalog.</p>
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                    <Package className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 mb-1.5" />
+                    <p className="font-semibold text-slate-600 dark:text-slate-300 text-xs">No items added to this purchase order</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Select a PR/RFQ above or use Quick Add / Catalog to add products.</p>
                   </td>
                 </tr>
               ) : (
                 lines.map((line, index) => (
                   <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20">
-                    {/* Product */}
-                    <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900 dark:text-white text-sm">
+                    {/* Product & Variant */}
+                    <td className="px-2 py-1.5">
+                      <div className="font-semibold text-slate-900 dark:text-white text-xs">
                         {line.productName}
                       </div>
-                      <div className="text-[11px] text-slate-400 font-mono">SKU: {line.sku}</div>
+                      <div className="text-[10px] text-slate-400 font-mono mb-1">SKU: {line.sku}</div>
+                      <div className="max-w-[220px]">
+                        <ProductVariantSelect
+                          productId={line.productId}
+                          productName={line.productName}
+                          variantId={line.productVariantId}
+                          onSelect={(vId, vName, costPrice) => {
+                            setLines((prev) => {
+                              const next = [...prev];
+                              const cur = { ...next[index], productVariantId: vId, variantName: vName };
+                              if (costPrice && costPrice > 0) {
+                                cur.unitPrice = costPrice;
+                                const sub = Math.max(0, cur.quantity * costPrice - cur.discountAmount);
+                                cur.taxAmount = Math.round(((sub * cur.taxPercent) / 100) * 100) / 100;
+                                cur.totalLineAmount = Math.round((sub + cur.taxAmount) * 100) / 100;
+                              }
+                              next[index] = cur;
+                              return next;
+                            });
+                          }}
+                        />
+                      </div>
                     </td>
 
                     {/* Quantity */}
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-1.5">
                       <input
                         type="number"
                         min="1"
                         step="1"
                         value={line.quantity}
                         onChange={(e) => updateLine(index, 'quantity', e.target.value)}
-                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-slate-900 dark:text-white text-center focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold"
+                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-900 dark:text-white text-center focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold"
                       />
                     </td>
 
                     {/* Unit */}
-                    <td className="px-4 py-3 text-center text-slate-600 dark:text-slate-300 font-medium">
-                      {line.unitName || 'Pcs'}
+                    <td className="px-2 py-1.5">
+                      <SearchableSelect
+                        size="sm"
+                        placeholder="Unit"
+                        value={line.unitId || ''}
+                        onChange={(val, opt) => {
+                          setLines((prev) => {
+                            const next = [...prev];
+                            next[index] = {
+                              ...next[index],
+                              unitId: val || undefined,
+                              unitName: opt?.label || 'Pcs',
+                            };
+                            return next;
+                          });
+                        }}
+                        options={units.map((u: any) => ({
+                          value: u.id,
+                          label: u.symbol || u.name,
+                          sublabel: u.name,
+                        }))}
+                      />
                     </td>
 
                     {/* Unit Price */}
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-1.5">
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={line.unitPrice}
                         onChange={(e) => updateLine(index, 'unitPrice', e.target.value)}
-                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-slate-900 dark:text-white text-right focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-900 dark:text-white text-right focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
                       />
                     </td>
 
                     {/* Discount */}
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-1.5">
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={line.discountAmount}
                         onChange={(e) => updateLine(index, 'discountAmount', e.target.value)}
-                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-rose-600 text-right focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono"
+                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-rose-600 text-right focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono"
                       />
                     </td>
 
                     {/* Tax % */}
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-1.5">
                       <input
                         type="number"
                         min="0"
@@ -635,23 +785,23 @@ export function PurchaseOrderCreateEditView() {
                         step="0.1"
                         value={line.taxPercent}
                         onChange={(e) => updateLine(index, 'taxPercent', e.target.value)}
-                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-slate-700 dark:text-slate-300 text-right focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                        className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-700 dark:text-slate-300 text-right focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
                       />
                     </td>
 
                     {/* Total Line Amount */}
-                    <td className="px-4 py-3 text-right font-bold text-slate-900 dark:text-white font-mono text-sm">
+                    <td className="px-2 py-1.5 text-right font-bold text-slate-900 dark:text-white font-mono text-xs">
                       ৳{line.totalLineAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
 
                     {/* Delete Line */}
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-2 py-1.5 text-center">
                       <button
                         type="button"
                         onClick={() => removeLine(index)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>
                   </tr>
@@ -663,11 +813,11 @@ export function PurchaseOrderCreateEditView() {
       </div>
 
       {/* Summary, Notes & Terms Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         {/* Notes & Terms */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 space-y-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+        <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs p-3.5 space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
               Notes & Delivery Remarks
             </h2>
             <textarea
@@ -675,31 +825,31 @@ export function PurchaseOrderCreateEditView() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Internal instructions or delivery remarks..."
-              className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 space-y-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs p-3.5 space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
               Terms & Conditions
             </h2>
             <textarea
-              rows={4}
+              rows={3}
               value={termsAndConditions}
               onChange={(e) => setTermsAndConditions(e.target.value)}
               placeholder="Commercial terms, payment covenants, warranty clauses..."
-              className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+              className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
             />
           </div>
         </div>
 
         {/* Order Financial Summary Card */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 space-y-4 h-fit">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs p-3.5 space-y-2.5 h-fit">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">
             Financial Summary
           </h2>
 
-          <div className="space-y-3 text-xs">
+          <div className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
               <span>Items Subtotal:</span>
               <span className="font-semibold text-slate-900 dark:text-white font-mono">
@@ -723,47 +873,26 @@ export function PurchaseOrderCreateEditView() {
 
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
               <span>Shipping & Freight:</span>
-              <div className="w-28">
+              <div className="w-24">
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   value={shippingCost}
                   onChange={(e) => setShippingCost(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-right font-mono font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-right font-mono font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </div>
             </div>
 
-            <div className="border-t-2 border-slate-300 dark:border-slate-700 pt-3">
-              <div className="flex items-center justify-between text-sm font-bold text-slate-900 dark:text-white">
+            <div className="border-t border-slate-200 dark:border-slate-700 pt-2">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white">
                 <span className="uppercase">Grand Total:</span>
-                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                <span className="text-base font-black text-emerald-600 dark:text-emerald-400 font-mono">
                   ৳{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
-            <button
-              type="button"
-              onClick={() => handleSubmit('sent')}
-              disabled={isCreating || isUpdating}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-all"
-            >
-              <Send className="w-4 h-4" />
-              {isCreating || isUpdating ? 'Submitting...' : 'Send Order to Vendor'}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSubmit('draft')}
-              disabled={isCreating || isUpdating}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 transition-colors"
-            >
-              <Save className="w-4 h-4" />
-              Save as Draft
-            </button>
           </div>
         </div>
       </div>

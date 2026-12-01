@@ -929,12 +929,18 @@ public class PurchasingController : ControllerBase
                 po.""ExpectedDeliveryDate"",
                 po.""RequisitionId"",
                 pr.""PrNumber"" AS ""RequisitionNo"",
+                po.""RfqId"",
+                rfq.""RfqCode"",
                 COALESCE(po.""SubTotal"", 0) AS ""SubTotal"",
                 COALESCE(po.""DiscountAmount"", 0) AS ""DiscountAmount"",
                 COALESCE(po.""TaxAmount"", 0) AS ""TaxAmount"",
                 COALESCE(po.""ShippingCost"", 0) AS ""ShippingCost"",
                 COALESCE(po.""TotalAmount"", 0) AS ""TotalAmount"",
                 LOWER(COALESCE(po.""Status"", 'draft')) AS ""Status"",
+                COALESCE(po.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(po.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                po.""CurrentApproverRole"",
+                po.""RejectionReason"",
                 (SELECT COUNT(*) FROM ""purchaseorderlines"" pol WHERE pol.""PurchaseOrderId"" = po.""Id"") AS ""ItemsCount"",
                 COALESCE((SELECT SUM(pol.""Quantity"") FROM ""purchaseorderlines"" pol WHERE pol.""PurchaseOrderId"" = po.""Id""), 0) AS ""TotalOrderedQty"",
                 COALESCE((SELECT SUM(pol.""ReceivedQuantity"") FROM ""purchaseorderlines"" pol WHERE pol.""PurchaseOrderId"" = po.""Id""), 0) AS ""TotalReceivedQty"",
@@ -944,6 +950,7 @@ public class PurchasingController : ControllerBase
             FROM ""purchaseorders"" po
             LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON po.""RequisitionId"" = pr.""Id""
+            LEFT JOIN ""requestforquotations"" rfq ON po.""RfqId"" = rfq.""Id""
             WHERE po.""TenantId"" = @TenantId
               AND po.""IsDeleted"" = FALSE
               AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
@@ -1012,18 +1019,25 @@ public class PurchasingController : ControllerBase
                 po.""ExpectedDeliveryDate"",
                 po.""RequisitionId"",
                 pr.""PrNumber"" AS ""RequisitionNo"",
+                po.""RfqId"",
+                rfq.""RfqCode"",
                 COALESCE(po.""SubTotal"", 0) AS ""SubTotal"",
                 COALESCE(po.""DiscountAmount"", 0) AS ""DiscountAmount"",
                 COALESCE(po.""TaxAmount"", 0) AS ""TaxAmount"",
                 COALESCE(po.""ShippingCost"", 0) AS ""ShippingCost"",
                 COALESCE(po.""TotalAmount"", 0) AS ""TotalAmount"",
                 LOWER(COALESCE(po.""Status"", 'draft')) AS ""Status"",
+                COALESCE(po.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(po.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                po.""CurrentApproverRole"",
+                po.""RejectionReason"",
                 po.""Notes"",
                 po.""TermsAndConditions"",
                 po.""CreatedAt""
             FROM ""purchaseorders"" po
             LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON po.""RequisitionId"" = pr.""Id""
+            LEFT JOIN ""requestforquotations"" rfq ON po.""RfqId"" = rfq.""Id""
             WHERE po.""Id"" = @Id AND po.""TenantId"" = @TenantId AND po.""IsDeleted"" = FALSE;";
 
         var header = await conn.QueryFirstOrDefaultAsync<PurchaseOrderDetailsDto>(headerSql, new { Id = id, TenantId = targetTenantId });
@@ -1032,9 +1046,10 @@ public class PurchasingController : ControllerBase
         var linesSql = @"
             SELECT 
                 pol.""Id"", pol.""PurchaseOrderId"", pol.""ProductId"",
+                pol.""ProductVariantId"", COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 COALESCE(p.""Name"", 'Unknown Product') AS ""ProductName"",
-                COALESCE(p.""Sku"", '') AS ""Sku"",
-                COALESCE(p.""ImageUrl"", '') AS ""ImageUrl"",
+                COALESCE(p.""SKU"", '') AS ""Sku"",
+                NULL AS ""ImageUrl"",
                 pol.""Quantity"",
                 pol.""UnitPrice"",
                 pol.""UnitId"",
@@ -1048,6 +1063,7 @@ public class PurchasingController : ControllerBase
                 pol.""Notes""
             FROM ""purchaseorderlines"" pol
             LEFT JOIN ""products"" p ON pol.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON pol.""ProductVariantId"" = pv.""Id""
             LEFT JOIN ""units"" u ON pol.""UnitId"" = u.""Id""
             WHERE pol.""PurchaseOrderId"" = @Id
             ORDER BY pol.""Id"" ASC;";
@@ -1065,9 +1081,10 @@ public class PurchasingController : ControllerBase
         var sql = @"
             SELECT 
                 pol.""Id"", pol.""PurchaseOrderId"", pol.""ProductId"",
+                pol.""ProductVariantId"", COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 COALESCE(p.""Name"", 'Unknown Product') AS ""ProductName"",
-                COALESCE(p.""Sku"", '') AS ""Sku"",
-                COALESCE(p.""ImageUrl"", '') AS ""ImageUrl"",
+                COALESCE(p.""SKU"", '') AS ""Sku"",
+                NULL AS ""ImageUrl"",
                 pol.""Quantity"",
                 pol.""UnitPrice"",
                 pol.""UnitId"",
@@ -1076,6 +1093,7 @@ public class PurchasingController : ControllerBase
                 GREATEST(0, pol.""Quantity"" - COALESCE(pol.""ReceivedQuantity"", 0)) AS ""RemainingQuantity""
             FROM ""purchaseorderlines"" pol
             LEFT JOIN ""products"" p ON pol.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON pol.""ProductVariantId"" = pv.""Id""
             LEFT JOIN ""units"" u ON pol.""UnitId"" = u.""Id""
             WHERE pol.""PurchaseOrderId"" = @Id
               AND pol.""Quantity"" > COALESCE(pol.""ReceivedQuantity"", 0)
@@ -1105,17 +1123,47 @@ public class PurchasingController : ControllerBase
                 ? $"PO-{DateTime.UtcNow:yyyyMM}-{new Random().Next(100, 999)}"
                 : req.PoNumber.Trim();
 
+            var matchedWf = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT ""Id""
+                FROM ""approvalworkflows""
+                WHERE ""TenantId"" = @TenantId
+                  AND ""IsActive"" = TRUE
+                  AND LOWER(""TransactionType"") IN ('purchaseorder', 'purchase_order', 'po')
+                  AND @Amount >= COALESCE(""MinAmount"", 0)
+                  AND @Amount <= COALESCE(""MaxAmount"", 999999999)
+                ORDER BY COALESCE(""MinAmount"", 0) DESC, ""CreatedAt"" DESC
+                LIMIT 1;", new { TenantId = targetTenantId, Amount = req.TotalAmount }, tx);
+
+            Guid? workflowId = matchedWf?.Id;
+            int totalSteps = 1;
+            string? firstApproverRole = "PurchaseManager";
+            if (workflowId.HasValue)
+            {
+                var wfSteps = (await conn.QueryAsync<dynamic>(@"
+                    SELECT ""StepNumber"", ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId
+                    ORDER BY ""StepNumber"" ASC;", new { WorkflowId = workflowId.Value, TenantId = targetTenantId }, tx)).ToList();
+                if (wfSteps.Count > 0)
+                {
+                    totalSteps = wfSteps.Count;
+                    firstApproverRole = (string?)wfSteps[0].ApproverRole ?? "PurchaseManager";
+                }
+            }
+
             var insertPoSql = @"
                 INSERT INTO ""purchaseorders"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""SupplierId"", ""PoNumber"",
-                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""SubTotal"",
+                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""RfqId"", ""SubTotal"",
                     ""DiscountAmount"", ""TaxAmount"", ""ShippingCost"", ""TotalAmount"",
-                    ""Status"", ""Notes"", ""TermsAndConditions"", ""CreatedBy"", ""CreatedAt""
+                    ""Status"", ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
+                    ""Notes"", ""TermsAndConditions"", ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @SupplierId, @PoNumber,
-                    @OrderDate, @ExpectedDeliveryDate, @RequisitionId, @SubTotal,
+                    @OrderDate, @ExpectedDeliveryDate, @RequisitionId, @RfqId, @SubTotal,
                     @DiscountAmount, @TaxAmount, @ShippingCost, @TotalAmount,
-                    @Status, @Notes, @TermsAndConditions, @CreatedBy, CURRENT_TIMESTAMP
+                    @Status, @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
+                    @Notes, @TermsAndConditions, @CreatedBy, CURRENT_TIMESTAMP
                 );";
 
             await conn.ExecuteAsync(insertPoSql, new
@@ -1129,12 +1177,16 @@ public class PurchasingController : ControllerBase
                 OrderDate = req.OrderDate ?? DateTime.UtcNow,
                 req.ExpectedDeliveryDate,
                 req.RequisitionId,
+                req.RfqId,
                 req.SubTotal,
                 req.DiscountAmount,
                 req.TaxAmount,
                 req.ShippingCost,
                 req.TotalAmount,
-                Status = string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status.ToLowerInvariant(),
+                Status = string.IsNullOrWhiteSpace(req.Status) ? "pending" : req.Status.ToLowerInvariant(),
+                ApprovalWorkflowId = workflowId,
+                TotalApprovalSteps = totalSteps,
+                CurrentApproverRole = firstApproverRole,
                 req.Notes,
                 req.TermsAndConditions,
                 CreatedBy = userId
@@ -1144,11 +1196,11 @@ public class PurchasingController : ControllerBase
             {
                 var insertLineSql = @"
                     INSERT INTO ""purchaseorderlines"" (
-                        ""Id"", ""PurchaseOrderId"", ""ProductId"", ""Quantity"", ""UnitPrice"",
+                        ""Id"", ""PurchaseOrderId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""UnitPrice"",
                         ""TotalLineAmount"", ""ReceivedQuantity"", ""UnitId"", ""DiscountAmount"",
                         ""TaxAmount"", ""TaxPercent"", ""Notes""
                     ) VALUES (
-                        gen_random_uuid(), @PurchaseOrderId, @ProductId, @Quantity, @UnitPrice,
+                        gen_random_uuid(), @PurchaseOrderId, @ProductId, @ProductVariantId, @Quantity, @UnitPrice,
                         @TotalLineAmount, 0, @UnitId, @DiscountAmount,
                         @TaxAmount, @TaxPercent, @Notes
                     );";
@@ -1159,6 +1211,7 @@ public class PurchasingController : ControllerBase
                     {
                         PurchaseOrderId = newPoId,
                         line.ProductId,
+                        line.ProductVariantId,
                         line.Quantity,
                         line.UnitPrice,
                         line.TotalLineAmount,
@@ -1198,6 +1251,7 @@ public class PurchasingController : ControllerBase
                     ""OrderDate"" = @OrderDate,
                     ""ExpectedDeliveryDate"" = @ExpectedDeliveryDate,
                     ""RequisitionId"" = @RequisitionId,
+                    ""RfqId"" = @RfqId,
                     ""SubTotal"" = @SubTotal,
                     ""DiscountAmount"" = @DiscountAmount,
                     ""TaxAmount"" = @TaxAmount,
@@ -1217,6 +1271,7 @@ public class PurchasingController : ControllerBase
                 OrderDate = req.OrderDate ?? DateTime.UtcNow,
                 req.ExpectedDeliveryDate,
                 req.RequisitionId,
+                req.RfqId,
                 req.SubTotal,
                 req.DiscountAmount,
                 req.TaxAmount,
@@ -1239,11 +1294,11 @@ public class PurchasingController : ControllerBase
 
                 var insertLineSql = @"
                     INSERT INTO ""purchaseorderlines"" (
-                        ""Id"", ""PurchaseOrderId"", ""ProductId"", ""Quantity"", ""UnitPrice"",
+                        ""Id"", ""PurchaseOrderId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""UnitPrice"",
                         ""TotalLineAmount"", ""ReceivedQuantity"", ""UnitId"", ""DiscountAmount"",
                         ""TaxAmount"", ""TaxPercent"", ""Notes""
                     ) VALUES (
-                        gen_random_uuid(), @PurchaseOrderId, @ProductId, @Quantity, @UnitPrice,
+                        gen_random_uuid(), @PurchaseOrderId, @ProductId, @ProductVariantId, @Quantity, @UnitPrice,
                         @TotalLineAmount, 0, @UnitId, @DiscountAmount,
                         @TaxAmount, @TaxPercent, @Notes
                     );";
@@ -1254,6 +1309,7 @@ public class PurchasingController : ControllerBase
                     {
                         PurchaseOrderId = id,
                         line.ProductId,
+                        line.ProductVariantId,
                         line.Quantity,
                         line.UnitPrice,
                         line.TotalLineAmount,
@@ -1310,6 +1366,120 @@ public class PurchasingController : ControllerBase
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
         return Ok(ApiResponse<bool>.Ok(true, "Purchase order marked as completed."));
+    }
+
+    [HttpPost("orders/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager,FinanceDirector")]
+    public async Task<IActionResult> ApprovePurchaseOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var po = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"", ""PoNumber"", ""Status"", ""ApprovalWorkflowId"",
+                   COALESCE(""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                   COALESCE(""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                   ""CurrentApproverRole""
+            FROM ""purchaseorders""
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
+            new { Id = id, TenantId = targetTenantId });
+
+        if (po == null) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
+
+        int currentStep = (int)po.CurrentApprovalStep;
+        int totalSteps = (int)po.TotalApprovalSteps;
+        Guid? workflowId = po.ApprovalWorkflowId;
+        string? requiredRole = po.CurrentApproverRole;
+        string prevStatus = (string?)po.Status ?? "pending";
+
+        var userRoles = User.Claims
+            .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role || c.Type == "role")
+            .Select(c => c.Value)
+            .ToList();
+        bool isAdmin = userRoles.Any(r => r.Equals("Admin", StringComparison.OrdinalIgnoreCase) || r.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase));
+        if (!isAdmin && !string.IsNullOrWhiteSpace(requiredRole) && !userRoles.Any(r => r.Equals(requiredRole, StringComparison.OrdinalIgnoreCase)))
+        {
+            return BadRequest(ApiResponse<bool>.Fail($"Step {currentStep}/{totalSteps} requires approval from role: {requiredRole}."));
+        }
+
+        string newStatus;
+        int nextStep = currentStep;
+        string? nextRole = null;
+        string message;
+
+        if (currentStep < totalSteps)
+        {
+            nextStep = currentStep + 1;
+            if (workflowId.HasValue)
+            {
+                nextRole = await conn.ExecuteScalarAsync<string?>(@"
+                    SELECT ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId AND ""StepNumber"" = @StepNumber
+                    LIMIT 1",
+                    new { WorkflowId = workflowId.Value, TenantId = targetTenantId, StepNumber = nextStep });
+            }
+            nextRole ??= nextStep == totalSteps ? "FinanceDirector" : "PurchaseManager";
+            newStatus = "underreview";
+            message = $"Step {currentStep}/{totalSteps} approved. Forwarded to {nextRole}.";
+        }
+        else
+        {
+            newStatus = "approved";
+            nextRole = null;
+            message = totalSteps > 1
+                ? $"Final step ({currentStep}/{totalSteps}) approved. Purchase Order is now Approved."
+                : "Purchase Order approved.";
+        }
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""purchaseorders""
+            SET ""Status"" = @NewStatus,
+                ""CurrentApprovalStep"" = @NextStep,
+                ""CurrentApproverRole"" = @NextRole,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new { NewStatus = newStatus, NextStep = nextStep, NextRole = nextRole, Id = id, TenantId = targetTenantId });
+
+        var actorName = User.Identity?.Name ?? "Approver";
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""documentapprovals"" (
+                ""Id"", ""TenantId"", ""DocumentType"", ""DocumentId"", ""DocumentNumber"",
+                ""Action"", ""ActionBy"", ""ActionByName"", ""ActionAt"", ""Comments"",
+                ""PreviousStatus"", ""NewStatus""
+            ) VALUES (
+                gen_random_uuid(), @TenantId, 'PurchaseOrder', @DocumentId, @DocumentNumber,
+                @Action, @ActionBy, @ActionByName, CURRENT_TIMESTAMP, @Comments,
+                @PreviousStatus, @NewStatus
+            )",
+            new
+            {
+                TenantId = targetTenantId,
+                DocumentId = id,
+                DocumentNumber = (string?)po.PoNumber ?? id.ToString()[..8],
+                Action = newStatus == "approved" ? "Approve" : "StepApproved",
+                ActionBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                ActionByName = actorName,
+                Comments = message,
+                PreviousStatus = prevStatus,
+                NewStatus = newStatus
+            });
+
+        return Ok(ApiResponse<bool>.Ok(true, message));
+    }
+
+    [HttpPost("orders/{id:guid}/reject")]
+    [Authorize(Roles = "Admin,SuperAdmin,Manager,PurchaseManager,DepartmentManager,ProcurementOfficer,FinanceManager,FinanceDirector")]
+    public async Task<IActionResult> RejectPurchaseOrder(Guid id, [FromBody] RejectActionRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"
+            UPDATE ""purchaseorders""
+            SET ""Status"" = 'rejected', ""RejectionReason"" = @Reason, ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId",
+            new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
+        return Ok(ApiResponse<bool>.Ok(true, "Purchase order rejected."));
     }
 
     [HttpPost("orders/{id:guid}/cancel")]
@@ -4321,6 +4491,7 @@ public class PurchasingController : ControllerBase
             var awardedItemsSql = @"
                 SELECT 
                     sqi.""ProductId"",
+                    sqi.""ProductVariantId"",
                     sqi.""Quantity"",
                     COALESCE(NULLIF(sqi.""NegotiatedRate"", 0), sqi.""UnitPrice"") AS ""UnitCost"",
                     sqi.""DiscountRate"",
@@ -4330,7 +4501,8 @@ public class PurchasingController : ControllerBase
                     COALESCE(NULLIF(sqi.""NegotiatedTotal"", 0), sqi.""TotalPrice"") AS ""Total"",
                     sqi.""UnitId"",
                     sq.""QuotationNumber"",
-                    sq.""Id"" AS ""QuotationId""
+                    sq.""Id"" AS ""QuotationId"",
+                    sq.""RequisitionId""
                 FROM ""supplierquotationitems"" sqi
                 JOIN ""supplierquotations"" sq ON sqi.""QuotationId"" = sq.""Id""
                 WHERE sq.""RfqId"" = @RfqId
@@ -4343,63 +4515,102 @@ public class PurchasingController : ControllerBase
                 return BadRequest(ApiResponse<Guid>.Fail("No awarded items selected for this supplier. Please tick at least one item row."));
             }
 
-            var poInvoiceNo = $"PO-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
-            var purchaseId = Guid.NewGuid();
+            var poNumber = $"PO-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
+            var poId = Guid.NewGuid();
 
             decimal subTotal = awardedItems.Sum(i => (decimal)i.Total);
+            decimal totalDiscount = awardedItems.Sum(i => (decimal)i.DiscountAmount);
+            decimal totalTax = awardedItems.Sum(i => (decimal)i.TaxAmount);
             decimal grandTotal = subTotal;
-            decimal totalQty = awardedItems.Sum(i => (decimal)i.Quantity);
+            Guid? requisitionId = awardedItems.First().RequisitionId;
+
+            var matchedWf = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT ""Id""
+                FROM ""approvalworkflows""
+                WHERE ""TenantId"" = @TenantId
+                  AND ""IsActive"" = TRUE
+                  AND LOWER(""TransactionType"") IN ('purchaseorder', 'purchase_order', 'po')
+                  AND @Amount >= COALESCE(""MinAmount"", 0)
+                  AND @Amount <= COALESCE(""MaxAmount"", 999999999)
+                ORDER BY COALESCE(""MinAmount"", 0) DESC, ""CreatedAt"" DESC
+                LIMIT 1;", new { TenantId = targetTenantId, Amount = grandTotal }, tx);
+
+            Guid? workflowId = matchedWf?.Id;
+            int totalSteps = 1;
+            string? firstApproverRole = "PurchaseManager";
+            if (workflowId.HasValue)
+            {
+                var wfSteps = (await conn.QueryAsync<dynamic>(@"
+                    SELECT ""StepNumber"", ""ApproverRole""
+                    FROM ""approvalworkflowsteps""
+                    WHERE ""WorkflowId"" = @WorkflowId AND ""TenantId"" = @TenantId
+                    ORDER BY ""StepNumber"" ASC;", new { WorkflowId = workflowId.Value, TenantId = targetTenantId }, tx)).ToList();
+                if (wfSteps.Count > 0)
+                {
+                    totalSteps = wfSteps.Count;
+                    firstApproverRole = (string?)wfSteps[0].ApproverRole ?? "PurchaseManager";
+                }
+            }
 
             var insertPoSql = @"
-                INSERT INTO ""purchases"" (
-                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
-                    ""InvoiceNo"", ""PurchaseDate"", ""SubTotal"", ""TotalDiscount"", ""TotalTax"",
-                    ""ShippingCost"", ""GrandTotal"", ""TotalQty"", ""PurchaseStatus"", ""PaymentStatus"",
-                    ""PaidAmount"", ""DueAmount"", ""Notes"", ""CreatedBy""
+                INSERT INTO ""purchaseorders"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""SupplierId"", ""PoNumber"",
+                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""RfqId"",
+                    ""SubTotal"", ""DiscountAmount"", ""TaxAmount"", ""ShippingCost"", ""TotalAmount"",
+                    ""Status"", ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
+                    ""Notes"", ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
-                    @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
-                    @InvoiceNo, CURRENT_TIMESTAMP, @SubTotal, 0, 0, 0, @GrandTotal, @TotalQty,
-                    'ordered', 'unpaid', 0, @GrandTotal, @Notes, @CreatedBy
+                    @Id, @TenantId, @CompanyId, @BranchId, @SupplierId, @PoNumber,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7 days', @RequisitionId, @RfqId,
+                    @SubTotal, @DiscountAmount, @TaxAmount, 0, @TotalAmount,
+                    'pending', @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
+                    @Notes, @CreatedBy, CURRENT_TIMESTAMP
                 );";
 
             await conn.ExecuteAsync(insertPoSql, new
             {
-                Id = purchaseId,
+                Id = poId,
                 TenantId = targetTenantId,
                 CompanyId = targetCompanyId,
                 BranchId = targetBranchId,
-                WarehouseId = targetWarehouseId,
                 req.SupplierId,
-                InvoiceNo = poInvoiceNo,
+                PoNumber = poNumber,
+                RequisitionId = requisitionId,
+                req.RfqId,
                 SubTotal = subTotal,
-                GrandTotal = grandTotal,
-                TotalQty = totalQty,
-                Notes = $"Purchase Order generated from Advance Comparative Statement for RFQ. Ref Quotation: {awardedItems.First().QuotationNumber}",
+                DiscountAmount = totalDiscount,
+                TaxAmount = totalTax,
+                TotalAmount = grandTotal,
+                ApprovalWorkflowId = workflowId,
+                TotalApprovalSteps = totalSteps,
+                CurrentApproverRole = firstApproverRole,
+                Notes = $"Purchase Order generated from Advance Comparative Statement. Ref Quotation: {awardedItems.First().QuotationNumber}",
                 CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
             }, tx);
 
             var insertLineSql = @"
-                INSERT INTO ""purchaseitems"" (
-                    ""Id"", ""TenantId"", ""PurchaseId"", ""WarehouseId"", ""ProductId"",
-                    ""Quantity"", ""UnitCost"", ""TotalDiscount"", ""TotalTax"", ""Total""
+                INSERT INTO ""purchaseorderlines"" (
+                    ""Id"", ""PurchaseOrderId"", ""ProductId"", ""ProductVariantId"", ""Quantity"", ""UnitPrice"",
+                    ""TotalLineAmount"", ""ReceivedQuantity"", ""UnitId"", ""DiscountAmount"", ""TaxAmount"", ""TaxPercent""
                 ) VALUES (
-                    gen_random_uuid(), @TenantId, @PurchaseId, @WarehouseId, @ProductId,
-                    @Quantity, @UnitCost, @TotalDiscount, @TotalTax, @Total
+                    gen_random_uuid(), @PurchaseOrderId, @ProductId, @ProductVariantId, @Quantity, @UnitCost,
+                    @Total, 0, @UnitId, @DiscountAmount, @TaxAmount, @TaxRate
                 );";
 
             foreach (var item in awardedItems)
             {
                 await conn.ExecuteAsync(insertLineSql, new
                 {
-                    TenantId = targetTenantId,
-                    PurchaseId = purchaseId,
-                    WarehouseId = targetWarehouseId,
+                    PurchaseOrderId = poId,
                     item.ProductId,
+                    item.ProductVariantId,
                     item.Quantity,
                     item.UnitCost,
-                    TotalDiscount = (decimal)item.DiscountAmount,
-                    TotalTax = (decimal)item.TaxAmount,
-                    item.Total
+                    item.Total,
+                    item.UnitId,
+                    DiscountAmount = (decimal)item.DiscountAmount,
+                    TaxAmount = (decimal)item.TaxAmount,
+                    TaxRate = (decimal)item.TaxRate
                 }, tx);
             }
 
@@ -4408,7 +4619,7 @@ public class PurchasingController : ControllerBase
             await conn.ExecuteAsync(@"UPDATE ""supplierquotations"" SET ""Status"" = 'Awarded', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @QuotationId;", new { QuotationId = qId }, tx);
 
             tx.Commit();
-            return Ok(ApiResponse<Guid>.Ok(purchaseId, $"Purchase Order {poInvoiceNo} successfully generated for selected items!"));
+            return Ok(ApiResponse<Guid>.Ok(poId, $"Purchase Order {poNumber} successfully generated for selected items!"));
         }
         catch (Exception ex)
         {
@@ -6335,12 +6546,18 @@ public class PurchaseOrderRowDto
     public DateTime? ExpectedDeliveryDate { get; set; }
     public Guid? RequisitionId { get; set; }
     public string? RequisitionNo { get; set; }
+    public Guid? RfqId { get; set; }
+    public string? RfqCode { get; set; }
     public decimal SubTotal { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal ShippingCost { get; set; }
     public decimal TotalAmount { get; set; }
     public string Status { get; set; } = "draft";
+    public int CurrentApprovalStep { get; set; } = 1;
+    public int TotalApprovalSteps { get; set; } = 1;
+    public string? CurrentApproverRole { get; set; }
+    public string? RejectionReason { get; set; }
     public int ItemsCount { get; set; }
     public decimal TotalOrderedQty { get; set; }
     public decimal TotalReceivedQty { get; set; }
@@ -6377,6 +6594,8 @@ public class PurchaseOrderLineItemDto
     public Guid Id { get; set; }
     public Guid PurchaseOrderId { get; set; }
     public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
+    public string? VariantName { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
@@ -6402,6 +6621,7 @@ public class CreatePurchaseOrderFullRequest
     public DateTime? OrderDate { get; set; }
     public DateTime? ExpectedDeliveryDate { get; set; }
     public Guid? RequisitionId { get; set; }
+    public Guid? RfqId { get; set; }
     public decimal SubTotal { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
@@ -6416,6 +6636,7 @@ public class CreatePurchaseOrderFullRequest
 public class CreatePurchaseOrderLineRequest
 {
     public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public Guid? UnitId { get; set; }

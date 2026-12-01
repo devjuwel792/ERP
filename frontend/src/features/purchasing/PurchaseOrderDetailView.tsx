@@ -24,15 +24,19 @@ import {
   useGetPurchaseOrdersListQuery,
   useSendPurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
+  useApprovePurchaseOrderMutation,
+  useRejectPurchaseOrderMutation,
 } from './purchasingApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function PurchaseOrderDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { confirm } = useConfirm();
   const toast = useToast();
+  const perms = useModulePermission('Purchasing.PurchaseOrders');
 
   const { data: poFull, isLoading, refetch } = useGetPurchaseOrderFullByIdQuery(
     { id: id! },
@@ -59,6 +63,51 @@ export function PurchaseOrderDetailView() {
 
   const [sendOrder, { isLoading: isSending }] = useSendPurchaseOrderMutation();
   const [completeOrder, { isLoading: isCompleting }] = useCompletePurchaseOrderMutation();
+  const [approveOrder, { isLoading: isApproving }] = useApprovePurchaseOrderMutation();
+  const [rejectOrder, { isLoading: isRejecting }] = useRejectPurchaseOrderMutation();
+
+  const handleApproveStep = async () => {
+    if (!id) return;
+    const stepText = po?.totalApprovalSteps
+      ? ` (Step ${po.currentApprovalStep || 1}/${po.totalApprovalSteps}${po.currentApproverRole ? ` • ${po.currentApproverRole}` : ''})`
+      : '';
+    const confirmed = await confirm({
+      title: 'Approve Purchase Order?',
+      message: `Approve this Purchase Order${stepText}?`,
+      recordName: po?.poNumber,
+      type: 'info',
+      confirmText: 'Approve',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await approveOrder(id).unwrap();
+      toast.success('Purchase order step approved.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to approve purchase order.');
+    }
+  };
+
+  const handleReject = async () => {
+    if (!id) return;
+    const confirmed = await confirm({
+      title: 'Reject Purchase Order?',
+      message: 'Reject this Purchase Order? This will stop the approval workflow.',
+      recordName: po?.poNumber,
+      type: 'danger',
+      confirmText: 'Reject',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    try {
+      await rejectOrder({ id, reason: 'Rejected by approver' }).unwrap();
+      toast.success('Purchase order rejected.');
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to reject purchase order.');
+    }
+  };
 
   const handlePrint = () => {
     window.print();
@@ -133,75 +182,106 @@ export function PurchaseOrderDetailView() {
   const totalQty = lines.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
 
   return (
-    <div className="space-y-6">
-      {/* Top Action Header (hidden in print) - matching SupplierQuotationDetailView */}
-      <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-3">
+    <div className="space-y-3">
+      {/* Top Action Header (hidden in print) */}
+      <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => navigate('/purchasing/orders')}
-            className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                 Purchase Order {po.poNumber}
               </h1>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                   po.status === 'completed'
                     ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
                     : po.status === 'sent' || po.status === 'approved'
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
-                    : po.status === 'cancelled'
+                    : po.status === 'cancelled' || po.status === 'rejected'
                     ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
                 }`}
               >
                 {(po.status || 'Draft').toUpperCase()}
               </span>
+              {po.totalApprovalSteps > 0 && ['draft', 'review', 'pending', 'pending_approval'].includes((po.status || '').toLowerCase()) && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                  Step {po.currentApprovalStep || 1}/{po.totalApprovalSteps}
+                  {po.currentApproverRole ? ` • ${po.currentApproverRole}` : ''}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Issued to <strong className="text-slate-900 dark:text-white">{po.supplierName}</strong> on{' '}
               {new Date(po.orderDate || po.createdAt).toLocaleDateString()}
+              {po.requisitionNo ? ` • PR: ${po.requisitionNo}` : ''}
+              {po.rfqCode ? ` • RFQ: ${po.rfqCode}` : ''}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {po.status !== 'completed' && (
+        <div className="flex flex-wrap items-center gap-2">
+          {perms.canApprove && ['draft', 'review', 'pending', 'pending_approval'].includes((po.status || '').toLowerCase()) && (
+            <>
+              <button
+                onClick={handleApproveStep}
+                disabled={isApproving}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+              >
+                <CheckCircle className="w-3.5 h-3.5" /> Approve Step
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={isRejecting}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+              >
+                <XCircle className="w-3.5 h-3.5" /> Reject
+              </button>
+            </>
+          )}
+
+          {perms.canApprove && po.status !== 'completed' && po.status !== 'cancelled' && po.status !== 'rejected' && (
             <button
               onClick={() => navigate(`/purchasing/orders/${po.id}/receive`)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
             >
-              <PackageCheck className="w-4 h-4" /> Receive Goods (GRN)
+              <PackageCheck className="w-3.5 h-3.5" /> Receive Goods (GRN)
             </button>
           )}
 
-          {po.status === 'draft' && (
+          {perms.canApprove && po.status === 'draft' && (
             <button
               onClick={handleSend}
               disabled={isSending}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
             >
-              <Send className="w-4 h-4" /> Issue & Send
+              <Send className="w-3.5 h-3.5" /> Issue & Send
             </button>
           )}
 
-          <button
-            onClick={() => navigate(`/purchasing/orders/${po.id}/edit`)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Edit className="w-4 h-4 text-blue-600" /> Edit Order
-          </button>
+          {perms.canUpdate && (
+            <button
+              onClick={() => navigate(`/purchasing/orders/${po.id}/edit`)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <Edit className="w-3.5 h-3.5 text-blue-600" /> Edit
+            </button>
+          )}
 
-          <button
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs"
-          >
-            <Printer className="w-4 h-4" /> Print Voucher
-          </button>
+          {perms.canPrint && (
+            <button
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
+            </button>
+          )}
         </div>
       </div>
 
@@ -241,8 +321,11 @@ export function PurchaseOrderDetailView() {
               {po.expectedDeliveryDate && (
                 <p>Expected Delivery: <strong className="text-slate-900 dark:text-white">{new Date(po.expectedDeliveryDate).toLocaleDateString()}</strong></p>
               )}
-              {po.requisitionId && (
-                <p>Requisition Ref: <strong className="text-slate-900 dark:text-white">{po.requisitionId}</strong></p>
+              {(po.requisitionNo || po.requisitionId) && (
+                <p>Requisition Ref: <strong className="text-slate-900 dark:text-white">{po.requisitionNo || po.requisitionId}</strong></p>
+              )}
+              {(po.rfqCode || po.rfqId) && (
+                <p>RFQ Ref: <strong className="text-slate-900 dark:text-white">{po.rfqCode || po.rfqId}</strong></p>
               )}
               <p>Status: <strong className="text-slate-900 dark:text-white uppercase">{po.status}</strong></p>
             </div>
@@ -339,9 +422,14 @@ export function PurchaseOrderDetailView() {
                   <td className="py-3 px-4 text-center text-slate-400 font-semibold">
                     {idx + 1}
                   </td>
-                  <td className="py-3 px-4">
-                    <p className="font-bold text-slate-900 dark:text-white text-sm">
+                  <td className="py-2 px-3">
+                    <p className="font-bold text-slate-900 dark:text-white text-xs">
                       {line.productName}
+                      {line.variantName && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                          {line.variantName}
+                        </span>
+                      )}
                     </p>
                     {line.sku && (
                       <span className="text-[11px] text-slate-400 font-mono">

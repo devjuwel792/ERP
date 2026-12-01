@@ -34,6 +34,7 @@ import {
   useSendPurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
+  useApprovePurchaseOrderMutation,
   useGetSuppliersQuery,
   type PurchaseOrderListItem,
 } from './purchasingApi';
@@ -55,8 +56,8 @@ export function PurchaseOrdersAllView() {
   const [filterBy, setFilterBy] = useState('Filter By');
   const [createdByFilter, setCreatedByFilter] = useState('Created By');
   const [supplierSearch, setSupplierSearch] = useState('');
-  const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pagination (matching Screenshot 1)
@@ -109,13 +110,34 @@ export function PurchaseOrdersAllView() {
   };
   const [completeOrder] = useCompletePurchaseOrderMutation();
   const [cancelOrder] = useCancelPurchaseOrderMutation();
+  const [approveOrder] = useApprovePurchaseOrderMutation();
+
+  const handleApproveStep = async (order: PurchaseOrderListItem) => {
+    const confirmed = await confirm({
+      title: 'Approve PO Step',
+      message: `Approve ${order.poNumber}${order.totalApprovalSteps ? ` (Step ${order.currentApprovalStep || 1}/${order.totalApprovalSteps}${order.currentApproverRole ? ` • ${order.currentApproverRole}` : ''})` : ''}?`,
+      confirmText: 'Approve',
+      type: 'info',
+    });
+    if (!confirmed) return;
+    try {
+      await approveOrder(order.id).unwrap();
+      toast.success(`Approved step for ${order.poNumber}`);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to approve PO step.');
+    }
+  };
 
   const orders = data?.items || [];
   const selectedOrder = orders.find((o) => o.id === viewOrderId);
 
-  // Status Badge Component (matching Screenshot 1: Completed [blue], Approved [green], Review [amber], Cancelled [rose])
-  const renderStatusBadge = (status: string) => {
+  // Status Badge Component
+  const renderStatusBadge = (status: string, order?: PurchaseOrderListItem) => {
     const s = (status || 'draft').toLowerCase();
+    const stepInfo = order?.totalApprovalSteps && order.totalApprovalSteps > 0 && ['draft', 'review', 'pending', 'pending_approval'].includes(s)
+      ? ` (${order.currentApprovalStep || 1}/${order.totalApprovalSteps}${order.currentApproverRole ? ` • ${order.currentApproverRole}` : ''})`
+      : '';
     switch (s) {
       case 'completed':
       case 'received':
@@ -134,15 +156,17 @@ export function PurchaseOrdersAllView() {
       case 'review':
       case 'draft':
       case 'pending':
+      case 'pending_approval':
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200">
-            Review
+            {s === 'pending_approval' ? 'Pending Approval' : 'Review'}{stepInfo}
           </span>
         );
+      case 'rejected':
       case 'cancelled':
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-rose-100 text-rose-700 border border-rose-200">
-            Cancelled
+            {s === 'rejected' ? 'Rejected' : 'Cancelled'}
           </span>
         );
       default:
@@ -492,7 +516,7 @@ export function PurchaseOrdersAllView() {
                   const sl = idx + 1;
                   const poDate = order.orderDate ? new Date(order.orderDate).toLocaleDateString('en-GB') : '-';
                   const receDate = order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString('en-GB') : poDate;
-                  const refNo = order.requisitionId ? `PR-M${order.poNumber?.slice(-8) || '261000237'}` : 'N/A';
+                  const refNo = order.requisitionNo || order.rfqCode || 'Direct';
 
                   return (
                     <tr key={order.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">
@@ -507,6 +531,16 @@ export function PurchaseOrdersAllView() {
                               className="hover:text-blue-600 transition"
                             >
                               <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {perms.canApprove && ['draft', 'review', 'pending', 'pending_approval'].includes((order.status || '').toLowerCase()) && (
+                            <button
+                              onClick={() => handleApproveStep(order)}
+                              title="Approve Step"
+                              className="hover:text-emerald-600 transition"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
                             </button>
                           )}
 
@@ -580,7 +614,7 @@ export function PurchaseOrdersAllView() {
                         00.00h (Mon, Nov 02)
                       </td>
                       <td className="px-2 py-1 text-center whitespace-nowrap">
-                        {renderStatusBadge(order.status)}
+                        {renderStatusBadge(order.status, order)}
                       </td>
                     </tr>
                   );

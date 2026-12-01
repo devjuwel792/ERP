@@ -232,6 +232,14 @@ export interface CreatePurchaseOrderRequest {
   companyId: string;
   supplierId: string;
   poNumber: string;
+  rfqId?: string;
+  rfqCode?: string;
+  requisitionId?: string;
+  requisitionNo?: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
   orderDate: string;
   totalAmount: number;
 }
@@ -578,10 +586,16 @@ export interface PurchaseOrderListItem {
   supplierPhone?: string;
   supplierEmail?: string;
   poNumber: string;
-  orderDate: string;
-  expectedDeliveryDate?: string;
+  rfqId?: string;
+  rfqCode?: string;
   requisitionId?: string;
   requisitionNo?: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
+  orderDate: string;
+  expectedDeliveryDate?: string;
   subTotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -615,6 +629,8 @@ export interface PurchaseOrderLineItem {
   id: string;
   purchaseOrderId: string;
   productId: string;
+  productVariantId?: string;
+  variantName?: string;
   productName: string;
   sku: string;
   imageUrl?: string;
@@ -644,6 +660,7 @@ export interface CreatePurchaseOrderFullPayload {
   orderDate?: string;
   expectedDeliveryDate?: string;
   requisitionId?: string;
+  rfqId?: string;
   subTotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -764,6 +781,14 @@ export interface GrnHeaderItem {
   supplierName: string;
   purchaseOrderId?: string;
   poNumber: string;
+  rfqId?: string;
+  rfqCode?: string;
+  requisitionId?: string;
+  requisitionNo?: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
   grnNumber: string;
   challanNumber?: string;
   supplierInvoiceNo?: string;
@@ -786,6 +811,14 @@ export interface ThreeWayMatchItem {
   companyId: string;
   purchaseOrderId: string;
   poNumber: string;
+  rfqId?: string;
+  rfqCode?: string;
+  requisitionId?: string;
+  requisitionNo?: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
+  rejectionReason?: string;
   goodsReceivedNoteId?: string;
   grnNumber: string;
   purchaseBillId: string;
@@ -1224,6 +1257,21 @@ export const purchasingApi = baseApi.injectEndpoints({
       query: (id) => ({
         url: `/purchasing/orders/${id}/cancel`,
         method: 'POST',
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    approvePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/orders/${id}/approve`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['PurchaseOrder'],
+    }),
+    rejectPurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/purchasing/orders/${id}/reject`,
+        method: 'POST',
+        body: { reason },
       }),
       invalidatesTags: ['PurchaseOrder'],
     }),
@@ -1838,6 +1886,8 @@ export const {
   useSendPurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
+  useApprovePurchaseOrderMutation,
+  useRejectPurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
   useHardDeletePurchaseOrderMutation,
   useDeletePurchaseOrderFullMutation,

@@ -102,6 +102,13 @@ public class DatabaseInitializer
                 ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""TotalApprovalSteps"" INT NOT NULL DEFAULT 1;
                 ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""CurrentApproverRole"" VARCHAR(100);
                 ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""RfqId"" UUID;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""ApprovalWorkflowId"" UUID;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""CurrentApprovalStep"" INT NOT NULL DEFAULT 1;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""TotalApprovalSteps"" INT NOT NULL DEFAULT 1;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""CurrentApproverRole"" VARCHAR(100);
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
+                ALTER TABLE ""purchaseorderlines"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
 
                 -- Extended Supplier columns on businesspartners
                 ALTER TABLE ""businesspartners"" ADD COLUMN IF NOT EXISTS ""ContactPerson"" VARCHAR(150);
@@ -1240,7 +1247,9 @@ public class DatabaseInitializer
                 ('77778888-9999-0000-1111-000000000006', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000003', 3, 'Admin', 72, TRUE),
                 ('77778888-9999-0000-1111-000000000007', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 1, 'ProcurementOfficer', 24, TRUE),
                 ('77778888-9999-0000-1111-000000000008', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 2, 'PurchaseManager', 48, TRUE),
-                ('77778888-9999-0000-1111-000000000009', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 3, 'Admin', 72, TRUE)
+                ('77778888-9999-0000-1111-000000000009', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000004', 3, 'Admin', 72, TRUE),
+                ('77778888-9999-0000-1111-000000000010', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000002', 1, 'PurchaseManager', 24, TRUE),
+                ('77778888-9999-0000-1111-000000000011', '00000000-0000-0000-0000-000000000001', '66667777-8888-9999-0000-000000000002', 2, 'FinanceDirector', 48, TRUE)
                 ON CONFLICT (""Id"") DO NOTHING;
 
                 -- Seed Supplier Performance Evaluations
