@@ -115,7 +115,7 @@ export function GoodsReceiptInwardView() {
   const params = useParams<{ id?: string; poId?: string }>();
   const [searchParams] = useSearchParams();
   const toast = useToast();
-  const perms = useModulePermission('Purchasing.GRN');
+  const perms = useModulePermission('Purchasing.GoodsReceipt');
 
   const activePoId = params.poId || params.id || searchParams.get('poId') || '';
 

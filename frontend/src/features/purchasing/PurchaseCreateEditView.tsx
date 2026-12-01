@@ -25,6 +25,10 @@ import {
   useCreatePurchaseMutation,
   useUpdatePurchaseMutation,
   useGetSuppliersQuery,
+  useGetGrnListQuery,
+  useGetGrnDetailsQuery,
+  useGetPurchaseOrdersListQuery,
+  useGetPurchaseOrderFullByIdQuery,
   type CreatePurchaseItemPayload,
 } from './purchasingApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
@@ -32,6 +36,8 @@ import {
   useGetProductsDropdownQuery,
   useGetUnitsDropdownQuery
 } from '../product-management/productManagementApi';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
+import { useModulePermission } from '../security/useModulePermission';
 
 interface FormItemLine {
   id: string;
@@ -66,6 +72,10 @@ export function PurchaseCreateEditView() {
   const isEditMode = Boolean(purchaseId);
 
   // APIs
+  const perms = useModulePermission('Purchasing.Invoices');
+  const [goodsReceivedNoteId, setGoodsReceivedNoteId] = useState(searchParams.get('grnId') || '');
+  const [purchaseOrderId, setPurchaseOrderId] = useState(searchParams.get('poId') || '');
+
   const { data: purchaseData, isLoading: isLoadingPurchase } = useGetPurchaseByIdQuery(
     { id: purchaseId as string },
     { skip: !isEditMode }
@@ -74,6 +84,16 @@ export function PurchaseCreateEditView() {
   const { data: warehouses } = useGetWarehousesQuery();
   const { data: products } = useGetProductsDropdownQuery();
   const { data: units } = useGetUnitsDropdownQuery();
+  const { data: grnList = [] } = useGetGrnListQuery();
+  const { data: selectedGrn } = useGetGrnDetailsQuery(
+    { id: goodsReceivedNoteId },
+    { skip: !goodsReceivedNoteId }
+  );
+  const { data: posList } = useGetPurchaseOrdersListQuery({});
+  const { data: selectedPo } = useGetPurchaseOrderFullByIdQuery(
+    { id: purchaseOrderId },
+    { skip: !purchaseOrderId }
+  );
 
   const [createPurchase, { isLoading: isCreating }] = useCreatePurchaseMutation();
   const [updatePurchase, { isLoading: isUpdating }] = useUpdatePurchaseMutation();
@@ -126,11 +146,106 @@ export function PurchaseCreateEditView() {
     }
   }, [suppliers, supplierId]);
 
+  // Auto-populate from selected GRN
+  useEffect(() => {
+    if (isEditMode || !goodsReceivedNoteId || !selectedGrn) return;
+    if (selectedGrn.supplierId) setSupplierId(selectedGrn.supplierId);
+    if (selectedGrn.warehouseId) setWarehouseId(selectedGrn.warehouseId);
+    if (selectedGrn.purchaseOrderId) setPurchaseOrderId(selectedGrn.purchaseOrderId);
+    if (selectedGrn.supplierInvoiceNo && !notes) {
+      setNotes(`Billed against GRN ${selectedGrn.grnNumber} (Supplier Inv: ${selectedGrn.supplierInvoiceNo})`);
+    }
+    if (selectedGrn.lines && selectedGrn.lines.length > 0) {
+      setItems(
+        selectedGrn.lines.map((l: any) => {
+          const qty = Number(l.acceptedQuantity || l.deliveredQuantity) || 1;
+          const cost = Number(l.unitCost) || 0;
+          const dType = (l.discountType === 'fixed' ? 'fixed' : 'percentage') as 'percentage' | 'fixed';
+          const dVal = Number(l.discountValue) || 0;
+          const tType = (l.taxType === 'fixed' ? 'fixed' : 'percentage') as 'percentage' | 'fixed';
+          const tVal = Number(l.taxValue) || 0;
+          const base = qty * cost;
+          const tDisc = dType === 'percentage' ? (base * dVal) / 100 : dVal;
+          const afterD = Math.max(0, base - tDisc);
+          const tTax = tType === 'percentage' ? (afterD * tVal) / 100 : tVal;
+          return {
+            id: l.id || `grn-${Math.random().toString(36).slice(2, 9)}`,
+            productId: l.productId,
+            productName: l.productName || 'Item',
+            productCode: '',
+            sku: l.sku || '',
+            productVariantId: l.productVariantId,
+            warehouseId: selectedGrn.warehouseId,
+            quantity: qty,
+            unitCost: cost,
+            unitId: l.unitId,
+            unitName: l.unitName || 'Pcs',
+            discountType: dType,
+            discountValue: dVal,
+            totalDiscount: Math.round(tDisc * 100) / 100,
+            taxType: tType,
+            taxValue: tVal,
+            totalTax: Math.round(tTax * 100) / 100,
+            total: Math.round((afterD + tTax) * 100) / 100,
+            batchNumber: l.batchNumber || '',
+            expiryDate: l.expiryDate ? String(l.expiryDate).split('T')[0] : '',
+            isWarranty: Boolean(l.isWarranty),
+            warrantyMonths: Number(l.warrantyPeriodMonths) || 0,
+          };
+        })
+      );
+    }
+  }, [isEditMode, goodsReceivedNoteId, selectedGrn]);
+
+  // Auto-populate from selected PO (when no GRN is chosen)
+  useEffect(() => {
+    if (isEditMode || goodsReceivedNoteId || !purchaseOrderId || !selectedPo) return;
+    if (selectedPo.supplierId) setSupplierId(selectedPo.supplierId);
+    if (selectedPo.lines && selectedPo.lines.length > 0) {
+      setItems(
+        selectedPo.lines.map((l: any) => {
+          const qty = Number(l.quantity) || 1;
+          const cost = Number(l.unitPrice) || 0;
+          const tDisc = Number(l.discountAmount) || 0;
+          const tVal = Number(l.taxPercent) || 0;
+          const afterD = Math.max(0, qty * cost - tDisc);
+          const tTax = (afterD * tVal) / 100;
+          return {
+            id: l.id || `po-${Math.random().toString(36).slice(2, 9)}`,
+            productId: l.productId,
+            productName: l.productName || 'Item',
+            productCode: '',
+            sku: l.sku || '',
+            productVariantId: l.productVariantId,
+            warehouseId: warehouseId || undefined,
+            quantity: qty,
+            unitCost: cost,
+            unitId: l.unitId,
+            unitName: l.unitName || 'Pcs',
+            discountType: 'fixed',
+            discountValue: tDisc,
+            totalDiscount: tDisc,
+            taxType: 'percentage',
+            taxValue: tVal,
+            totalTax: Math.round(tTax * 100) / 100,
+            total: Math.round((afterD + tTax) * 100) / 100,
+            batchNumber: '',
+            expiryDate: '',
+            isWarranty: false,
+            warrantyMonths: 0,
+          };
+        })
+      );
+    }
+  }, [isEditMode, goodsReceivedNoteId, purchaseOrderId, selectedPo]);
+
   // Populate data when editing
   useEffect(() => {
     if (isEditMode && purchaseData) {
       setSupplierId(purchaseData.supplierId);
       setWarehouseId(purchaseData.warehouseId || (warehouses?.[0]?.id || ''));
+      setPurchaseOrderId((purchaseData as any).purchaseOrderId || '');
+      setGoodsReceivedNoteId((purchaseData as any).goodsReceivedNoteId || '');
       setInvoiceNo(purchaseData.invoiceNo);
       setPurchaseDate(purchaseData.purchaseDate ? purchaseData.purchaseDate.split('T')[0] : '');
       setPurchaseStatus(purchaseData.purchaseStatus || 'received');
@@ -349,12 +464,22 @@ export function PurchaseCreateEditView() {
     }));
 
     try {
+      if (isEditMode && !perms.canUpdate) {
+        setErrorMessage('You do not have permission to update Purchase Invoices.');
+        return;
+      }
+      if (!isEditMode && !perms.canCreate) {
+        setErrorMessage('You do not have permission to create Purchase Invoices.');
+        return;
+      }
       if (isEditMode) {
         await updatePurchase({
           id: purchaseId as string,
           data: {
             supplierId,
             warehouseId: warehouseId || undefined,
+            purchaseOrderId: purchaseOrderId || undefined,
+            goodsReceivedNoteId: goodsReceivedNoteId || undefined,
             purchaseDate: new Date(purchaseDate).toISOString(),
             subTotal: totals.subTotal,
             totalDiscount: totals.totalDiscount,
@@ -373,6 +498,8 @@ export function PurchaseCreateEditView() {
         const createPayload = {
           supplierId,
           warehouseId: warehouseId || undefined,
+          purchaseOrderId: purchaseOrderId || undefined,
+          goodsReceivedNoteId: goodsReceivedNoteId || undefined,
           invoiceNo: invoiceNo || undefined,
           purchaseDate: new Date(purchaseDate).toISOString(),
           subTotal: totals.subTotal,
@@ -480,45 +607,74 @@ export function PurchaseCreateEditView() {
             Purchase Header & Logistics
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {/* GRN Reference */}
+            <div>
+              <SearchableSelect
+                label="GRN Reference (Auto-Fill & 3-Way Match)"
+                size="sm"
+                isClearable
+                placeholder="-- Optional GRN --"
+                value={goodsReceivedNoteId}
+                onChange={(val) => setGoodsReceivedNoteId(val)}
+                options={grnList.map((g) => ({
+                  value: g.id,
+                  label: g.grnNumber,
+                  sublabel: `${g.supplierName}${g.poNumber ? ` • PO: ${g.poNumber}` : ''}`,
+                }))}
+              />
+            </div>
+
+            {/* PO Reference */}
+            <div>
+              <SearchableSelect
+                label="Purchase Order Reference"
+                size="sm"
+                isClearable
+                placeholder="-- Optional Approved PO --"
+                value={purchaseOrderId}
+                onChange={(val) => setPurchaseOrderId(val)}
+                options={(posList?.items || [])
+                  .filter((po) => ['approved', 'sent', 'partial', 'completed'].includes((po.status || '').toLowerCase()) || po.id === purchaseOrderId)
+                  .map((po) => ({
+                    value: po.id,
+                    label: po.poNumber,
+                    sublabel: `${po.supplierName} (${po.status})`,
+                  }))}
+              />
+            </div>
+
             {/* Supplier */}
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Supplier / Vendor <span className="text-rose-500">*</span>
-              </label>
-              <select
+              <SearchableSelect
+                label="Supplier / Vendor"
                 required
+                size="sm"
+                placeholder="Select Supplier"
                 value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Select Supplier</option>
-                {suppliers?.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSupplierId(val)}
+                options={(suppliers || []).map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                  sublabel: s.code,
+                }))}
+              />
             </div>
 
             {/* Warehouse */}
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Receiving Warehouse <span className="text-rose-500">*</span>
-              </label>
-              <select
+              <SearchableSelect
+                label="Receiving Warehouse"
                 required
+                size="sm"
+                placeholder="Select Warehouse"
                 value={warehouseId}
-                onChange={(e) => setWarehouseId(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Select Warehouse</option>
-                {warehouses?.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setWarehouseId(val)}
+                options={(warehouses || []).map((w) => ({
+                  value: w.id,
+                  label: w.name,
+                }))}
+              />
             </div>
 
             {/* Invoice No */}

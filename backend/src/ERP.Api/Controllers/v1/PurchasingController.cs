@@ -45,6 +45,8 @@ public class PurchasingController : ControllerBase
         var sql = @"
             SELECT 
                 p.""Id"", p.""TenantId"", p.""CompanyId"", p.""BranchId"", p.""WarehouseId"", p.""SupplierId"",
+                p.""PurchaseOrderId"", COALESCE(po.""PoNumber"", '') AS ""PoNumber"",
+                p.""GoodsReceivedNoteId"", COALESCE(grn.""GrnNumber"", '') AS ""GrnNumber"",
                 p.""InvoiceNo"", p.""PurchaseDate"", p.""SubTotal"", p.""TotalDiscount"", p.""TotalTax"",
                 p.""ShippingCost"", p.""GrandTotal"", p.""TotalQty"", p.""PurchaseStatus"", p.""PaymentStatus"",
                 p.""PaidAmount"", p.""DueAmount"", p.""Notes"", p.""DocumentUrl"", p.""CreatedAt"",
@@ -57,6 +59,8 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""businesspartners"" bp ON p.""SupplierId"" = bp.""Id""
             LEFT JOIN ""warehouses"" w ON p.""WarehouseId"" = w.""Id""
             LEFT JOIN ""branches"" b ON p.""BranchId"" = b.""Id""
+            LEFT JOIN ""purchaseorders"" po ON p.""PurchaseOrderId"" = po.""Id""
+            LEFT JOIN ""goodsreceivednotes"" grn ON p.""GoodsReceivedNoteId"" = grn.""Id""
             WHERE p.""TenantId"" = @TenantId
               AND p.""IsDeleted"" = FALSE
               AND (@Search IS NULL OR p.""InvoiceNo"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
@@ -103,6 +107,8 @@ public class PurchasingController : ControllerBase
         var headerSql = @"
             SELECT 
                 p.""Id"", p.""TenantId"", p.""CompanyId"", p.""BranchId"", p.""WarehouseId"", p.""SupplierId"",
+                p.""PurchaseOrderId"", COALESCE(po.""PoNumber"", '') AS ""PoNumber"",
+                p.""GoodsReceivedNoteId"", COALESCE(grn.""GrnNumber"", '') AS ""GrnNumber"",
                 p.""InvoiceNo"", p.""PurchaseDate"", p.""SubTotal"", p.""TotalDiscount"", p.""TotalTax"",
                 p.""ShippingCost"", p.""GrandTotal"", p.""TotalQty"", p.""PurchaseStatus"", p.""PaymentStatus"",
                 p.""PaidAmount"", p.""DueAmount"", p.""Notes"", p.""DocumentUrl"", p.""CreatedAt"",
@@ -116,6 +122,8 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""businesspartners"" bp ON p.""SupplierId"" = bp.""Id""
             LEFT JOIN ""warehouses"" w ON p.""WarehouseId"" = w.""Id""
             LEFT JOIN ""branches"" b ON p.""BranchId"" = b.""Id""
+            LEFT JOIN ""purchaseorders"" po ON p.""PurchaseOrderId"" = po.""Id""
+            LEFT JOIN ""goodsreceivednotes"" grn ON p.""GoodsReceivedNoteId"" = grn.""Id""
             WHERE p.""Id"" = @Id AND p.""TenantId"" = @TenantId AND p.""IsDeleted"" = FALSE;";
 
         var header = await conn.QuerySingleOrDefaultAsync<PurchaseDetailHeaderDto>(headerSql, new { Id = id, TenantId = targetTenantId });
@@ -190,14 +198,41 @@ public class PurchasingController : ControllerBase
 
         try
         {
+            Guid? resolvedPoId = req.PurchaseOrderId;
+            Guid? resolvedGrnId = req.GoodsReceivedNoteId;
+
+            if (resolvedGrnId.HasValue && resolvedGrnId.Value != Guid.Empty && (!resolvedPoId.HasValue || resolvedPoId.Value == Guid.Empty))
+            {
+                resolvedPoId = await conn.QueryFirstOrDefaultAsync<Guid?>(@"
+                    SELECT ""PurchaseOrderId"" FROM ""goodsreceivednotes""
+                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+                    new { Id = resolvedGrnId.Value, TenantId = targetTenantId }, tx);
+            }
+
+            if (resolvedPoId.HasValue && resolvedPoId.Value != Guid.Empty)
+            {
+                var poStatus = await conn.QueryFirstOrDefaultAsync<string?>(@"
+                    SELECT ""Status"" FROM ""purchaseorders""
+                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+                    new { Id = resolvedPoId.Value, TenantId = targetTenantId }, tx);
+                var normPo = (poStatus ?? "").Trim().ToLowerInvariant();
+                if (poStatus == null || (normPo != "approved" && normPo != "sent" && normPo != "partial" && normPo != "completed"))
+                {
+                    tx.Rollback();
+                    return BadRequest(ApiResponse<Guid>.Fail($"Only an Approved/Sent/Partial/Completed Purchase Order can be billed (current status: {poStatus ?? "Not Found"})."));
+                }
+            }
+
             var insertPurchaseSql = @"
                 INSERT INTO ""purchases"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
+                    ""PurchaseOrderId"", ""GoodsReceivedNoteId"",
                     ""InvoiceNo"", ""PurchaseDate"", ""SubTotal"", ""TotalDiscount"", ""TotalTax"",
                     ""ShippingCost"", ""GrandTotal"", ""TotalQty"", ""PurchaseStatus"", ""PaymentStatus"",
                     ""PaidAmount"", ""DueAmount"", ""Notes"", ""DocumentUrl"", ""CreatedBy""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
+                    @PurchaseOrderId, @GoodsReceivedNoteId,
                     @InvoiceNo, @PurchaseDate, @SubTotal, @TotalDiscount, @TotalTax,
                     @ShippingCost, @GrandTotal, @TotalQty, @PurchaseStatus, @PaymentStatus,
                     @PaidAmount, @DueAmount, @Notes, @DocumentUrl, @CreatedBy
@@ -211,6 +246,8 @@ public class PurchasingController : ControllerBase
                 BranchId = targetBranchId,
                 req.WarehouseId,
                 req.SupplierId,
+                PurchaseOrderId = resolvedPoId,
+                GoodsReceivedNoteId = resolvedGrnId,
                 InvoiceNo = invoiceNo,
                 PurchaseDate = req.PurchaseDate ?? DateTime.UtcNow,
                 req.SubTotal,
@@ -296,6 +333,68 @@ public class PurchasingController : ControllerBase
                 }, tx);
             }
 
+            // Auto-create 3-Way Match record when PurchaseOrderId or GoodsReceivedNoteId is linked
+            if (resolvedPoId.HasValue || resolvedGrnId.HasValue)
+            {
+                decimal poQty = 0, poTotal = 0, grnQty = 0;
+                if (resolvedPoId.HasValue)
+                {
+                    var poStats = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                        SELECT COALESCE(SUM(pol.""Quantity""), 0) AS ""Qty"", COALESCE(po.""TotalAmount"", 0) AS ""Total""
+                        FROM ""purchaseorders"" po
+                        LEFT JOIN ""purchaseorderlines"" pol ON pol.""PurchaseOrderId"" = po.""Id""
+                        WHERE po.""Id"" = @PoId
+                        GROUP BY po.""TotalAmount"";", new { PoId = resolvedPoId.Value }, tx);
+                    if (poStats != null)
+                    {
+                        poQty = (decimal)(poStats.Qty ?? 0);
+                        poTotal = (decimal)(poStats.Total ?? 0);
+                    }
+                }
+                if (resolvedGrnId.HasValue)
+                {
+                    grnQty = await conn.QueryFirstOrDefaultAsync<decimal>(@"
+                        SELECT COALESCE(""TotalAcceptedQty"", 0) FROM ""goodsreceivednotes"" WHERE ""Id"" = @GrnId;",
+                        new { GrnId = resolvedGrnId.Value }, tx);
+                }
+
+                decimal varianceAmount = Math.Abs(req.GrandTotal - poTotal);
+                string matchStatus = (varianceAmount <= 0.01m && (poQty == 0 || Math.Abs(req.TotalQty - poQty) <= 0.01m) && (grnQty == 0 || Math.Abs(req.TotalQty - grnQty) <= 0.01m))
+                    ? "Matched"
+                    : "VarianceDetected";
+
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""purchasebillmatches"" (
+                        ""Id"", ""TenantId"", ""CompanyId"", ""PurchaseOrderId"", ""GoodsReceivedNoteId"", ""PurchaseBillId"",
+                        ""MatchStatus"", ""PoQuantity"", ""GrnQuantity"", ""InvoicedQuantity"",
+                        ""PoUnitCost"", ""InvoicedUnitCost"", ""PoTotalAmount"", ""InvoicedTotalAmount"",
+                        ""VarianceAmount"", ""ToleranceAllowed"", ""IsVarianceApproved"", ""AuditNotes"", ""CreatedAt""
+                    ) VALUES (
+                        gen_random_uuid(), @TenantId, @CompanyId, @PoId, @GrnId, @BillId,
+                        @MatchStatus, @PoQty, @GrnQty, @InvQty,
+                        @PoUnitCost, @InvUnitCost, @PoTotal, @InvTotal,
+                        @VarianceAmount, 0, @IsApproved, @AuditNotes, CURRENT_TIMESTAMP
+                    );", new
+                {
+                    TenantId = targetTenantId,
+                    CompanyId = targetCompanyId,
+                    PoId = resolvedPoId,
+                    GrnId = resolvedGrnId,
+                    BillId = newPurchaseId,
+                    MatchStatus = matchStatus,
+                    PoQty = poQty,
+                    GrnQty = grnQty,
+                    InvQty = req.TotalQty,
+                    PoUnitCost = poQty > 0 ? Math.Round(poTotal / poQty, 2) : 0,
+                    InvUnitCost = req.TotalQty > 0 ? Math.Round(req.GrandTotal / req.TotalQty, 2) : 0,
+                    PoTotal = poTotal,
+                    InvTotal = req.GrandTotal,
+                    VarianceAmount = varianceAmount,
+                    IsApproved = matchStatus == "Matched",
+                    AuditNotes = $"Auto 3-Way Match on {invoiceNo}"
+                }, tx);
+            }
+
             tx.Commit();
             return Ok(ApiResponse<Guid>.Ok(newPurchaseId, $"Purchase invoice {invoiceNo} created successfully."));
         }
@@ -321,6 +420,8 @@ public class PurchasingController : ControllerBase
                 UPDATE ""purchases""
                 SET ""SupplierId"" = @SupplierId,
                     ""WarehouseId"" = @WarehouseId,
+                    ""PurchaseOrderId"" = COALESCE(@PurchaseOrderId, ""PurchaseOrderId""),
+                    ""GoodsReceivedNoteId"" = COALESCE(@GoodsReceivedNoteId, ""GoodsReceivedNoteId""),
                     ""PurchaseDate"" = @PurchaseDate,
                     ""SubTotal"" = @SubTotal,
                     ""TotalDiscount"" = @TotalDiscount,
@@ -344,6 +445,8 @@ public class PurchasingController : ControllerBase
                 TenantId = targetTenantId,
                 req.SupplierId,
                 req.WarehouseId,
+                req.PurchaseOrderId,
+                req.GoodsReceivedNoteId,
                 PurchaseDate = req.PurchaseDate ?? DateTime.UtcNow,
                 req.SubTotal,
                 req.TotalDiscount,
@@ -5840,6 +5943,10 @@ public class PurchaseListRowDto
     public Guid? BranchId { get; set; }
     public Guid? WarehouseId { get; set; }
     public Guid SupplierId { get; set; }
+    public Guid? PurchaseOrderId { get; set; }
+    public string PoNumber { get; set; } = string.Empty;
+    public Guid? GoodsReceivedNoteId { get; set; }
+    public string GrnNumber { get; set; } = string.Empty;
     public string InvoiceNo { get; set; } = string.Empty;
     public DateTime PurchaseDate { get; set; }
     public decimal SubTotal { get; set; }
@@ -5955,6 +6062,8 @@ public record CreatePurchaseRequest(
     Guid? BranchId,
     Guid? WarehouseId,
     Guid SupplierId,
+    Guid? PurchaseOrderId,
+    Guid? GoodsReceivedNoteId,
     string? InvoiceNo,
     DateTime? PurchaseDate,
     decimal SubTotal,
@@ -6001,6 +6110,8 @@ public record CreatePurchasePaymentDto(
 public record UpdatePurchaseRequest(
     Guid SupplierId,
     Guid? WarehouseId,
+    Guid? PurchaseOrderId,
+    Guid? GoodsReceivedNoteId,
     DateTime? PurchaseDate,
     decimal SubTotal,
     decimal TotalDiscount,

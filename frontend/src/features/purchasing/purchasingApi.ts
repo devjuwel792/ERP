@@ -505,6 +505,10 @@ export interface PurchaseListItem {
   branchId?: string;
   warehouseId?: string;
   supplierId: string;
+  purchaseOrderId?: string;
+  poNumber?: string;
+  goodsReceivedNoteId?: string;
+  grnNumber?: string;
   invoiceNo: string;
   purchaseDate: string;
   subTotal: number;
@@ -1007,6 +1011,8 @@ export interface CreatePurchasePayload {
   branchId?: string;
   warehouseId?: string;
   supplierId: string;
+  purchaseOrderId?: string;
+  goodsReceivedNoteId?: string;
   invoiceNo?: string;
   purchaseDate?: string;
   subTotal: number;
@@ -1025,6 +1031,8 @@ export interface CreatePurchasePayload {
 export interface UpdatePurchasePayload {
   supplierId: string;
   warehouseId?: string;
+  purchaseOrderId?: string;
+  goodsReceivedNoteId?: string;
   purchaseDate?: string;
   subTotal: number;
   totalDiscount: number;
