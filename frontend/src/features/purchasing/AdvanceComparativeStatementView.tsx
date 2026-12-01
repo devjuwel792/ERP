@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
   GitCompareArrows,
   ArrowLeft,
@@ -37,6 +38,8 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 
 export function AdvanceComparativeStatementView() {
+  const { rfqId: routeRfqId } = useParams<{ rfqId?: string }>();
+  const navigate = useNavigate();
   const { confirm } = useConfirm();
   const toast = useToast();
   const [search, setSearch] = useState('');
@@ -47,7 +50,11 @@ export function AdvanceComparativeStatementView() {
   const [toDate, setToDate] = useState('');
 
   // Selected RFQ for side-by-side Matrix View
-  const [selectedRfqId, setSelectedRfqId] = useState<string | null>(null);
+  const [selectedRfqId, setSelectedRfqId] = useState<string | null>(routeRfqId || null);
+
+  useEffect(() => {
+    setSelectedRfqId(routeRfqId || null);
+  }, [routeRfqId]);
 
   // Queries
   const { data: statements = [], isLoading, refetch: refetchList } = useGetAdvanceComparativeStatementsQuery({
@@ -66,6 +73,9 @@ export function AdvanceComparativeStatementView() {
           rfqId={selectedRfqId}
           onBack={() => {
             setSelectedRfqId(null);
+            if (routeRfqId) {
+              navigate('/purchasing/advance-comparative-statement');
+            }
             refetchList();
           }}
         />
@@ -398,16 +408,25 @@ function StatementsListView({
                         {st.rfqStatus}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-1.5 px-2.5 text-center">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border ${
                           st.csStatus === 'Approved'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : st.csStatus === 'UnderReview' || st.csStatus === 'Under Review'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : st.csStatus === 'Rejected'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
                         }`}
                       >
                         {st.csStatus}
                       </span>
+                      {st.csStatus !== 'Approved' && st.csStatus !== 'Rejected' && (st.totalApprovalSteps || 1) > 1 && (
+                        <div className="text-[10px] font-semibold text-indigo-600 mt-0.5">
+                          Step {st.currentApprovalStep || 1}/{st.totalApprovalSteps} • {st.currentApproverRole || 'Approver'}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-slate-500 max-w-xs truncate" title={st.reviewComment}>
                       {st.reviewComment || '-'}

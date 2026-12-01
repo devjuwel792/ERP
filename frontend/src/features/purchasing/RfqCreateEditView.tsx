@@ -62,8 +62,8 @@ export function RfqCreateEditView() {
   const [createRfq, { isLoading: isCreating }] = useCreateRfqMutation();
   const [updateRfq, { isLoading: isUpdating }] = useUpdateRfqMutation();
 
-  // Form State — default to linking from Approved PR when creating
-  const [createFromRequisition, setCreateFromRequisition] = useState(!isEditing);
+  // Form State — Approved PR is mandatory
+  const [createFromRequisition, setCreateFromRequisition] = useState(true);
   const [selectedPrId, setSelectedPrId] = useState('');
   const [rfqType, setRfqType] = useState<'Open Method' | 'Close Method'>('Open Method');
   const [itemType, setItemType] = useState('Inventory Item');
@@ -243,6 +243,10 @@ export function RfqCreateEditView() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedPrId) {
+      toast.warning('Please select an Approved Purchase Requisition. RFQ cannot be created without a requisition.');
+      return;
+    }
     const validItems = items.filter((i) => i.productId && Number(i.quantity) > 0);
     if (validItems.length === 0) {
       toast.warning('Please select at least one product with valid quantity.');
@@ -250,7 +254,7 @@ export function RfqCreateEditView() {
     }
 
     const payload: CreateRfqPayload = {
-      requisitionId: createFromRequisition && selectedPrId ? selectedPrId : undefined,
+      requisitionId: selectedPrId,
       rfqType,
       itemType,
       office: office || 'Head Office',
@@ -344,34 +348,25 @@ export function RfqCreateEditView() {
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Building2 className="w-4 h-4 text-[var(--color-primary)]" /> Tender &amp; RFQ Configuration
           </h2>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-[#ced4da] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={createFromRequisition}
-              onChange={(e) => setCreateFromRequisition(e.target.checked)}
-              className="rounded border-slate-300 dark:border-[#2a2f34]"
-            />
-            <span>Link from Approved Purchase Requisition</span>
-          </label>
+          <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-semibold">
+            Approved Purchase Requisition Required
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {createFromRequisition && (
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                Purchase Requisition (PR)
-              </label>
-              <SearchableSelect
-                size="sm"
-                options={prOptions}
-                value={selectedPrId}
-                onChange={(val) => setSelectedPrId(val)}
-                placeholder="Select PR..."
-                searchPlaceholder="Search PR #..."
-                isClearable
-              />
-            </div>
-          )}
+          <div>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              Approved Purchase Requisition (PR) <span className="text-rose-500">*</span>
+            </label>
+            <SearchableSelect
+              size="sm"
+              options={prOptions}
+              value={selectedPrId}
+              onChange={(val) => setSelectedPrId(val)}
+              placeholder="Select Approved PR..."
+              searchPlaceholder="Search PR #..."
+            />
+          </div>
 
           <div>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">

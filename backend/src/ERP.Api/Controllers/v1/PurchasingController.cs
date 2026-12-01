@@ -3588,6 +3588,11 @@ public class PurchasingController : ControllerBase
     [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
     public async Task<IActionResult> CreateRfq([FromBody] CreateRfqRequest req, [FromQuery] Guid? tenantId)
     {
+        if (!req.RequisitionId.HasValue || req.RequisitionId.Value == Guid.Empty)
+        {
+            return BadRequest(ApiResponse<Guid>.Fail("An Approved Purchase Requisition is required to create an RFQ."));
+        }
+
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         var targetCompanyId = req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
         var newId = Guid.NewGuid();
@@ -3602,15 +3607,25 @@ public class PurchasingController : ControllerBase
 
         try
         {
-            decimal prAmount = 0m;
-            if (req.RequisitionId.HasValue)
+            var prRow = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+                SELECT ""Status"", COALESCE(""TotalEstimatedCost"", 0) AS ""TotalEstimatedCost""
+                FROM ""purchaserequisitions""
+                WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
+                new { Id = req.RequisitionId.Value, TenantId = targetTenantId }, tx);
+
+            if (prRow == null)
             {
-                prAmount = await conn.ExecuteScalarAsync<decimal>(@"
-                    SELECT COALESCE(""TotalEstimatedCost"", 0)
-                    FROM ""purchaserequisitions""
-                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
-                    new { Id = req.RequisitionId.Value, TenantId = targetTenantId }, tx);
+                tx.Rollback();
+                return BadRequest(ApiResponse<Guid>.Fail("Selected Purchase Requisition not found."));
             }
+
+            if (!string.Equals((string?)prRow.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+            {
+                tx.Rollback();
+                return BadRequest(ApiResponse<Guid>.Fail($"Only an Approved Purchase Requisition can be used to create an RFQ (current status: {prRow.Status})."));
+            }
+
+            decimal prAmount = (decimal)prRow.TotalEstimatedCost;
 
             var matchedWf = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
                 SELECT ""Id""
@@ -3980,9 +3995,16 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""ExpectedDate"", r.""RfqDate"" + INTERVAL '10 days') AS ""ExpectedReceiveDate"",
                 COALESCE(r.""Status"", 'Approved') AS ""RfqStatus"",
                 COALESCE(cs.""Status"", 'Pending Review') AS ""CsStatus"",
+                COALESCE(cs.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
+                COALESCE(cs.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
+                cs.""CurrentApproverRole"",
                 cs.""ReviewComment"",
                 (SELECT COUNT(*) FROM ""supplierquotations"" sq WHERE sq.""RfqId"" = r.""Id"" AND sq.""IsDeleted"" = FALSE) AS ""QuotationsCount"",
-                (SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id"") AS ""ItemsCount"",
+                COALESCE(
+                    NULLIF((SELECT COUNT(*) FROM ""rfqitems"" ri WHERE ri.""RfqId"" = r.""Id""), 0),
+                    (SELECT COUNT(*) FROM ""purchaserequisitionlines"" pri WHERE pri.""PurchaseRequisitionId"" = r.""RequisitionId""),
+                    0
+                ) AS ""ItemsCount"",
                 COALESCE(CONCAT(u.""FirstName"", ' ', u.""LastName""), 'Enterprise Admin') AS ""RequestedBy""
             FROM ""requestforquotations"" r
             LEFT JOIN ""comparativestatements"" cs ON cs.""RfqId"" = r.""Id""
@@ -4084,7 +4106,7 @@ public class PurchasingController : ControllerBase
                     pri.""ProductId"",
                     COALESCE(p.""Name"", 'Item') AS ""ProductName"",
                     COALESCE(p.""Code"", '') AS ""ProductCode"",
-                    p.""ImageUrl"",
+                    NULL AS ""ImageUrl"",
                     COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                     COALESCE(u.""Symbol"", 'pcs') AS ""Uom"",
                     pri.""Quantity"",

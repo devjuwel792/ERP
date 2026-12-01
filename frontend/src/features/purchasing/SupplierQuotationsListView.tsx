@@ -363,7 +363,7 @@ export function SupplierQuotationsListView() {
           {/* Compare Quotations Button */}
           {perms.canDetailsView && (
             <button
-              onClick={() => navigate('/purchasing/quotations/compare')}
+              onClick={() => navigate('/purchasing/advance-comparative-statement')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-[#ced4da] bg-white dark:bg-[#262a2f] hover:bg-slate-50 dark:hover:bg-[#31363c] border border-slate-300 dark:border-[#2a2f34] rounded-lg shadow-xs transition"
             >
               <GitCompareArrows className="w-3.5 h-3.5 text-[var(--color-primary)]" />

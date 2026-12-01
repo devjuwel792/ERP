@@ -118,6 +118,9 @@ export interface AdvanceCsListItem {
   expectedReceiveDate: string;
   rfqStatus: string;
   csStatus: string;
+  currentApprovalStep?: number;
+  totalApprovalSteps?: number;
+  currentApproverRole?: string;
   reviewComment?: string;
   quotationsCount: number;
   itemsCount: number;

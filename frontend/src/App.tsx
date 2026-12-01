@@ -55,9 +55,7 @@ import {
   SupplierQuotationsListView,
   SupplierQuotationCreateEditView,
   SupplierQuotationDetailView,
-  QuotationComparisonView,
   AdvanceComparativeStatementView,
-  ComparativeStatementView,
   RfqTenderView,
   RfqCreateEditView,
   RfqDetailView,
@@ -314,14 +312,17 @@ export function App() {
             <Route path="purchasing/quotations/create" element={<SupplierQuotationCreateEditView />} />
             <Route path="purchasing/quotations/:id/edit" element={<SupplierQuotationCreateEditView />} />
             <Route path="purchasing/quotations/:id" element={<SupplierQuotationDetailView />} />
-            <Route path="purchasing/quotations/compare" element={<QuotationComparisonView />} />
-            <Route path="quotation-comparison" element={<QuotationComparisonView />} />
+            <Route path="purchasing/quotations/compare" element={<Navigate to="/purchasing/advance-comparative-statement" replace />} />
+            <Route path="quotation-comparison" element={<Navigate to="/purchasing/advance-comparative-statement" replace />} />
             <Route path="purchasing/advance-comparative-statement" element={<AdvanceComparativeStatementView />} />
+            <Route path="purchasing/advance-comparative-statement/:rfqId" element={<AdvanceComparativeStatementView />} />
             <Route path="purchasing/acs" element={<AdvanceComparativeStatementView />} />
+            <Route path="purchasing/acs/:rfqId" element={<AdvanceComparativeStatementView />} />
             <Route path="advance-comparative-statement" element={<AdvanceComparativeStatementView />} />
-            <Route path="purchasing/comparative-statements" element={<ComparativeStatementView />} />
-            <Route path="purchasing/cs" element={<ComparativeStatementView />} />
-            <Route path="comparative-statements" element={<ComparativeStatementView />} />
+            <Route path="purchasing/comparative-statements" element={<AdvanceComparativeStatementView />} />
+            <Route path="purchasing/comparative-statements/:rfqId" element={<AdvanceComparativeStatementView />} />
+            <Route path="purchasing/cs" element={<AdvanceComparativeStatementView />} />
+            <Route path="comparative-statements" element={<AdvanceComparativeStatementView />} />
             <Route path="purchasing/returns" element={<ReturnsManagementView />} />
             <Route path="purchase-returns" element={<ReturnsManagementView />} />
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />
