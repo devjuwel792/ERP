@@ -10,7 +10,6 @@ import { ExecutiveDashboard } from './features/dashboard/ExecutiveDashboard';
 import { ModulesMarketplace } from './features/modules/ModulesMarketplace';
 import { ProductsList } from './features/masters/ProductsList';
 import { SalesOrdersList } from './features/sales/SalesOrdersList';
-import { PurchasingView } from './features/purchasing/PurchasingView';
 import { HrmView } from './features/hrm/HrmView';
 import { ManufacturingView } from './features/manufacturing/ManufacturingView';
 import { ProjectsView } from './features/projects/ProjectsView';
@@ -283,8 +282,8 @@ export function App() {
             <Route path="purchasing/orders/:id" element={<PurchaseOrderDetailView />} />
             <Route path="purchase-orders/:id" element={<PurchaseOrderDetailView />} />
             <Route path="purchasing/orders/:id/receive" element={<GoodsReceiptInwardView />} />
+            <Route path="purchasing/grn/new" element={<GoodsReceiptInwardView />} />
             <Route path="purchasing/grn/:poId" element={<GoodsReceiptInwardView />} />
-            <Route path="grn/:poId" element={<GoodsReceiptInwardView />} />
 
             {/* Purchase Payments (100% Replicated from e-commerce & inventory system) */}
             <Route path="purchasing/payments" element={<PurchasePaymentsListView />} />
@@ -344,12 +343,7 @@ export function App() {
             <Route path="purchasing/dashboard" element={<ProcurementDashboardView />} />
             <Route path="procurement/dashboard" element={<ProcurementDashboardView />} />
             <Route path="purchasing/grn" element={<GoodsReceivedNoteListView />} />
-            <Route path="procurement/grn" element={<GoodsReceivedNoteListView />} />
-            <Route path="purchasing/receiving" element={<GoodsReceivedNoteListView />} />
             <Route path="purchasing/grn/detail/:id" element={<GoodsReceivedNoteDetailView />} />
-            <Route path="purchasing/receiving/:id" element={<GoodsReceivedNoteDetailView />} />
-            <Route path="purchasing/grn-details/:id" element={<GoodsReceivedNoteDetailView />} />
-            <Route path="procurement/grn/:id" element={<GoodsReceivedNoteDetailView />} />
             <Route path="purchasing/3-way-match" element={<ThreeWayMatchingView />} />
             <Route path="procurement/3-way-match" element={<ThreeWayMatchingView />} />
             <Route path="purchasing/matching" element={<ThreeWayMatchingView />} />

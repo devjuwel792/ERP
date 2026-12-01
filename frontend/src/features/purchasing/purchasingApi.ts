@@ -1,5 +1,18 @@
 import { baseApi } from '../../services/baseApi';
-import type { PurchaseOrderViewItem } from './PurchasingView';
+
+export interface PurchaseOrderViewItem {
+  id: string;
+  poNumber: string;
+  supplierName: string;
+  orderDate: string;
+  expectedDate: string;
+  totalAmount: number;
+  matchStatus: 'Matched' | 'QuantityDiscrepancy' | 'PendingGRN';
+  poQty: number;
+  grnQty: number;
+  billAmount: number;
+  notes: string;
+}
 
 // --- RFQ & ADVANCE COMPARATIVE STATEMENT TYPES ---
 export interface RfqListItem {
@@ -760,18 +773,34 @@ export interface GrnLineItem {
   goodsReceivedNoteId: string;
   purchaseOrderItemId?: string;
   productId: string;
+  productVariantId?: string;
+  variantName?: string;
   productName: string;
   sku: string;
+  isSerialProduct?: boolean;
+  unitId?: string;
+  unitName?: string;
   orderedQuantity: number;
   deliveredQuantity: number;
   acceptedQuantity: number;
   rejectedQuantity: number;
   damagedQuantity: number;
   unitCost: number;
+  discountType?: 'percentage' | 'fixed';
+  discountValue?: number;
+  taxType?: 'percentage' | 'fixed';
+  taxValue?: number;
+  isTaxInclusive?: boolean;
+  lineTotal?: number;
   batchNumber?: string;
   lotNumber?: string;
   manufacturingDate?: string;
   expiryDate?: string;
+  isWarranty?: boolean;
+  warrantyPeriodMonths?: number;
+  warrantyStartDate?: string;
+  warrantyEndDate?: string;
+  serialNumbers?: string[];
   storageLocation?: string;
   remarks?: string;
   createdAt: string;
@@ -809,6 +838,15 @@ export interface GrnHeaderItem {
   totalRejectedQty: number;
   inspectionStatus: string;
   status: string;
+  subTotal?: number;
+  discountType?: string;
+  discountValue?: number;
+  totalDiscount?: number;
+  totalTax?: number;
+  grandTotal?: number;
+  paidAmount?: number;
+  dueAmount?: number;
+  paymentStatus?: string;
   notes?: string;
   createdAt: string;
   lines?: GrnLineItem[];

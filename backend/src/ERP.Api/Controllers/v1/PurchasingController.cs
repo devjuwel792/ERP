@@ -4872,7 +4872,7 @@ public class PurchasingController : ControllerBase
                 grn.""SupplierId"",
                 COALESCE(bp.""Name"", '-') AS ""SupplierName"",
                 grn.""PurchaseOrderId"",
-                COALESCE(po.""PoNumber"", po.""OrderNumber"", '-') AS ""PoNumber"",
+                COALESCE(po.""PoNumber"", '-') AS ""PoNumber"",
                 grn.""GrnNumber"",
                 grn.""ChallanNumber"",
                 grn.""SupplierInvoiceNo"",
@@ -4884,13 +4884,22 @@ public class PurchasingController : ControllerBase
                 grn.""TotalRejectedQty"",
                 grn.""InspectionStatus"",
                 grn.""Status"",
+                COALESCE(grn.""SubTotal"", 0) AS ""SubTotal"",
+                COALESCE(grn.""DiscountType"", 'percentage') AS ""DiscountType"",
+                COALESCE(grn.""DiscountValue"", 0) AS ""DiscountValue"",
+                COALESCE(grn.""TotalDiscount"", 0) AS ""TotalDiscount"",
+                COALESCE(grn.""TotalTax"", 0) AS ""TotalTax"",
+                COALESCE(grn.""GrandTotal"", 0) AS ""GrandTotal"",
+                COALESCE(grn.""PaidAmount"", 0) AS ""PaidAmount"",
+                COALESCE(grn.""DueAmount"", 0) AS ""DueAmount"",
+                COALESCE(grn.""PaymentStatus"", 'due') AS ""PaymentStatus"",
                 grn.""Notes"",
                 grn.""ReceivedDate"" AS ""CreatedAt""
             FROM ""goodsreceivednotes"" grn
             LEFT JOIN ""businesspartners"" bp ON grn.""SupplierId"" = bp.""Id""
             LEFT JOIN ""warehouses"" w ON grn.""WarehouseId"" = w.""Id""
             LEFT JOIN ""purchaseorders"" po ON grn.""PurchaseOrderId"" = po.""Id""
-            WHERE grn.""TenantId"" = @TenantId AND grn.""IsDeleted"" = FALSE
+            WHERE grn.""TenantId"" = @TenantId AND COALESCE(grn.""IsDeleted"", FALSE) = FALSE
             ORDER BY grn.""ReceivedDate"" DESC";
 
         var list = (await conn.QueryAsync<GrnListDto>(sql, new { TenantId = targetTenantId })).ToList();
@@ -4991,15 +5000,25 @@ public class PurchasingController : ControllerBase
                 grn.""Id"", grn.""TenantId"", grn.""CompanyId"", grn.""BranchId"", grn.""WarehouseId"",
                 COALESCE(w.""Name"", 'Central Logistics Depot') AS ""WarehouseName"",
                 grn.""SupplierId"", COALESCE(bp.""Name"", '-') AS ""SupplierName"",
-                grn.""PurchaseOrderId"", COALESCE(po.""PoNumber"", po.""OrderNumber"", '-') AS ""PoNumber"",
+                grn.""PurchaseOrderId"", COALESCE(po.""PoNumber"", '-') AS ""PoNumber"",
                 grn.""GrnNumber"", grn.""ChallanNumber"", grn.""SupplierInvoiceNo"", grn.""ReceivedDate"",
                 grn.""ReceivedBy"", grn.""ReceivedByName"", grn.""TotalReceivedQty"", grn.""TotalAcceptedQty"",
-                grn.""TotalRejectedQty"", grn.""InspectionStatus"", grn.""Status"", grn.""Notes"", grn.""ReceivedDate"" AS ""CreatedAt""
+                grn.""TotalRejectedQty"", grn.""InspectionStatus"", grn.""Status"",
+                COALESCE(grn.""SubTotal"", 0) AS ""SubTotal"",
+                COALESCE(grn.""DiscountType"", 'percentage') AS ""DiscountType"",
+                COALESCE(grn.""DiscountValue"", 0) AS ""DiscountValue"",
+                COALESCE(grn.""TotalDiscount"", 0) AS ""TotalDiscount"",
+                COALESCE(grn.""TotalTax"", 0) AS ""TotalTax"",
+                COALESCE(grn.""GrandTotal"", 0) AS ""GrandTotal"",
+                COALESCE(grn.""PaidAmount"", 0) AS ""PaidAmount"",
+                COALESCE(grn.""DueAmount"", 0) AS ""DueAmount"",
+                COALESCE(grn.""PaymentStatus"", 'due') AS ""PaymentStatus"",
+                grn.""Notes"", grn.""ReceivedDate"" AS ""CreatedAt""
             FROM ""goodsreceivednotes"" grn
             LEFT JOIN ""businesspartners"" bp ON grn.""SupplierId"" = bp.""Id""
             LEFT JOIN ""warehouses"" w ON grn.""WarehouseId"" = w.""Id""
             LEFT JOIN ""purchaseorders"" po ON grn.""PurchaseOrderId"" = po.""Id""
-            WHERE grn.""Id"" = @Id AND grn.""TenantId"" = @TenantId AND grn.""IsDeleted"" = FALSE";
+            WHERE grn.""Id"" = @Id AND grn.""TenantId"" = @TenantId AND COALESCE(grn.""IsDeleted"", FALSE) = FALSE";
 
         var header = await conn.QueryFirstOrDefaultAsync<GrnDetailsDto>(headerSql, new { Id = id, TenantId = targetTenantId });
         if (header == null) return NotFound(ApiResponse<GrnDetailsDto>.Fail("Goods Received Note not found."));
@@ -5007,17 +5026,41 @@ public class PurchasingController : ControllerBase
         const string linesSql = @"
             SELECT 
                 l.""Id"", l.""TenantId"", l.""GoodsReceivedNoteId"", l.""PurchaseOrderItemId"", l.""ProductId"",
+                l.""ProductVariantId"", COALESCE(pv.""VariantName"", '') AS ""VariantName"",
                 COALESCE(p.""Name"", '-') AS ""ProductName"",
-                COALESCE(p.""Sku"", '-') AS ""Sku"",
+                COALESCE(p.""SKU"", '-') AS ""Sku"",
+                COALESCE(p.""IsSerialProduct"", FALSE) AS ""IsSerialProduct"",
+                l.""UnitId"", COALESCE(l.""UnitName"", u.""Name"", 'Pcs') AS ""UnitName"",
                 l.""OrderedQuantity"", l.""DeliveredQuantity"", l.""AcceptedQuantity"",
                 l.""RejectedQuantity"", l.""DamagedQuantity"", l.""UnitCost"",
+                COALESCE(l.""DiscountType"", 'percentage') AS ""DiscountType"",
+                COALESCE(l.""DiscountValue"", 0) AS ""DiscountValue"",
+                COALESCE(l.""TaxType"", 'percentage') AS ""TaxType"",
+                COALESCE(l.""TaxValue"", 0) AS ""TaxValue"",
+                COALESCE(l.""IsTaxInclusive"", FALSE) AS ""IsTaxInclusive"",
+                COALESCE(l.""LineTotal"", l.""AcceptedQuantity"" * l.""UnitCost"") AS ""LineTotal"",
                 l.""BatchNumber"", l.""LotNumber"", l.""ManufacturingDate"", l.""ExpiryDate"",
+                COALESCE(l.""IsWarranty"", FALSE) AS ""IsWarranty"",
+                COALESCE(l.""WarrantyPeriodMonths"", 0) AS ""WarrantyPeriodMonths"",
+                l.""WarrantyStartDate"", l.""WarrantyEndDate"",
+                l.""SerialNumbersJson"",
                 l.""StorageLocation"", l.""Remarks"", l.""CreatedAt""
             FROM ""goodsreceivednotelines"" l
             LEFT JOIN ""products"" p ON l.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON l.""ProductVariantId"" = pv.""Id""
+            LEFT JOIN ""units"" u ON l.""UnitId"" = u.""Id""
             WHERE l.""GoodsReceivedNoteId"" = @Id AND l.""TenantId"" = @TenantId";
 
-        header.Lines = (await conn.QueryAsync<GrnLineItemDto>(linesSql, new { Id = id, TenantId = targetTenantId })).ToList();
+        var linesList = (await conn.QueryAsync<GrnLineItemDto>(linesSql, new { Id = id, TenantId = targetTenantId })).ToList();
+        foreach (var l in linesList)
+        {
+            if (!string.IsNullOrWhiteSpace(l.SerialNumbersJson))
+            {
+                try { l.SerialNumbers = System.Text.Json.JsonSerializer.Deserialize<List<string>>(l.SerialNumbersJson) ?? new(); }
+                catch { l.SerialNumbers = new(); }
+            }
+        }
+        header.Lines = linesList;
         return Ok(ApiResponse<GrnDetailsDto>.Ok(header));
     }
 
@@ -5038,6 +5081,20 @@ public class PurchasingController : ControllerBase
 
         try
         {
+            if (req.PurchaseOrderId.HasValue && req.PurchaseOrderId.Value != Guid.Empty)
+            {
+                var poStatus = await conn.QuerySingleOrDefaultAsync<string?>(@"
+                    SELECT ""Status"" FROM ""purchaseorders""
+                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+                    new { Id = req.PurchaseOrderId.Value, TenantId = targetTenantId }, tx);
+                var normPo = (poStatus ?? "").Trim().ToLowerInvariant();
+                if (poStatus == null || (normPo != "approved" && normPo != "sent" && normPo != "partial"))
+                {
+                    tx.Rollback();
+                    return BadRequest(ApiResponse<Guid>.Fail($"Only an Approved/Sent/Partial Purchase Order can be received in GRN (current status: {poStatus ?? "Not Found"})."));
+                }
+            }
+
             var grnNumber = string.IsNullOrWhiteSpace(req.GrnNumber)
                 ? $"GRN-{DateTime.UtcNow:yyyyMM}-{new Random().Next(100, 999)}"
                 : req.GrnNumber.Trim();
@@ -5045,18 +5102,33 @@ public class PurchasingController : ControllerBase
             var totalDelivered = req.Lines?.Sum(l => l.DeliveredQuantity) ?? 0;
             var totalAccepted = req.Lines?.Sum(l => l.AcceptedQuantity) ?? 0;
             var totalRejected = req.Lines?.Sum(l => l.RejectedQuantity) ?? 0;
+            var receivedDate = req.ReceivedDate ?? DateTime.UtcNow;
+
+            decimal subTotal = req.SubTotal ?? (req.Lines?.Sum(l => l.LineTotal ?? (l.AcceptedQuantity * l.UnitCost)) ?? 0);
+            decimal totalDiscount = req.TotalDiscount ?? 0;
+            decimal totalTax = req.TotalTax ?? 0;
+            decimal grandTotal = req.GrandTotal ?? Math.Max(0, subTotal - totalDiscount + totalTax);
+            decimal paidAmount = req.PaidAmount ?? 0;
+            decimal dueAmount = Math.Max(0, grandTotal - paidAmount);
+            string paymentStatus = paidAmount >= grandTotal && grandTotal > 0 ? "paid" : (paidAmount > 0 ? "partial" : "due");
+
+            string headerStatus = string.IsNullOrWhiteSpace(req.Status) ? "Completed" : req.Status.Trim();
 
             const string insertHeaderSql = @"
                 INSERT INTO ""goodsreceivednotes"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
                     ""PurchaseOrderId"", ""GrnNumber"", ""ChallanNumber"", ""SupplierInvoiceNo"",
                     ""ReceivedDate"", ""ReceivedBy"", ""ReceivedByName"", ""TotalReceivedQty"",
-                    ""TotalAcceptedQty"", ""TotalRejectedQty"", ""InspectionStatus"", ""Status"", ""Notes""
+                    ""TotalAcceptedQty"", ""TotalRejectedQty"", ""InspectionStatus"", ""Status"",
+                    ""SubTotal"", ""DiscountType"", ""DiscountValue"", ""TotalDiscount"", ""TotalTax"",
+                    ""GrandTotal"", ""PaidAmount"", ""DueAmount"", ""PaymentStatus"", ""Notes"", ""IsDeleted""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
                     @PurchaseOrderId, @GrnNumber, @ChallanNumber, @SupplierInvoiceNo,
                     @ReceivedDate, @ReceivedBy, @ReceivedByName, @TotalReceivedQty,
-                    @TotalAcceptedQty, @TotalRejectedQty, @InspectionStatus, @Status, @Notes
+                    @TotalAcceptedQty, @TotalRejectedQty, @InspectionStatus, @Status,
+                    @SubTotal, @DiscountType, @DiscountValue, @TotalDiscount, @TotalTax,
+                    @GrandTotal, @PaidAmount, @DueAmount, @PaymentStatus, @Notes, FALSE
                 )";
 
             await conn.ExecuteAsync(insertHeaderSql, new
@@ -5071,14 +5143,23 @@ public class PurchasingController : ControllerBase
                 GrnNumber = grnNumber,
                 req.ChallanNumber,
                 req.SupplierInvoiceNo,
-                ReceivedDate = req.ReceivedDate ?? DateTime.UtcNow,
+                ReceivedDate = receivedDate,
                 ReceivedBy = userId,
                 ReceivedByName = "Super Admin",
                 TotalReceivedQty = totalDelivered,
                 TotalAcceptedQty = totalAccepted,
                 TotalRejectedQty = totalRejected,
                 InspectionStatus = req.InspectionStatus ?? (totalRejected > 0 ? "PartialPass" : "Passed"),
-                Status = "Completed",
+                Status = headerStatus,
+                SubTotal = subTotal,
+                DiscountType = req.DiscountType ?? "percentage",
+                DiscountValue = req.DiscountValue ?? 0,
+                TotalDiscount = totalDiscount,
+                TotalTax = totalTax,
+                GrandTotal = grandTotal,
+                PaidAmount = paidAmount,
+                DueAmount = dueAmount,
+                PaymentStatus = paymentStatus,
                 req.Notes
             }, tx);
 
@@ -5086,39 +5167,126 @@ public class PurchasingController : ControllerBase
             {
                 foreach (var line in req.Lines)
                 {
+                    var lineId = Guid.NewGuid();
+                    var lineWarehouseId = line.WarehouseId ?? targetWarehouseId;
+                    var serials = (line.SerialNumbers ?? new List<string>())
+                        .Select(s => s?.Trim())
+                        .Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Cast<string>()
+                        .ToList();
+
+                    if (serials.Count != serials.Distinct(StringComparer.OrdinalIgnoreCase).Count())
+                    {
+                        tx.Rollback();
+                        return BadRequest(ApiResponse<Guid>.Fail("Duplicate serial numbers found within the same GRN line."));
+                    }
+
+                    if (serials.Count > 0)
+                    {
+                        var existingSerial = await conn.QueryFirstOrDefaultAsync<string?>(@"
+                            SELECT ""SerialNumber"" FROM ""productserialnumbers""
+                            WHERE ""TenantId"" = @TenantId AND LOWER(""SerialNumber"") = ANY(@Serials)
+                            LIMIT 1;",
+                            new { TenantId = targetTenantId, Serials = serials.Select(s => s.ToLowerInvariant()).ToArray() }, tx);
+                        if (existingSerial != null)
+                        {
+                            tx.Rollback();
+                            return BadRequest(ApiResponse<Guid>.Fail($"Serial number '{existingSerial}' already exists in inventory."));
+                        }
+                    }
+
+                    DateTime? warrantyStart = line.IsWarranty ? (line.WarrantyStartDate ?? receivedDate.Date) : null;
+                    DateTime? warrantyEnd = line.IsWarranty
+                        ? (line.WarrantyEndDate ?? (line.WarrantyPeriodMonths > 0 ? warrantyStart!.Value.AddMonths(line.WarrantyPeriodMonths) : null))
+                        : null;
+                    string? serialsJson = serials.Count > 0 ? System.Text.Json.JsonSerializer.Serialize(serials) : null;
+
                     const string insertLineSql = @"
                         INSERT INTO ""goodsreceivednotelines"" (
                             ""Id"", ""TenantId"", ""GoodsReceivedNoteId"", ""PurchaseOrderItemId"", ""ProductId"",
+                            ""ProductVariantId"", ""UnitId"", ""UnitName"",
                             ""OrderedQuantity"", ""DeliveredQuantity"", ""AcceptedQuantity"", ""RejectedQuantity"",
-                            ""DamagedQuantity"", ""UnitCost"", ""BatchNumber"", ""LotNumber"", ""ManufacturingDate"",
-                            ""ExpiryDate"", ""StorageLocation"", ""Remarks""
+                            ""DamagedQuantity"", ""UnitCost"",
+                            ""DiscountType"", ""DiscountValue"", ""TaxType"", ""TaxValue"", ""IsTaxInclusive"", ""LineTotal"",
+                            ""BatchNumber"", ""LotNumber"", ""ManufacturingDate"", ""ExpiryDate"",
+                            ""IsWarranty"", ""WarrantyPeriodMonths"", ""WarrantyStartDate"", ""WarrantyEndDate"", ""SerialNumbersJson"",
+                            ""StorageLocation"", ""Remarks""
                         ) VALUES (
                             @Id, @TenantId, @GoodsReceivedNoteId, @PurchaseOrderItemId, @ProductId,
+                            @ProductVariantId, @UnitId, @UnitName,
                             @OrderedQuantity, @DeliveredQuantity, @AcceptedQuantity, @RejectedQuantity,
-                            @DamagedQuantity, @UnitCost, @BatchNumber, @LotNumber, @ManufacturingDate,
-                            @ExpiryDate, @StorageLocation, @Remarks
+                            @DamagedQuantity, @UnitCost,
+                            @DiscountType, @DiscountValue, @TaxType, @TaxValue, @IsTaxInclusive, @LineTotal,
+                            @BatchNumber, @LotNumber, @ManufacturingDate, @ExpiryDate,
+                            @IsWarranty, @WarrantyPeriodMonths, @WarrantyStartDate, @WarrantyEndDate, @SerialNumbersJson,
+                            @StorageLocation, @Remarks
                         )";
 
                     await conn.ExecuteAsync(insertLineSql, new
                     {
-                        Id = Guid.NewGuid(),
+                        Id = lineId,
                         TenantId = targetTenantId,
                         GoodsReceivedNoteId = newGrnId,
                         line.PurchaseOrderItemId,
                         line.ProductId,
+                        line.ProductVariantId,
+                        line.UnitId,
+                        line.UnitName,
                         line.OrderedQuantity,
                         line.DeliveredQuantity,
                         line.AcceptedQuantity,
                         line.RejectedQuantity,
                         line.DamagedQuantity,
                         line.UnitCost,
+                        DiscountType = line.DiscountType ?? "percentage",
+                        DiscountValue = line.DiscountValue ?? 0,
+                        TaxType = line.TaxType ?? "percentage",
+                        TaxValue = line.TaxValue ?? 0,
+                        line.IsTaxInclusive,
+                        LineTotal = line.LineTotal ?? (line.AcceptedQuantity * line.UnitCost),
                         line.BatchNumber,
                         line.LotNumber,
                         line.ManufacturingDate,
                         line.ExpiryDate,
+                        line.IsWarranty,
+                        line.WarrantyPeriodMonths,
+                        WarrantyStartDate = warrantyStart,
+                        WarrantyEndDate = warrantyEnd,
+                        SerialNumbersJson = serialsJson,
                         line.StorageLocation,
                         line.Remarks
                     }, tx);
+
+                    foreach (var sn in serials)
+                    {
+                        await conn.ExecuteAsync(@"
+                            INSERT INTO ""productserialnumbers"" (
+                                ""Id"", ""TenantId"", ""ProductId"", ""ProductVariantId"", ""WarehouseId"",
+                                ""GoodsReceivedNoteId"", ""GoodsReceivedNoteLineId"", ""SerialNumber"",
+                                ""BatchNumber"", ""ExpiryDate"", ""IsWarranty"", ""WarrantyPeriodMonths"",
+                                ""WarrantyStartDate"", ""WarrantyEndDate"", ""Status""
+                            ) VALUES (
+                                gen_random_uuid(), @TenantId, @ProductId, @ProductVariantId, @WarehouseId,
+                                @GoodsReceivedNoteId, @GoodsReceivedNoteLineId, @SerialNumber,
+                                @BatchNumber, @ExpiryDate, @IsWarranty, @WarrantyPeriodMonths,
+                                @WarrantyStartDate, @WarrantyEndDate, 'InStock'
+                            );", new
+                        {
+                            TenantId = targetTenantId,
+                            line.ProductId,
+                            line.ProductVariantId,
+                            WarehouseId = lineWarehouseId,
+                            GoodsReceivedNoteId = newGrnId,
+                            GoodsReceivedNoteLineId = lineId,
+                            SerialNumber = sn,
+                            line.BatchNumber,
+                            line.ExpiryDate,
+                            line.IsWarranty,
+                            line.WarrantyPeriodMonths,
+                            WarrantyStartDate = warrantyStart,
+                            WarrantyEndDate = warrantyEnd
+                        }, tx);
+                    }
 
                     // Update Purchase Order Lines received quantity
                     if (req.PurchaseOrderId.HasValue && line.AcceptedQuantity > 0)
@@ -5144,17 +5312,37 @@ public class PurchasingController : ControllerBase
                     }
 
                     // Inventory Stock Integration: Increment stock for accepted quantities
-                    if (line.AcceptedQuantity > 0)
+                    if (line.AcceptedQuantity > 0 && string.Equals(headerStatus, "Completed", StringComparison.OrdinalIgnoreCase))
                     {
-                        const string updateStockSql = @"
-                            INSERT INTO ""stockitems"" (""Id"", ""TenantId"", ""CompanyId"", ""WarehouseId"", ""ProductId"", ""QuantityOnHand"", ""UnitCost"")
-                            VALUES (gen_random_uuid(), @TenantId, @CompanyId, @WarehouseId, @ProductId, @AcceptedQuantity, @UnitCost)
-                            ON CONFLICT (""TenantId"", ""WarehouseId"", ""ProductId"") DO UPDATE
-                            SET ""QuantityOnHand"" = ""stockitems"".""QuantityOnHand"" + EXCLUDED.""QuantityOnHand"",
-                                ""UnitCost"" = EXCLUDED.""UnitCost"",
-                                ""UpdatedAt"" = CURRENT_TIMESTAMP";
+                        const string updateExistingStockSql = @"
+                            UPDATE ""stockitems""
+                            SET ""CurrentStock"" = COALESCE(""CurrentStock"", 0) + @AcceptedQuantity,
+                                ""AvailableStock"" = COALESCE(""AvailableStock"", 0) + @AcceptedQuantity
+                            WHERE ""TenantId"" = @TenantId AND ""WarehouseId"" = @WarehouseId AND ""ProductId"" = @ProductId;";
 
-                        try { await conn.ExecuteAsync(updateStockSql, new { TenantId = targetTenantId, CompanyId = targetCompanyId, WarehouseId = targetWarehouseId, line.ProductId, line.AcceptedQuantity, line.UnitCost }, tx); } catch { }
+                        var stockUpdated = await conn.ExecuteAsync(updateExistingStockSql, new
+                        {
+                            TenantId = targetTenantId,
+                            WarehouseId = lineWarehouseId,
+                            line.ProductId,
+                            line.AcceptedQuantity
+                        }, tx);
+
+                        if (stockUpdated == 0)
+                        {
+                            const string insertStockSql = @"
+                                INSERT INTO ""stockitems"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""ProductId"", ""CurrentStock"", ""AllocatedStock"", ""AvailableStock"")
+                                VALUES (gen_random_uuid(), @TenantId, @CompanyId, @BranchId, @WarehouseId, @ProductId, @AcceptedQuantity, 0, @AcceptedQuantity);";
+                            await conn.ExecuteAsync(insertStockSql, new
+                            {
+                                TenantId = targetTenantId,
+                                CompanyId = targetCompanyId,
+                                BranchId = targetBranchId,
+                                WarehouseId = lineWarehouseId,
+                                line.ProductId,
+                                line.AcceptedQuantity
+                            }, tx);
+                        }
                     }
                 }
             }
@@ -5207,7 +5395,7 @@ public class PurchasingController : ControllerBase
                 m.""TenantId"",
                 m.""CompanyId"",
                 m.""PurchaseOrderId"",
-                COALESCE(po.""PoNumber"", po.""OrderNumber"", '-') AS ""PoNumber"",
+                COALESCE(po.""PoNumber"", '-') AS ""PoNumber"",
                 m.""GoodsReceivedNoteId"",
                 COALESCE(grn.""GrnNumber"", '-') AS ""GrnNumber"",
                 m.""PurchaseBillId"",
@@ -6403,6 +6591,15 @@ public class GrnListDto
     public decimal TotalRejectedQty { get; set; }
     public string InspectionStatus { get; set; } = "Passed";
     public string Status { get; set; } = "Completed";
+    public decimal SubTotal { get; set; }
+    public string DiscountType { get; set; } = "percentage";
+    public decimal DiscountValue { get; set; }
+    public decimal TotalDiscount { get; set; }
+    public decimal TotalTax { get; set; }
+    public decimal GrandTotal { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal DueAmount { get; set; }
+    public string PaymentStatus { get; set; } = "due";
     public string? Notes { get; set; }
     public DateTime CreatedAt { get; set; }
 }
@@ -6419,18 +6616,35 @@ public class GrnLineItemDto
     public Guid GoodsReceivedNoteId { get; set; }
     public Guid? PurchaseOrderItemId { get; set; }
     public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
+    public string? VariantName { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
+    public bool IsSerialProduct { get; set; }
+    public Guid? UnitId { get; set; }
+    public string? UnitName { get; set; }
     public decimal OrderedQuantity { get; set; }
     public decimal DeliveredQuantity { get; set; }
     public decimal AcceptedQuantity { get; set; }
     public decimal RejectedQuantity { get; set; }
     public decimal DamagedQuantity { get; set; }
     public decimal UnitCost { get; set; }
+    public string? DiscountType { get; set; }
+    public decimal DiscountValue { get; set; }
+    public string? TaxType { get; set; }
+    public decimal TaxValue { get; set; }
+    public bool IsTaxInclusive { get; set; }
+    public decimal LineTotal { get; set; }
     public string? BatchNumber { get; set; }
     public string? LotNumber { get; set; }
     public DateTime? ManufacturingDate { get; set; }
     public DateTime? ExpiryDate { get; set; }
+    public bool IsWarranty { get; set; }
+    public int WarrantyPeriodMonths { get; set; }
+    public DateTime? WarrantyStartDate { get; set; }
+    public DateTime? WarrantyEndDate { get; set; }
+    public string? SerialNumbersJson { get; set; }
+    public List<string> SerialNumbers { get; set; } = new();
     public string? StorageLocation { get; set; }
     public string? Remarks { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -6447,6 +6661,14 @@ public record CreateGrnRequest(
     string? SupplierInvoiceNo,
     DateTime? ReceivedDate,
     string? InspectionStatus,
+    string? Status,
+    decimal? SubTotal,
+    string? DiscountType,
+    decimal? DiscountValue,
+    decimal? TotalDiscount,
+    decimal? TotalTax,
+    decimal? GrandTotal,
+    decimal? PaidAmount,
     string? Notes,
     List<CreateGrnLineRequest>? Lines
 );
@@ -6454,16 +6676,31 @@ public record CreateGrnRequest(
 public record CreateGrnLineRequest(
     Guid? PurchaseOrderItemId,
     Guid ProductId,
+    Guid? ProductVariantId,
+    Guid? WarehouseId,
+    Guid? UnitId,
+    string? UnitName,
     decimal OrderedQuantity,
     decimal DeliveredQuantity,
     decimal AcceptedQuantity,
     decimal RejectedQuantity,
     decimal DamagedQuantity,
     decimal UnitCost,
+    string? DiscountType,
+    decimal? DiscountValue,
+    string? TaxType,
+    decimal? TaxValue,
+    bool IsTaxInclusive,
+    decimal? LineTotal,
     string? BatchNumber,
     string? LotNumber,
     DateTime? ManufacturingDate,
     DateTime? ExpiryDate,
+    bool IsWarranty,
+    int WarrantyPeriodMonths,
+    DateTime? WarrantyStartDate,
+    DateTime? WarrantyEndDate,
+    List<string>? SerialNumbers,
     string? StorageLocation,
     string? Remarks
 );

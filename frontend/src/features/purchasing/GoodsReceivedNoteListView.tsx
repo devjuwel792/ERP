@@ -234,7 +234,7 @@ export function GoodsReceivedNoteListView() {
 
           {/* + Direct Receive Button */}
           <button
-            onClick={() => navigate('/purchasing/orders/create')}
+            onClick={() => navigate('/purchasing/grn/new')}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition"
           >
             <Plus className="w-3.5 h-3.5" />

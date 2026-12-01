@@ -13,7 +13,7 @@ import { EcommerceStorefrontView } from '../ecommerce/EcommerceStorefrontView';
 import { ContractManagementView } from '../contracts/ContractManagementView';
 import { RiskComplianceView } from '../governance/RiskComplianceView';
 import { ProductsList, CategoriesView, CustomerMasterView, SupplierMasterView, CatalogManagementView } from '../masters';
-import { PurchasingView, PurchaseRequisitionListView, RfqTenderView, SupplierQuotationsView } from '../purchasing';
+import { PurchaseOrdersAllView, PurchaseRequisitionListView, RfqTenderView, SupplierQuotationsView } from '../purchasing';
 import { SalesOrdersList, QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from '../sales';
 import { PosTerminalView, PosShiftsView, PosCountersView } from '../pos';
 import { WarehousesListView, StockBalancesView, LogisticsAndDmsView } from '../operations';
@@ -203,7 +203,7 @@ export function IndividualScreenView() {
       if (name.includes('rfq') || name.includes('tender')) return <RfqTenderView />;
       return <PurchaseRequisitionListView />;
     }
-    if (cat === 23 || cat === 24) return <PurchasingView />;
+    if (cat === 23 || cat === 24) return <PurchaseOrdersAllView />;
 
     // 25, 26, 27. Sales & Distribution (features/sales/)
     if (name.includes('warranty') || name.includes('rma') || route.includes('warrant')) {

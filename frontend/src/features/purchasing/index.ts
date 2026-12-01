@@ -1,4 +1,3 @@
-export { PurchasingView } from './PurchasingView';
 export { PurchaseOrdersAllView } from './PurchaseOrdersAllView';
 export { PurchaseOrderCreateEditView } from './PurchaseOrderCreateEditView';
 export { PurchaseOrderDetailView } from './PurchaseOrderDetailView';

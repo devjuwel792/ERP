@@ -630,8 +630,57 @@ public class DatabaseInitializer
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ManufacturingDate"" DATE;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ExpiryDate"" DATE;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""StorageLocation"" VARCHAR(100);
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""TenantId"" UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001';
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""StorageLocationId"" UUID;
                 ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""InspectionStatus"" VARCHAR(50) DEFAULT 'Passed';
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""UnitName"" VARCHAR(50);
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""DiscountType"" VARCHAR(20) DEFAULT 'percentage';
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""DiscountValue"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""TaxType"" VARCHAR(20) DEFAULT 'percentage';
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""TaxValue"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""IsTaxInclusive"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""LineTotal"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""IsWarranty"" BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""WarrantyPeriodMonths"" INT NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""WarrantyStartDate"" DATE;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""WarrantyEndDate"" DATE;
+                ALTER TABLE ""goodsreceivednotelines"" ADD COLUMN IF NOT EXISTS ""SerialNumbersJson"" TEXT;
+
+                ALTER TABLE ""goodsreceivednotes"" ALTER COLUMN ""PurchaseOrderId"" DROP NOT NULL;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""SubTotal"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""DiscountType"" VARCHAR(20) DEFAULT 'percentage';
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""DiscountValue"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""TotalDiscount"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""TotalTax"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""GrandTotal"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""PaidAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""DueAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""PaymentStatus"" VARCHAR(30) DEFAULT 'due';
+
+                -- Product Serial Numbers Tracking Table
+                CREATE TABLE IF NOT EXISTS ""productserialnumbers"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL,
+                    ""ProductId"" UUID NOT NULL,
+                    ""ProductVariantId"" UUID,
+                    ""WarehouseId"" UUID,
+                    ""GoodsReceivedNoteId"" UUID,
+                    ""GoodsReceivedNoteLineId"" UUID,
+                    ""SerialNumber"" VARCHAR(150) NOT NULL,
+                    ""BatchNumber"" VARCHAR(100),
+                    ""ExpiryDate"" DATE,
+                    ""IsWarranty"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""WarrantyPeriodMonths"" INT NOT NULL DEFAULT 0,
+                    ""WarrantyStartDate"" DATE,
+                    ""WarrantyEndDate"" DATE,
+                    ""Status"" VARCHAR(30) NOT NULL DEFAULT 'InStock',
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS ""UX_productserialnumbers_tenant_serial""
+                    ON ""productserialnumbers"" (""TenantId"", ""SerialNumber"");
 
                 -- Purchase Returns Table
                 CREATE TABLE IF NOT EXISTS ""purchasereturns"" (
