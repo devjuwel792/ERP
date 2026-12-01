@@ -22,6 +22,7 @@ import {
   Warehouse,
   ShieldCheck,
   RefreshCw,
+  Barcode,
 } from 'lucide-react';
 import {
   useGetPurchaseOrderFullByIdQuery,
@@ -32,12 +33,14 @@ import {
   useGetPurchaseRequisitionByIdQuery,
   useGetRfqsDropdownQuery,
   useGetRfqByIdQuery,
+  useGetAdvanceCsMatrixQuery,
   type CreatePurchaseOrderFullPayload
 } from './purchasingApi';
 import {
   useGetProductsDropdownQuery,
   useGetCategoriesQuery,
-  useGetUnitsDropdownQuery
+  useGetUnitsDropdownQuery,
+  useLazyGetProductByBarcodeQuery
 } from '../product-management/productManagementApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
@@ -82,6 +85,7 @@ export function PurchaseOrderCreateEditView() {
   const { data: categories = [] } = useGetCategoriesQuery();
   const { data: units = [] } = useGetUnitsDropdownQuery();
   const { data: warehouses = [] } = useGetWarehousesQuery();
+  const [triggerGetByBarcode] = useLazyGetProductByBarcodeQuery();
 
   // Mutations
   const [createOrder, { isLoading: isCreating }] = useCreatePurchaseOrderFullMutation();
@@ -111,6 +115,7 @@ export function PurchaseOrderCreateEditView() {
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
+  const [scanInput, setScanInput] = useState('');
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -187,8 +192,12 @@ export function PurchaseOrderCreateEditView() {
     { skip: !requisitionId }
   );
 
-  // RFQ query when selected
+  // RFQ query & Comparative Statement matrix when selected
   const { data: rfqDetail } = useGetRfqByIdQuery(
+    rfqId,
+    { skip: !rfqId }
+  );
+  const { data: csMatrix } = useGetAdvanceCsMatrixQuery(
     rfqId,
     { skip: !rfqId }
   );
@@ -197,12 +206,25 @@ export function PurchaseOrderCreateEditView() {
   useEffect(() => {
     if (!requisitionId || !selectedRequisition?.items?.length) return;
     const sourceKey = `PR:${requisitionId}`;
-    if (lastLoadedSourceRef.current === sourceKey) return;
+    if (lastLoadedSourceRef.current === sourceKey || lastLoadedSourceRef.current.startsWith(`RFQ:${rfqId}`)) return;
     lastLoadedSourceRef.current = sourceKey;
+
+    if ((selectedRequisition as any).warehouseId && !warehouseId) {
+      setWarehouseId((selectedRequisition as any).warehouseId);
+    }
+    if ((selectedRequisition as any).requiredDate) {
+      setExpectedDeliveryDate(String((selectedRequisition as any).requiredDate).split('T')[0]);
+    }
+    if ((selectedRequisition as any).purpose && !notes) {
+      setNotes((selectedRequisition as any).purpose);
+    }
 
     const requisitionLines: FormLineItem[] = selectedRequisition.items.map((i: any) => {
       const qty = Number(i.quantity) || 1;
       const price = Number(i.estimatedPrice) || 100;
+      const matchedUnit = units.find(
+        (u: any) => u.id === i.unitId || (i.unitName && (u.symbol?.toLowerCase() === i.unitName.toLowerCase() || u.name?.toLowerCase() === i.unitName.toLowerCase()))
+      );
       return {
         productId: i.productId,
         productName: i.productName || 'Procurement Item',
@@ -211,8 +233,8 @@ export function PurchaseOrderCreateEditView() {
         sku: i.productSku || 'SKU-' + String(i.productId).slice(0, 6).toUpperCase(),
         quantity: qty,
         unitPrice: price,
-        unitId: i.unitId,
-        unitName: i.unitName || 'Pcs',
+        unitId: matchedUnit?.id || i.unitId,
+        unitName: matchedUnit?.symbol || i.unitName || 'Pcs',
         discountAmount: 0,
         taxPercent: 5,
         taxAmount: Math.round(qty * price * 0.05 * 100) / 100,
@@ -222,42 +244,86 @@ export function PurchaseOrderCreateEditView() {
     });
     setLines(requisitionLines);
     showToast(`Loaded ${requisitionLines.length} item lines from Requisition ${selectedRequisition.requisitionNo}`);
-  }, [requisitionId, selectedRequisition]);
+  }, [requisitionId, selectedRequisition, units]);
 
-  // Auto populate items when RFQ is loaded
+  // Auto populate full PO information & items when RFQ (+ optional CS) is loaded
   useEffect(() => {
-    if (!rfqId || !rfqDetail?.items?.length) return;
-    const sourceKey = `RFQ:${rfqId}`;
+    if (!rfqId || !rfqDetail) return;
+    const csSignature = csMatrix ? `CS:${csMatrix.items?.length || 0}` : 'NOCS';
+    const sourceKey = `RFQ:${rfqId}:${csSignature}`;
     if (lastLoadedSourceRef.current === sourceKey) return;
     lastLoadedSourceRef.current = sourceKey;
 
-    if (rfqDetail.requisitionId && !requisitionId) {
+    if (rfqDetail.requisitionId) {
       setRequisitionId(rfqDetail.requisitionId);
     }
+    if (rfqDetail.expectedDate) {
+      setExpectedDeliveryDate(String(rfqDetail.expectedDate).split('T')[0]);
+    }
+    if (rfqDetail.purpose || rfqDetail.shippingAddress) {
+      const parts = [rfqDetail.purpose, rfqDetail.shippingAddress ? `Ship to: ${rfqDetail.shippingAddress}` : ''].filter(Boolean);
+      if (parts.length > 0) setNotes(parts.join(' | '));
+    }
+    if (rfqDetail.termsAndConditions) {
+      setTermsAndConditions(rfqDetail.termsAndConditions);
+    }
 
-    const rfqLines: FormLineItem[] = rfqDetail.items.map((i: any) => {
-      const qty = Number(i.quantity) || 1;
-      const price = Number(i.targetPrice) || 100;
-      return {
-        productId: i.productId,
-        productName: i.productName || 'RFQ Item',
-        productVariantId: i.productVariantId,
-        variantName: i.variantName,
-        sku: i.productSku || 'SKU-' + String(i.productId).slice(0, 6).toUpperCase(),
-        quantity: qty,
-        unitPrice: price,
-        unitId: i.unitId,
-        unitName: i.unitName || 'Pcs',
-        discountAmount: 0,
-        taxPercent: 5,
-        taxAmount: Math.round(qty * price * 0.05 * 100) / 100,
-        totalLineAmount: Math.round(qty * price * 1.05 * 100) / 100,
-        notes: i.specifications,
-      };
-    });
-    setLines(rfqLines);
-    showToast(`Loaded ${rfqLines.length} item lines from RFQ ${rfqDetail.rfqCode || rfqId}`);
-  }, [rfqId, rfqDetail]);
+    // Determine winning / invited supplier from CS or RFQ
+    let chosenSupplierId = '';
+    const winningBidByProduct = new Map<string, any>();
+    if (csMatrix?.items?.length) {
+      for (const row of csMatrix.items) {
+        const selectedBid = row.bids?.find((b: any) => b.isSelectedForPo);
+        if (selectedBid) {
+          if (!chosenSupplierId) chosenSupplierId = selectedBid.supplierId;
+          winningBidByProduct.set(row.productId, selectedBid);
+        }
+      }
+      if (!chosenSupplierId && csMatrix.suppliers?.length === 1) {
+        chosenSupplierId = csMatrix.suppliers[0].supplierId;
+      }
+    }
+    if (!chosenSupplierId && rfqDetail.suppliers?.length) {
+      const quoted = rfqDetail.suppliers.find((s) => ['awarded', 'quoted', 'accepted'].includes((s.responseStatus || '').toLowerCase()));
+      chosenSupplierId = quoted?.supplierId || (rfqDetail.suppliers.length === 1 ? rfqDetail.suppliers[0].supplierId : '');
+    }
+    if (chosenSupplierId) {
+      setSupplierId(chosenSupplierId);
+    }
+
+    if (rfqDetail.items?.length) {
+      const rfqLines: FormLineItem[] = rfqDetail.items.map((i: any) => {
+        const winBid = winningBidByProduct.get(i.productId);
+        const qty = Number(winBid?.awardedQty || i.quantity) || 1;
+        const price = Number(winBid?.negotiatedRate || winBid?.unitPrice || i.targetPrice) || 100;
+        const taxRate = Number(winBid?.taxRate ?? 5);
+        const disc = Number(winBid?.discountAmount || 0);
+        const sub = Math.max(0, qty * price - disc);
+        const taxAmt = Math.round(((sub * taxRate) / 100) * 100) / 100;
+        const matchedUnit = units.find(
+          (u: any) => u.id === i.unitId || (i.uom && (u.symbol?.toLowerCase() === i.uom.toLowerCase() || u.name?.toLowerCase() === i.uom.toLowerCase()))
+        );
+        return {
+          productId: i.productId,
+          productName: i.productName || 'RFQ Item',
+          productVariantId: i.productVariantId,
+          variantName: i.variantName,
+          sku: i.sku || i.productCode || 'SKU-' + String(i.productId).slice(0, 6).toUpperCase(),
+          quantity: qty,
+          unitPrice: price,
+          unitId: matchedUnit?.id || i.unitId,
+          unitName: matchedUnit?.symbol || i.uom || 'Pcs',
+          discountAmount: disc,
+          taxPercent: taxRate,
+          taxAmount: taxAmt,
+          totalLineAmount: Math.round((sub + taxAmt) * 100) / 100,
+          notes: i.specification || i.description,
+        };
+      });
+      setLines(rfqLines);
+    }
+    showToast(`Auto-populated PO from RFQ ${rfqDetail.rfqCode || rfqId}`);
+  }, [rfqId, rfqDetail, csMatrix, units]);
 
   const handleRequisitionChange = (reqId: string) => {
     lastLoadedSourceRef.current = '';
@@ -326,6 +392,34 @@ export function PurchaseOrderCreateEditView() {
 
       setLines((prev) => [...prev, newLine]);
       showToast(`Added ${prod.name} to order lines`);
+    }
+  };
+
+  const handleBarcodeScan = async (rawCode: string) => {
+    const code = rawCode.trim();
+    if (!code) return;
+    const lower = code.toLowerCase();
+    const localMatch = products.find(
+      (p: any) =>
+        p.barcode?.toLowerCase() === lower ||
+        p.sku?.toLowerCase() === lower ||
+        p.code?.toLowerCase() === lower
+    );
+    if (localMatch) {
+      handleAddProduct(localMatch);
+      setScanInput('');
+      return;
+    }
+    try {
+      const remoteProd = await triggerGetByBarcode(code).unwrap();
+      if (remoteProd && remoteProd.id) {
+        handleAddProduct(remoteProd);
+        setScanInput('');
+        return;
+      }
+      showToast(`No product found for barcode/SKU: ${code}`, 'error');
+    } catch {
+      showToast(`No product found for barcode/SKU: ${code}`, 'error');
     }
   };
 
@@ -631,8 +725,24 @@ export function PurchaseOrderCreateEditView() {
             <Package className="w-3.5 h-3.5 text-emerald-600" />
             Line Items ({lines.length})
           </h2>
-          <div className="flex items-center gap-2">
-            <div className="w-64">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-56">
+              <Barcode className="w-3.5 h-3.5 text-blue-600 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={scanInput}
+                onChange={(e) => setScanInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleBarcodeScan(scanInput);
+                  }
+                }}
+                placeholder="Scan barcode / SKU + Enter..."
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-blue-50/50 dark:bg-slate-800/80 border border-blue-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+              />
+            </div>
+            <div className="w-56">
               <SearchableSelect
                 size="sm"
                 placeholder="Quick add product..."

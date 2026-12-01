@@ -683,6 +683,7 @@ export const {
   useGetProductVariantsQuery,
   useCreateProductVariantMutation,
   useGetProductByBarcodeQuery,
+  useLazyGetProductByBarcodeQuery,
   useUpdateProductStatusMutation,
   useCreateBulkProductsMutation,
   useCreateProductEnhancedMutation,
