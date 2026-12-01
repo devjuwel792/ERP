@@ -191,10 +191,10 @@ function StatementsListView({
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 space-y-4 font-sans">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-2.5 sm:p-3 space-y-2 font-sans">
       {/* Top Action Bar Matching Managerium Standard */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h1 className="text-base font-bold text-slate-800 tracking-tight flex items-center gap-2">
           <span>Advance Comparative Statement (ACS)</span>
         </h1>
         <div className="flex items-center gap-2">
@@ -288,8 +288,8 @@ function StatementsListView({
       </div>
 
       {/* Filter Card */}
-      <div className="bg-white p-3 rounded border border-slate-200 shadow-2xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-end">
+      <div className="bg-white p-2 rounded border border-slate-200 shadow-2xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2 items-end">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">Office</label>
             <select
@@ -661,32 +661,32 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
   const activeSuppliers = matrix.suppliers.filter((s) => visibleSuppliers.includes(s.supplierId));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5">
       {/* Top Header Card */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               onClick={onBack}
-              className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-sm font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 px-2.5 py-0.5 rounded-lg">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 px-2 py-0.5 rounded">
                   {matrix.rfqCode}
                 </span>
-                <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                   {matrix.csStatus}
                 </span>
                 {(matrix.csStatus === 'Pending' || matrix.csStatus === 'UnderReview' || matrix.csStatus === 'Under Review') && (matrix.totalApprovalSteps || 1) > 1 && (
-                  <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                  <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                     Step {matrix.currentApprovalStep || 1}/{matrix.totalApprovalSteps} • {matrix.currentApproverRole || 'Approver'}
                   </span>
                 )}
               </div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+              <h1 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
                 Advance Comparative Statement Matrix
               </h1>
             </div>
@@ -743,38 +743,38 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
         </div>
 
         {/* Quick Header Details Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs">
           <div>
-            <span className="text-slate-400 block mb-0.5">RFQ Date</span>
+            <span className="text-[11px] text-slate-400 block">RFQ Date</span>
             <span className="font-bold text-slate-900 dark:text-white">
               {new Date(matrix.rfqDate).toLocaleDateString()}
             </span>
           </div>
           <div>
-            <span className="text-slate-400 block mb-0.5">Office</span>
+            <span className="text-[11px] text-slate-400 block">Office</span>
             <span className="font-bold text-slate-900 dark:text-white">{matrix.office}</span>
           </div>
           <div>
-            <span className="text-slate-400 block mb-0.5">Requested By</span>
+            <span className="text-[11px] text-slate-400 block">Requested By</span>
             <span className="font-bold text-slate-900 dark:text-white">{matrix.requestedBy}</span>
           </div>
           <div>
-            <span className="text-slate-400 block mb-0.5">Currency</span>
+            <span className="text-[11px] text-slate-400 block">Currency</span>
             <span className="font-bold text-purple-600 dark:text-purple-400">{matrix.currency}</span>
           </div>
         </div>
 
         {/* Review Comment Box */}
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+        <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
             Committee Review Comment / Negotiation Justification:
           </label>
           <input
             type="text"
             value={reviewComment}
             onChange={(e) => setReviewComment(e.target.value)}
-            placeholder="e.g. Supplier 1 selected for workstations due to best OEM rate, Supplier 2 selected for seating..."
-            className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+            placeholder="e.g. Supplier 1 selected for workstations due to best OEM rate..."
+            className="w-full px-2.5 py-1 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
           />
         </div>
       </div>
