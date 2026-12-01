@@ -931,6 +931,8 @@ public class PurchasingController : ControllerBase
                 pr.""PrNumber"" AS ""RequisitionNo"",
                 po.""RfqId"",
                 rfq.""RfqCode"",
+                po.""CsId"",
+                cs.""CsNumber"",
                 COALESCE(po.""SubTotal"", 0) AS ""SubTotal"",
                 COALESCE(po.""DiscountAmount"", 0) AS ""DiscountAmount"",
                 COALESCE(po.""TaxAmount"", 0) AS ""TaxAmount"",
@@ -951,6 +953,7 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON po.""RequisitionId"" = pr.""Id""
             LEFT JOIN ""requestforquotations"" rfq ON po.""RfqId"" = rfq.""Id""
+            LEFT JOIN ""comparativestatements"" cs ON po.""CsId"" = cs.""Id""
             WHERE po.""TenantId"" = @TenantId
               AND po.""IsDeleted"" = FALSE
               AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
@@ -1021,6 +1024,8 @@ public class PurchasingController : ControllerBase
                 pr.""PrNumber"" AS ""RequisitionNo"",
                 po.""RfqId"",
                 rfq.""RfqCode"",
+                po.""CsId"",
+                cs.""CsNumber"",
                 COALESCE(po.""SubTotal"", 0) AS ""SubTotal"",
                 COALESCE(po.""DiscountAmount"", 0) AS ""DiscountAmount"",
                 COALESCE(po.""TaxAmount"", 0) AS ""TaxAmount"",
@@ -1038,6 +1043,7 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON po.""RequisitionId"" = pr.""Id""
             LEFT JOIN ""requestforquotations"" rfq ON po.""RfqId"" = rfq.""Id""
+            LEFT JOIN ""comparativestatements"" cs ON po.""CsId"" = cs.""Id""
             WHERE po.""Id"" = @Id AND po.""TenantId"" = @TenantId AND po.""IsDeleted"" = FALSE;";
 
         var header = await conn.QueryFirstOrDefaultAsync<PurchaseOrderDetailsDto>(headerSql, new { Id = id, TenantId = targetTenantId });
@@ -1151,16 +1157,26 @@ public class PurchasingController : ControllerBase
                 }
             }
 
+            Guid? resolvedCsId = req.CsId;
+            if (!resolvedCsId.HasValue && req.RfqId.HasValue)
+            {
+                resolvedCsId = await conn.QueryFirstOrDefaultAsync<Guid?>(@"
+                    SELECT ""Id"" FROM ""comparativestatements""
+                    WHERE ""RfqId"" = @RfqId AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE
+                    ORDER BY ""CreatedAt"" DESC LIMIT 1;",
+                    new { RfqId = req.RfqId.Value, TenantId = targetTenantId }, tx);
+            }
+
             var insertPoSql = @"
                 INSERT INTO ""purchaseorders"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""SupplierId"", ""PoNumber"",
-                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""RfqId"", ""SubTotal"",
+                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""RfqId"", ""CsId"", ""SubTotal"",
                     ""DiscountAmount"", ""TaxAmount"", ""ShippingCost"", ""TotalAmount"",
                     ""Status"", ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
                     ""Notes"", ""TermsAndConditions"", ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @SupplierId, @PoNumber,
-                    @OrderDate, @ExpectedDeliveryDate, @RequisitionId, @RfqId, @SubTotal,
+                    @OrderDate, @ExpectedDeliveryDate, @RequisitionId, @RfqId, @CsId, @SubTotal,
                     @DiscountAmount, @TaxAmount, @ShippingCost, @TotalAmount,
                     @Status, @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
                     @Notes, @TermsAndConditions, @CreatedBy, CURRENT_TIMESTAMP
@@ -1178,6 +1194,7 @@ public class PurchasingController : ControllerBase
                 req.ExpectedDeliveryDate,
                 req.RequisitionId,
                 req.RfqId,
+                CsId = resolvedCsId,
                 req.SubTotal,
                 req.DiscountAmount,
                 req.TaxAmount,
@@ -1252,6 +1269,7 @@ public class PurchasingController : ControllerBase
                     ""ExpectedDeliveryDate"" = @ExpectedDeliveryDate,
                     ""RequisitionId"" = @RequisitionId,
                     ""RfqId"" = @RfqId,
+                    ""CsId"" = @CsId,
                     ""SubTotal"" = @SubTotal,
                     ""DiscountAmount"" = @DiscountAmount,
                     ""TaxAmount"" = @TaxAmount,
@@ -1272,6 +1290,7 @@ public class PurchasingController : ControllerBase
                 req.ExpectedDeliveryDate,
                 req.RequisitionId,
                 req.RfqId,
+                req.CsId,
                 req.SubTotal,
                 req.DiscountAmount,
                 req.TaxAmount,
@@ -4552,16 +4571,22 @@ public class PurchasingController : ControllerBase
                 }
             }
 
+            Guid? csId = await conn.QueryFirstOrDefaultAsync<Guid?>(@"
+                SELECT ""Id"" FROM ""comparativestatements""
+                WHERE ""RfqId"" = @RfqId AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE
+                ORDER BY ""CreatedAt"" DESC LIMIT 1;",
+                new { req.RfqId, TenantId = targetTenantId }, tx);
+
             var insertPoSql = @"
                 INSERT INTO ""purchaseorders"" (
                     ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""SupplierId"", ""PoNumber"",
-                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""RfqId"",
+                    ""OrderDate"", ""ExpectedDeliveryDate"", ""RequisitionId"", ""RfqId"", ""CsId"",
                     ""SubTotal"", ""DiscountAmount"", ""TaxAmount"", ""ShippingCost"", ""TotalAmount"",
                     ""Status"", ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
                     ""Notes"", ""CreatedBy"", ""CreatedAt""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @SupplierId, @PoNumber,
-                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7 days', @RequisitionId, @RfqId,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7 days', @RequisitionId, @RfqId, @CsId,
                     @SubTotal, @DiscountAmount, @TaxAmount, 0, @TotalAmount,
                     'pending', @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
                     @Notes, @CreatedBy, CURRENT_TIMESTAMP
@@ -4577,6 +4602,7 @@ public class PurchasingController : ControllerBase
                 PoNumber = poNumber,
                 RequisitionId = requisitionId,
                 req.RfqId,
+                CsId = csId,
                 SubTotal = subTotal,
                 DiscountAmount = totalDiscount,
                 TaxAmount = totalTax,
@@ -5963,6 +5989,8 @@ public class SupplierQuotationListRowDto
     public string QuotationNo { get; set; } = string.Empty;
     public Guid? RfqId { get; set; }
     public string? RfqCode { get; set; }
+    public Guid? CsId { get; set; }
+    public string? CsNumber { get; set; }
     public Guid? RequisitionId { get; set; }
     public string? RequisitionNo { get; set; }
     public Guid SupplierId { get; set; }
@@ -6548,6 +6576,8 @@ public class PurchaseOrderRowDto
     public string? RequisitionNo { get; set; }
     public Guid? RfqId { get; set; }
     public string? RfqCode { get; set; }
+    public Guid? CsId { get; set; }
+    public string? CsNumber { get; set; }
     public decimal SubTotal { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
@@ -6622,6 +6652,7 @@ public class CreatePurchaseOrderFullRequest
     public DateTime? ExpectedDeliveryDate { get; set; }
     public Guid? RequisitionId { get; set; }
     public Guid? RfqId { get; set; }
+    public Guid? CsId { get; set; }
     public decimal SubTotal { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }

@@ -234,6 +234,8 @@ export interface CreatePurchaseOrderRequest {
   poNumber: string;
   rfqId?: string;
   rfqCode?: string;
+  csId?: string;
+  csNumber?: string;
   requisitionId?: string;
   requisitionNo?: string;
   currentApprovalStep?: number;
@@ -400,6 +402,8 @@ export interface SupplierQuotationRow {
   quotationNo: string;
   rfqId?: string;
   rfqCode?: string;
+  csId?: string;
+  csNumber?: string;
   requisitionId?: string;
   requisitionNo?: string;
   supplierId: string;
@@ -588,6 +592,8 @@ export interface PurchaseOrderListItem {
   poNumber: string;
   rfqId?: string;
   rfqCode?: string;
+  csId?: string;
+  csNumber?: string;
   requisitionId?: string;
   requisitionNo?: string;
   currentApprovalStep?: number;
@@ -661,6 +667,7 @@ export interface CreatePurchaseOrderFullPayload {
   expectedDeliveryDate?: string;
   requisitionId?: string;
   rfqId?: string;
+  csId?: string;
   subTotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -783,6 +790,8 @@ export interface GrnHeaderItem {
   poNumber: string;
   rfqId?: string;
   rfqCode?: string;
+  csId?: string;
+  csNumber?: string;
   requisitionId?: string;
   requisitionNo?: string;
   currentApprovalStep?: number;
@@ -813,6 +822,8 @@ export interface ThreeWayMatchItem {
   poNumber: string;
   rfqId?: string;
   rfqCode?: string;
+  csId?: string;
+  csNumber?: string;
   requisitionId?: string;
   requisitionNo?: string;
   currentApprovalStep?: number;

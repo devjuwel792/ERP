@@ -103,6 +103,7 @@ public class DatabaseInitializer
                 ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""CurrentApproverRole"" VARCHAR(100);
                 ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
                 ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""RfqId"" UUID;
+                ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""CsId"" UUID;
                 ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""ApprovalWorkflowId"" UUID;
                 ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""CurrentApprovalStep"" INT NOT NULL DEFAULT 1;
                 ALTER TABLE ""purchaseorders"" ADD COLUMN IF NOT EXISTS ""TotalApprovalSteps"" INT NOT NULL DEFAULT 1;

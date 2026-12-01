@@ -96,6 +96,7 @@ export function PurchaseOrderCreateEditView() {
   const [supplierId, setSupplierId] = useState('');
   const [requisitionId, setRequisitionId] = useState(searchParams.get('requisitionId') || '');
   const [rfqId, setRfqId] = useState(searchParams.get('rfqId') || '');
+  const [csId, setCsId] = useState(searchParams.get('csId') || '');
   const [warehouseId, setWarehouseId] = useState('');
   const [orderDate, setOrderDate] = useState(new Date().toISOString().split('T')[0]);
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(
@@ -130,6 +131,7 @@ export function PurchaseOrderCreateEditView() {
       setSupplierId(existingOrder.supplierId || '');
       setRequisitionId(existingOrder.requisitionId || '');
       setRfqId((existingOrder as any).rfqId || '');
+      setCsId((existingOrder as any).csId || '');
       lastLoadedSourceRef.current = existingOrder.requisitionId
         ? `PR:${existingOrder.requisitionId}`
         : (existingOrder as any).rfqId
@@ -256,6 +258,9 @@ export function PurchaseOrderCreateEditView() {
 
     if (rfqDetail.requisitionId) {
       setRequisitionId(rfqDetail.requisitionId);
+    }
+    if (csMatrix?.csId) {
+      setCsId(csMatrix.csId);
     }
     if (rfqDetail.expectedDate) {
       setExpectedDeliveryDate(String(rfqDetail.expectedDate).split('T')[0]);
@@ -477,6 +482,7 @@ export function PurchaseOrderCreateEditView() {
       expectedDeliveryDate: expectedDeliveryDate || undefined,
       requisitionId: requisitionId || undefined,
       rfqId: rfqId || undefined,
+      csId: csId || undefined,
       subTotal,
       discountAmount,
       taxAmount,

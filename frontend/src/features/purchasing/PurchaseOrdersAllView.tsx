@@ -516,7 +516,7 @@ export function PurchaseOrdersAllView() {
                   const sl = idx + 1;
                   const poDate = order.orderDate ? new Date(order.orderDate).toLocaleDateString('en-GB') : '-';
                   const receDate = order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString('en-GB') : poDate;
-                  const refNo = order.requisitionNo || order.rfqCode || 'Direct';
+                  const refNo = order.csNumber || order.requisitionNo || order.rfqCode || 'Direct';
 
                   return (
                     <tr key={order.id} className="hover:bg-blue-50/40 dark:hover:bg-[#31363c]/50 transition-colors">

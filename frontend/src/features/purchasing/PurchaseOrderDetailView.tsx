@@ -222,6 +222,7 @@ export function PurchaseOrderDetailView() {
               {new Date(po.orderDate || po.createdAt).toLocaleDateString()}
               {po.requisitionNo ? ` • PR: ${po.requisitionNo}` : ''}
               {po.rfqCode ? ` • RFQ: ${po.rfqCode}` : ''}
+              {po.csNumber ? ` • CS: ${po.csNumber}` : ''}
             </p>
           </div>
         </div>
@@ -326,6 +327,9 @@ export function PurchaseOrderDetailView() {
               )}
               {(po.rfqCode || po.rfqId) && (
                 <p>RFQ Ref: <strong className="text-slate-900 dark:text-white">{po.rfqCode || po.rfqId}</strong></p>
+              )}
+              {(po.csNumber || po.csId) && (
+                <p>CS Ref: <strong className="text-slate-900 dark:text-white">{po.csNumber || po.csId}</strong></p>
               )}
               <p>Status: <strong className="text-slate-900 dark:text-white uppercase">{po.status}</strong></p>
             </div>
