@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
   useGetProductVariantsQuery,
@@ -29,6 +29,14 @@ export function ProductVariantSelect({
   const { data: variants = [], isFetching } = useGetProductVariantsQuery(productId, {
     skip: !productId,
   });
+
+  // Auto-select the first variant when a product has variants and none is selected yet
+  useEffect(() => {
+    if (productId && !isFetching && variants.length > 0 && !variantId) {
+      const first = variants[0];
+      onSelect(first.id, first.variantName, first.costPrice);
+    }
+  }, [productId, isFetching, variants, variantId]);
   const [createVariant, { isLoading: isSaving }] = useCreateProductVariantMutation();
   const [showAddModal, setShowAddModal] = useState(false);
   const [variantName, setVariantName] = useState('');

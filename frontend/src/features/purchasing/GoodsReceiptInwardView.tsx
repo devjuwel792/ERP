@@ -174,8 +174,15 @@ export function GoodsReceiptInwardView() {
         Number(l.remainingQuantity ?? Number(l.quantity) - Number(l.receivedQuantity || 0))
       );
       const qty = remaining > 0 ? remaining : Number(l.quantity) || 1;
-      const prodMeta = products.find((p: any) => p.id === l.productId);
-      const isSerial = Boolean((prodMeta as any)?.isSerialProduct);
+      const prodMeta = products.find((p: any) => p.id === l.productId) as any;
+      const isSerial = Boolean(prodMeta?.isSerialProduct);
+      const targetUnitName = l.unitName || prodMeta?.unitSymbol || 'Pcs';
+      const matchedUnit = units.find(
+        (u: any) =>
+          u.id === (l.unitId || prodMeta?.unitId) ||
+          u.symbol?.toLowerCase() === targetUnitName.toLowerCase() ||
+          u.name?.toLowerCase() === targetUnitName.toLowerCase()
+      );
 
       return {
         id: l.id || `line-${Math.random().toString(36).slice(2, 9)}`,
@@ -191,8 +198,8 @@ export function GoodsReceiptInwardView() {
         acceptedQuantity: qty,
         rejectedQuantity: 0,
         damagedQuantity: 0,
-        unitId: l.unitId,
-        unitName: l.unitName || 'Pcs',
+        unitId: matchedUnit?.id || l.unitId || prodMeta?.unitId,
+        unitName: matchedUnit?.symbol || matchedUnit?.name || targetUnitName,
         unitCost: Number(l.unitPrice) || 0,
         discountType: 'fixed' as const,
         discountValue: Number(l.discountAmount) || 0,
@@ -214,7 +221,7 @@ export function GoodsReceiptInwardView() {
       };
     });
     setLines(poLines);
-  }, [poData, products]);
+  }, [poData, products, units]);
 
   const toggleRowExpand = (index: number) => {
     setExpandedRows((prev) => {
@@ -234,6 +241,14 @@ export function GoodsReceiptInwardView() {
       return;
     }
 
+    const targetUnitName = prod.unitSymbol || prod.unitName || 'Pcs';
+    const matchedUnit = units.find(
+      (u: any) =>
+        u.id === prod.unitId ||
+        u.symbol?.toLowerCase() === targetUnitName.toLowerCase() ||
+        u.name?.toLowerCase() === targetUnitName.toLowerCase()
+    );
+
     const newLine: GrnFormLine = {
       id: `line-${Math.random().toString(36).slice(2, 9)}`,
       productId: prod.id,
@@ -245,8 +260,8 @@ export function GoodsReceiptInwardView() {
       acceptedQuantity: 1,
       rejectedQuantity: 0,
       damagedQuantity: 0,
-      unitId: prod.unitId,
-      unitName: prod.unitSymbol || prod.unitName || 'Pcs',
+      unitId: matchedUnit?.id || prod.unitId,
+      unitName: matchedUnit?.symbol || matchedUnit?.name || targetUnitName,
       unitCost: Number(prod.purchasePrice || prod.costPrice || prod.price || 0),
       discountType: 'percentage',
       discountValue: 0,
@@ -820,14 +835,23 @@ export function GoodsReceiptInwardView() {
                               if (!prod) return;
                               setLines((prev) => {
                                 const next = [...prev];
+                                const targetUnitName = prod.unitSymbol || prod.unitName || next[index].unitName || 'Pcs';
+                                const matchedUnit = units.find(
+                                  (u: any) =>
+                                    u.id === prod.unitId ||
+                                    u.symbol?.toLowerCase() === targetUnitName.toLowerCase() ||
+                                    u.name?.toLowerCase() === targetUnitName.toLowerCase()
+                                );
                                 next[index] = {
                                   ...next[index],
                                   productId: prod.id,
                                   productName: prod.name,
                                   sku: prod.sku || prod.code || '',
+                                  productVariantId: undefined,
+                                  variantName: undefined,
                                   isSerialProduct: Boolean(prod.isSerialProduct),
-                                  unitId: prod.unitId || next[index].unitId,
-                                  unitName: prod.unitSymbol || prod.unitName || 'Pcs',
+                                  unitId: matchedUnit?.id || prod.unitId || next[index].unitId,
+                                  unitName: matchedUnit?.symbol || matchedUnit?.name || targetUnitName,
                                   unitCost: Number(prod.purchasePrice || prod.costPrice || prod.price || 0),
                                 };
                                 return next;
@@ -966,8 +990,15 @@ export function GoodsReceiptInwardView() {
                             placeholder="Unit"
                             value={line.unitId || ''}
                             onChange={(val, opt) => {
-                              updateLine(index, 'unitId', val || undefined);
-                              if (opt?.label) updateLine(index, 'unitName', opt.label);
+                              setLines((prev) => {
+                                const next = [...prev];
+                                next[index] = {
+                                  ...next[index],
+                                  unitId: val || undefined,
+                                  unitName: opt?.label || next[index].unitName || 'Pcs',
+                                };
+                                return next;
+                              });
                             }}
                             options={units.map((u: any) => ({
                               value: u.id,

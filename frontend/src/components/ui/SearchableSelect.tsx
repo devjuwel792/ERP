@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, Check, X } from 'lucide-react';
 
 export interface SelectOption {
@@ -51,7 +52,28 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [cachedSelected, setCachedSelected] = useState<SelectOption | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number }>({
+    top: 0,
+    left: 0,
+    width: 220,
+  });
+
+  const updateMenuPosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const width = Math.max(rect.width, 200);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const estimatedMenuHeight = 290;
+    const openUpward = spaceBelow < estimatedMenuHeight && rect.top > spaceBelow;
+    const top = openUpward
+      ? Math.max(8, rect.top - Math.min(estimatedMenuHeight, rect.top - 8) - 4)
+      : rect.bottom + 4;
+    const left = Math.min(rect.left, Math.max(8, window.innerWidth - width - 8));
+    setMenuPos({ top, left, width });
+  }, []);
 
   const selectedOption = useMemo(() => {
     const found = options.find((opt) => opt.value === value);
@@ -94,7 +116,10 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   // Close on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inContainer = containerRef.current && containerRef.current.contains(target);
+      const inMenu = menuRef.current && menuRef.current.contains(target);
+      if (!inContainer && !inMenu) {
         setIsOpen(false);
         setSearch('');
       }
@@ -103,12 +128,21 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Focus search input on open
+  // Position menu & focus search input on open
   useEffect(() => {
-    if (isOpen && inputRef.current) {
+    if (!isOpen) return;
+    updateMenuPosition();
+    if (inputRef.current) {
       inputRef.current.focus();
     }
-  }, [isOpen]);
+    const handleReposition = () => updateMenuPosition();
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('resize', handleReposition);
+    return () => {
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
+    };
+  }, [isOpen, updateMenuPosition]);
 
   const handleSelect = (opt: SelectOption) => {
     if (opt.disabled) return;
@@ -172,6 +206,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
       {/* Trigger Button */}
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         disabled={disabled}
@@ -224,9 +259,22 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
       {error && <p className="mt-1 text-xs text-rose-500 font-medium">{error}</p>}
 
-      {/* Dropdown Menu Popup */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-[#262a2f] border border-slate-200 dark:border-[#2a2f34] rounded-lg shadow-2xl overflow-hidden">
+      {/* Dropdown Menu Popup (Portal to escape overflow-hidden/overflow-x-auto containers) */}
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: 'fixed',
+              top: menuPos.top,
+              left: menuPos.left,
+              width: menuPos.width,
+              zIndex: 9999,
+            }}
+            onKeyDown={handleKeyDown}
+            className="bg-white dark:bg-[#262a2f] border border-slate-200 dark:border-[#2a2f34] rounded-lg shadow-2xl overflow-hidden"
+          >
           {/* Search Header */}
           {searchable && (
             <div className="p-1.5 border-b border-slate-100 dark:border-[#2a2f34] bg-slate-50 dark:bg-[#1f2226]">
@@ -311,8 +359,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               })
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };
