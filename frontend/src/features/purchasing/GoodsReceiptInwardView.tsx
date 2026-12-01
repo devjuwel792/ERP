@@ -304,7 +304,9 @@ export function GoodsReceiptInwardView() {
               className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">-- Choose Purchase Order --</option>
-              {posList?.items?.map((po) => (
+              {posList?.items
+                ?.filter((po) => ['approved', 'sent', 'partial'].includes((po.status || '').toLowerCase()) || po.id === selectedPoId)
+                .map((po) => (
                 <option key={po.id} value={po.id}>
                   {po.poNumber} - {po.supplierName} ({po.status})
                 </option>

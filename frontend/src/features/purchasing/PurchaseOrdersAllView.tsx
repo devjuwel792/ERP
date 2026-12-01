@@ -544,7 +544,7 @@ export function PurchaseOrdersAllView() {
                             </button>
                           )}
 
-                          {perms.canApprove && (
+                          {perms.canApprove && ['approved', 'sent', 'partial'].includes((order.status || '').toLowerCase()) && (
                             <button
                               onClick={() => navigate(`/purchasing/orders/${order.id}/receive`)}
                               title="Receive Goods (GRN)"

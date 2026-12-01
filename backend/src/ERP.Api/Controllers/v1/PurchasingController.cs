@@ -1125,6 +1125,32 @@ public class PurchasingController : ControllerBase
 
         try
         {
+            if (req.RequisitionId.HasValue && req.RequisitionId.Value != Guid.Empty)
+            {
+                var prStatus = await conn.QuerySingleOrDefaultAsync<string?>(@"
+                    SELECT ""Status"" FROM ""purchaserequisitions""
+                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+                    new { Id = req.RequisitionId.Value, TenantId = targetTenantId }, tx);
+                if (prStatus == null || !string.Equals(prStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+                {
+                    tx.Rollback();
+                    return BadRequest(ApiResponse<Guid>.Fail($"Only an Approved Purchase Requisition can be used to create a Purchase Order (current status: {prStatus ?? "Not Found"})."));
+                }
+            }
+
+            if (req.RfqId.HasValue && req.RfqId.Value != Guid.Empty)
+            {
+                var rfqStatus = await conn.QuerySingleOrDefaultAsync<string?>(@"
+                    SELECT ""Status"" FROM ""requestforquotations""
+                    WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+                    new { Id = req.RfqId.Value, TenantId = targetTenantId }, tx);
+                if (rfqStatus == null || !string.Equals(rfqStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+                {
+                    tx.Rollback();
+                    return BadRequest(ApiResponse<Guid>.Fail($"Only an Approved RFQ can be used to create a Purchase Order (current status: {rfqStatus ?? "Not Found"})."));
+                }
+            }
+
             var poNumber = string.IsNullOrWhiteSpace(req.PoNumber)
                 ? $"PO-{DateTime.UtcNow:yyyyMM}-{new Random().Next(100, 999)}"
                 : req.PoNumber.Trim();
@@ -2019,6 +2045,7 @@ public class PurchasingController : ControllerBase
                    COALESCE(r.""Status"", 'Pending') AS ""Status""
             FROM ""purchaserequisitions"" r
             WHERE r.""TenantId"" = @TenantId AND r.""IsDeleted"" = FALSE
+              AND LOWER(COALESCE(r.""Status"", '')) = 'approved'
             ORDER BY r.""CreatedAt"" DESC;";
 
         var list = await conn.QueryAsync<PurchaseRequisitionDropdownDto>(sql, new { TenantId = targetTenantId });
@@ -4182,7 +4209,7 @@ public class PurchasingController : ControllerBase
                 COALESCE(r.""Office"", 'MGM Head Office') AS ""Office"",
                 r.""RfqDate"",
                 COALESCE(r.""ExpectedDate"", r.""RfqDate"" + INTERVAL '10 days') AS ""ExpectedReceiveDate"",
-                COALESCE(r.""Status"", 'Approved') AS ""RfqStatus"",
+                COALESCE(r.""Status"", 'Pending') AS ""RfqStatus"",
                 COALESCE(cs.""Status"", 'Pending Review') AS ""CsStatus"",
                 COALESCE(cs.""CurrentApprovalStep"", 1) AS ""CurrentApprovalStep"",
                 COALESCE(cs.""TotalApprovalSteps"", 1) AS ""TotalApprovalSteps"",
@@ -4202,7 +4229,7 @@ public class PurchasingController : ControllerBase
               AND r.""IsDeleted"" = FALSE
               AND (@Search IS NULL OR r.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR cs.""ReviewComment"" ILIKE CONCAT('%', @Search, '%'))
               AND (@Office IS NULL OR r.""Office"" ILIKE CONCAT('%', @Office, '%'))
-              AND (@RfqStatus IS NULL OR LOWER(r.""Status"") = LOWER(@RfqStatus))
+              AND ((@RfqStatus IS NULL AND LOWER(COALESCE(r.""Status"", '')) = 'approved') OR (@RfqStatus IS NOT NULL AND LOWER(COALESCE(r.""Status"", '')) = LOWER(@RfqStatus)))
               AND (@CsStatus IS NULL OR LOWER(COALESCE(cs.""Status"", 'Pending Review')) = LOWER(@CsStatus))
               AND (CAST(@FromDate AS TIMESTAMPTZ) IS NULL OR r.""RfqDate"" >= CAST(@FromDate AS TIMESTAMPTZ))
               AND (CAST(@ToDate AS TIMESTAMPTZ) IS NULL OR r.""RfqDate"" <= CAST(@ToDate AS TIMESTAMPTZ))
