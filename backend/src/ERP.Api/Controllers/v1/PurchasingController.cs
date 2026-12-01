@@ -3766,7 +3766,7 @@ public class PurchasingController : ControllerBase
             FROM ""requestforquotations"" r
             WHERE r.""TenantId"" = @TenantId
               AND r.""IsDeleted"" = FALSE
-              AND LOWER(COALESCE(r.""Status"", 'Approved')) IN ('approved', 'published')
+              AND LOWER(COALESCE(r.""Status"", '')) = 'approved'
             ORDER BY r.""RfqDate"" DESC;";
 
         var list = (await conn.QueryAsync<RfqDropdownDto>(sql, new { TenantId = targetTenantId })).ToList();
