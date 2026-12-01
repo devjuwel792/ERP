@@ -1,6 +1,7 @@
 export { CompanyManagementView } from './CompanyManagementView';
 export { BranchManagementView } from './BranchManagementView';
 export { WarehouseManagementView } from './WarehouseManagementView';
+export { StorageLocationManagementView } from './StorageLocationManagementView';
 export { UserManagementView } from './UserManagementView';
 export { RoleManagementView } from './RoleManagementView';
 export { CounterManagementView } from './CounterManagementView';

@@ -5147,7 +5147,7 @@ public class PurchasingController : ControllerBase
                 COALESCE(l.""WarrantyPeriodMonths"", 0) AS ""WarrantyPeriodMonths"",
                 l.""WarrantyStartDate"", l.""WarrantyEndDate"",
                 l.""SerialNumbersJson"",
-                l.""StorageLocation"", l.""Remarks"", l.""CreatedAt""
+                l.""StorageLocationId"", l.""StorageLocation"", l.""Remarks"", l.""CreatedAt""
             FROM ""goodsreceivednotelines"" l
             LEFT JOIN ""products"" p ON l.""ProductId"" = p.""Id""
             LEFT JOIN ""productvariants"" pv ON l.""ProductVariantId"" = pv.""Id""
@@ -5313,7 +5313,7 @@ public class PurchasingController : ControllerBase
                             ""DiscountType"", ""DiscountValue"", ""TaxType"", ""TaxValue"", ""IsTaxInclusive"", ""LineTotal"",
                             ""BatchNumber"", ""LotNumber"", ""ManufacturingDate"", ""ExpiryDate"",
                             ""IsWarranty"", ""WarrantyPeriodMonths"", ""WarrantyStartDate"", ""WarrantyEndDate"", ""SerialNumbersJson"",
-                            ""StorageLocation"", ""Remarks""
+                            ""StorageLocationId"", ""StorageLocation"", ""Remarks""
                         ) VALUES (
                             @Id, @TenantId, @GoodsReceivedNoteId, @PurchaseOrderItemId, @ProductId,
                             @ProductVariantId, @UnitId, @UnitName,
@@ -5322,7 +5322,7 @@ public class PurchasingController : ControllerBase
                             @DiscountType, @DiscountValue, @TaxType, @TaxValue, @IsTaxInclusive, @LineTotal,
                             @BatchNumber, @LotNumber, @ManufacturingDate, @ExpiryDate,
                             @IsWarranty, @WarrantyPeriodMonths, @WarrantyStartDate, @WarrantyEndDate, @SerialNumbersJson,
-                            @StorageLocation, @Remarks
+                            @StorageLocationId, @StorageLocation, @Remarks
                         )";
 
                     await conn.ExecuteAsync(insertLineSql, new
@@ -5356,6 +5356,7 @@ public class PurchasingController : ControllerBase
                         WarrantyStartDate = warrantyStart,
                         WarrantyEndDate = warrantyEnd,
                         SerialNumbersJson = serialsJson,
+                        line.StorageLocationId,
                         line.StorageLocation,
                         line.Remarks
                     }, tx);
@@ -6756,6 +6757,7 @@ public class GrnLineItemDto
     public DateTime? WarrantyEndDate { get; set; }
     public string? SerialNumbersJson { get; set; }
     public List<string> SerialNumbers { get; set; } = new();
+    public Guid? StorageLocationId { get; set; }
     public string? StorageLocation { get; set; }
     public string? Remarks { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -6812,6 +6814,7 @@ public record CreateGrnLineRequest(
     DateTime? WarrantyStartDate,
     DateTime? WarrantyEndDate,
     List<string>? SerialNumbers,
+    Guid? StorageLocationId,
     string? StorageLocation,
     string? Remarks
 );

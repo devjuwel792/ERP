@@ -29,7 +29,7 @@ import {
   useGetUnitsDropdownQuery,
   useLazyGetProductByBarcodeQuery,
 } from '../product-management/productManagementApi';
-import { useGetWarehousesQuery } from '../organization/organizationApi';
+import { useGetWarehousesQuery, useGetStorageLocationsDropdownQuery } from '../organization/organizationApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { ProductVariantSelect } from '../../components/ui/ProductVariantSelect';
 import { useToast } from '../../context/ToastContext';
@@ -67,6 +67,7 @@ interface GrnFormLine {
   warrantyEndDate: string;
   serialNumbers: string[];
   serialDraft: string;
+  storageLocationId?: string;
   storageLocation: string;
   remarks: string;
 }
@@ -136,6 +137,9 @@ export function GoodsReceiptInwardView() {
   const [selectedPoId, setSelectedPoId] = useState(activePoId);
   const [supplierId, setSupplierId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
+  const { data: storageLocations = [] } = useGetStorageLocationsDropdownQuery({
+    warehouseId: warehouseId || undefined,
+  });
   const [grnNumber, setGrnNumber] = useState('');
   const [challanNumber, setChallanNumber] = useState('');
   const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
@@ -484,6 +488,7 @@ export function GoodsReceiptInwardView() {
           warrantyStartDate: l.isWarranty ? l.warrantyStartDate || receivedDate : undefined,
           warrantyEndDate: l.isWarranty ? l.warrantyEndDate || undefined : undefined,
           serialNumbers: l.serialNumbers,
+          storageLocationId: l.storageLocationId || undefined,
           storageLocation: l.storageLocation || undefined,
           remarks: l.remarks || undefined,
         };
@@ -1126,15 +1131,28 @@ export function GoodsReceiptInwardView() {
                               </div>
 
                               <div>
-                                <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">
-                                  Bin / Storage Location
-                                </label>
-                                <input
-                                  type="text"
-                                  value={line.storageLocation}
-                                  onChange={(e) => updateLine(index, 'storageLocation', e.target.value)}
-                                  placeholder="Rack A-02"
-                                  className="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-xs"
+                                <SearchableSelect
+                                  label="Bin / Storage Location"
+                                  size="sm"
+                                  isClearable
+                                  placeholder="Select Bin / Location..."
+                                  value={line.storageLocationId || ''}
+                                  onChange={(val, opt) => {
+                                    setLines((prev) => {
+                                      const next = [...prev];
+                                      next[index] = {
+                                        ...next[index],
+                                        storageLocationId: val || undefined,
+                                        storageLocation: opt ? `${opt.sublabel ? `${opt.sublabel} - ` : ''}${opt.label}` : '',
+                                      };
+                                      return next;
+                                    });
+                                  }}
+                                  options={storageLocations.map((sl) => ({
+                                    value: sl.id,
+                                    label: sl.name,
+                                    sublabel: sl.code,
+                                  }))}
                                 />
                               </div>
 

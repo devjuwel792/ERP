@@ -199,7 +199,8 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         moduleKey: 'Feature.Inventory',
         subItems: [
           { path: '/stock', label: 'Stock Valuation & Batches' },
-          { path: '/organization/warehouses', label: 'Warehouses & Bins' },
+          { path: '/organization/warehouses', label: 'Warehouses' },
+          { path: '/organization/bins', label: 'Bin / Storage Locations' },
           { path: '/inventory/adjustments', label: 'Stock Adjustments' },
           { path: '/inventory/wastes', label: 'Waste & Scrap Loss' },
         ],

@@ -684,6 +684,37 @@ public class DatabaseInitializer
                 CREATE UNIQUE INDEX IF NOT EXISTS ""UX_productserialnumbers_tenant_serial""
                     ON ""productserialnumbers"" (""TenantId"", ""SerialNumber"");
 
+                -- Storage Locations / Bins Table
+                CREATE TABLE IF NOT EXISTS ""storagelocations"" (
+                    ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    ""TenantId"" UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001',
+                    ""WarehouseId"" UUID NOT NULL,
+                    ""Code"" VARCHAR(60) NOT NULL,
+                    ""Name"" VARCHAR(150) NOT NULL,
+                    ""Zone"" VARCHAR(100),
+                    ""Aisle"" VARCHAR(50),
+                    ""Rack"" VARCHAR(50),
+                    ""Bin"" VARCHAR(50),
+                    ""Capacity"" NUMERIC(12, 2) NOT NULL DEFAULT 0,
+                    ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE,
+                    ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                    ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ""UpdatedAt"" TIMESTAMPTZ
+                );
+
+                INSERT INTO ""storagelocations"" (""Id"", ""TenantId"", ""WarehouseId"", ""Code"", ""Name"", ""Zone"", ""Aisle"", ""Rack"", ""Bin"", ""Capacity"", ""IsActive"")
+                SELECT 'b1000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', '99999999-9999-9999-9999-999999999991', 'BIN-A01', 'Rack A - Bin 01', 'General Zone', 'A1', 'Rack A', 'Bin 01', 500, TRUE
+                WHERE NOT EXISTS (SELECT 1 FROM ""storagelocations"" LIMIT 1);
+                INSERT INTO ""storagelocations"" (""Id"", ""TenantId"", ""WarehouseId"", ""Code"", ""Name"", ""Zone"", ""Aisle"", ""Rack"", ""Bin"", ""Capacity"", ""IsActive"")
+                SELECT 'b1000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', '99999999-9999-9999-9999-999999999991', 'BIN-A02', 'Rack A - Bin 02', 'General Zone', 'A1', 'Rack A', 'Bin 02', 500, TRUE
+                WHERE NOT EXISTS (SELECT 1 FROM ""storagelocations"" WHERE ""Code"" = 'BIN-A02');
+                INSERT INTO ""storagelocations"" (""Id"", ""TenantId"", ""WarehouseId"", ""Code"", ""Name"", ""Zone"", ""Aisle"", ""Rack"", ""Bin"", ""Capacity"", ""IsActive"")
+                SELECT 'b1000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001', '99999999-9999-9999-9999-999999999991', 'BIN-E01', 'Electronics Bay - Shelf 01', 'Electronics Zone', 'E1', 'Rack E', 'Shelf 01', 250, TRUE
+                WHERE NOT EXISTS (SELECT 1 FROM ""storagelocations"" WHERE ""Code"" = 'BIN-E01');
+                INSERT INTO ""storagelocations"" (""Id"", ""TenantId"", ""WarehouseId"", ""Code"", ""Name"", ""Zone"", ""Aisle"", ""Rack"", ""Bin"", ""Capacity"", ""IsActive"")
+                SELECT 'b1000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000001', '99999999-9999-9999-9999-999999999991', 'BIN-B01', 'Bulk Storage - Floor 01', 'Bulk Zone', 'B1', 'Floor', 'Bay 01', 2000, TRUE
+                WHERE NOT EXISTS (SELECT 1 FROM ""storagelocations"" WHERE ""Code"" = 'BIN-B01');
+
                 -- Purchase Returns Table
                 CREATE TABLE IF NOT EXISTS ""purchasereturns"" (
                     ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -12,11 +12,12 @@ import {
 import { CompanyManagementView } from './CompanyManagementView';
 import { BranchManagementView } from './BranchManagementView';
 import { WarehouseManagementView } from './WarehouseManagementView';
+import { StorageLocationManagementView } from './StorageLocationManagementView';
 import { UserManagementView } from './UserManagementView';
 import { RoleManagementView } from './RoleManagementView';
 import { CounterManagementView } from './CounterManagementView';
 
-export type OrganizationTab = 'company' | 'branches' | 'warehouses' | 'users' | 'roles' | 'counters';
+export type OrganizationTab = 'company' | 'branches' | 'warehouses' | 'bins' | 'users' | 'roles' | 'counters';
 
 interface OrganizationHubViewProps {
   initialTab?: OrganizationTab;
@@ -31,6 +32,7 @@ export const OrganizationHubView: React.FC<OrganizationHubViewProps> = ({ initia
     const path = location.pathname.toLowerCase();
     if (path.includes('/organization/branches') || path.endsWith('/branches')) return 'branches';
     if (path.includes('/organization/warehouses') || path.endsWith('/warehouses')) return 'warehouses';
+    if (path.includes('/organization/bins') || path.endsWith('/bins')) return 'bins';
     if (path.includes('/organization/users') || path.endsWith('/users')) return 'users';
     if (path.includes('/organization/roles') || path.endsWith('/roles')) return 'roles';
     if (path.includes('/organization/counters') || path.endsWith('/counters')) return 'counters';
@@ -59,6 +61,13 @@ export const OrganizationHubView: React.FC<OrganizationHubViewProps> = ({ initia
       path: '/organization/warehouses',
       icon: Warehouse,
       description: 'Physical storage & depots',
+    },
+    {
+      id: 'bins' as OrganizationTab,
+      label: 'Bins & Storage Locations',
+      path: '/organization/bins',
+      icon: Warehouse,
+      description: 'Racks, aisles & bin locations',
     },
     {
       id: 'users' as OrganizationTab,
@@ -115,6 +124,7 @@ export const OrganizationHubView: React.FC<OrganizationHubViewProps> = ({ initia
         {currentTab === 'company' && <CompanyManagementView />}
         {currentTab === 'branches' && <BranchManagementView />}
         {currentTab === 'warehouses' && <WarehouseManagementView />}
+        {currentTab === 'bins' && <StorageLocationManagementView />}
         {currentTab === 'users' && <UserManagementView />}
         {currentTab === 'roles' && <RoleManagementView />}
         {currentTab === 'counters' && <CounterManagementView />}

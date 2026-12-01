@@ -144,6 +144,22 @@ export interface DesignationItem {
   code: string;
 }
 
+export interface StorageLocationItem {
+  id: string;
+  tenantId?: string;
+  warehouseId: string;
+  warehouseName?: string;
+  code: string;
+  name: string;
+  zone?: string;
+  aisle?: string;
+  rack?: string;
+  bin?: string;
+  capacity?: number;
+  isActive: boolean;
+  createdAt?: string;
+}
+
 export const organizationApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // --- COMPANIES ---
@@ -559,6 +575,68 @@ export const organizationApi = baseApi.injectEndpoints({
       }),
       transformResponse: (response: any) => response?.data || response || [],
     }),
+
+    // --- STORAGE LOCATIONS / BINS ---
+    getStorageLocations: builder.query<StorageLocationItem[], { warehouseId?: string; search?: string; activeOnly?: boolean } | void>({
+      query: (params) => ({
+        url: '/warehouses/storage-locations',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Warehouse'],
+    }),
+    getStorageLocationsDropdown: builder.query<StorageLocationItem[], { warehouseId?: string } | void>({
+      query: (params) => ({
+        url: '/warehouses/storage-locations/dropdown',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Warehouse'],
+    }),
+    createStorageLocation: builder.mutation<{ success: boolean; data: string; message: string }, {
+      warehouseId?: string;
+      code: string;
+      name: string;
+      zone?: string;
+      aisle?: string;
+      rack?: string;
+      bin?: string;
+      capacity?: number;
+      isActive?: boolean;
+    }>({
+      query: (body) => ({
+        url: '/warehouses/storage-locations',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Warehouse'],
+    }),
+    updateStorageLocation: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+      id: string;
+      warehouseId?: string;
+      code: string;
+      name: string;
+      zone?: string;
+      aisle?: string;
+      rack?: string;
+      bin?: string;
+      capacity?: number;
+      isActive?: boolean;
+    }>({
+      query: ({ id, ...body }) => ({
+        url: `/warehouses/storage-locations/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Warehouse'],
+    }),
+    deleteStorageLocation: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/warehouses/storage-locations/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Warehouse'],
+    }),
   }),
 });
 
@@ -598,4 +676,9 @@ export const {
   useCreateDepartmentMutation,
   useGetOrgStructureTreeQuery,
   useGetDesignationsQuery,
+  useGetStorageLocationsQuery,
+  useGetStorageLocationsDropdownQuery,
+  useCreateStorageLocationMutation,
+  useUpdateStorageLocationMutation,
+  useDeleteStorageLocationMutation,
 } = organizationApi;

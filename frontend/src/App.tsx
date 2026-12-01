@@ -481,6 +481,8 @@ export function App() {
           <Route path="org/branches" element={<Navigate to="/organization/branches" replace />} />
 
           <Route path="organization/warehouses" element={<OrganizationHubView initialTab="warehouses" />} />
+          <Route path="organization/bins" element={<OrganizationHubView initialTab="bins" />} />
+          <Route path="inventory/bins" element={<Navigate to="/organization/bins" replace />} />
 
           <Route path="organization/counters" element={<OrganizationHubView initialTab="counters" />} />
 
