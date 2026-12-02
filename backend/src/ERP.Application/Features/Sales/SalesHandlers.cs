@@ -70,14 +70,14 @@ public class CreateSalesOrderCommandHandler : IRequestHandler<CreateSalesOrderCo
     public async Task<Result<Guid>> Handle(CreateSalesOrderCommand request, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        var partnerSql = @"SELECT ""CreditLimit"", ""Balance"" FROM ""businesspartners"" WHERE ""Id"" = @CustomerId;";
+        var partnerSql = @"SELECT COALESCE(""CreditLimit"", 0) AS ""CreditLimit"", COALESCE(""Balance"", 0) AS ""Balance"" FROM ""businesspartners"" WHERE ""Id"" = @CustomerId;";
         var partner = await connection.QueryFirstOrDefaultAsync<dynamic>(partnerSql, new { request.CustomerId });
 
         string initialStatus = "Confirmed";
         if (partner != null)
         {
-            decimal creditLimit = (decimal)partner.creditlimit;
-            decimal currentBalance = (decimal)partner.balance;
+            decimal creditLimit = partner.creditlimit != null ? Convert.ToDecimal(partner.creditlimit) : 0m;
+            decimal currentBalance = partner.balance != null ? Convert.ToDecimal(partner.balance) : 0m;
             if (creditLimit > 0 && (currentBalance + request.TotalAmount) > creditLimit)
             {
                 initialStatus = "CreditHold"; // Section 10.3 Credit Limit breach hold

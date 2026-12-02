@@ -539,11 +539,26 @@ export function QuotationsListView() {
                           )}
                           {q.status === 'Draft' && (
                             <button
-                              onClick={() =>
-                                setLocalQuotes((prev) =>
-                                  prev.map((x) => (x.id === q.id ? { ...x, status: 'Sent' as const } : x))
-                                )
-                              }
+                              onClick={async () => {
+                                if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
+                                  await updateQuotation({
+                                    id: q.id,
+                                    body: {
+                                      quotationNumber: q.quotationNo,
+                                      customerName: q.customerName,
+                                      validUntil: q.validUntil,
+                                      totalAmount: q.amount,
+                                      status: 'Sent',
+                                    },
+                                  }).unwrap();
+                                  refetch();
+                                  showToast('Quotation sent to customer.');
+                                } else {
+                                  setLocalQuotes((prev) =>
+                                    prev.map((x) => (x.id === q.id ? { ...x, status: 'Sent' as const } : x))
+                                  );
+                                }
+                              }}
                               title="Send to Customer"
                               className="hover:text-blue-600 transition"
                             >
@@ -552,11 +567,26 @@ export function QuotationsListView() {
                           )}
                           {q.status === 'Sent' && (
                             <button
-                              onClick={() =>
-                                setLocalQuotes((prev) =>
-                                  prev.map((x) => (x.id === q.id ? { ...x, status: 'Accepted' as const } : x))
-                                )
-                              }
+                              onClick={async () => {
+                                if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
+                                  await updateQuotation({
+                                    id: q.id,
+                                    body: {
+                                      quotationNumber: q.quotationNo,
+                                      customerName: q.customerName,
+                                      validUntil: q.validUntil,
+                                      totalAmount: q.amount,
+                                      status: 'Accepted',
+                                    },
+                                  }).unwrap();
+                                  refetch();
+                                  showToast('Quotation marked as Accepted.');
+                                } else {
+                                  setLocalQuotes((prev) =>
+                                    prev.map((x) => (x.id === q.id ? { ...x, status: 'Accepted' as const } : x))
+                                  );
+                                }
+                              }}
                               title="Mark Accepted"
                               className="hover:text-emerald-600 transition"
                             >
@@ -564,7 +594,13 @@ export function QuotationsListView() {
                             </button>
                           )}
                           <button
-                            onClick={() => navigate(`/quotations/${q.id}`)}
+                            onClick={() => {
+                              if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
+                                navigate(`/quotations/${q.id}`);
+                              } else {
+                                showToast('Create a new quotation to view full database voucher details.');
+                              }
+                            }}
                             title="View Quotation Details"
                             className="hover:text-indigo-600 transition"
                           >

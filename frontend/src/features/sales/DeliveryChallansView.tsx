@@ -141,10 +141,15 @@ export function DeliveryChallansView() {
   const startIndex = (currentPage - 1) * rowsPerPage;
   const paginatedChallans = filtered.slice(startIndex, startIndex + rowsPerPage);
 
-  const handleMarkDelivered = (id: string) => {
-    setLocalChallans((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, podStatus: 'Signed' as const } : c))
-    );
+  const handleMarkDelivered = async (id: string) => {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) {
+      await updateChallan({ id, body: { status: 'Signed' } }).unwrap();
+      refetch();
+    } else {
+      setLocalChallans((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, podStatus: 'Signed' as const } : c))
+      );
+    }
     showToast('Delivery challan marked as Signed (POD received).');
   };
 
@@ -155,9 +160,14 @@ export function DeliveryChallansView() {
       confirmText: 'Dispatch',
     });
     if (!ok) return;
-    setLocalChallans((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, podStatus: 'InTransit' as const } : c))
-    );
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) {
+      await updateChallan({ id, body: { status: 'InTransit' } }).unwrap();
+      refetch();
+    } else {
+      setLocalChallans((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, podStatus: 'InTransit' as const } : c))
+      );
+    }
     showToast('Delivery challan dispatched (In Transit).');
   };
 

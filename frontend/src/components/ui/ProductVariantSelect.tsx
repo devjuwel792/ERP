@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, AlertTriangle } from 'lucide-react';
 import {
   useGetProductVariantsQuery,
   useCreateProductVariantMutation,
@@ -12,7 +12,7 @@ export interface ProductVariantSelectProps {
   productName?: string;
   variantId?: string;
   allowCreate?: boolean;
-  onSelect: (variantId: string, variantName: string, costPrice?: number) => void;
+  onSelect: (variantId: string, variantName: string, costPrice?: number, currentStock?: number) => void;
 }
 
 /**
@@ -34,7 +34,7 @@ export function ProductVariantSelect({
   useEffect(() => {
     if (productId && !isFetching && variants.length > 0 && !variantId) {
       const first = variants[0];
-      onSelect(first.id, first.variantName, first.costPrice);
+      onSelect(first.id, first.variantName, first.costPrice, first.currentStock);
     }
   }, [productId, isFetching, variants, variantId]);
   const [createVariant, { isLoading: isSaving }] = useCreateProductVariantMutation();
@@ -84,32 +84,49 @@ export function ProductVariantSelect({
     );
   }
 
+  const selectedVariant = useMemo(
+    () => variants.find((v) => v.id === variantId),
+    [variants, variantId]
+  );
+
   return (
-    <div className="flex items-center gap-1">
-      <div className="flex-1 min-w-[130px]">
-        <SearchableSelect
-          size="sm"
-          options={variantOptions}
-          value={variantId || ''}
-          onChange={(val) => {
-            const v = variants.find((x) => x.id === val);
-            onSelect(val, v?.variantName || '', v?.costPrice);
-          }}
-          isLoading={isFetching}
-          placeholder={variants.length > 0 ? 'Select Variant...' : 'No variant (optional)'}
-          searchPlaceholder="Search variant..."
-          isClearable
-        />
+    <div className="space-y-1">
+      <div className="flex items-center gap-1">
+        <div className="flex-1 min-w-[130px]">
+          <SearchableSelect
+            size="sm"
+            options={variantOptions}
+            value={variantId || ''}
+            onChange={(val) => {
+              const v = variants.find((x) => x.id === val);
+              onSelect(val, v?.variantName || '', v?.costPrice, v?.currentStock);
+            }}
+            isLoading={isFetching}
+            placeholder={variants.length > 0 ? 'Select Variant...' : 'No variant'}
+            searchPlaceholder="Search variant..."
+            isClearable
+          />
+        </div>
+        {allowCreate && (
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            title="Add New Variant"
+            className="p-1.5 bg-slate-100 dark:bg-[#31363c] hover:bg-[var(--color-primary)] hover:text-white text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-[#2a2f34] rounded-lg transition-colors shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
-      {allowCreate && (
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          title="Add New Variant"
-          className="p-1.5 bg-slate-100 dark:bg-[#31363c] hover:bg-[var(--color-primary)] hover:text-white text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-[#2a2f34] rounded-lg transition-colors shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
+      {!isFetching && variants.length === 0 && (
+        <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="w-3 h-3 shrink-0" /> No variants configured
+        </div>
+      )}
+      {selectedVariant && Number(selectedVariant.currentStock ?? 0) <= 0 && (
+        <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+          <AlertTriangle className="w-3 h-3 shrink-0" /> Variant out of stock (0)
+        </div>
       )}
 
       {showAddModal && (

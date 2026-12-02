@@ -167,7 +167,7 @@ export function SalesOrdersList() {
             tenantId: '00000000-0000-0000-0000-000000000001',
             status: newStatus,
             totalAmount: parseFloat(newAmount) || 0,
-            updatedBy: 'Admin',
+            updatedBy: '00000000-0000-0000-0000-000000000001',
           }).unwrap();
           refetch();
         } catch {

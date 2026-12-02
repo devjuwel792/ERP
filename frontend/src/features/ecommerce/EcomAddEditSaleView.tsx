@@ -11,6 +11,7 @@ import {
   CreditCard,
   Loader2,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   useCreateEcomSaleMutation,
@@ -21,6 +22,7 @@ import { useGetCustomersQuery } from '../masters/mastersApi';
 import { useGetWarehousesQuery } from '../organization/organizationApi';
 import {
   useGetProductsDropdownQuery,
+  useGetProductsEnhancedQuery,
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
@@ -32,6 +34,7 @@ interface SaleFormItem {
   productId: string;
   productName: string;
   productVariantId?: string;
+  variantStock?: number;
   unitId?: string;
   quantity: number;
   unitPrice: number;
@@ -61,7 +64,16 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
   const { data: customers = [] } = useGetCustomersQuery();
   const { data: warehouses = [] } = useGetWarehousesQuery();
   const { data: products = [] } = useGetProductsDropdownQuery();
+  const { data: productsPage } = useGetProductsEnhancedQuery({ limit: 500 });
   const { data: units = [] } = useGetUnitsDropdownQuery();
+
+  const stockByProductId = useMemo(() => {
+    const map: Record<string, number> = {};
+    (productsPage?.data || []).forEach((p: any) => {
+      map[p.id] = Number(p.currentStock ?? 0);
+    });
+    return map;
+  }, [productsPage]);
   const { data: existingSale, isLoading: loadingExisting } = useGetEcomSaleByIdQuery(resolvedId || '', {
     skip: !isEdit,
   });
@@ -193,6 +205,14 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
     if (items.length === 0 || items.some((i) => !i.productId || i.quantity <= 0)) {
       toast.error('Please add at least one valid product item.');
       return;
+    }
+
+    const lowStockItems = items.filter((i) => {
+      const avail = i.variantStock ?? stockByProductId[i.productId] ?? 0;
+      return avail <= 0 || i.quantity > avail;
+    });
+    if (lowStockItems.length > 0) {
+      toast.warning(`Stock warning: ${lowStockItems.map((i) => i.productName || 'Item').join(', ')} has insufficient/zero stock.`);
     }
 
     try {
@@ -386,22 +406,34 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
               />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto">
-              {filteredPosProducts.slice(0, 30).map((p: any) => (
+              {filteredPosProducts.slice(0, 30).map((p: any) => {
+                const avail = stockByProductId[p.id] ?? 0;
+                return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => addPosProduct(p)}
-                  className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-left transition-all bg-slate-50/50 dark:bg-slate-800/40"
+                  className={`p-3 rounded-lg border text-left transition-all bg-slate-50/50 dark:bg-slate-800/40 ${
+                    avail <= 0
+                      ? 'border-rose-200 dark:border-rose-900/50 hover:border-rose-400'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-indigo-500'
+                  }`}
                 >
                   <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
                     {p.name}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-0.5">{p.sku || 'No SKU'}</div>
-                  <div className="text-xs font-bold text-indigo-600 mt-1.5">
-                    ৳{Number(p.salePrice || p.price || 0).toLocaleString()}
+                  <div className="flex items-center justify-between mt-1.5">
+                    <span className="text-xs font-bold text-indigo-600">
+                      ৳{Number(p.salePrice || p.price || 0).toLocaleString()}
+                    </span>
+                    <span className={`text-[10px] font-semibold ${avail <= 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      {avail <= 0 ? 'Out of stock' : `Stock: ${avail}`}
+                    </span>
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -502,6 +534,28 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
                         onChange={(v) => updateItem(it.id, 'productId', v)}
                         options={products.map((p: any) => ({ value: p.id, label: p.name, sublabel: p.sku }))}
                       />
+                      {it.productId && (() => {
+                        const avail = it.variantStock ?? stockByProductId[it.productId] ?? 0;
+                        if (avail <= 0) {
+                          return (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                              <AlertTriangle className="w-3 h-3 shrink-0" /> Out of stock (0)
+                            </div>
+                          );
+                        }
+                        if (it.quantity > avail) {
+                          return (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                              <AlertTriangle className="w-3 h-3 shrink-0" /> Low stock ({avail} avail.)
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="mt-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                            Stock: {avail}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-2 py-1.5">
                       <ProductVariantSelect
@@ -509,7 +563,10 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
                         productName={it.productName}
                         variantId={it.productVariantId}
                         allowCreate={false}
-                        onSelect={(vId) => updateItem(it.id, 'productVariantId', vId || undefined)}
+                        onSelect={(vId, _vName, _cost, vStock) => {
+                          updateItem(it.id, 'productVariantId', vId || undefined);
+                          updateItem(it.id, 'variantStock', vStock);
+                        }}
                       />
                     </td>
                     <td className="px-2 py-1.5">

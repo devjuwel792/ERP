@@ -12,6 +12,7 @@ import {
   CreditCard,
   Loader2,
   Layers,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   useGetQuotationByIdQuery,
@@ -22,6 +23,7 @@ import { useGetCustomersQuery } from '../masters/mastersApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import {
   useGetProductsDropdownQuery,
+  useGetProductsEnhancedQuery,
   useGetUnitsDropdownQuery,
 } from '../product-management/productManagementApi';
 import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
@@ -34,6 +36,7 @@ interface QuoteLineItem {
   productName: string;
   productVariantId?: string;
   variantName?: string;
+  variantStock?: number;
   unitId?: string;
   unitName: string;
   quantity: number;
@@ -58,7 +61,16 @@ export function SalesQuotationCreateEditView() {
   const { data: customers = [] } = useGetCustomersQuery();
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: products = [] } = useGetProductsDropdownQuery();
+  const { data: productsPage } = useGetProductsEnhancedQuery({ limit: 500 });
   const { data: units = [] } = useGetUnitsDropdownQuery();
+
+  const stockByProductId = useMemo(() => {
+    const map: Record<string, number> = {};
+    (productsPage?.data || []).forEach((p: any) => {
+      map[p.id] = Number(p.currentStock ?? 0);
+    });
+    return map;
+  }, [productsPage]);
 
   const [createQuotation, { isLoading: isCreating }] = useCreateQuotationMutation();
   const [updateQuotation, { isLoading: isUpdating }] = useUpdateQuotationMutation();
@@ -249,6 +261,14 @@ export function SalesQuotationCreateEditView() {
     if (items.length === 0 || items.some((i) => !i.productId || i.quantity <= 0)) {
       toast.error('Please add at least one valid product item.');
       return;
+    }
+
+    const lowStockRows = items.filter((i) => {
+      const avail = i.variantStock ?? stockByProductId[i.productId] ?? 0;
+      return avail <= 0 || i.quantity > avail;
+    });
+    if (lowStockRows.length > 0) {
+      toast.warning(`Stock warning: ${lowStockRows.map((r) => r.productName || 'Item').join(', ')} has insufficient/zero stock.`);
     }
 
     const resolvedCustomerName =
@@ -568,19 +588,42 @@ export function SalesQuotationCreateEditView() {
                         size="sm"
                         placeholder="Select Product..."
                         value={row.productId}
-                        onChange={(v) => updateRow(row.id, { productId: v || '', productVariantId: undefined })}
+                        onChange={(v) => updateRow(row.id, { productId: v || '', productVariantId: undefined, variantStock: undefined })}
                         options={productOptions}
                       />
+                      {row.productId && (() => {
+                        const avail = row.variantStock ?? stockByProductId[row.productId] ?? 0;
+                        if (avail <= 0) {
+                          return (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                              <AlertTriangle className="w-3 h-3 shrink-0" /> Out of stock (0)
+                            </div>
+                          );
+                        }
+                        if (row.quantity > avail) {
+                          return (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                              <AlertTriangle className="w-3 h-3 shrink-0" /> Low stock ({avail} avail.)
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="mt-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                            Stock: {avail}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-3 py-2">
                       <ProductVariantSelect
                         productId={row.productId}
                         productName={row.productName}
                         variantId={row.productVariantId}
-                        onSelect={(vid, vname) =>
+                        onSelect={(vid, vname, _cost, vstock) =>
                           updateRow(row.id, {
                             productVariantId: vid || undefined,
                             variantName: vname || undefined,
+                            variantStock: vstock,
                           })
                         }
                       />
