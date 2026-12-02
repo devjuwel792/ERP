@@ -118,6 +118,51 @@ export const salesApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+    getDeliverySchedules: builder.query<any[], { search?: string; status?: string } | void>({
+      query: (params) => ({ url: '/sales-mgmt/delivery-schedules', params: params || {} }),
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    createDeliverySchedule: builder.mutation<any, any>({
+      query: (body) => ({ url: '/sales-mgmt/delivery-schedules', method: 'POST', body }),
+    }),
+    getSalesCollectionsDueSummary: builder.query<any[], { search?: string } | void>({
+      query: (params) => ({ url: '/sales-mgmt/collections/due-summary', params: params || {} }),
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    getSalesCollections: builder.query<any[], { search?: string; isAdvance?: boolean } | void>({
+      query: (params) => ({ url: '/sales-mgmt/collections', params: params || {} }),
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    createSalesCollection: builder.mutation<any, any>({
+      query: (body) => ({ url: '/sales-mgmt/collections', method: 'POST', body }),
+    }),
+    getFieldCollections: builder.query<any[], { search?: string; collectionType?: string } | void>({
+      query: (params) => ({ url: '/sales-mgmt/field-collections', params: params || {} }),
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    createFieldCollection: builder.mutation<any, any>({
+      query: (body) => ({ url: '/sales-mgmt/field-collections', method: 'POST', body }),
+    }),
+    depositFieldCollections: builder.mutation<any, { ids: string[]; depositBankAccNo?: string }>({
+      query: (body) => ({ url: '/sales-mgmt/field-collections/deposit', method: 'POST', body }),
+    }),
+    getSalesTargets: builder.query<any[], { targetType?: string } | void>({
+      query: (params) => ({ url: '/sales-mgmt/targets', params: params || {} }),
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    createSalesTarget: builder.mutation<any, any>({
+      query: (body) => ({ url: '/sales-mgmt/targets', method: 'POST', body }),
+    }),
+    updateSalesTarget: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales-mgmt/targets/${id}`, method: 'PUT', body }),
+    }),
+    getSalesReturnsList: builder.query<any[], void>({
+      query: () => '/sales/returns',
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    createSalesReturnRecord: builder.mutation<any, any>({
+      query: (body) => ({ url: '/sales/returns', method: 'POST', body }),
+    }),
   }),
 });
 
@@ -131,4 +176,17 @@ export const {
   useCreateQuotationMutation,
   useGetDeliveryChallansQuery,
   useCreateDeliveryChallanMutation,
+  useGetDeliverySchedulesQuery,
+  useCreateDeliveryScheduleMutation,
+  useGetSalesCollectionsDueSummaryQuery,
+  useGetSalesCollectionsQuery,
+  useCreateSalesCollectionMutation,
+  useGetFieldCollectionsQuery,
+  useCreateFieldCollectionMutation,
+  useDepositFieldCollectionsMutation,
+  useGetSalesTargetsQuery,
+  useCreateSalesTargetMutation,
+  useUpdateSalesTargetMutation,
+  useGetSalesReturnsListQuery,
+  useCreateSalesReturnRecordMutation,
 } = salesApi;

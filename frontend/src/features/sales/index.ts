@@ -1,5 +1,9 @@
 export { SalesOrdersList } from './SalesOrdersList';
 export { QuotationsListView } from './QuotationsListView';
 export { DeliveryChallansView } from './DeliveryChallansView';
+export { DeliveryScheduleView } from './DeliveryScheduleView';
+export { SalesCollectionsView } from './SalesCollectionsView';
+export { FieldCollectionsView } from './FieldCollectionsView';
+export { SalesTargetsView } from './SalesTargetsView';
 export { ReturnsManagementView } from './ReturnsManagementView';
 export { WarrantyManagementView } from './WarrantyManagementView';

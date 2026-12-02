@@ -80,7 +80,16 @@ import {
   ApprovalWorkflowBuilderView,
   PurchaseWorkflowGuideView
 } from './features/purchasing';
-import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
+import {
+  QuotationsListView,
+  DeliveryChallansView,
+  DeliveryScheduleView,
+  SalesCollectionsView,
+  FieldCollectionsView,
+  SalesTargetsView,
+  ReturnsManagementView,
+  WarrantyManagementView,
+} from './features/sales';
 import { PurchaseReturnView } from './features/purchasing/PurchaseReturnView';
 import { PurchaseReportsHubView } from './features/purchasing/PurchaseReportsHubView';
 import { WarehousesListView, StockBalancesView } from './features/operations';
@@ -257,6 +266,10 @@ export function App() {
             <Route path="sales/challans" element={<DeliveryChallansView />} />
             <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
             <Route path="delivery-challans" element={<DeliveryChallansView />} />
+            <Route path="sales/delivery-schedule" element={<DeliveryScheduleView />} />
+            <Route path="sales/collections" element={<SalesCollectionsView />} />
+            <Route path="sales/field-collections" element={<FieldCollectionsView />} />
+            <Route path="sales/targets" element={<SalesTargetsView />} />
             <Route path="sales/returns" element={<ReturnsManagementView />} />
             <Route path="sales/rma" element={<WarrantyManagementView />} />
             <Route path="sales/warranties" element={<WarrantyManagementView />} />
