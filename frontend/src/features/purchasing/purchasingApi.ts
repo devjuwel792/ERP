@@ -993,9 +993,16 @@ export interface CreatePurchaseItemPayload {
   totalTax: number;
   total: number;
   batchNumber?: string;
+  lotNumber?: string;
+  manufacturingDate?: string;
   expiryDate?: string;
   isWarranty: boolean;
   warrantyMonths: number;
+  warrantyStartDate?: string;
+  warrantyEndDate?: string;
+  serialNumbers?: string[];
+  storageLocationId?: string;
+  storageLocation?: string;
 }
 
 export interface CreatePurchasePaymentPayload {
@@ -1026,6 +1033,7 @@ export interface CreatePurchasePayload {
   documentUrl?: string;
   items?: CreatePurchaseItemPayload[];
   payment?: CreatePurchasePaymentPayload;
+  payments?: CreatePurchasePaymentPayload[];
 }
 
 export interface UpdatePurchasePayload {

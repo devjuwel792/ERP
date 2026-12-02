@@ -180,7 +180,17 @@ public class PurchasingController : ControllerBase
             ? req.InvoiceNo.Trim()
             : $"PUR-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
 
-        decimal paidAmount = req.Payment != null && req.Payment.Amount > 0 ? req.Payment.Amount : 0;
+        var paymentEntries = new List<CreatePurchasePaymentDto>();
+        if (req.Payments != null && req.Payments.Any())
+        {
+            paymentEntries.AddRange(req.Payments.Where(p => p.Amount > 0));
+        }
+        else if (req.Payment != null && req.Payment.Amount > 0)
+        {
+            paymentEntries.Add(req.Payment);
+        }
+
+        decimal paidAmount = paymentEntries.Sum(p => p.Amount);
         decimal dueAmount = req.GrandTotal - paidAmount;
         if (dueAmount < 0) dueAmount = 0;
 
@@ -280,9 +290,13 @@ public class PurchasingController : ControllerBase
                         @IsWarranty, @WarrantyMonths
                     );";
 
+                var defaultWarehouseId = req.WarehouseId ?? Guid.Parse("99999999-9999-9999-9999-999999999991");
+                bool isDirectStockIn = (!resolvedGrnId.HasValue || resolvedGrnId.Value == Guid.Empty) &&
+                                       (purchaseStatus == "received" || purchaseStatus == "completed");
+
                 foreach (var item in req.Items)
                 {
-                    var lineWarehouseId = item.WarehouseId ?? req.WarehouseId;
+                    var lineWarehouseId = item.WarehouseId ?? defaultWarehouseId;
                     await conn.ExecuteAsync(insertItemSql, new
                     {
                         Id = Guid.NewGuid(),
@@ -306,10 +320,102 @@ public class PurchasingController : ControllerBase
                         IsWarranty = item.IsWarranty,
                         WarrantyMonths = item.WarrantyMonths
                     }, tx);
+
+                    // Direct / Spot Purchase (without GRN): increment inventory stock directly & register serials
+                    if (isDirectStockIn && item.Quantity > 0)
+                    {
+                        var serials = (item.SerialNumbers ?? new List<string>())
+                            .Select(s => s?.Trim())
+                            .Where(s => !string.IsNullOrWhiteSpace(s))
+                            .Cast<string>()
+                            .ToList();
+
+                        if (serials.Count != serials.Distinct(StringComparer.OrdinalIgnoreCase).Count())
+                        {
+                            tx.Rollback();
+                            return BadRequest(ApiResponse<Guid>.Fail("Duplicate serial numbers found within the same purchase item line."));
+                        }
+
+                        if (serials.Count > 0)
+                        {
+                            var existingSerial = await conn.QueryFirstOrDefaultAsync<string?>(@"
+                                SELECT ""SerialNumber"" FROM ""productserialnumbers""
+                                WHERE ""TenantId"" = @TenantId AND LOWER(""SerialNumber"") = ANY(@Serials)
+                                LIMIT 1;",
+                                new { TenantId = targetTenantId, Serials = serials.Select(s => s.ToLowerInvariant()).ToArray() }, tx);
+                            if (existingSerial != null)
+                            {
+                                tx.Rollback();
+                                return BadRequest(ApiResponse<Guid>.Fail($"Serial number '{existingSerial}' already exists in inventory."));
+                            }
+
+                            DateTime purchaseDt = (req.PurchaseDate ?? DateTime.UtcNow).Date;
+                            DateTime? warrantyStart = item.IsWarranty ? (item.WarrantyStartDate ?? purchaseDt) : null;
+                            DateTime? warrantyEnd = item.IsWarranty
+                                ? (item.WarrantyEndDate ?? (item.WarrantyMonths > 0 ? warrantyStart!.Value.AddMonths(item.WarrantyMonths) : null))
+                                : null;
+
+                            foreach (var sn in serials)
+                            {
+                                await conn.ExecuteAsync(@"
+                                    INSERT INTO ""productserialnumbers"" (
+                                        ""Id"", ""TenantId"", ""ProductId"", ""ProductVariantId"", ""WarehouseId"",
+                                        ""SerialNumber"", ""BatchNumber"", ""ExpiryDate"", ""IsWarranty"",
+                                        ""WarrantyPeriodMonths"", ""WarrantyStartDate"", ""WarrantyEndDate"", ""Status""
+                                    ) VALUES (
+                                        gen_random_uuid(), @TenantId, @ProductId, @ProductVariantId, @WarehouseId,
+                                        @SerialNumber, @BatchNumber, @ExpiryDate, @IsWarranty,
+                                        @WarrantyPeriodMonths, @WarrantyStartDate, @WarrantyEndDate, 'InStock'
+                                    );", new
+                                {
+                                    TenantId = targetTenantId,
+                                    item.ProductId,
+                                    item.ProductVariantId,
+                                    WarehouseId = lineWarehouseId,
+                                    SerialNumber = sn,
+                                    item.BatchNumber,
+                                    item.ExpiryDate,
+                                    item.IsWarranty,
+                                    WarrantyPeriodMonths = item.WarrantyMonths,
+                                    WarrantyStartDate = warrantyStart,
+                                    WarrantyEndDate = warrantyEnd
+                                }, tx);
+                            }
+                        }
+
+                        var stockUpdated = await conn.ExecuteAsync(@"
+                            UPDATE ""stockitems""
+                            SET ""CurrentStock"" = COALESCE(""CurrentStock"", 0) + @Qty,
+                                ""AvailableStock"" = COALESCE(""AvailableStock"", 0) + @Qty
+                            WHERE ""TenantId"" = @TenantId AND ""WarehouseId"" = @WarehouseId AND ""ProductId"" = @ProductId;",
+                            new
+                            {
+                                TenantId = targetTenantId,
+                                WarehouseId = lineWarehouseId,
+                                item.ProductId,
+                                Qty = item.Quantity
+                            }, tx);
+
+                        if (stockUpdated == 0)
+                        {
+                            await conn.ExecuteAsync(@"
+                                INSERT INTO ""stockitems"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""ProductId"", ""CurrentStock"", ""AllocatedStock"", ""AvailableStock"")
+                                VALUES (gen_random_uuid(), @TenantId, @CompanyId, @BranchId, @WarehouseId, @ProductId, @Qty, 0, @Qty);",
+                                new
+                                {
+                                    TenantId = targetTenantId,
+                                    CompanyId = targetCompanyId,
+                                    BranchId = targetBranchId,
+                                    WarehouseId = lineWarehouseId,
+                                    item.ProductId,
+                                    Qty = item.Quantity
+                                }, tx);
+                        }
+                    }
                 }
             }
 
-            if (req.Payment != null && req.Payment.Amount > 0)
+            if (paymentEntries.Count > 0)
             {
                 var insertPaymentSql = @"
                     INSERT INTO ""purchasepayments"" (
@@ -320,17 +426,20 @@ public class PurchasingController : ControllerBase
                         @PaymentDate, @Amount, @ReferenceNo, @Note
                     );";
 
-                await conn.ExecuteAsync(insertPaymentSql, new
+                foreach (var pay in paymentEntries)
                 {
-                    TenantId = targetTenantId,
-                    PurchaseId = newPurchaseId,
-                    SupplierId = req.SupplierId,
-                    PaymentMethod = req.Payment.PaymentMethod ?? "Cash",
-                    PaymentDate = req.Payment.PaymentDate ?? DateTime.UtcNow,
-                    req.Payment.Amount,
-                    req.Payment.ReferenceNo,
-                    req.Payment.Note
-                }, tx);
+                    await conn.ExecuteAsync(insertPaymentSql, new
+                    {
+                        TenantId = targetTenantId,
+                        PurchaseId = newPurchaseId,
+                        SupplierId = req.SupplierId,
+                        PaymentMethod = pay.PaymentMethod ?? "Cash",
+                        PaymentDate = pay.PaymentDate ?? DateTime.UtcNow,
+                        pay.Amount,
+                        pay.ReferenceNo,
+                        pay.Note
+                    }, tx);
+                }
             }
 
             // Auto-create 3-Way Match record when PurchaseOrderId or GoodsReceivedNoteId is linked
@@ -6501,7 +6610,8 @@ public record CreatePurchaseRequest(
     string? Notes,
     string? DocumentUrl,
     List<CreatePurchaseItemDto>? Items,
-    CreatePurchasePaymentDto? Payment
+    CreatePurchasePaymentDto? Payment,
+    List<CreatePurchasePaymentDto>? Payments = null
 );
 
 public record CreatePurchaseItemDto(
@@ -6521,7 +6631,14 @@ public record CreatePurchaseItemDto(
     string? BatchNumber,
     DateTime? ExpiryDate,
     bool IsWarranty,
-    int WarrantyMonths
+    int WarrantyMonths,
+    string? LotNumber = null,
+    DateTime? ManufacturingDate = null,
+    DateTime? WarrantyStartDate = null,
+    DateTime? WarrantyEndDate = null,
+    List<string>? SerialNumbers = null,
+    Guid? StorageLocationId = null,
+    string? StorageLocation = null
 );
 
 public record CreatePurchasePaymentDto(
