@@ -10,19 +10,25 @@ import {
   X,
   Save,
   Loader2,
+  Edit,
+  Trash2,
 } from 'lucide-react';
 import {
   useGetDeliverySchedulesQuery,
   useCreateDeliveryScheduleMutation,
+  useUpdateDeliveryScheduleMutation,
+  useDeleteDeliveryScheduleMutation,
   useGetSalesOrdersQuery,
 } from './salesApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useGetCustomersQuery } from '../masters/mastersApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function DeliveryScheduleView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState<'APPROVED_SO' | 'SCHEDULES'>('APPROVED_SO');
   const [search, setSearch] = useState('');
   const [office, setOffice] = useState('');
@@ -33,6 +39,7 @@ export function DeliveryScheduleView() {
   const [routeFilter, setRouteFilter] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
   const [viewingRow, setViewingRow] = useState<any>(null);
 
   const [selectedSoId, setSelectedSoId] = useState('');
@@ -51,6 +58,8 @@ export function DeliveryScheduleView() {
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: customers = [] } = useGetCustomersQuery();
   const [createSchedule, { isLoading: isCreating }] = useCreateDeliveryScheduleMutation();
+  const [updateSchedule, { isLoading: isUpdating }] = useUpdateDeliveryScheduleMutation();
+  const [deleteSchedule] = useDeleteDeliveryScheduleMutation();
 
   const approvedOrders = useMemo(
     () =>
@@ -79,7 +88,7 @@ export function DeliveryScheduleView() {
     const so = salesOrders.find((x: any) => x.id === selectedSoId) as any;
     const cust = customers.find((c: any) => c.id === so?.customerId) as any;
     try {
-      await createSchedule({
+      const payload = {
         salesOrderId: so?.id || null,
         soNo: so?.orderNumber || `SO-${Date.now().toString().slice(-4)}`,
         officeName: office || branches[0]?.name || 'Head Office',
@@ -93,13 +102,20 @@ export function DeliveryScheduleView() {
         section: formSection || 'General',
         soDate: so?.orderDate || new Date().toISOString().split('T')[0],
         expectedDeliveryDate: expDeliveryDate,
-      }).unwrap();
-      toast.success('Delivery schedule created.');
+      };
+      if (editingScheduleId) {
+        await updateSchedule({ id: editingScheduleId, body: payload }).unwrap();
+        toast.success('Delivery schedule updated.');
+      } else {
+        await createSchedule(payload).unwrap();
+        toast.success('Delivery schedule created.');
+      }
       setModalOpen(false);
+      setEditingScheduleId(null);
       setActiveTab('SCHEDULES');
       refetch();
     } catch {
-      toast.error('Failed to create delivery schedule.');
+      toast.error('Failed to save delivery schedule.');
     }
   };
 
@@ -243,7 +259,45 @@ export function DeliveryScheduleView() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button onClick={() => setViewingRow(row)} title="View" className="text-slate-600 hover:text-blue-600"><Eye className="w-3.5 h-3.5" /></button>
                         <button onClick={() => window.print()} title="Print" className="text-slate-600 hover:text-blue-600"><Printer className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => { setSelectedSoId(row.id); setModalOpen(true); }} title="Schedule" className="text-blue-600"><History className="w-3.5 h-3.5" /></button>
+                        {activeTab === 'APPROVED_SO' ? (
+                          <button onClick={() => { setEditingScheduleId(null); setSelectedSoId(row.id); setModalOpen(true); }} title="Schedule" className="text-blue-600"><History className="w-3.5 h-3.5" /></button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setEditingScheduleId(row.id);
+                                setSelectedSoId(row.salesOrderId || '');
+                                setExpDeliveryDate(row.expectedDeliveryDate ? String(row.expectedDeliveryDate).split('T')[0] : new Date().toISOString().split('T')[0]);
+                                setProjectOutlet(row.projectOutlet || '');
+                                setShippingAddress(row.shippingAddress || '');
+                                setFormZone(row.zone || '');
+                                setFormRoute(row.route || '');
+                                setModalOpen(true);
+                              }}
+                              title="Edit Schedule"
+                              className="text-blue-600"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Delete Delivery Schedule',
+                                  message: `Delete delivery schedule ${row.scheduleCode || row.soNo}?`,
+                                  confirmText: 'Delete',
+                                });
+                                if (!ok) return;
+                                await deleteSchedule(row.id).unwrap();
+                                toast.success('Delivery schedule deleted.');
+                                refetch();
+                              }}
+                              title="Delete Schedule"
+                              className="text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                     <td className="px-2.5 py-2 text-emerald-600 font-semibold">{row.status || 'Approved'}</td>
@@ -267,7 +321,7 @@ export function DeliveryScheduleView() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-              <h3 className="font-bold text-sm">Create Delivery Schedule</h3>
+              <h3 className="font-bold text-sm">{editingScheduleId ? 'Edit Delivery Schedule' : 'Create Delivery Schedule'}</h3>
               <button onClick={() => setModalOpen(false)}><X className="w-4 h-4" /></button>
             </div>
             <SearchableSelect
@@ -302,8 +356,8 @@ export function DeliveryScheduleView() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setModalOpen(false)} className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg">Cancel</button>
-              <button disabled={isCreating} onClick={handleCreateSchedule} className="inline-flex items-center gap-1 px-4 py-1.5 bg-blue-600 text-white rounded-lg font-semibold">
-                <Save className="w-3.5 h-3.5" /> Save Schedule
+              <button disabled={isCreating || isUpdating} onClick={handleCreateSchedule} className="inline-flex items-center gap-1 px-4 py-1.5 bg-blue-600 text-white rounded-lg font-semibold">
+                <Save className="w-3.5 h-3.5" /> {editingScheduleId ? 'Update Schedule' : 'Save Schedule'}
               </button>
             </div>
           </div>

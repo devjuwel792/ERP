@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Wallet, Search, Download, Printer, Plus, X, Save, Loader2 } from 'lucide-react';
+import { Wallet, Search, Download, Printer, Plus, X, Save, Loader2, Edit, Trash2 } from 'lucide-react';
 import {
   useGetSalesCollectionsDueSummaryQuery,
   useGetSalesCollectionsQuery,
   useCreateSalesCollectionMutation,
+  useUpdateSalesCollectionMutation,
+  useDeleteSalesCollectionMutation,
 } from './salesApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useGetCustomersQuery } from '../masters/mastersApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 const TABS = [
   'DUE LIST',
@@ -21,12 +24,14 @@ const TABS = [
 
 export function SalesCollectionsView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [collectionMode, setCollectionMode] = useState<'Sales' | 'Rental'>('Sales');
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>('DUE LIST');
   const [search, setSearch] = useState('');
   const [office, setOffice] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdvanceModal, setIsAdvanceModal] = useState(false);
   const [customerId, setCustomerId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Cash');
@@ -47,6 +52,8 @@ export function SalesCollectionsView() {
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: customers = [] } = useGetCustomersQuery();
   const [createCollection, { isLoading: isSaving }] = useCreateSalesCollectionMutation();
+  const [updateCollection, { isLoading: isUpdating }] = useUpdateSalesCollectionMutation();
+  const [deleteCollection] = useDeleteSalesCollectionMutation();
 
   const dueRows = useMemo(
     () =>
@@ -83,13 +90,13 @@ export function SalesCollectionsView() {
   );
 
   const handleSave = async () => {
-    if (!customerId || amount <= 0) {
+    if ((!editingId && !customerId) || amount <= 0) {
       toast.error('Please select a customer and enter amount > 0.');
       return;
     }
     try {
-      await createCollection({
-        customerId,
+      const payload = {
+        customerId: customerId || null,
         officeName: office || branches[0]?.name || 'Head Office',
         collectionMode,
         paymentMethod,
@@ -100,13 +107,20 @@ export function SalesCollectionsView() {
         adjustAmount,
         isAdvance: isAdvanceModal,
         notes,
-      }).unwrap();
-      toast.success(isAdvanceModal ? 'Advance collection recorded.' : 'Collection recorded.');
+      };
+      if (editingId) {
+        await updateCollection({ id: editingId, body: payload }).unwrap();
+        toast.success('Collection updated.');
+      } else {
+        await createCollection(payload).unwrap();
+        toast.success(isAdvanceModal ? 'Advance collection recorded.' : 'Collection recorded.');
+      }
       setModalOpen(false);
+      setEditingId(null);
       refetchDue();
       refetchCol();
     } catch {
-      toast.error('Failed to record collection.');
+      toast.error('Failed to save collection.');
     }
   };
 
@@ -212,6 +226,7 @@ export function SalesCollectionsView() {
                   <th className="px-3 py-2 text-right">VAT</th>
                   <th className="px-3 py-2 text-right">AIT</th>
                   <th className="px-3 py-2 text-right">Discount</th>
+                  <th className="px-3 py-2 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -226,6 +241,46 @@ export function SalesCollectionsView() {
                     <td className="px-3 py-2 text-right font-mono">৳{Number(c.vatAmount || 0).toLocaleString()}</td>
                     <td className="px-3 py-2 text-right font-mono">৳{Number(c.aitAmount || 0).toLocaleString()}</td>
                     <td className="px-3 py-2 text-right font-mono">৳{Number(c.discountAmount || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            setEditingId(c.id);
+                            setCustomerId(c.customerId || '');
+                            setPaymentMethod(c.paymentMethod || 'Cash');
+                            setAmount(Number(c.amount || 0));
+                            setVatAmount(Number(c.vatAmount || 0));
+                            setAitAmount(Number(c.aitAmount || 0));
+                            setDiscountAmount(Number(c.discountAmount || 0));
+                            setAdjustAmount(Number(c.adjustAmount || 0));
+                            setNotes(c.notes || '');
+                            setModalOpen(true);
+                          }}
+                          title="Edit"
+                          className="text-blue-600"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Delete Collection',
+                              message: `Delete collection receipt ${c.receiptNo}?`,
+                              confirmText: 'Delete',
+                            });
+                            if (!ok) return;
+                            await deleteCollection(c.id).unwrap();
+                            toast.success('Collection deleted.');
+                            refetchDue();
+                            refetchCol();
+                          }}
+                          title="Delete"
+                          className="text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -334,8 +389,8 @@ export function SalesCollectionsView() {
             <input placeholder="Notes..." value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800" />
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setModalOpen(false)} className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg">Cancel</button>
-              <button disabled={isSaving} onClick={handleSave} className="inline-flex items-center gap-1 px-4 py-1.5 bg-blue-600 text-white rounded-lg font-semibold">
-                <Save className="w-3.5 h-3.5" /> Save
+              <button disabled={isSaving || isUpdating} onClick={handleSave} className="inline-flex items-center gap-1 px-4 py-1.5 bg-blue-600 text-white rounded-lg font-semibold">
+                <Save className="w-3.5 h-3.5" /> {editingId ? 'Update' : 'Save'}
               </button>
             </div>
           </div>

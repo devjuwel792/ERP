@@ -88,10 +88,14 @@ export const salesApi = baseApi.injectEndpoints({
     }),
     createQuotation: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
-      customerId: string;
+      companyId?: string;
+      customerId?: string;
+      customerName?: string;
       quotationNumber: string;
       totalAmount: number;
       validUntil?: string;
+      status?: string;
+      notes?: string;
     }>({
       query: (body) => ({
         url: '/sales/quotations',
@@ -156,12 +160,57 @@ export const salesApi = baseApi.injectEndpoints({
     updateSalesTarget: builder.mutation<any, { id: string; body: any }>({
       query: ({ id, body }) => ({ url: `/sales-mgmt/targets/${id}`, method: 'PUT', body }),
     }),
+    deleteSalesTarget: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales-mgmt/targets/${id}`, method: 'DELETE' }),
+    }),
+    updateQuotation: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales/quotations/${id}`, method: 'PUT', body }),
+    }),
+    deleteQuotation: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/quotations/${id}`, method: 'DELETE' }),
+    }),
+    updateDeliveryChallan: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales/challans/${id}`, method: 'PUT', body }),
+    }),
+    deleteDeliveryChallan: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/challans/${id}`, method: 'DELETE' }),
+    }),
+    updateDeliverySchedule: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales-mgmt/delivery-schedules/${id}`, method: 'PUT', body }),
+    }),
+    deleteDeliverySchedule: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales-mgmt/delivery-schedules/${id}`, method: 'DELETE' }),
+    }),
+    updateSalesCollection: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales-mgmt/collections/${id}`, method: 'PUT', body }),
+    }),
+    deleteSalesCollection: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales-mgmt/collections/${id}`, method: 'DELETE' }),
+    }),
+    updateFieldCollection: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales-mgmt/field-collections/${id}`, method: 'PUT', body }),
+    }),
+    deleteFieldCollection: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales-mgmt/field-collections/${id}`, method: 'DELETE' }),
+    }),
     getSalesReturnsList: builder.query<any[], void>({
       query: () => '/sales/returns',
       transformResponse: (res: any) => res?.data || [],
     }),
     createSalesReturnRecord: builder.mutation<any, any>({
       query: (body) => ({ url: '/sales/returns', method: 'POST', body }),
+    }),
+    updateSalesReturnRecord: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales/returns/${id}`, method: 'PUT', body }),
+    }),
+    deleteSalesReturnRecord: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/returns/${id}`, method: 'DELETE' }),
+    }),
+    updateWarrantyClaimRecord: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales/warranties/claims/${id}`, method: 'PUT', body }),
+    }),
+    deleteWarrantyClaimRecord: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/warranties/claims/${id}`, method: 'DELETE' }),
     }),
   }),
 });
@@ -174,19 +223,34 @@ export const {
   useDeleteSalesOrderMutation,
   useGetQuotationsQuery,
   useCreateQuotationMutation,
+  useUpdateQuotationMutation,
+  useDeleteQuotationMutation,
   useGetDeliveryChallansQuery,
   useCreateDeliveryChallanMutation,
+  useUpdateDeliveryChallanMutation,
+  useDeleteDeliveryChallanMutation,
   useGetDeliverySchedulesQuery,
   useCreateDeliveryScheduleMutation,
+  useUpdateDeliveryScheduleMutation,
+  useDeleteDeliveryScheduleMutation,
   useGetSalesCollectionsDueSummaryQuery,
   useGetSalesCollectionsQuery,
   useCreateSalesCollectionMutation,
+  useUpdateSalesCollectionMutation,
+  useDeleteSalesCollectionMutation,
   useGetFieldCollectionsQuery,
   useCreateFieldCollectionMutation,
+  useUpdateFieldCollectionMutation,
+  useDeleteFieldCollectionMutation,
   useDepositFieldCollectionsMutation,
   useGetSalesTargetsQuery,
   useCreateSalesTargetMutation,
   useUpdateSalesTargetMutation,
+  useDeleteSalesTargetMutation,
   useGetSalesReturnsListQuery,
   useCreateSalesReturnRecordMutation,
+  useUpdateSalesReturnRecordMutation,
+  useDeleteSalesReturnRecordMutation,
+  useUpdateWarrantyClaimRecordMutation,
+  useDeleteWarrantyClaimRecordMutation,
 } = salesApi;

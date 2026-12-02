@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { RotateCcw, Plus, Search, CheckCircle2, XCircle, ArrowLeft, Save, Loader2 } from 'lucide-react';
+import { RotateCcw, Plus, Search, CheckCircle2, XCircle, X, Save, Loader2, Edit, Trash2 } from 'lucide-react';
 import {
   useGetEcomSalesQuery,
   useGetEcomSaleReturnsQuery,
   useCreateEcomSaleReturnMutation,
+  useUpdateEcomSaleReturnMutation,
+  useDeleteEcomSaleReturnMutation,
   useApproveEcomSaleReturnMutation,
   useRejectEcomSaleReturnMutation,
 } from './ecommerceSalesApi';
@@ -15,7 +17,8 @@ import { useConfirm } from '../../context/ConfirmContext';
 export function EcomSaleReturnsView() {
   const toast = useToast();
   const { confirm } = useConfirm();
-  const [mode, setMode] = useState<'list' | 'create'>('list');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -23,6 +26,8 @@ export function EcomSaleReturnsView() {
   const { data: salesData } = useGetEcomSalesQuery({ limit: 50 });
   const { data: customers = [] } = useGetCustomersQuery();
   const [createReturn, { isLoading: isCreating }] = useCreateEcomSaleReturnMutation();
+  const [updateReturn, { isLoading: isUpdating }] = useUpdateEcomSaleReturnMutation();
+  const [deleteReturn] = useDeleteEcomSaleReturnMutation();
   const [approveReturn] = useApproveEcomSaleReturnMutation();
   const [rejectReturn] = useRejectEcomSaleReturnMutation();
 
@@ -50,114 +55,28 @@ export function EcomSaleReturnsView() {
       return;
     }
     try {
-      await createReturn({
+      const payload = {
         customerId,
         salesOrderId: salesOrderId || undefined,
         returnNumber,
         returnType,
         totalRefund,
         notes: notes || undefined,
-      }).unwrap();
-      toast.success('Sale return created.');
-      setMode('list');
+      };
+      if (editingId) {
+        await updateReturn({ id: editingId, body: payload }).unwrap();
+        toast.success('Sale return updated.');
+      } else {
+        await createReturn(payload).unwrap();
+        toast.success('Sale return created.');
+      }
+      setShowCreateModal(false);
+      setEditingId(null);
       refetch();
     } catch {
-      toast.error('Failed to create sale return.');
+      toast.error('Failed to save sale return.');
     }
   };
-
-  if (mode === 'create') {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <button onClick={() => setMode('list')} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700">
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Add Sale Return</h1>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Return Number *</label>
-            <input
-              type="text"
-              value={returnNumber}
-              onChange={(e) => setReturnNumber(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono"
-            />
-          </div>
-          <SearchableSelect
-            label="Customer *"
-            size="sm"
-            placeholder="Select Customer..."
-            value={customerId}
-            onChange={(v) => setCustomerId(v || '')}
-            options={customers.map((c: any) => ({ value: c.id, label: c.name, sublabel: c.phone }))}
-          />
-          <SearchableSelect
-            label="Original Sale Invoice"
-            size="sm"
-            isClearable
-            placeholder="Optional Invoice..."
-            value={salesOrderId}
-            onChange={(v) => {
-              setSalesOrderId(v || '');
-              const s = (salesData?.data || []).find((x) => x.id === v);
-              if (s?.customer_id) setCustomerId(s.customer_id);
-              if (s?.grand_total) setTotalRefund(Number(s.grand_total));
-            }}
-            options={(salesData?.data || []).map((s) => ({
-              value: s.id,
-              label: s.invoice_no,
-              sublabel: s.customer_name,
-            }))}
-          />
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Return Type</label>
-            <select
-              value={returnType}
-              onChange={(e) => setReturnType(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
-            >
-              <option value="refund">Cash / Bank Refund</option>
-              <option value="credit_note">Credit Note</option>
-              <option value="exchange">Product Exchange</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Refund Amount (৳) *</label>
-            <input
-              type="number"
-              min="0"
-              value={totalRefund}
-              onChange={(e) => setTotalRefund(parseFloat(e.target.value) || 0)}
-              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-right"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Reason / Notes</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Defective, damaged, wrong item..."
-              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            disabled={isCreating}
-            onClick={handleCreate}
-            className="inline-flex items-center gap-1.5 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
-          >
-            <Save className="w-4 h-4" /> Submit Sale Return
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-4">
@@ -170,7 +89,16 @@ export function EcomSaleReturnsView() {
           <p className="text-xs text-slate-500">Manage customer returns, credit notes, and refunds</p>
         </div>
         <button
-          onClick={() => setMode('create')}
+          onClick={() => {
+            setEditingId(null);
+            setReturnNumber(`SR-${new Date().toISOString().slice(0, 7).replace('-', '')}-${Math.floor(100 + Math.random() * 900)}`);
+            setCustomerId('');
+            setSalesOrderId('');
+            setReturnType('refund');
+            setTotalRefund(0);
+            setNotes('');
+            setShowCreateModal(true);
+          }}
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
         >
           <Plus className="w-4 h-4" /> Add Sale Return
@@ -268,6 +196,39 @@ export function EcomSaleReturnsView() {
                             <XCircle className="w-3.5 h-3.5" />
                           </button>
                         )}
+                        <button
+                          onClick={() => {
+                            setEditingId(r.id);
+                            setReturnNumber(r.returnNumber || '');
+                            setCustomerId(r.customerId || '');
+                            setSalesOrderId(r.salesOrderId || '');
+                            setReturnType(r.returnType || 'refund');
+                            setTotalRefund(Number(r.totalRefund || 0));
+                            setNotes(r.notes || '');
+                            setShowCreateModal(true);
+                          }}
+                          title="Edit"
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Delete Sale Return',
+                              message: `Delete sale return ${r.returnNumber}?`,
+                              confirmText: 'Delete',
+                            });
+                            if (!ok) return;
+                            await deleteReturn(r.id).unwrap();
+                            toast.success('Return deleted.');
+                            refetch();
+                          }}
+                          title="Delete"
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -277,6 +238,113 @@ export function EcomSaleReturnsView() {
           </div>
         )}
       </div>
+
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-rose-600" /> {editingId ? 'Edit Sale Return' : 'Add Sale Return'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Return Number *</label>
+                <input
+                  type="text"
+                  value={returnNumber}
+                  onChange={(e) => setReturnNumber(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono"
+                />
+              </div>
+              <SearchableSelect
+                label="Customer *"
+                size="sm"
+                placeholder="Select Customer..."
+                value={customerId}
+                onChange={(v) => setCustomerId(v || '')}
+                options={customers.map((c: any) => ({ value: c.id, label: c.name, sublabel: c.phone }))}
+              />
+              <SearchableSelect
+                label="Original Sale Invoice"
+                size="sm"
+                isClearable
+                placeholder="Optional Invoice..."
+                value={salesOrderId}
+                onChange={(v) => {
+                  setSalesOrderId(v || '');
+                  const s = (salesData?.data || []).find((x) => x.id === v);
+                  if (s?.customer_id) setCustomerId(s.customer_id);
+                  if (s?.grand_total) setTotalRefund(Number(s.grand_total));
+                }}
+                options={(salesData?.data || []).map((s) => ({
+                  value: s.id,
+                  label: s.invoice_no,
+                  sublabel: s.customer_name,
+                }))}
+              />
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Return Type</label>
+                <select
+                  value={returnType}
+                  onChange={(e) => setReturnType(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                >
+                  <option value="refund">Cash / Bank Refund</option>
+                  <option value="credit_note">Credit Note</option>
+                  <option value="exchange">Product Exchange</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Refund Amount (৳) *</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={totalRefund}
+                  onChange={(e) => setTotalRefund(parseFloat(e.target.value) || 0)}
+                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-right"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Reason / Notes</label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Defective, damaged, wrong item..."
+                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isCreating || isUpdating}
+                onClick={handleCreate}
+                className="inline-flex items-center gap-1.5 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
+              >
+                <Save className="w-4 h-4" /> {editingId ? 'Update Sale Return' : 'Submit Sale Return'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

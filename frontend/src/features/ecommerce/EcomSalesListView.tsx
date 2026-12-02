@@ -22,6 +22,7 @@ import {
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useModulePermission } from '../security/useModulePermission';
+import { EcomAddEditSaleView } from './EcomAddEditSaleView';
 
 const STATUS_STYLES: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
@@ -44,6 +45,7 @@ export function EcomSalesListView() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const [modalSaleId, setModalSaleId] = useState<string | null | undefined>(undefined);
 
   const { data, isLoading, isError, refetch } = useGetEcomSalesQuery({
     search: search || undefined,
@@ -120,7 +122,7 @@ export function EcomSalesListView() {
         </div>
         {perms.canCreate && (
           <button
-            onClick={() => navigate('/ecommerce/sales/add')}
+            onClick={() => setModalSaleId(null)}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs"
           >
             <Plus className="w-4 h-4" />
@@ -235,7 +237,7 @@ export function EcomSalesListView() {
                         </button>
                         {perms.canUpdate && (
                           <button
-                            onClick={() => navigate(`/ecommerce/sales/${sale.id}/edit`)}
+                            onClick={() => setModalSaleId(sale.id)}
                             title="Edit Sale"
                             className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600"
                           >
@@ -311,6 +313,22 @@ export function EcomSalesListView() {
           </div>
         </div>
       </div>
+
+      {modalSaleId !== undefined && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-6xl max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+            <EcomAddEditSaleView
+              saleId={modalSaleId}
+              isModal
+              onClose={() => setModalSaleId(undefined)}
+              onSuccess={() => {
+                setModalSaleId(undefined);
+                refetch();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Banknote, Search, Plus, CheckSquare, X, Save, Loader2 } from 'lucide-react';
+import { Banknote, Search, Plus, CheckSquare, X, Save, Loader2, Edit, Trash2 } from 'lucide-react';
 import {
   useGetFieldCollectionsQuery,
   useCreateFieldCollectionMutation,
+  useUpdateFieldCollectionMutation,
+  useDeleteFieldCollectionMutation,
   useDepositFieldCollectionsMutation,
 } from './salesApi';
 import { useGetBranchesQuery } from '../organization/organizationApi';
@@ -19,6 +21,7 @@ export function FieldCollectionsView() {
   const [collectionType, setCollectionType] = useState('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [customerId, setCustomerId] = useState('');
   const [amount, setAmount] = useState(0);
@@ -34,6 +37,8 @@ export function FieldCollectionsView() {
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: customers = [] } = useGetCustomersQuery();
   const [createCollection, { isLoading: isCreating }] = useCreateFieldCollectionMutation();
+  const [updateCollection, { isLoading: isUpdating }] = useUpdateFieldCollectionMutation();
+  const [deleteCollection] = useDeleteFieldCollectionMutation();
   const [depositCollections] = useDepositFieldCollectionsMutation();
 
   const toggleId = (id: string) => {
@@ -63,27 +68,34 @@ export function FieldCollectionsView() {
 
   const handleCreate = async () => {
     const cust = customers.find((c: any) => c.id === customerId) as any;
-    if (!cust || amount <= 0) {
+    if ((!editingId && !cust) || amount <= 0) {
       toast.error('Select a customer and enter amount > 0.');
       return;
     }
     try {
-      await createCollection({
-        customerId: cust.id,
-        customerCode: cust.code,
-        customerName: cust.name,
+      const payload = {
+        customerId: cust?.id || null,
+        customerCode: cust?.code,
+        customerName: cust?.name,
         officeName: branches[0]?.name || 'Head Office',
         amount,
         collectionType: formType,
         depositBankAccNo: depositBankAccNo || 'N/A',
         instrumentNo: instrumentNo || 'N/A',
         collectedBy: collectedBy || 'Field Officer',
-      }).unwrap();
-      toast.success('Field collection created.');
+      };
+      if (editingId) {
+        await updateCollection({ id: editingId, body: payload }).unwrap();
+        toast.success('Field collection updated.');
+      } else {
+        await createCollection(payload).unwrap();
+        toast.success('Field collection created.');
+      }
       setModalOpen(false);
+      setEditingId(null);
       refetch();
     } catch {
-      toast.error('Failed to create field collection.');
+      toast.error('Failed to save field collection.');
     }
   };
 
@@ -175,6 +187,7 @@ export function FieldCollectionsView() {
                   <th className="px-2.5 py-2">Instrument No</th>
                   <th className="px-2.5 py-2">Collected By</th>
                   <th className="px-2.5 py-2 text-center">Status</th>
+                  <th className="px-2.5 py-2 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -194,6 +207,41 @@ export function FieldCollectionsView() {
                     <td className="px-2.5 py-2">{r.instrumentNo || 'N/A'}</td>
                     <td className="px-2.5 py-2">{r.collectedBy || '-'}</td>
                     <td className="px-2.5 py-2 text-center font-semibold text-emerald-600">{r.depositStatus}</td>
+                    <td className="px-2.5 py-2 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            setEditingId(r.id);
+                            setAmount(Number(r.amount || 0));
+                            setFormType(r.collectionType || 'Cash');
+                            setCollectedBy(r.collectedBy || '');
+                            setDepositBankAccNo(r.depositBankAccNo || '');
+                            setModalOpen(true);
+                          }}
+                          title="Edit"
+                          className="text-blue-600"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Delete Field Collection',
+                              message: `Delete receipt ${r.moneyReceiptNo}?`,
+                              confirmText: 'Delete',
+                            });
+                            if (!ok) return;
+                            await deleteCollection(r.id).unwrap();
+                            toast.success('Field collection deleted.');
+                            refetch();
+                          }}
+                          title="Delete"
+                          className="text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -206,7 +254,7 @@ export function FieldCollectionsView() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-              <h3 className="font-bold text-sm">Create Field Collection</h3>
+              <h3 className="font-bold text-sm">{editingId ? 'Edit Field Collection' : 'Create Field Collection'}</h3>
               <button onClick={() => setModalOpen(false)}><X className="w-4 h-4" /></button>
             </div>
             <SearchableSelect
@@ -241,8 +289,8 @@ export function FieldCollectionsView() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setModalOpen(false)} className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg">Cancel</button>
-              <button disabled={isCreating} onClick={handleCreate} className="inline-flex items-center gap-1 px-4 py-1.5 bg-blue-600 text-white rounded-lg font-semibold">
-                <Save className="w-3.5 h-3.5" /> Save
+              <button disabled={isCreating || isUpdating} onClick={handleCreate} className="inline-flex items-center gap-1 px-4 py-1.5 bg-blue-600 text-white rounded-lg font-semibold">
+                <Save className="w-3.5 h-3.5" /> {editingId ? 'Update' : 'Save'}
               </button>
             </div>
           </div>

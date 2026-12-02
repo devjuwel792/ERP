@@ -10,6 +10,7 @@ import {
   Search,
   CreditCard,
   Loader2,
+  X,
 } from 'lucide-react';
 import {
   useCreateEcomSaleMutation,
@@ -40,9 +41,17 @@ interface SaleFormItem {
   serialDraft: string;
 }
 
-export function EcomAddEditSaleView() {
-  const { id } = useParams<{ id?: string }>();
-  const isEdit = Boolean(id);
+export interface EcomAddEditSaleViewProps {
+  saleId?: string | null;
+  isModal?: boolean;
+  onClose?: () => void;
+  onSuccess?: () => void;
+}
+
+export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSuccess }: EcomAddEditSaleViewProps = {}) {
+  const { id: paramId } = useParams<{ id?: string }>();
+  const resolvedId = saleId !== undefined ? saleId || undefined : paramId;
+  const isEdit = Boolean(resolvedId);
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -53,7 +62,7 @@ export function EcomAddEditSaleView() {
   const { data: warehouses = [] } = useGetWarehousesQuery();
   const { data: products = [] } = useGetProductsDropdownQuery();
   const { data: units = [] } = useGetUnitsDropdownQuery();
-  const { data: existingSale, isLoading: loadingExisting } = useGetEcomSaleByIdQuery(id || '', {
+  const { data: existingSale, isLoading: loadingExisting } = useGetEcomSaleByIdQuery(resolvedId || '', {
     skip: !isEdit,
   });
 
@@ -187,9 +196,9 @@ export function EcomAddEditSaleView() {
     }
 
     try {
-      if (isEdit && id) {
+      if (isEdit && resolvedId) {
         await updateSale({
-          id,
+          id: resolvedId,
           body: {
             customerId: customerId || null,
             warehouseId: warehouseId || null,
@@ -228,7 +237,11 @@ export function EcomAddEditSaleView() {
         }).unwrap();
         toast.success(`Sale ${invoiceNo} created successfully.`);
       }
-      navigate('/ecommerce/sales');
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        navigate('/ecommerce/sales');
+      }
     } catch (err: any) {
       toast.error(err?.data?.message || 'Failed to save sale.');
     }
@@ -254,12 +267,14 @@ export function EcomAddEditSaleView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate('/ecommerce/sales')}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+          {!isModal && (
+            <button
+              onClick={() => navigate('/ecommerce/sales')}
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               {isEdit ? `Edit Sale (${invoiceNo})` : 'Add New Sale'}
@@ -268,6 +283,7 @@ export function EcomAddEditSaleView() {
           </div>
         </div>
 
+        <div className="flex items-center gap-2">
         {!isEdit && (
           <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs font-semibold">
             <button
@@ -290,6 +306,17 @@ export function EcomAddEditSaleView() {
             </button>
           </div>
         )}
+        {isModal && onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+            title="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+        </div>
       </div>
 
       {/* Sale Information */}
@@ -635,7 +662,16 @@ export function EcomAddEditSaleView() {
             <span>Due Amount:</span>
             <span className="font-mono">৳{dueAmount.toLocaleString()}</span>
           </div>
-          <div className="pt-2 flex justify-end">
+          <div className="pt-2 flex justify-end gap-2">
+            {isModal && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="button"
               disabled={isCreating || isUpdating}

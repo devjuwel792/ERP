@@ -19,6 +19,7 @@ import {
 } from './ecommerceSalesApi';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
+import { EcomSalesCartFormView } from './EcomSalesCartFormView';
 
 const CART_STATUS_STYLES: Record<string, string> = {
   ACTIVE: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
@@ -35,6 +36,7 @@ export function EcomSalesCartsListView() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const [modalCartId, setModalCartId] = useState<string | null | undefined>(undefined);
 
   const { data, isLoading, refetch } = useGetEcomSalesCartsQuery({
     search: search || undefined,
@@ -93,7 +95,7 @@ export function EcomSalesCartsListView() {
           <p className="text-xs text-slate-500">Manage active customer shopping carts & convert to sales</p>
         </div>
         <button
-          onClick={() => navigate('/ecommerce/sales-carts/create')}
+          onClick={() => setModalCartId(null)}
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
         >
           <Plus className="w-4 h-4" />
@@ -180,7 +182,7 @@ export function EcomSalesCartsListView() {
                           <Eye className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          onClick={() => navigate(`/ecommerce/sales-carts/${cart.id}/edit`)}
+                          onClick={() => setModalCartId(cart.id)}
                           title="Edit Cart"
                           className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600"
                         >
@@ -224,6 +226,22 @@ export function EcomSalesCartsListView() {
           </div>
         </div>
       </div>
+
+      {modalCartId !== undefined && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-4xl max-h-[90vh] overflow-y-auto p-5 shadow-2xl">
+            <EcomSalesCartFormView
+              cartId={modalCartId}
+              isModal
+              onClose={() => setModalCartId(undefined)}
+              onSuccess={() => {
+                setModalCartId(undefined);
+                refetch();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

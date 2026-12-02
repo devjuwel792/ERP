@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText,
   Plus,
@@ -19,6 +20,7 @@ import {
   ChevronRight,
   Send,
   Truck,
+  Receipt,
 } from 'lucide-react';
 import {
   useGetSalesOrdersQuery,
@@ -77,6 +79,7 @@ const DEFAULT_ORDERS: SalesOrderItem[] = [
 ];
 
 export function SalesOrdersList() {
+  const navigate = useNavigate();
   const { confirm } = useConfirm();
   const { data: apiOrders, isLoading, refetch } = useGetSalesOrdersQuery({});
   const [createOrderMutation] = useCreateSalesOrderMutation();
@@ -549,6 +552,24 @@ export function SalesOrdersList() {
                               <Truck className="w-3.5 h-3.5" />
                             </button>
                           )}
+
+                          {/* Schedule Delivery */}
+                          <button
+                            onClick={() => navigate('/sales/delivery-schedule')}
+                            title="Schedule Delivery"
+                            className="hover:text-amber-600 transition"
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Create Sale Invoice */}
+                          <button
+                            onClick={() => navigate('/ecommerce/sales/add')}
+                            title="Generate Sale Invoice"
+                            className="hover:text-emerald-600 transition"
+                          >
+                            <Receipt className="w-3.5 h-3.5" />
+                          </button>
 
                           {/* Delete */}
                           <button

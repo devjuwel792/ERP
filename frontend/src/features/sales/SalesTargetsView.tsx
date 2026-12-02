@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Target, Plus, Eye, Edit, X, Save, Loader2 } from 'lucide-react';
+import { Target, Plus, Eye, Edit, Trash2, X, Save, Loader2 } from 'lucide-react';
 import {
   useGetSalesTargetsQuery,
   useCreateSalesTargetMutation,
   useUpdateSalesTargetMutation,
+  useDeleteSalesTargetMutation,
 } from './salesApi';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 const TARGET_TABS = [
   'TARGET',
@@ -18,6 +20,7 @@ const TARGET_TABS = [
 
 export function SalesTargetsView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState<(typeof TARGET_TABS)[number]>('TARGET');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -33,6 +36,7 @@ export function SalesTargetsView() {
   const { data: targets = [], isLoading, refetch } = useGetSalesTargetsQuery();
   const [createTarget, { isLoading: isCreating }] = useCreateSalesTargetMutation();
   const [updateTarget, { isLoading: isUpdating }] = useUpdateSalesTargetMutation();
+  const [deleteTarget] = useDeleteSalesTargetMutation();
 
   const openAdd = () => {
     setEditingId(null);
@@ -146,7 +150,24 @@ export function SalesTargetsView() {
                     <td className="px-3 py-2 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <button onClick={() => openEdit(t)} className="text-slate-600 hover:text-blue-600"><Eye className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => openEdit(t)} className="text-blue-600"><Edit className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => openEdit(t)} className="text-blue-600" title="Edit"><Edit className="w-3.5 h-3.5" /></button>
+                        <button
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Delete Sales Target',
+                              message: `Delete target for ${t.targetName}?`,
+                              confirmText: 'Delete',
+                            });
+                            if (!ok) return;
+                            await deleteTarget(t.id).unwrap();
+                            toast.success('Target deleted.');
+                            refetch();
+                          }}
+                          className="text-rose-600"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>

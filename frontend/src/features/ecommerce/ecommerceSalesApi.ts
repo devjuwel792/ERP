@@ -178,6 +178,12 @@ export const ecommerceSalesApi = baseApi.injectEndpoints({
     createEcomSaleReturn: builder.mutation<any, any>({
       query: (body) => ({ url: '/sales/returns', method: 'POST', body }),
     }),
+    updateEcomSaleReturn: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/sales/returns/${id}`, method: 'PUT', body }),
+    }),
+    deleteEcomSaleReturn: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/returns/${id}`, method: 'DELETE' }),
+    }),
     approveEcomSaleReturn: builder.mutation<any, { id: string }>({
       query: ({ id }) => ({ url: `/sales/returns/${id}/approve`, method: 'POST' }),
     }),
@@ -214,6 +220,8 @@ export const {
   useDeleteEcomWarrantyClaimMutation,
   useGetEcomSaleReturnsQuery,
   useCreateEcomSaleReturnMutation,
+  useUpdateEcomSaleReturnMutation,
+  useDeleteEcomSaleReturnMutation,
   useApproveEcomSaleReturnMutation,
   useRejectEcomSaleReturnMutation,
   useGetEcomWarrantiesQuery,

@@ -4,6 +4,7 @@ import { Package, DollarSign, CheckCircle2, Clock, Search, Plus, Loader2 } from 
 import { useGetEcommerceOrdersQuery, useUpdateEcommerceOrderStatusMutation } from './ecommerceApi';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
+import { EcomAddEditSaleView } from './EcomAddEditSaleView';
 
 export function EcomOrdersListView() {
   const navigate = useNavigate();
@@ -11,6 +12,7 @@ export function EcomOrdersListView() {
   const { confirm } = useConfirm();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const { data: orders = [], isLoading, refetch } = useGetEcommerceOrdersQuery();
   const [updateStatus] = useUpdateEcommerceOrderStatusMutation();
@@ -37,7 +39,7 @@ export function EcomOrdersListView() {
           <p className="text-xs text-slate-500">Manage customer e-commerce orders and track fulfillment</p>
         </div>
         <button
-          onClick={() => navigate('/ecommerce/sales/add')}
+          onClick={() => setCreateModalOpen(true)}
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
         >
           <Plus className="w-4 h-4" /> Add Order
@@ -167,6 +169,21 @@ export function EcomOrdersListView() {
           </div>
         )}
       </div>
+
+      {createModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-6xl max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+            <EcomAddEditSaleView
+              isModal
+              onClose={() => setCreateModalOpen(false)}
+              onSuccess={() => {
+                setCreateModalOpen(false);
+                refetch();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -143,6 +143,37 @@ public class SalesManagementController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(id, $"Delivery schedule {code} created."));
     }
 
+    [HttpPut("delivery-schedules/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,WarehouseManager")]
+    public async Task<IActionResult> UpdateDeliverySchedule(Guid id, [FromBody] CreateDeliveryScheduleRequest req, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesdeliveryschedules""
+            SET ""OfficeName"" = COALESCE(@OfficeName, ""OfficeName""),
+                ""ShippingAddress"" = @ShippingAddress,
+                ""Zone"" = @Zone, ""Route"" = @Route, ""Section"" = @Section,
+                ""ExpectedDeliveryDate"" = @ExpectedDeliveryDate, ""Notes"" = @Notes
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+            new { Id = id, TenantId = tid, req.OfficeName, req.ShippingAddress, req.Zone, req.Route, req.Section, req.ExpectedDeliveryDate, req.Notes });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Delivery schedule not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Delivery schedule updated."));
+    }
+
+    [HttpDelete("delivery-schedules/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,WarehouseManager")]
+    public async Task<IActionResult> DeleteDeliverySchedule(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"UPDATE ""salesdeliveryschedules"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Delivery schedule not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Delivery schedule deleted."));
+    }
+
     // 2. SALES COLLECTIONS (DUE LIST, COLLECTED INVOICE, ADVANCE)
     [HttpGet("collections/due-summary")]
     public async Task<IActionResult> GetCollectionsDueSummary([FromQuery] string? search, [FromQuery] Guid? tenantId = null)
@@ -214,6 +245,38 @@ public class SalesManagementController : ControllerBase
         return Ok(ApiResponse<Guid>.Ok(id, $"Collection {receiptNo} recorded."));
     }
 
+    [HttpPut("collections/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Cashier,Accountant")]
+    public async Task<IActionResult> UpdateCollection(Guid id, [FromBody] CreateSalesCollectionRequest req, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salescollections""
+            SET ""OfficeName"" = COALESCE(@OfficeName, ""OfficeName""),
+                ""CollectionMode"" = COALESCE(@CollectionMode, ""CollectionMode""),
+                ""PaymentMethod"" = COALESCE(@PaymentMethod, ""PaymentMethod""),
+                ""Amount"" = @Amount, ""VatAmount"" = @VatAmount, ""AitAmount"" = @AitAmount,
+                ""DiscountAmount"" = @DiscountAmount, ""AdjustAmount"" = @AdjustAmount, ""Notes"" = @Notes
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+            new { Id = id, TenantId = tid, req.OfficeName, req.CollectionMode, req.PaymentMethod, req.Amount, req.VatAmount, req.AitAmount, req.DiscountAmount, req.AdjustAmount, req.Notes });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Collection not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Collection updated."));
+    }
+
+    [HttpDelete("collections/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Accountant")]
+    public async Task<IActionResult> DeleteCollection(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"UPDATE ""salescollections"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Collection not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Collection deleted."));
+    }
+
     // 3. FIELD COLLECTIONS
     [HttpGet("field-collections")]
     public async Task<IActionResult> GetFieldCollections([FromQuery] string? search, [FromQuery] string? collectionType, [FromQuery] Guid? tenantId = null)
@@ -250,6 +313,39 @@ public class SalesManagementController : ControllerBase
             VALUES (@Id, @TenantId, @MrNo, @CollectionDate, @CustomerId, @CustomerCode, @CustomerName, @OfficeName, @Amount, @CollectionType, @DepositBankAccNo, @ReceiveFromBank, @InstrumentNo, @InstrumentDate, @CollectedBy, 'Pending');",
             new { Id = id, TenantId = tid, MrNo = mrNo, CollectionDate = req.CollectionDate ?? DateTime.UtcNow.Date, req.CustomerId, req.CustomerCode, req.CustomerName, OfficeName = req.OfficeName ?? "Head Office", req.Amount, CollectionType = req.CollectionType ?? "Cash", req.DepositBankAccNo, req.ReceiveFromBank, req.InstrumentNo, req.InstrumentDate, CollectedBy = req.CollectedBy ?? "Field Officer" });
         return Ok(ApiResponse<Guid>.Ok(id, $"Field collection {mrNo} created."));
+    }
+
+    [HttpPut("field-collections/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Cashier")]
+    public async Task<IActionResult> UpdateFieldCollection(Guid id, [FromBody] CreateFieldCollectionRequest req, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""fieldcollections""
+            SET ""CustomerName"" = COALESCE(@CustomerName, ""CustomerName""),
+                ""OfficeName"" = COALESCE(@OfficeName, ""OfficeName""),
+                ""Amount"" = @Amount,
+                ""CollectionType"" = COALESCE(@CollectionType, ""CollectionType""),
+                ""DepositBankAccNo"" = @DepositBankAccNo,
+                ""CollectedBy"" = COALESCE(@CollectedBy, ""CollectedBy"")
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+            new { Id = id, TenantId = tid, req.CustomerName, req.OfficeName, req.Amount, req.CollectionType, req.DepositBankAccNo, req.CollectedBy });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Field collection not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Field collection updated."));
+    }
+
+    [HttpDelete("field-collections/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeleteFieldCollection(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"UPDATE ""fieldcollections"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Field collection not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Field collection deleted."));
     }
 
     [HttpPost("field-collections/deposit")]
@@ -314,6 +410,18 @@ public class SalesManagementController : ControllerBase
             WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
             new { Id = id, TenantId = tid, req.TargetType, req.TargetBasedOn, req.TargetName, req.Year, req.TotalAmount, req.AchievedAmount, req.CommissionRate });
         return Ok(ApiResponse<bool>.Ok(true, "Sales target updated."));
+    }
+
+    [HttpDelete("targets/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeleteTarget(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"UPDATE ""salestargets"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales target not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales target deleted."));
     }
 
     // 5. LIVE WORKFLOW METRICS

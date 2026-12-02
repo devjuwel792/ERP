@@ -93,24 +93,349 @@ public class SalesController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(result.Value, "Sales order cancelled and deleted successfully."));
     }
 
+    private static async Task EnsureQuotationsSchemaAsync(System.Data.IDbConnection conn)
+    {
+        await conn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ""salesquotations"" (
+                ""Id"" UUID PRIMARY KEY,
+                ""TenantId"" UUID NOT NULL,
+                ""CompanyId"" UUID NOT NULL,
+                ""QuotationNumber"" VARCHAR(100) NOT NULL,
+                ""CustomerId"" UUID,
+                ""CustomerName"" VARCHAR(255) NOT NULL,
+                ""BranchId"" UUID,
+                ""BranchName"" VARCHAR(150),
+                ""QuotationDate"" DATE NOT NULL DEFAULT CURRENT_DATE,
+                ""ValidUntil"" DATE NOT NULL,
+                ""ReferenceNo"" VARCHAR(100),
+                ""SalesPerson"" VARCHAR(150),
+                ""PaymentTerms"" VARCHAR(150),
+                ""DeliveryTerms"" VARCHAR(150),
+                ""DeliveryDays"" INT NOT NULL DEFAULT 0,
+                ""Currency"" VARCHAR(20) NOT NULL DEFAULT 'BDT',
+                ""SubTotal"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""TotalDiscount"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""TotalTax"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""TotalAmount"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""Status"" VARCHAR(50) NOT NULL DEFAULT 'Draft',
+                ""TermsAndConditions"" TEXT,
+                ""Notes"" TEXT,
+                ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""CustomerId"" UUID;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""BranchId"" UUID;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""BranchName"" VARCHAR(150);
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""QuotationDate"" DATE NOT NULL DEFAULT CURRENT_DATE;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""ReferenceNo"" VARCHAR(100);
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""SalesPerson"" VARCHAR(150);
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""PaymentTerms"" VARCHAR(150);
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryTerms"" VARCHAR(150);
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""DeliveryDays"" INT NOT NULL DEFAULT 0;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""Currency"" VARCHAR(20) NOT NULL DEFAULT 'BDT';
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""SubTotal"" NUMERIC(18,2) NOT NULL DEFAULT 0;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""TotalDiscount"" NUMERIC(18,2) NOT NULL DEFAULT 0;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""TotalTax"" NUMERIC(18,2) NOT NULL DEFAULT 0;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;
+            ALTER TABLE ""salesquotations"" ADD COLUMN IF NOT EXISTS ""TermsAndConditions"" TEXT;
+
+            CREATE TABLE IF NOT EXISTS ""salesquotationitems"" (
+                ""Id"" UUID PRIMARY KEY,
+                ""QuotationId"" UUID NOT NULL REFERENCES ""salesquotations""(""Id"") ON DELETE CASCADE,
+                ""ProductId"" UUID,
+                ""ProductName"" VARCHAR(255) NOT NULL,
+                ""ProductVariantId"" UUID,
+                ""VariantName"" VARCHAR(255),
+                ""UnitId"" UUID,
+                ""UnitName"" VARCHAR(100),
+                ""Quantity"" NUMERIC(18,3) NOT NULL DEFAULT 1,
+                ""UnitPrice"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""DiscountRate"" NUMERIC(10,2) NOT NULL DEFAULT 0,
+                ""DiscountAmount"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""TaxRate"" NUMERIC(10,2) NOT NULL DEFAULT 0,
+                ""TaxAmount"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""TotalPrice"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""Remarks"" TEXT,
+                ""SortOrder"" INT NOT NULL DEFAULT 0
+            );");
+    }
+
     [HttpGet("quotations")]
     public async Task<IActionResult> GetQuotations([FromQuery] Guid? tenantId, [FromQuery] Guid? companyId, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var targetCompanyId = companyId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var result = await _sender.Send(new GetSalesQuotationsQuery(targetTenantId, targetCompanyId), cancellationToken);
-        return Ok(ApiResponse<IEnumerable<SalesQuotationDto>>.Ok(result.Value));
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        var rows = (await conn.QueryAsync<dynamic>(@"
+            SELECT q.""Id"" AS ""id"", q.""QuotationNumber"" AS ""quotationNumber"",
+                   q.""CustomerId"" AS ""customerId"", q.""CustomerName"" AS ""customerName"",
+                   q.""BranchId"" AS ""branchId"", q.""BranchName"" AS ""branchName"",
+                   TO_CHAR(q.""QuotationDate"", 'YYYY-MM-DD') AS ""quotationDate"",
+                   TO_CHAR(q.""ValidUntil"", 'YYYY-MM-DD') AS ""validUntil"",
+                   q.""ReferenceNo"" AS ""referenceNo"", q.""SalesPerson"" AS ""salesPerson"",
+                   q.""PaymentTerms"" AS ""paymentTerms"", q.""DeliveryTerms"" AS ""deliveryTerms"",
+                   q.""DeliveryDays"" AS ""deliveryDays"", q.""Currency"" AS ""currency"",
+                   q.""SubTotal"" AS ""subTotal"", q.""TotalDiscount"" AS ""totalDiscount"",
+                   q.""TotalTax"" AS ""totalTax"", q.""ShippingCost"" AS ""shippingCost"",
+                   q.""TotalAmount"" AS ""totalAmount"", q.""Status"" AS ""status"",
+                   q.""TermsAndConditions"" AS ""termsAndConditions"", q.""Notes"" AS ""notes"",
+                   q.""CreatedAt"" AS ""createdAt"",
+                   (SELECT COUNT(*) FROM ""salesquotationitems"" i WHERE i.""QuotationId"" = q.""Id"") AS ""itemsCount""
+            FROM ""salesquotations"" q
+            WHERE q.""TenantId"" = @TenantId AND q.""IsDeleted"" = FALSE
+            ORDER BY q.""CreatedAt"" DESC;", new { TenantId = targetTenantId })).ToList();
+        return Ok(ApiResponse<List<dynamic>>.Ok(rows));
+    }
+
+    [HttpGet("quotations/{id:guid}")]
+    public async Task<IActionResult> GetQuotationById(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        var header = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT q.""Id"" AS ""id"", q.""QuotationNumber"" AS ""quotationNumber"",
+                   q.""CustomerId"" AS ""customerId"", q.""CustomerName"" AS ""customerName"",
+                   q.""BranchId"" AS ""branchId"", q.""BranchName"" AS ""branchName"",
+                   TO_CHAR(q.""QuotationDate"", 'YYYY-MM-DD') AS ""quotationDate"",
+                   TO_CHAR(q.""ValidUntil"", 'YYYY-MM-DD') AS ""validUntil"",
+                   q.""ReferenceNo"" AS ""referenceNo"", q.""SalesPerson"" AS ""salesPerson"",
+                   q.""PaymentTerms"" AS ""paymentTerms"", q.""DeliveryTerms"" AS ""deliveryTerms"",
+                   q.""DeliveryDays"" AS ""deliveryDays"", q.""Currency"" AS ""currency"",
+                   q.""SubTotal"" AS ""subTotal"", q.""TotalDiscount"" AS ""totalDiscount"",
+                   q.""TotalTax"" AS ""totalTax"", q.""ShippingCost"" AS ""shippingCost"",
+                   q.""TotalAmount"" AS ""totalAmount"", q.""Status"" AS ""status"",
+                   q.""TermsAndConditions"" AS ""termsAndConditions"", q.""Notes"" AS ""notes"",
+                   q.""CreatedAt"" AS ""createdAt""
+            FROM ""salesquotations"" q
+            WHERE q.""Id"" = @Id AND q.""TenantId"" = @TenantId AND q.""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
+        if (header == null) return NotFound(ApiResponse<object>.Fail("Quotation not found."));
+
+        var items = (await conn.QueryAsync<dynamic>(@"
+            SELECT ""Id"" AS ""id"", ""ProductId"" AS ""productId"", ""ProductName"" AS ""productName"",
+                   ""ProductVariantId"" AS ""productVariantId"", ""VariantName"" AS ""variantName"",
+                   ""UnitId"" AS ""unitId"", ""UnitName"" AS ""unitName"",
+                   ""Quantity"" AS ""quantity"", ""UnitPrice"" AS ""unitPrice"",
+                   ""DiscountRate"" AS ""discountRate"", ""DiscountAmount"" AS ""discountAmount"",
+                   ""TaxRate"" AS ""taxRate"", ""TaxAmount"" AS ""taxAmount"",
+                   ""TotalPrice"" AS ""totalPrice"", ""Remarks"" AS ""remarks""
+            FROM ""salesquotationitems""
+            WHERE ""QuotationId"" = @Id
+            ORDER BY ""SortOrder"", ""Id"";", new { Id = id })).ToList();
+
+        return Ok(ApiResponse<object>.Ok(new { quotation = header, items }));
     }
 
     [HttpPost("quotations")]
     [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
-    public async Task<IActionResult> CreateQuotation([FromBody] CreateSalesQuotationCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateQuotation([FromBody] UpsertSalesQuotationRequest req, [FromQuery] Guid? tenantId, [FromQuery] Guid? companyId)
     {
-        var result = await _sender.Send(command, cancellationToken);
-        if (result.IsFailure)
-            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+        var targetTenantId = req.TenantId ?? tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = req.CompanyId ?? companyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var newId = Guid.NewGuid();
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        var qDate = DateTime.TryParse(req.QuotationDate, out var qdt) ? qdt.Date : DateTime.UtcNow.Date;
+        var validDate = DateTime.TryParse(req.ValidUntil, out var dt) ? dt.Date : DateTime.UtcNow.Date.AddDays(15);
 
-        return Ok(ApiResponse<Guid>.Ok(result.Value, "Sales quotation registered successfully."));
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""salesquotations"" (
+                ""Id"", ""TenantId"", ""CompanyId"", ""QuotationNumber"", ""CustomerId"", ""CustomerName"",
+                ""BranchId"", ""BranchName"", ""QuotationDate"", ""ValidUntil"", ""ReferenceNo"", ""SalesPerson"",
+                ""PaymentTerms"", ""DeliveryTerms"", ""DeliveryDays"", ""Currency"",
+                ""SubTotal"", ""TotalDiscount"", ""TotalTax"", ""ShippingCost"", ""TotalAmount"",
+                ""Status"", ""TermsAndConditions"", ""Notes""
+            ) VALUES (
+                @Id, @TenantId, @CompanyId, @QuotationNumber, @CustomerId, @CustomerName,
+                @BranchId, @BranchName, @QuotationDate, @ValidUntil, @ReferenceNo, @SalesPerson,
+                @PaymentTerms, @DeliveryTerms, @DeliveryDays, @Currency,
+                @SubTotal, @TotalDiscount, @TotalTax, @ShippingCost, @TotalAmount,
+                @Status, @TermsAndConditions, @Notes
+            );",
+            new
+            {
+                Id = newId,
+                TenantId = targetTenantId,
+                CompanyId = targetCompanyId,
+                req.QuotationNumber,
+                req.CustomerId,
+                CustomerName = req.CustomerName ?? "Walk-in Customer",
+                req.BranchId,
+                req.BranchName,
+                QuotationDate = qDate,
+                ValidUntil = validDate,
+                req.ReferenceNo,
+                req.SalesPerson,
+                req.PaymentTerms,
+                req.DeliveryTerms,
+                DeliveryDays = req.DeliveryDays ?? 0,
+                Currency = string.IsNullOrWhiteSpace(req.Currency) ? "BDT" : req.Currency,
+                SubTotal = req.SubTotal ?? req.TotalAmount,
+                TotalDiscount = req.TotalDiscount ?? 0m,
+                TotalTax = req.TotalTax ?? 0m,
+                ShippingCost = req.ShippingCost ?? 0m,
+                req.TotalAmount,
+                Status = string.IsNullOrWhiteSpace(req.Status) ? "Draft" : req.Status,
+                req.TermsAndConditions,
+                req.Notes
+            });
+
+        if (req.Items != null && req.Items.Count > 0)
+        {
+            int idx = 0;
+            foreach (var item in req.Items)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""salesquotationitems"" (
+                        ""Id"", ""QuotationId"", ""ProductId"", ""ProductName"", ""ProductVariantId"", ""VariantName"",
+                        ""UnitId"", ""UnitName"", ""Quantity"", ""UnitPrice"", ""DiscountRate"", ""DiscountAmount"",
+                        ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks"", ""SortOrder""
+                    ) VALUES (
+                        @Id, @QuotationId, @ProductId, @ProductName, @ProductVariantId, @VariantName,
+                        @UnitId, @UnitName, @Quantity, @UnitPrice, @DiscountRate, @DiscountAmount,
+                        @TaxRate, @TaxAmount, @TotalPrice, @Remarks, @SortOrder
+                    );",
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        QuotationId = newId,
+                        item.ProductId,
+                        ProductName = item.ProductName ?? "Item",
+                        item.ProductVariantId,
+                        item.VariantName,
+                        item.UnitId,
+                        UnitName = item.UnitName ?? "Pcs",
+                        item.Quantity,
+                        item.UnitPrice,
+                        item.DiscountRate,
+                        item.DiscountAmount,
+                        item.TaxRate,
+                        item.TaxAmount,
+                        item.TotalPrice,
+                        item.Remarks,
+                        SortOrder = idx++
+                    });
+            }
+        }
+
+        return Ok(ApiResponse<Guid>.Ok(newId, "Sales quotation registered successfully."));
+    }
+
+    [HttpPut("quotations/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> UpdateQuotation(Guid id, [FromBody] UpsertSalesQuotationRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        var qDate = DateTime.TryParse(req.QuotationDate, out var qdt) ? qdt.Date : DateTime.UtcNow.Date;
+        var validDate = DateTime.TryParse(req.ValidUntil, out var dt) ? dt.Date : DateTime.UtcNow.Date.AddDays(15);
+
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesquotations""
+            SET ""QuotationNumber"" = COALESCE(NULLIF(@QuotationNumber, ''), ""QuotationNumber""),
+                ""CustomerId"" = COALESCE(@CustomerId, ""CustomerId""),
+                ""CustomerName"" = COALESCE(NULLIF(@CustomerName, ''), ""CustomerName""),
+                ""BranchId"" = COALESCE(@BranchId, ""BranchId""),
+                ""BranchName"" = COALESCE(@BranchName, ""BranchName""),
+                ""QuotationDate"" = @QuotationDate,
+                ""ValidUntil"" = @ValidUntil,
+                ""ReferenceNo"" = @ReferenceNo,
+                ""SalesPerson"" = @SalesPerson,
+                ""PaymentTerms"" = @PaymentTerms,
+                ""DeliveryTerms"" = @DeliveryTerms,
+                ""DeliveryDays"" = COALESCE(@DeliveryDays, ""DeliveryDays""),
+                ""Currency"" = COALESCE(@Currency, ""Currency""),
+                ""SubTotal"" = COALESCE(@SubTotal, ""SubTotal""),
+                ""TotalDiscount"" = COALESCE(@TotalDiscount, ""TotalDiscount""),
+                ""TotalTax"" = COALESCE(@TotalTax, ""TotalTax""),
+                ""ShippingCost"" = COALESCE(@ShippingCost, ""ShippingCost""),
+                ""TotalAmount"" = @TotalAmount,
+                ""Status"" = COALESCE(NULLIF(@Status, ''), ""Status""),
+                ""TermsAndConditions"" = @TermsAndConditions,
+                ""Notes"" = @Notes
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;",
+            new
+            {
+                Id = id,
+                TenantId = targetTenantId,
+                req.QuotationNumber,
+                req.CustomerId,
+                req.CustomerName,
+                req.BranchId,
+                req.BranchName,
+                QuotationDate = qDate,
+                ValidUntil = validDate,
+                req.ReferenceNo,
+                req.SalesPerson,
+                req.PaymentTerms,
+                req.DeliveryTerms,
+                req.DeliveryDays,
+                req.Currency,
+                req.SubTotal,
+                req.TotalDiscount,
+                req.TotalTax,
+                req.ShippingCost,
+                req.TotalAmount,
+                req.Status,
+                req.TermsAndConditions,
+                req.Notes
+            });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Quotation not found."));
+
+        if (req.Items != null)
+        {
+            await conn.ExecuteAsync(@"DELETE FROM ""salesquotationitems"" WHERE ""QuotationId"" = @Id;", new { Id = id });
+            int idx = 0;
+            foreach (var item in req.Items)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""salesquotationitems"" (
+                        ""Id"", ""QuotationId"", ""ProductId"", ""ProductName"", ""ProductVariantId"", ""VariantName"",
+                        ""UnitId"", ""UnitName"", ""Quantity"", ""UnitPrice"", ""DiscountRate"", ""DiscountAmount"",
+                        ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks"", ""SortOrder""
+                    ) VALUES (
+                        @Id, @QuotationId, @ProductId, @ProductName, @ProductVariantId, @VariantName,
+                        @UnitId, @UnitName, @Quantity, @UnitPrice, @DiscountRate, @DiscountAmount,
+                        @TaxRate, @TaxAmount, @TotalPrice, @Remarks, @SortOrder
+                    );",
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        QuotationId = id,
+                        item.ProductId,
+                        ProductName = item.ProductName ?? "Item",
+                        item.ProductVariantId,
+                        item.VariantName,
+                        item.UnitId,
+                        UnitName = item.UnitName ?? "Pcs",
+                        item.Quantity,
+                        item.UnitPrice,
+                        item.DiscountRate,
+                        item.DiscountAmount,
+                        item.TaxRate,
+                        item.TaxAmount,
+                        item.TotalPrice,
+                        item.Remarks,
+                        SortOrder = idx++
+                    });
+            }
+        }
+
+        return Ok(ApiResponse<bool>.Ok(true, "Sales quotation updated."));
+    }
+
+    [HttpDelete("quotations/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeleteQuotation(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"UPDATE ""salesquotations"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Quotation not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales quotation deleted."));
     }
 
     [HttpGet("challans")]
@@ -130,6 +455,33 @@ public class SalesController : ControllerBase
             return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
 
         return Ok(ApiResponse<Guid>.Ok(result.Value, "Delivery challan dispatched."));
+    }
+
+    [HttpPut("challans/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,LogisticsManager,SalesManager")]
+    public async Task<IActionResult> UpdateChallan(Guid id, [FromBody] UpdateDeliveryChallanRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""deliveryorders""
+            SET ""DoNumber"" = COALESCE(@ChallanNumber, ""DoNumber""),
+                ""Status"" = COALESCE(@Status, ""Status"")
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
+            new { Id = id, TenantId = targetTenantId, req.ChallanNumber, req.Status });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Delivery challan not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Delivery challan updated."));
+    }
+
+    [HttpDelete("challans/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,LogisticsManager,SalesManager")]
+    public async Task<IActionResult> DeleteChallan(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"DELETE FROM ""deliveryorders"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Delivery challan not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Delivery challan deleted."));
     }
 
     // --- SALES RETURNS ---
@@ -207,6 +559,34 @@ public class SalesController : ControllerBase
         var sql = @"UPDATE ""salereturns"" SET ""Status"" = 'Rejected', ""ApprovalStatus"" = 'Rejected', ""RejectionReason"" = @Reason WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
         return Ok(ApiResponse<bool>.Ok(true, "Sales return rejected."));
+    }
+
+    [HttpPut("returns/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Cashier")]
+    public async Task<IActionResult> UpdateSalesReturn(Guid id, [FromBody] CreateSalesReturnRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salereturns""
+            SET ""ReturnNumber"" = @ReturnNumber, ""SalesOrderId"" = @SalesOrderId,
+                ""CustomerId"" = @CustomerId, ""ReturnType"" = @ReturnType,
+                ""TotalRefund"" = @TotalRefund, ""Notes"" = @Notes
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
+            new { Id = id, TenantId = targetTenantId, req.ReturnNumber, req.SalesOrderId, req.CustomerId, req.ReturnType, req.TotalRefund, req.Notes });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales return not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales return updated."));
+    }
+
+    [HttpDelete("returns/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeleteSalesReturn(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"DELETE FROM ""salereturns"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales return not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales return deleted."));
     }
 
     // --- WARRANTIES & CLAIMS ---
@@ -300,6 +680,34 @@ public class SalesController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Warranty claim rejected."));
     }
 
+    [HttpPut("warranties/claims/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Cashier")]
+    public async Task<IActionResult> UpdateWarrantyClaim(Guid id, [FromBody] UpdateWarrantyClaimRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""warrantyclaims""
+            SET ""CustomerIssue"" = COALESCE(@CustomerIssue, ""CustomerIssue""),
+                ""Resolution"" = COALESCE(@Resolution, ""Resolution""),
+                ""Status"" = COALESCE(@Status, ""Status"")
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
+            new { Id = id, TenantId = targetTenantId, req.CustomerIssue, req.Resolution, req.Status });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Warranty claim not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Warranty claim updated."));
+    }
+
+    [HttpDelete("warranties/claims/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeleteWarrantyClaim(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"DELETE FROM ""warrantyclaims"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Warranty claim not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Warranty claim deleted."));
+    }
+
     // --- SERIAL NUMBER ASSIGNMENT ON SALES / ISSUE ---
     [HttpPost("serials/assign")]
     [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Cashier,WarehouseManager")]
@@ -387,5 +795,50 @@ public class WarrantyClaimRecordDto
 public record CreateSalesReturnRequest(Guid? CompanyId, string ReturnNumber, Guid? SalesOrderId, Guid CustomerId, string ReturnType, decimal TotalRefund, string? Notes);
 public record RejectSalesReturnRequest(string? Reason);
 public record CreateWarrantyClaimRequest(Guid WarrantyId, string ClaimNumber, string CustomerIssue, string? Resolution);
+public record UpdateWarrantyClaimRequest(string? CustomerIssue, string? Resolution, string? Status);
+public record UpsertSalesQuotationItemRequest(
+    Guid? ProductId,
+    string? ProductName,
+    Guid? ProductVariantId,
+    string? VariantName,
+    Guid? UnitId,
+    string? UnitName,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal DiscountRate,
+    decimal DiscountAmount,
+    decimal TaxRate,
+    decimal TaxAmount,
+    decimal TotalPrice,
+    string? Remarks
+);
+
+public record UpsertSalesQuotationRequest(
+    Guid? TenantId,
+    Guid? CompanyId,
+    string QuotationNumber,
+    Guid? CustomerId,
+    string CustomerName,
+    Guid? BranchId,
+    string? BranchName,
+    string? QuotationDate,
+    string ValidUntil,
+    string? ReferenceNo,
+    string? SalesPerson,
+    string? PaymentTerms,
+    string? DeliveryTerms,
+    int? DeliveryDays,
+    string? Currency,
+    decimal? SubTotal,
+    decimal? TotalDiscount,
+    decimal? TotalTax,
+    decimal? ShippingCost,
+    decimal TotalAmount,
+    string? Status,
+    string? TermsAndConditions,
+    string? Notes,
+    List<UpsertSalesQuotationItemRequest>? Items
+);
+public record UpdateDeliveryChallanRequest(string? ChallanNumber, string? Status);
 
 

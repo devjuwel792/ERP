@@ -8,3 +8,15 @@ export { SalesTargetsView } from './SalesTargetsView';
 export { SalesWorkflowGuideView } from './SalesWorkflowGuideView';
 export { ReturnsManagementView } from './ReturnsManagementView';
 export { WarrantyManagementView } from './WarrantyManagementView';
+export {
+  EcomSalesListView,
+  EcomAddEditSaleView,
+  EcomSaleDetailView,
+  EcomSalesCartsListView,
+  EcomSalesCartFormView,
+  EcomSalesCartDetailView,
+  EcomOrdersListView,
+  EcomSaleReturnsView,
+  EcomWarrantyClaimsView,
+  EcomCustomersView,
+} from '../ecommerce';

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, Save, Loader2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, Loader2, X } from 'lucide-react';
 import {
   useCreateEcomSalesCartMutation,
   useGetEcomSalesCartByIdQuery,
@@ -12,16 +12,24 @@ import { useGetProductsDropdownQuery } from '../product-management/productManage
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useToast } from '../../context/ToastContext';
 
-export function EcomSalesCartFormView() {
-  const { id } = useParams<{ id?: string }>();
-  const isEdit = Boolean(id);
+export interface EcomSalesCartFormViewProps {
+  cartId?: string | null;
+  isModal?: boolean;
+  onClose?: () => void;
+  onSuccess?: () => void;
+}
+
+export function EcomSalesCartFormView({ cartId, isModal = false, onClose, onSuccess }: EcomSalesCartFormViewProps = {}) {
+  const { id: paramId } = useParams<{ id?: string }>();
+  const resolvedId = cartId !== undefined ? cartId || undefined : paramId;
+  const isEdit = Boolean(resolvedId);
   const navigate = useNavigate();
   const toast = useToast();
 
   const { data: customers = [] } = useGetCustomersQuery();
   const { data: warehouses = [] } = useGetWarehousesQuery();
   const { data: products = [] } = useGetProductsDropdownQuery();
-  const { data: existing, isLoading: loadingExisting } = useGetEcomSalesCartByIdQuery(id || '', { skip: !isEdit });
+  const { data: existing, isLoading: loadingExisting } = useGetEcomSalesCartByIdQuery(resolvedId || '', { skip: !isEdit });
 
   const [createCart, { isLoading: isCreating }] = useCreateEcomSalesCartMutation();
   const [updateCart, { isLoading: isUpdating }] = useUpdateEcomSalesCartMutation();
@@ -78,14 +86,18 @@ export function EcomSalesCartFormView() {
         notes,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice })),
       };
-      if (isEdit && id) {
-        await updateCart({ id, body: payload }).unwrap();
+      if (isEdit && resolvedId) {
+        await updateCart({ id: resolvedId, body: payload }).unwrap();
         toast.success('Cart updated successfully.');
       } else {
         await createCart(payload).unwrap();
         toast.success('Cart created successfully.');
       }
-      navigate('/ecommerce/sales-carts');
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        navigate('/ecommerce/sales-carts');
+      }
     } catch {
       toast.error('Failed to save cart.');
     }
@@ -101,13 +113,27 @@ export function EcomSalesCartFormView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/ecommerce/sales-carts')} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-          {isEdit ? 'Edit Sales Cart' : 'Create Sales Cart'}
-        </h1>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {!isModal && (
+            <button onClick={() => navigate('/ecommerce/sales-carts')} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700">
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            {isEdit ? 'Edit Sales Cart' : 'Create Sales Cart'}
+          </h1>
+        </div>
+        {isModal && onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+            title="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -228,6 +254,15 @@ export function EcomSalesCartFormView() {
               <div className="text-[11px] text-slate-500">Grand Total</div>
               <div className="text-base font-bold text-indigo-600 font-mono">৳{grandTotal.toLocaleString()}</div>
             </div>
+            {isModal && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="button"
               disabled={isCreating || isUpdating}

@@ -1,5 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { useGetQuotationsQuery } from './salesApi';
+import {
+  useGetQuotationsQuery,
+  useCreateQuotationMutation,
+  useUpdateQuotationMutation,
+  useDeleteQuotationMutation,
+  useCreateSalesOrderMutation,
+} from './salesApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import {
   FileText,
@@ -17,6 +23,8 @@ import {
   Printer,
   Eye,
   AlertTriangle,
+  Edit,
+  Trash2,
 } from 'lucide-react';
 
 export interface QuotationItem {
@@ -51,6 +59,10 @@ interface CreateQuoteForm {
 
 export function QuotationsListView() {
   const { data: remoteQuotes, isLoading, refetch } = useGetQuotationsQuery();
+  const [createQuotation] = useCreateQuotationMutation();
+  const [updateQuotation] = useUpdateQuotationMutation();
+  const [deleteQuotation] = useDeleteQuotationMutation();
+  const [createSalesOrder] = useCreateSalesOrderMutation();
   const [localQuotes, setLocalQuotes] = useState<QuotationItem[]>(SEED_QUOTES);
 
   // Tabs
@@ -68,6 +80,7 @@ export function QuotationsListView() {
 
   // Modal
   const [showModal, setShowModal] = useState(false);
+  const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
   const [form, setForm] = useState<CreateQuoteForm>({ customerName: '', validUntil: '', discount: '', salesPerson: '', notes: '' });
   const [toastMessage, setToastMessage] = useState<{ text: string; isError?: boolean } | null>(null);
 
@@ -119,44 +132,119 @@ export function QuotationsListView() {
   const paginatedQuotes = filtered.slice(startIndex, startIndex + rowsPerPage);
 
   const handleConvert = async (id: string) => {
+    const q = displayQuotes.find((x) => x.id === id);
+    if (!q) return;
     const ok = await confirm({
       title: 'Convert to Sales Order',
-      message: 'Convert this accepted quotation into a Sales Order?',
-      confirmText: 'Convert',
+      message: `Convert quotation ${q.quotationNo} (${q.customerName}) into a live Sales Order?`,
+      confirmText: 'Convert to SO',
     });
     if (!ok) return;
-    setLocalQuotes((prev) =>
-      prev.map((q) =>
-        q.id === id && q.status === 'Accepted'
-          ? { ...q, status: 'ConvertedToSO' as const }
-          : q
-      )
-    );
-    showToast('Quotation converted to Sales Order successfully.');
+    try {
+      await createSalesOrder({
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        companyId: '11111111-1111-1111-1111-111111111111',
+        orderNumber: `SO-QT-${Date.now().toString().slice(-5)}`,
+        orderDate: new Date().toISOString().split('T')[0],
+        customerId: '00000000-0000-0000-0000-000000000001',
+        totalAmount: q.amount || 150000,
+      }).unwrap();
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) {
+        await updateQuotation({
+          id,
+          body: {
+            quotationNumber: q.quotationNo,
+            customerName: q.customerName,
+            validUntil: q.validUntil,
+            totalAmount: q.amount,
+            status: 'ConvertedToSO',
+          },
+        }).unwrap();
+        refetch();
+      } else {
+        setLocalQuotes((prev) =>
+          prev.map((x) => (x.id === id ? { ...x, status: 'ConvertedToSO' as const } : x))
+        );
+      }
+      showToast(`Quotation ${q.quotationNo} converted to Sales Order successfully.`);
+    } catch {
+      showToast('Failed to convert quotation to Sales Order.', true);
+    }
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!form.customerName || !form.validUntil) {
       showToast('Please fill in required fields.', true);
       return;
     }
-    const newQ: QuotationItem = {
-      id: `Q${Date.now()}`,
-      quotationNo: `QT-2026-${String(localQuotes.length + 56).padStart(4, '0')}`,
-      customerName: form.customerName,
-      date: new Date().toISOString().split('T')[0],
-      validUntil: form.validUntil,
-      amount: 150000,
-      discount: Number(form.discount) || 0,
-      taxAmount: 7500,
-      status: 'Draft',
-      items: 2,
-      salesPerson: form.salesPerson || 'Sales Rep',
-    };
-    setLocalQuotes((prev) => [newQ, ...prev]);
-    setForm({ customerName: '', validUntil: '', discount: '', salesPerson: '', notes: '' });
-    setShowModal(false);
-    showToast('Sales quotation drafted successfully.');
+    const isUuid = editingQuoteId && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(editingQuoteId);
+    try {
+      if (editingQuoteId) {
+        if (isUuid) {
+          await updateQuotation({
+            id: editingQuoteId,
+            body: {
+              quotationNumber: `QT-${editingQuoteId.slice(0, 6)}`,
+              customerName: form.customerName,
+              validUntil: form.validUntil,
+              totalAmount: Number(form.discount) || 150000,
+              status: 'Draft',
+              notes: form.notes,
+            },
+          }).unwrap();
+          refetch();
+        } else {
+          setLocalQuotes((prev) =>
+            prev.map((q) =>
+              q.id === editingQuoteId
+                ? {
+                    ...q,
+                    customerName: form.customerName,
+                    validUntil: form.validUntil,
+                    discount: Number(form.discount) || 0,
+                    salesPerson: form.salesPerson || q.salesPerson,
+                  }
+                : q
+            )
+          );
+        }
+        showToast('Sales quotation updated successfully.');
+      } else {
+        const quotationNumber = `QT-2026-${String((remoteQuotes?.length || localQuotes.length) + 56).padStart(4, '0')}`;
+        await createQuotation({
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          companyId: '11111111-1111-1111-1111-111111111111',
+          quotationNumber,
+          customerName: form.customerName,
+          validUntil: form.validUntil,
+          totalAmount: 150000,
+        }).unwrap();
+        refetch();
+        showToast('Sales quotation created successfully.');
+      }
+      setForm({ customerName: '', validUntil: '', discount: '', salesPerson: '', notes: '' });
+      setEditingQuoteId(null);
+      setShowModal(false);
+    } catch {
+      showToast('Failed to save quotation.', true);
+    }
+  };
+
+  const handleDeleteQuote = async (q: QuotationItem) => {
+    const ok = await confirm({
+      title: 'Delete Quotation',
+      message: `Are you sure you want to delete quotation ${q.quotationNo}?`,
+      confirmText: 'Delete',
+    });
+    if (!ok) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id);
+    if (isUuid) {
+      await deleteQuotation(q.id).unwrap();
+      refetch();
+    } else {
+      setLocalQuotes((prev) => prev.filter((x) => x.id !== q.id));
+    }
+    showToast('Quotation deleted.');
   };
 
   const handleExcelExport = () => {
@@ -474,6 +562,30 @@ export function QuotationsListView() {
                             </button>
                           )}
                           <button
+                            onClick={() => {
+                              setEditingQuoteId(q.id);
+                              setForm({
+                                customerName: q.customerName,
+                                validUntil: q.validUntil,
+                                discount: String(q.discount || 0),
+                                salesPerson: q.salesPerson || '',
+                                notes: '',
+                              });
+                              setShowModal(true);
+                            }}
+                            title="Edit Quotation"
+                            className="hover:text-blue-600 transition"
+                          >
+                            <Edit className="w-3.5 h-3.5 text-blue-600" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteQuote(q)}
+                            title="Delete Quotation"
+                            className="hover:text-rose-600 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                          </button>
+                          <button
                             onClick={() => window.print()}
                             title="Print Quotation"
                             className="hover:text-slate-800 transition"
@@ -559,7 +671,7 @@ export function QuotationsListView() {
           <div className="bg-white rounded border border-slate-200 shadow-2xl p-5 w-full max-w-md text-slate-800 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-600" /> New Sales Quotation
+                <FileText className="w-4 h-4 text-blue-600" /> {editingQuoteId ? 'Edit Sales Quotation' : 'New Sales Quotation'}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -617,7 +729,7 @@ export function QuotationsListView() {
                 onClick={handleCreate}
                 className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold shadow-xs transition"
               >
-                Create Quotation
+                {editingQuoteId ? 'Update Quotation' : 'Create Quotation'}
               </button>
             </div>
           </div>

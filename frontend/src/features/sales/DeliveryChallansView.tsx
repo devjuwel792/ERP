@@ -1,5 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { useGetDeliveryChallansQuery } from './salesApi';
+import {
+  useGetDeliveryChallansQuery,
+  useUpdateDeliveryChallanMutation,
+  useDeleteDeliveryChallanMutation,
+} from './salesApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import {
   Truck,
@@ -16,6 +20,8 @@ import {
   ChevronRight,
   Eye,
   AlertTriangle,
+  Edit,
+  Trash2,
 } from 'lucide-react';
 
 export interface DeliveryChallan {
@@ -53,6 +59,8 @@ interface CreateChallanForm {
 
 export function DeliveryChallansView() {
   const { data: remoteChallans, isLoading, refetch } = useGetDeliveryChallansQuery();
+  const [updateChallan] = useUpdateDeliveryChallanMutation();
+  const [deleteChallan] = useDeleteDeliveryChallanMutation();
   const [localChallans, setLocalChallans] = useState<DeliveryChallan[]>(SEED_CHALLANS);
 
   // Tabs
@@ -70,6 +78,7 @@ export function DeliveryChallansView() {
 
   // Modals & Toast
   const [showModal, setShowModal] = useState(false);
+  const [editingChallanId, setEditingChallanId] = useState<string | null>(null);
   const [form, setForm] = useState<CreateChallanForm>({
     soReference: '',
     customerName: '',
@@ -150,29 +159,73 @@ export function DeliveryChallansView() {
     showToast('Delivery challan dispatched (In Transit).');
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!form.customerName || !form.vehicleNo) {
       showToast('Customer Name and Vehicle Number are required.', true);
       return;
     }
-    const newC: DeliveryChallan = {
-      id: `CH${Date.now()}`,
-      challanNo: `DC-2026-${String(localChallans.length + 106).padStart(4, '0')}`,
-      soReference: form.soReference || 'SO-N/A',
-      customerName: form.customerName,
-      dispatchDate: form.dispatchDate || new Date().toISOString().split('T')[0],
-      vehicleNo: form.vehicleNo,
-      driverName: form.driverName || 'Designated Driver',
-      driverPhone: form.driverPhone || '—',
-      itemsCount: 1,
-      totalWeight: 'TBD',
-      podStatus: 'Pending',
-      destination: form.destination || 'Customer Warehouse',
-    };
-    setLocalChallans((prev) => [newC, ...prev]);
+    if (editingChallanId) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(editingChallanId);
+      if (isUuid) {
+        await updateChallan({ id: editingChallanId, body: { challanNumber: form.soReference || undefined } }).unwrap();
+        refetch();
+      } else {
+        setLocalChallans((prev) =>
+          prev.map((c) =>
+            c.id === editingChallanId
+              ? {
+                  ...c,
+                  soReference: form.soReference || c.soReference,
+                  customerName: form.customerName,
+                  vehicleNo: form.vehicleNo,
+                  driverName: form.driverName || c.driverName,
+                  driverPhone: form.driverPhone || c.driverPhone,
+                  destination: form.destination || c.destination,
+                  dispatchDate: form.dispatchDate || c.dispatchDate,
+                }
+              : c
+          )
+        );
+      }
+      showToast('Delivery challan updated successfully.');
+    } else {
+      const newC: DeliveryChallan = {
+        id: `CH${Date.now()}`,
+        challanNo: `DC-2026-${String(localChallans.length + 106).padStart(4, '0')}`,
+        soReference: form.soReference || 'SO-N/A',
+        customerName: form.customerName,
+        dispatchDate: form.dispatchDate || new Date().toISOString().split('T')[0],
+        vehicleNo: form.vehicleNo,
+        driverName: form.driverName || 'Designated Driver',
+        driverPhone: form.driverPhone || '—',
+        itemsCount: 1,
+        totalWeight: 'TBD',
+        podStatus: 'Pending',
+        destination: form.destination || 'Customer Warehouse',
+      };
+      setLocalChallans((prev) => [newC, ...prev]);
+      showToast('Delivery challan generated successfully.');
+    }
     setForm({ soReference: '', customerName: '', vehicleNo: '', driverName: '', driverPhone: '', destination: '', dispatchDate: '' });
+    setEditingChallanId(null);
     setShowModal(false);
-    showToast('Delivery challan generated successfully.');
+  };
+
+  const handleDeleteChallan = async (ch: DeliveryChallan) => {
+    const ok = await confirm({
+      title: 'Delete Delivery Challan',
+      message: `Delete delivery challan ${ch.challanNo}?`,
+      confirmText: 'Delete',
+    });
+    if (!ok) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(ch.id);
+    if (isUuid) {
+      await deleteChallan(ch.id).unwrap();
+      refetch();
+    } else {
+      setLocalChallans((prev) => prev.filter((x) => x.id !== ch.id));
+    }
+    showToast('Delivery challan deleted.');
   };
 
   const handleExcelExport = () => {
@@ -459,6 +512,32 @@ export function DeliveryChallansView() {
                             </button>
                           )}
                           <button
+                            onClick={() => {
+                              setEditingChallanId(ch.id);
+                              setForm({
+                                soReference: ch.soReference,
+                                customerName: ch.customerName,
+                                vehicleNo: ch.vehicleNo,
+                                driverName: ch.driverName,
+                                driverPhone: ch.driverPhone,
+                                destination: ch.destination,
+                                dispatchDate: ch.dispatchDate,
+                              });
+                              setShowModal(true);
+                            }}
+                            title="Edit Challan"
+                            className="hover:text-blue-600 transition"
+                          >
+                            <Edit className="w-3.5 h-3.5 text-blue-600" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteChallan(ch)}
+                            title="Delete Challan"
+                            className="hover:text-rose-600 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                          </button>
+                          <button
                             onClick={() => window.print()}
                             title="Print Delivery Challan"
                             className="hover:text-slate-800 transition"
@@ -546,7 +625,7 @@ export function DeliveryChallansView() {
           <div className="bg-white rounded border border-slate-200 shadow-2xl p-5 w-full max-w-md text-slate-800 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Truck className="w-4 h-4 text-blue-600" /> New Delivery Challan
+                <Truck className="w-4 h-4 text-blue-600" /> {editingChallanId ? 'Edit Delivery Challan' : 'New Delivery Challan'}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -597,7 +676,7 @@ export function DeliveryChallansView() {
                 onClick={handleCreate}
                 className="px-4 py-1.5 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-semibold shadow-xs transition"
               >
-                Create Challan
+                {editingChallanId ? 'Update Challan' : 'Create Challan'}
               </button>
             </div>
           </div>
