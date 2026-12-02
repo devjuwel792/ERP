@@ -47,7 +47,7 @@ export function SalesQuotationDetailView() {
       <div className="p-16 text-center space-y-3">
         <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Sales Quotation Not Found</h3>
         <button
-          onClick={() => navigate('/sales/quotations')}
+          onClick={() => navigate('/quotations')}
           className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold"
         >
           Back to Quotations
@@ -120,7 +120,7 @@ export function SalesQuotationDetailView() {
       <div className="print:hidden bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate('/sales/quotations')}
+            onClick={() => navigate('/quotations')}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -139,7 +139,7 @@ export function SalesQuotationDetailView() {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
-            onClick={() => navigate(`/sales/quotations/${q.id}/edit`)}
+            onClick={() => navigate(`/quotations/${q.id}/edit`)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <Edit className="w-3.5 h-3.5" /> Edit

@@ -66,7 +66,7 @@ const NODES: SalesWorkflowNode[] = [
     title: 'Sales Quotation',
     bengaliTitle: 'বিক্রয় দরপত্র (Quotation)',
     category: 'presales',
-    route: '/sales/quotations',
+    route: '/quotations',
     x: 330,
     y: 70,
     width: 210,
