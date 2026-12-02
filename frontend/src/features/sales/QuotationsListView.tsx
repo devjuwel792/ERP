@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useGetQuotationsQuery } from './salesApi';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   FileText,
   Plus,
@@ -74,6 +75,7 @@ export function QuotationsListView() {
     setToastMessage({ text, isError });
     setTimeout(() => setToastMessage(null), 4000);
   };
+  const { confirm } = useConfirm();
 
   const displayQuotes = useMemo(() => {
     const remapped: QuotationItem[] = (remoteQuotes || []).map((rq) => ({
@@ -116,7 +118,13 @@ export function QuotationsListView() {
   const startIndex = (currentPage - 1) * rowsPerPage;
   const paginatedQuotes = filtered.slice(startIndex, startIndex + rowsPerPage);
 
-  const handleConvert = (id: string) => {
+  const handleConvert = async (id: string) => {
+    const ok = await confirm({
+      title: 'Convert to Sales Order',
+      message: 'Convert this accepted quotation into a Sales Order?',
+      confirmText: 'Convert',
+    });
+    if (!ok) return;
     setLocalQuotes((prev) =>
       prev.map((q) =>
         q.id === id && q.status === 'Accepted'

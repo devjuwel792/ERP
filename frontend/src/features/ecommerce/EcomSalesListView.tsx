@@ -61,6 +61,12 @@ export function EcomSalesListView() {
   const totalPage = data?.totalPage || 1;
 
   const handleComplete = async (id: string) => {
+    const ok = await confirm({
+      title: 'Complete Sale',
+      message: 'Are you sure you want to mark this sale as completed?',
+      confirmText: 'Complete',
+    });
+    if (!ok) return;
     try {
       await completeSale(id).unwrap();
       toast.success('Sale completed successfully.');

@@ -10,9 +10,11 @@ import {
 import { useGetCustomersQuery } from '../masters/mastersApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function EcomSaleReturnsView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [mode, setMode] = useState<'list' | 'create'>('list');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -231,6 +233,12 @@ export function EcomSaleReturnsView() {
                         {r.status !== 'Approved' && (
                           <button
                             onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Approve Sale Return',
+                                message: `Approve sale return ${r.returnNumber}?`,
+                                confirmText: 'Approve',
+                              });
+                              if (!ok) return;
                               await approveReturn({ id: r.id }).unwrap();
                               toast.success('Return approved.');
                               refetch();
@@ -244,6 +252,12 @@ export function EcomSaleReturnsView() {
                         {r.status !== 'Rejected' && (
                           <button
                             onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Reject Sale Return',
+                                message: `Reject sale return ${r.returnNumber}?`,
+                                confirmText: 'Reject',
+                              });
+                              if (!ok) return;
                               await rejectReturn({ id: r.id, reason: 'Rejected by manager' }).unwrap();
                               toast.success('Return rejected.');
                               refetch();

@@ -3,12 +3,14 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Printer, Edit, CheckCircle2, Loader2 } from 'lucide-react';
 import { useGetEcomSaleByIdQuery, useCompleteEcomSaleMutation } from './ecommerceSalesApi';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function EcomSaleDetailView() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { confirm } = useConfirm();
 
   const { data, isLoading, refetch } = useGetEcomSaleByIdQuery(id || '', { skip: !id });
   const [completeSale] = useCompleteEcomSaleMutation();
@@ -46,6 +48,12 @@ export function EcomSaleDetailView() {
   }
 
   const handleComplete = async () => {
+    const ok = await confirm({
+      title: 'Complete Sale',
+      message: `Mark invoice ${sale.invoice_no} as completed?`,
+      confirmText: 'Complete',
+    });
+    if (!ok) return;
     try {
       await completeSale(sale.id).unwrap();
       toast.success('Sale completed.');

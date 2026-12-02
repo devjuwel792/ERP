@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { Package, DollarSign, CheckCircle2, Clock, Search, Plus, Loader2 } from 'lucide-react';
 import { useGetEcommerceOrdersQuery, useUpdateEcommerceOrderStatusMutation } from './ecommerceApi';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function EcomOrdersListView() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -138,7 +140,14 @@ export function EcomOrdersListView() {
                       <select
                         value={o.fulfillmentStatus || 'Pending'}
                         onChange={async (e) => {
-                          await updateStatus({ id: o.id, fulfillmentStatus: e.target.value }).unwrap();
+                          const nextStatus = e.target.value;
+                          const ok = await confirm({
+                            title: 'Update Order Status',
+                            message: `Change order ${o.orderNumber} status to ${nextStatus}?`,
+                            confirmText: 'Update',
+                          });
+                          if (!ok) return;
+                          await updateStatus({ id: o.id, fulfillmentStatus: nextStatus }).unwrap();
                           toast.success('Order status updated.');
                           refetch();
                         }}

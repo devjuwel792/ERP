@@ -9,9 +9,11 @@ import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useGetCustomersQuery } from '../masters/mastersApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function FieldCollectionsView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState<'FIELD COLLECTION' | 'FIELD COLLECTION REPORT'>('FIELD COLLECTION');
   const [search, setSearch] = useState('');
   const [collectionType, setCollectionType] = useState('all');
@@ -43,6 +45,12 @@ export function FieldCollectionsView() {
       toast.error('Please select at least one collection row.');
       return;
     }
+    const ok = await confirm({
+      title: 'Deposit Field Collections',
+      message: `Mark ${selectedIds.length} selected field collection(s) as Deposited?`,
+      confirmText: 'Confirm Deposit',
+    });
+    if (!ok) return;
     try {
       await depositCollections({ ids: selectedIds }).unwrap();
       toast.success(`${selectedIds.length} collection(s) marked as Deposited.`);

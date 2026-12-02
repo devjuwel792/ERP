@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useGetDeliveryChallansQuery } from './salesApi';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   Truck,
   Plus,
@@ -84,6 +85,7 @@ export function DeliveryChallansView() {
     setToastMessage({ text, isError });
     setTimeout(() => setToastMessage(null), 4000);
   };
+  const { confirm } = useConfirm();
 
   const displayChallans = useMemo(() => {
     const remapped: DeliveryChallan[] = (remoteChallans || []).map((rc) => ({
@@ -135,7 +137,13 @@ export function DeliveryChallansView() {
     showToast('Delivery challan marked as Signed (POD received).');
   };
 
-  const handleDispatch = (id: string) => {
+  const handleDispatch = async (id: string) => {
+    const ok = await confirm({
+      title: 'Dispatch Challan',
+      message: 'Mark this delivery challan as Dispatched (In Transit)?',
+      confirmText: 'Dispatch',
+    });
+    if (!ok) return;
     setLocalChallans((prev) =>
       prev.map((c) => (c.id === id ? { ...c, podStatus: 'InTransit' as const } : c))
     );

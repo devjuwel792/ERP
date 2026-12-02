@@ -51,6 +51,12 @@ export function EcomSalesCartsListView() {
   const totalPage = data?.totalPage || 1;
 
   const handleCheckout = async (id: string) => {
+    const ok = await confirm({
+      title: 'Checkout Sales Cart',
+      message: 'Are you sure you want to checkout and complete this sales cart?',
+      confirmText: 'Checkout',
+    });
+    if (!ok) return;
     try {
       await checkoutCart(id).unwrap();
       toast.success('Cart checked out successfully.');

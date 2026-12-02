@@ -3,11 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit, CheckCircle2, Loader2 } from 'lucide-react';
 import { useGetEcomSalesCartByIdQuery, useCheckoutEcomSalesCartMutation } from './ecommerceSalesApi';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export function EcomSalesCartDetailView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
+  const { confirm } = useConfirm();
 
   const { data, isLoading, refetch } = useGetEcomSalesCartByIdQuery(id || '', { skip: !id });
   const [checkoutCart] = useCheckoutEcomSalesCartMutation();
@@ -37,6 +39,12 @@ export function EcomSalesCartDetailView() {
           {cart.status !== 'COMPLETED' && (
             <button
               onClick={async () => {
+                const ok = await confirm({
+                  title: 'Checkout Cart',
+                  message: `Checkout cart ${cart.cart_number}?`,
+                  confirmText: 'Checkout',
+                });
+                if (!ok) return;
                 await checkoutCart(cart.id).unwrap();
                 toast.success('Cart checked out!');
                 refetch();
