@@ -5,6 +5,7 @@ export { UnitsView } from './UnitsView';
 export { ProductsView } from './ProductsView';
 export { ProductCreateEditPage } from './ProductCreateEditPage';
 export { BranchPricingOverridesView } from './BranchPricingOverridesView';
+export { ProductBundlesView } from './ProductBundlesView';
 export * from './productManagementApi';
 export * from './branchPricingApi';
 

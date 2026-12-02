@@ -1,3 +1,6 @@
+using System.Data;
+using Dapper;
+using ERP.Application.Common.Interfaces;
 using ERP.Application.Features.Masters.ProductManagement;
 using ERP.Application.Features.Masters.Products;
 using ERP.Shared.Models;
@@ -13,15 +16,17 @@ namespace ERP.Api.Controllers.v1;
 public class ProductManagementController : ControllerBase
 {
     private readonly ISender _sender;
+    private readonly IDbConnectionFactory _dbConnectionFactory;
 
     // Default demo IDs (same pattern as other controllers)
     private static readonly Guid DefaultTenantId = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly Guid DefaultCompanyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid DefaultUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
-    public ProductManagementController(ISender sender)
+    public ProductManagementController(ISender sender, IDbConnectionFactory dbConnectionFactory)
     {
         _sender = sender;
+        _dbConnectionFactory = dbConnectionFactory;
     }
 
     private Guid GetTenantId(Guid? tenantId) => tenantId ?? DefaultTenantId;
@@ -587,6 +592,204 @@ public class ProductManagementController : ControllerBase
         if (result.IsFailure) return BadRequest(ApiResponse<bool>.Fail(result.Error!));
         return Ok(ApiResponse<bool>.Ok(result.Value, "Product deleted successfully."));
     }
+
+    // ===========================================================
+    // PRODUCT EXTRAS: QR CODE, STRUCTURED SPECS & DOCUMENTS
+    // ===========================================================
+    private static async Task EnsureExtrasAndBundlesSchemaAsync(IDbConnection conn, IDbTransaction? tx = null)
+    {
+        await conn.ExecuteAsync(@"
+            ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""QrCode"" VARCHAR(255);
+            ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""SpecificationsJson"" TEXT;
+            ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""DocumentsJson"" TEXT;
+
+            CREATE TABLE IF NOT EXISTS ""productbundles"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""TenantId"" UUID NOT NULL,
+                ""BundleCode"" VARCHAR(100) NOT NULL,
+                ""Name"" VARCHAR(255) NOT NULL,
+                ""Description"" TEXT,
+                ""BundlePrice"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+                ""DiscountPercent"" NUMERIC(5,2) NOT NULL DEFAULT 0,
+                ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE,
+                ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE,
+                ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""UpdatedAt"" TIMESTAMPTZ
+            );
+
+            CREATE TABLE IF NOT EXISTS ""productbundleitems"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""BundleId"" UUID NOT NULL REFERENCES ""productbundles""(""Id"") ON DELETE CASCADE,
+                ""ProductId"" UUID NOT NULL,
+                ""Quantity"" NUMERIC(18,2) NOT NULL DEFAULT 1,
+                ""UnitPrice"" NUMERIC(18,2) NOT NULL DEFAULT 0
+            );", transaction: tx);
+    }
+
+    [HttpGet("products/{id:guid}/extras")]
+    public async Task<IActionResult> GetProductExtras(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureExtrasAndBundlesSchemaAsync(conn);
+        var row = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"" AS ""id"", ""QrCode"" AS ""qrCode"", ""SpecificationsJson"" AS ""specificationsJson"", ""DocumentsJson"" AS ""documentsJson""
+            FROM ""products"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        if (row == null) return NotFound(ApiResponse<object>.Fail("Product not found."));
+        return Ok(ApiResponse<object>.Ok(row));
+    }
+
+    [HttpPut("products/{id:guid}/extras")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager")]
+    public async Task<IActionResult> SaveProductExtras(Guid id, [FromBody] SaveProductExtrasReq req, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureExtrasAndBundlesSchemaAsync(conn);
+        await conn.ExecuteAsync(@"
+            UPDATE ""products""
+            SET ""QrCode"" = @QrCode,
+                ""SpecificationsJson"" = @SpecificationsJson,
+                ""DocumentsJson"" = @DocumentsJson,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
+            new { Id = id, TenantId = tid, req.QrCode, req.SpecificationsJson, req.DocumentsJson });
+        return Ok(ApiResponse<bool>.Ok(true, "Product QR, specifications & documents saved."));
+    }
+
+    // ===========================================================
+    // PRODUCT BUNDLES / KITS
+    // ===========================================================
+    [HttpGet("bundles")]
+    public async Task<IActionResult> GetBundles([FromQuery] string? search = null, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureExtrasAndBundlesSchemaAsync(conn);
+        var rows = (await conn.QueryAsync<dynamic>(@"
+            SELECT b.""Id"" AS ""id"", b.""BundleCode"" AS ""bundleCode"", b.""Name"" AS ""name"",
+                   b.""Description"" AS ""description"", b.""BundlePrice"" AS ""bundlePrice"",
+                   b.""DiscountPercent"" AS ""discountPercent"", b.""IsActive"" AS ""isActive"",
+                   (SELECT COUNT(*) FROM ""productbundleitems"" bi WHERE bi.""BundleId"" = b.""Id"") AS ""itemCount"",
+                   b.""CreatedAt"" AS ""createdAt""
+            FROM ""productbundles"" b
+            WHERE b.""TenantId"" = @TenantId AND b.""IsDeleted"" = FALSE
+              AND (@Search IS NULL OR b.""Name"" ILIKE CONCAT('%', @Search, '%') OR b.""BundleCode"" ILIKE CONCAT('%', @Search, '%'))
+            ORDER BY b.""CreatedAt"" DESC;",
+            new { TenantId = tid, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim() })).ToList();
+        return Ok(ApiResponse<List<dynamic>>.Ok(rows));
+    }
+
+    [HttpGet("bundles/{id:guid}")]
+    public async Task<IActionResult> GetBundleById(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureExtrasAndBundlesSchemaAsync(conn);
+        var bundle = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"" AS ""id"", ""BundleCode"" AS ""bundleCode"", ""Name"" AS ""name"",
+                   ""Description"" AS ""description"", ""BundlePrice"" AS ""bundlePrice"",
+                   ""DiscountPercent"" AS ""discountPercent"", ""IsActive"" AS ""isActive""
+            FROM ""productbundles"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { Id = id, TenantId = tid });
+        if (bundle == null) return NotFound(ApiResponse<object>.Fail("Bundle not found."));
+
+        var items = (await conn.QueryAsync<dynamic>(@"
+            SELECT bi.""Id"" AS ""id"", bi.""ProductId"" AS ""productId"", COALESCE(p.""Name"", 'Product') AS ""productName"",
+                   COALESCE(p.""SKU"", '') AS ""sku"", bi.""Quantity"" AS ""quantity"", bi.""UnitPrice"" AS ""unitPrice""
+            FROM ""productbundleitems"" bi
+            LEFT JOIN ""products"" p ON bi.""ProductId"" = p.""Id""
+            WHERE bi.""BundleId"" = @Id;", new { Id = id })).ToList();
+        return Ok(ApiResponse<object>.Ok(new { bundle, items }));
+    }
+
+    [HttpPost("bundles")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager")]
+    public async Task<IActionResult> CreateBundle([FromBody] SaveProductBundleReq req, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        var id = Guid.NewGuid();
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await EnsureExtrasAndBundlesSchemaAsync(conn, tx);
+            string code = string.IsNullOrWhiteSpace(req.BundleCode) ? $"KIT-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(100, 999)}" : req.BundleCode.Trim();
+            await conn.ExecuteAsync(@"
+                INSERT INTO ""productbundles"" (""Id"", ""TenantId"", ""BundleCode"", ""Name"", ""Description"", ""BundlePrice"", ""DiscountPercent"", ""IsActive"")
+                VALUES (@Id, @TenantId, @Code, @Name, @Description, @BundlePrice, @DiscountPercent, @IsActive);",
+                new { Id = id, TenantId = tid, Code = code, req.Name, req.Description, req.BundlePrice, req.DiscountPercent, IsActive = req.IsActive ?? true }, tx);
+
+            if (req.Items != null)
+            {
+                foreach (var it in req.Items)
+                {
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""productbundleitems"" (""Id"", ""BundleId"", ""ProductId"", ""Quantity"", ""UnitPrice"")
+                        VALUES (gen_random_uuid(), @BundleId, @ProductId, @Quantity, @UnitPrice);",
+                        new { BundleId = id, it.ProductId, it.Quantity, it.UnitPrice }, tx);
+                }
+            }
+            tx.Commit();
+            return Ok(ApiResponse<Guid>.Ok(id, $"Bundle {code} created."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<Guid>.Fail($"Failed to create bundle: {ex.Message}"));
+        }
+    }
+
+    [HttpPut("bundles/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager")]
+    public async Task<IActionResult> UpdateBundle(Guid id, [FromBody] SaveProductBundleReq req, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await EnsureExtrasAndBundlesSchemaAsync(conn, tx);
+            await conn.ExecuteAsync(@"
+                UPDATE ""productbundles""
+                SET ""Name"" = @Name, ""Description"" = @Description, ""BundlePrice"" = @BundlePrice,
+                    ""DiscountPercent"" = @DiscountPercent, ""IsActive"" = COALESCE(@IsActive, ""IsActive""),
+                    ""UpdatedAt"" = CURRENT_TIMESTAMP
+                WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
+                new { Id = id, TenantId = tid, req.Name, req.Description, req.BundlePrice, req.DiscountPercent, req.IsActive }, tx);
+
+            await conn.ExecuteAsync(@"DELETE FROM ""productbundleitems"" WHERE ""BundleId"" = @Id;", new { Id = id }, tx);
+            if (req.Items != null)
+            {
+                foreach (var it in req.Items)
+                {
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""productbundleitems"" (""Id"", ""BundleId"", ""ProductId"", ""Quantity"", ""UnitPrice"")
+                        VALUES (gen_random_uuid(), @BundleId, @ProductId, @Quantity, @UnitPrice);",
+                        new { BundleId = id, it.ProductId, it.Quantity, it.UnitPrice }, tx);
+                }
+            }
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Bundle updated."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Failed to update bundle: {ex.Message}"));
+        }
+    }
+
+    [HttpDelete("bundles/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,InventoryManager")]
+    public async Task<IActionResult> DeleteBundle(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureExtrasAndBundlesSchemaAsync(conn);
+        await conn.ExecuteAsync(@"UPDATE ""productbundles"" SET ""IsDeleted"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        return Ok(ApiResponse<bool>.Ok(true, "Bundle deleted."));
+    }
 }
 
 // ============================================================
@@ -650,3 +853,7 @@ public record UpdateProductEnhancedReq(
     string? ProductType,
     bool? IsSerialProduct,
     List<CreateProductVariantReq>? Variants);
+
+public record SaveProductExtrasReq(string? QrCode, string? SpecificationsJson, string? DocumentsJson);
+public record SaveProductBundleReq(string? BundleCode, string Name, string? Description, decimal BundlePrice, decimal DiscountPercent, bool? IsActive, List<SaveBundleItemReq>? Items);
+public record SaveBundleItemReq(Guid ProductId, decimal Quantity, decimal UnitPrice);

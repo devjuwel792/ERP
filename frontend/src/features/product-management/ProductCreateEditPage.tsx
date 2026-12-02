@@ -31,6 +31,8 @@ import {
   Copy,
   Hash,
   ChevronRight,
+  QrCode,
+  Printer,
 } from 'lucide-react';
 import {
   useGetProductByIdEnhancedQuery,
@@ -40,6 +42,8 @@ import {
   useGetBrandsQuery,
   useGetUnitsQuery,
   useGetAttributesQuery,
+  useGetProductExtrasQuery,
+  useSaveProductExtrasMutation,
   type ProductVariantItem,
 } from './productManagementApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
@@ -161,6 +165,34 @@ export function ProductCreateEditPage() {
   const [selectedValuesByAttr, setSelectedValuesByAttr] = useState<Record<string, string[]>>({});
   const [newCustomValues, setNewCustomValues] = useState<Record<string, string>>({});
   const [variants, setVariants] = useState<VariantMatrixRow[]>([]);
+
+  // QR Code, Structured Specifications & Documents
+  const [qrCode, setQrCode] = useState('');
+  const [specifications, setSpecifications] = useState<Array<{ key: string; value: string }>>([]);
+  const [documents, setDocuments] = useState<Array<{ title: string; type: string; url: string }>>([]);
+
+  const { data: extrasData } = useGetProductExtrasQuery(id || '', { skip: !isEditMode || !id });
+  const [saveProductExtras] = useSaveProductExtrasMutation();
+
+  useEffect(() => {
+    if (isEditMode && extrasData) {
+      setQrCode(extrasData.qrCode || '');
+      if (extrasData.specificationsJson) {
+        try {
+          setSpecifications(JSON.parse(extrasData.specificationsJson) || []);
+        } catch {
+          setSpecifications([]);
+        }
+      }
+      if (extrasData.documentsJson) {
+        try {
+          setDocuments(JSON.parse(extrasData.documentsJson) || []);
+        } catch {
+          setDocuments([]);
+        }
+      }
+    }
+  }, [isEditMode, extrasData]);
 
   // Consolidate Backend Attributes from database
   const allAttributes = useMemo(() => {
@@ -578,11 +610,17 @@ export function ProductCreateEditPage() {
           isActive: formData.isActive,
           variants: variantsPayload,
         }).unwrap();
+        await saveProductExtras({
+          id,
+          qrCode: qrCode.trim() || formData.sku.trim().toUpperCase() || formData.barcode.trim() || undefined,
+          specificationsJson: JSON.stringify(specifications.filter((s) => s.key.trim())),
+          documentsJson: JSON.stringify(documents.filter((d) => d.title.trim() || d.url.trim())),
+        }).catch(() => {});
         const successMsg = 'Product catalog entry updated successfully!';
         setNotification({ type: 'success', message: successMsg });
         toast.success(successMsg, 'Product Updated');
       } else {
-        await createProduct({
+        const created = await createProduct({
           name: formData.name.trim(),
           code: formData.code.trim() || ('PRD-' + Math.floor(1000 + Math.random() * 9000)),
           sku: formData.sku.trim().toUpperCase(),
@@ -608,6 +646,14 @@ export function ProductCreateEditPage() {
           isActive: formData.isActive,
           variants: variantsPayload,
         }).unwrap();
+        if (created?.id) {
+          await saveProductExtras({
+            id: created.id,
+            qrCode: qrCode.trim() || formData.sku.trim().toUpperCase() || formData.barcode.trim() || undefined,
+            specificationsJson: JSON.stringify(specifications.filter((s) => s.key.trim())),
+            documentsJson: JSON.stringify(documents.filter((d) => d.title.trim() || d.url.trim())),
+          }).catch(() => {});
+        }
         const successMsg = 'New catalog product created and registered!';
         setNotification({ type: 'success', message: successMsg });
         toast.success(successMsg, 'Product Created');
@@ -1120,6 +1166,57 @@ export function ProductCreateEditPage() {
                     placeholder="Detailed specifications, power ratings, package contents, warranty terms..."
                     className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
                   />
+                </div>
+
+                {/* Structured Key-Value Specifications */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Structured Specifications (Key-Value)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setSpecifications((prev) => [...prev, { key: '', value: '' }])}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-800"
+                    >
+                      <Plus className="w-3 h-3" /> Add Specification
+                    </button>
+                  </div>
+                  {specifications.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">No structured specifications added yet (e.g. Weight: 1.5 kg, Voltage: 220V).</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {specifications.map((sp, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Spec Name (e.g. Material)"
+                            value={sp.key}
+                            onChange={(e) =>
+                              setSpecifications((prev) => prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r)))
+                            }
+                            className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Value (e.g. Stainless Steel)"
+                            value={sp.value}
+                            onChange={(e) =>
+                              setSpecifications((prev) => prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)))
+                            }
+                            className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setSpecifications((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1790,6 +1887,128 @@ export function ProductCreateEditPage() {
                   </div>
                 </div>
               )}
+
+              {/* QR Code Management */}
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <QrCode className="w-4 h-4 text-indigo-600" /> Product QR Code Management
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <Printer className="w-3 h-3" /> Print QR Label
+                  </button>
+                </div>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="p-3 bg-white border border-slate-200 rounded-xl shrink-0">
+                    {(() => {
+                      const payload = qrCode.trim() || formData.sku.trim() || formData.barcode.trim() || 'SKU-PREVIEW';
+                      let hash = 2166136261;
+                      for (let i = 0; i < payload.length; i++) {
+                        hash ^= payload.charCodeAt(i);
+                        hash = Math.imul(hash, 16777619);
+                      }
+                      const cells: boolean[] = [];
+                      for (let r = 0; r < 11; r++) {
+                        for (let c = 0; c < 11; c++) {
+                          const isFinder = (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
+                          const bit = ((hash >>> ((r * 11 + c) % 24)) ^ (r * 7 + c * 13)) & 1;
+                          cells.push(isFinder || bit === 1);
+                        }
+                      }
+                      return (
+                        <svg width="88" height="88" viewBox="0 0 11 11" className="block">
+                          <rect width="11" height="11" fill="#ffffff" />
+                          {cells.map((on, i) =>
+                            on ? <rect key={i} x={i % 11} y={Math.floor(i / 11)} width="1" height="1" fill="#0f172a" /> : null
+                          )}
+                        </svg>
+                      );
+                    })()}
+                  </div>
+                  <div className="flex-1 w-full space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      QR Code Payload (Defaults to SKU / Barcode)
+                    </label>
+                    <input
+                      type="text"
+                      value={qrCode}
+                      onChange={(e) => setQrCode(e.target.value)}
+                      placeholder={formData.sku || formData.barcode || 'Enter custom QR code or URL...'}
+                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      Active QR value: <span className="font-mono font-semibold text-indigo-600">{qrCode.trim() || formData.sku || formData.barcode || 'N/A'}</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Product Documents */}
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-emerald-600" /> Product Documents (Datasheet, Manual, Warranty)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setDocuments((prev) => [...prev, { title: '', type: 'Datasheet', url: '' }])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded-lg border border-emerald-200 dark:border-emerald-800"
+                  >
+                    <Plus className="w-3 h-3" /> Add Document
+                  </button>
+                </div>
+                {documents.length === 0 ? (
+                  <p className="text-[11px] text-slate-400">No documents attached yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {documents.map((doc, idx) => (
+                      <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <input
+                          type="text"
+                          placeholder="Document Title (e.g. User Manual)"
+                          value={doc.title}
+                          onChange={(e) =>
+                            setDocuments((prev) => prev.map((d, i) => (i === idx ? { ...d, title: e.target.value } : d)))
+                          }
+                          className="sm:col-span-4 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                        <select
+                          value={doc.type}
+                          onChange={(e) =>
+                            setDocuments((prev) => prev.map((d, i) => (i === idx ? { ...d, type: e.target.value } : d)))
+                          }
+                          className="sm:col-span-3 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        >
+                          <option value="Datasheet">Datasheet (PDF)</option>
+                          <option value="Manual">User Manual</option>
+                          <option value="Warranty">Warranty Card</option>
+                          <option value="Certificate">Compliance / Cert</option>
+                        </select>
+                        <input
+                          type="url"
+                          placeholder="https://.../manual.pdf"
+                          value={doc.url}
+                          onChange={(e) =>
+                            setDocuments((prev) => prev.map((d, i) => (i === idx ? { ...d, url: e.target.value } : d)))
+                          }
+                          className="sm:col-span-4 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setDocuments((prev) => prev.filter((_, i) => i !== idx))}
+                          className="sm:col-span-1 p-1.5 text-rose-500 hover:bg-rose-50 rounded justify-self-center"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

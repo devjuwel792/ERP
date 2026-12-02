@@ -121,6 +121,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/product-management/categories', label: 'Categories' },
           { path: '/product-management/attributes', label: 'Attributes & Variations' },
           { path: '/product-management/units', label: 'Units of Measure' },
+          { path: '/product-management/bundles', label: 'Product Bundles & Kits' },
         ],
       },
       {

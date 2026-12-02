@@ -635,6 +635,38 @@ export const productManagementApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Product'],
     }),
+
+    // Product Extras (QR Code, Structured Specs, Documents)
+    getProductExtras: builder.query<{ id: string; qrCode?: string; specificationsJson?: string; documentsJson?: string }, string>({
+      query: (id) => `/product-management/products/${id}/extras`,
+      transformResponse: (res: any) => res?.data || res,
+    }),
+    saveProductExtras: builder.mutation<boolean, { id: string; qrCode?: string; specificationsJson?: string; documentsJson?: string }>({
+      query: ({ id, ...body }) => ({
+        url: `/product-management/products/${id}/extras`,
+        method: 'PUT',
+        body,
+      }),
+    }),
+
+    // Product Bundles / Kits
+    getProductBundles: builder.query<any[], { search?: string } | void>({
+      query: (params) => ({ url: '/product-management/bundles', params: params || {} }),
+      transformResponse: (res: any) => res?.data || [],
+    }),
+    getProductBundleById: builder.query<any, string>({
+      query: (id) => `/product-management/bundles/${id}`,
+      transformResponse: (res: any) => res?.data || res,
+    }),
+    createProductBundle: builder.mutation<any, any>({
+      query: (body) => ({ url: '/product-management/bundles', method: 'POST', body }),
+    }),
+    updateProductBundle: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({ url: `/product-management/bundles/${id}`, method: 'PUT', body }),
+    }),
+    deleteProductBundle: builder.mutation<any, string>({
+      query: (id) => ({ url: `/product-management/bundles/${id}`, method: 'DELETE' }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -689,4 +721,11 @@ export const {
   useCreateProductEnhancedMutation,
   useUpdateProductEnhancedMutation,
   useDeleteProductEnhancedMutation,
+  useGetProductExtrasQuery,
+  useSaveProductExtrasMutation,
+  useGetProductBundlesQuery,
+  useGetProductBundleByIdQuery,
+  useCreateProductBundleMutation,
+  useUpdateProductBundleMutation,
+  useDeleteProductBundleMutation,
 } = productManagementApi;
