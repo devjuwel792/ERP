@@ -64,11 +64,8 @@ import {
   SuppliersView,
   ProcurementDashboardView,
   GoodsReceivedNoteListView,
-  ThreeWayMatchingView,
-  SupplierPerformanceEvaluationView,
   ImportProcurementView,
   ApprovalWorkflowBuilderView,
-  ProcurementReportsView,
   PurchaseWorkflowGuideView
 } from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
@@ -347,12 +344,12 @@ export function App() {
             <Route path="procurement/dashboard" element={<ProcurementDashboardView />} />
             <Route path="purchasing/grn" element={<GoodsReceivedNoteListView />} />
             <Route path="purchasing/grn/detail/:id" element={<GoodsReceivedNoteDetailView />} />
-            <Route path="purchasing/3-way-match" element={<ThreeWayMatchingView />} />
-            <Route path="procurement/3-way-match" element={<ThreeWayMatchingView />} />
-            <Route path="purchasing/matching" element={<ThreeWayMatchingView />} />
-            <Route path="purchasing/evaluations" element={<SupplierPerformanceEvaluationView />} />
-            <Route path="procurement/evaluations" element={<SupplierPerformanceEvaluationView />} />
-            <Route path="purchasing/supplier-performance" element={<SupplierPerformanceEvaluationView />} />
+            <Route path="purchasing/3-way-match" element={<Navigate to="/purchasing/reports/ctrl-three-way-match" replace />} />
+            <Route path="procurement/3-way-match" element={<Navigate to="/purchasing/reports/ctrl-three-way-match" replace />} />
+            <Route path="purchasing/matching" element={<Navigate to="/purchasing/reports/ctrl-three-way-match" replace />} />
+            <Route path="purchasing/evaluations" element={<Navigate to="/purchasing/reports/sup-performance" replace />} />
+            <Route path="procurement/evaluations" element={<Navigate to="/purchasing/reports/sup-performance" replace />} />
+            <Route path="purchasing/supplier-performance" element={<Navigate to="/purchasing/reports/sup-performance" replace />} />
             <Route path="purchasing/imports" element={<ImportProcurementView />} />
             <Route path="procurement/imports" element={<ImportProcurementView />} />
             <Route path="purchasing/lc" element={<ImportProcurementView />} />

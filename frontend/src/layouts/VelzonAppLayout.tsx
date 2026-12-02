@@ -478,10 +478,10 @@ export const VelzonAppLayout: React.FC = () => {
       <ThemeCustomizerDrawer />
 
       {/* Main Container Layout */}
-      <div className="flex flex-1 min-h-screen">
+      <div className="flex flex-1 min-h-screen print:block print:min-h-0">
         {/* LEFT SIDEBAR (Velzon Material Standard) */}
         <aside
-          className={`${
+          className={`print:hidden ${
             isCollapsed ? 'w-[70px]' : 'w-[250px]'
           } ${getSidebarBgClass()} shrink-0 transition-all duration-300 ease-in-out z-40 sticky top-0 h-screen flex flex-col justify-between hidden md:flex shadow-xs select-none`}
           style={getSidebarBgStyle()}
@@ -718,7 +718,7 @@ export const VelzonAppLayout: React.FC = () => {
         {/* RIGHT COLUMN: TOPBAR + MAIN CONTENT + FOOTER */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* TOP NAVBAR (Height: 70px, Velzon Material Header) */}
-          <header className="h-[70px] bg-white dark:bg-[#262a2f] border-b border-[#e9ebec] dark:border-[#2a2f34] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
+          <header className="print:hidden h-[70px] bg-white dark:bg-[#262a2f] border-b border-[#e9ebec] dark:border-[#2a2f34] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
             {/* Left: Sidebar Toggle + Global Search */}
             <div className="flex items-center gap-3">
               <button
@@ -949,14 +949,14 @@ export const VelzonAppLayout: React.FC = () => {
           </header>
 
           {/* MAIN PAGE CONTENT WRAPPER */}
-          <main className="flex-1 p-4 sm:p-6 overflow-y-auto">
-            <div className={theme.layoutWidth === 'boxed' ? 'max-w-7xl mx-auto' : 'w-full'}>
+          <main className="flex-1 p-4 sm:p-6 overflow-y-auto print:p-0 print:overflow-visible">
+            <div className={theme.layoutWidth === 'boxed' ? 'max-w-7xl mx-auto print:max-w-none' : 'w-full'}>
               <Outlet />
             </div>
           </main>
 
           {/* FOOTER */}
-          <footer className="h-14 bg-white dark:bg-[#262a2f] border-t border-[#e9ebec] dark:border-[#2a2f34] px-6 flex items-center justify-between text-[12px] text-[#878a99]">
+          <footer className="print:hidden h-14 bg-white dark:bg-[#262a2f] border-t border-[#e9ebec] dark:border-[#2a2f34] px-6 flex items-center justify-between text-[12px] text-[#878a99]">
             <div>
               2026 © <span className="font-semibold text-[#495057] dark:text-[#ced4da]">Velzon ERP</span> — Enterprise Clean Architecture
             </div>

@@ -95,7 +95,7 @@ export function HorizonAppLayout() {
 
       {/* LEFT SIDEBAR (Horizon Style with Glass Backdrop & React Router NavLinks) */}
       <aside
-        className={`${
+        className={`print:hidden ${
           isSidebarCollapsed ? 'w-20' : 'w-64'
         } bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between shrink-0 transition-all duration-300 ease-in-out z-30 shadow-xs sticky top-0 h-screen`}
       >
@@ -375,7 +375,7 @@ export function HorizonAppLayout() {
       {/* RIGHT MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* TOPBAR (Horizon Header with Route Name, Date Picker, Notifications, and Quick Action) */}
-        <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20 border-b border-slate-200/80 dark:border-slate-800 px-6 py-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <header className="print:hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20 border-b border-slate-200/80 dark:border-slate-800 px-6 py-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex items-center gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -519,7 +519,7 @@ export function HorizonAppLayout() {
         </header>
 
         {/* MAIN BODY CONTENT VIA OUTLET */}
-        <main className="p-6 flex-1 animate-in fade-in duration-200">
+        <main className="p-6 flex-1 animate-in fade-in duration-200 print:p-0">
           <Outlet />
         </main>
       </div>

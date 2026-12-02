@@ -622,3 +622,34 @@ textarea:focus {
 .text-indigo-800 {
   color: var(--color-primary, #4eb529) !important;
 }
+
+/* ── Global Print Rules: Always print ONLY the main content cleanly ── */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  /* Hide app shell navigation, headers, footers, drawers, and explicitly hidden controls */
+  aside,
+  header,
+  footer,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    flex: none !important;
+    background: #ffffff !important;
+  }
+}
