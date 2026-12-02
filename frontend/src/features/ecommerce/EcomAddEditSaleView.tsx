@@ -69,8 +69,9 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
 
   const stockByProductId = useMemo(() => {
     const map: Record<string, number> = {};
-    (productsPage?.data || []).forEach((p: any) => {
-      map[p.id] = Number(p.currentStock ?? 0);
+    const list = Array.isArray(productsPage?.data) ? productsPage.data : [];
+    list.forEach((p: any) => {
+      map[p.id] = Number(p.currentStock ?? p.quantity ?? 0);
     });
     return map;
   }, [productsPage]);

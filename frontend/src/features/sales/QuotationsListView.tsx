@@ -42,14 +42,6 @@ export interface QuotationItem {
   salesPerson: string;
 }
 
-const SEED_QUOTES: QuotationItem[] = [
-  { id: 'Q001', quotationNo: 'QT-2026-0051', customerName: 'Apex Technologies Corp.', date: '2026-11-01', validUntil: '2026-12-01', amount: 285000, discount: 15000, taxAmount: 38100, status: 'Sent', items: 8, salesPerson: 'Rahul Hasan' },
-  { id: 'Q002', quotationNo: 'QT-2026-0052', customerName: 'Bengal Pharma Ltd.', date: '2026-11-05', validUntil: '2026-12-05', amount: 125000, discount: 5000, taxAmount: 18000, status: 'Accepted', items: 4, salesPerson: 'Sakib Ahmed' },
-  { id: 'Q003', quotationNo: 'QT-2026-0053', customerName: 'Dhaka Steel Mills', date: '2026-11-08', validUntil: '2026-11-30', amount: 540000, discount: 25000, taxAmount: 77250, status: 'ConvertedToSO', items: 12, salesPerson: 'Mita Roy' },
-  { id: 'Q004', quotationNo: 'QT-2026-0054', customerName: 'Nordic Electronics BD', date: '2026-11-10', validUntil: '2026-12-10', amount: 95000, discount: 0, taxAmount: 14250, status: 'Draft', items: 3, salesPerson: 'Rahul Hasan' },
-  { id: 'Q005', quotationNo: 'QT-2026-0055', customerName: 'Chittagong Port Authority', date: '2026-10-15', validUntil: '2026-11-15', amount: 320000, discount: 20000, taxAmount: 45000, status: 'Expired', items: 7, salesPerson: 'Sakib Ahmed' },
-];
-
 interface CreateQuoteForm {
   customerName: string;
   validUntil: string;
@@ -65,7 +57,7 @@ export function QuotationsListView() {
   const [updateQuotation] = useUpdateQuotationMutation();
   const [deleteQuotation] = useDeleteQuotationMutation();
   const [createSalesOrder] = useCreateSalesOrderMutation();
-  const [localQuotes, setLocalQuotes] = useState<QuotationItem[]>(SEED_QUOTES);
+  const [localQuotes, setLocalQuotes] = useState<QuotationItem[]>([]);
 
   // Tabs
   const [activeTab, setActiveTab] = useState<'ALL' | 'DRAFT' | 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'EXPIRED'>('ALL');
@@ -93,18 +85,18 @@ export function QuotationsListView() {
   const { confirm } = useConfirm();
 
   const displayQuotes = useMemo(() => {
-    const remapped: QuotationItem[] = (remoteQuotes || []).map((rq) => ({
+    const remapped: QuotationItem[] = (remoteQuotes || []).map((rq: any) => ({
       id: rq.id,
       quotationNo: rq.quotationNumber || `QT-${rq.id.slice(0, 6)}`,
-      customerName: rq.customerName || 'Valued Enterprise Client',
-      date: '2026-11-10',
-      validUntil: rq.validUntil ? rq.validUntil.split('T')[0] : '2026-12-31',
+      customerName: rq.customerName || 'Walk-in Customer',
+      date: rq.quotationDate ? String(rq.quotationDate).split('T')[0] : (rq.createdAt ? String(rq.createdAt).split('T')[0] : '-'),
+      validUntil: rq.validUntil ? String(rq.validUntil).split('T')[0] : '-',
       amount: Number(rq.totalAmount) || 0,
-      discount: 0,
-      taxAmount: 0,
-      status: (rq.status as QuotationItem['status']) || 'Sent',
-      items: 1,
-      salesPerson: 'Sales Representative',
+      discount: Number(rq.totalDiscount) || 0,
+      taxAmount: Number(rq.totalTax) || 0,
+      status: (rq.status as QuotationItem['status']) || 'Draft',
+      items: Number(rq.itemsCount) || 0,
+      salesPerson: rq.salesPerson || '-',
     }));
     return remapped.length > 0 ? remapped : localQuotes;
   }, [remoteQuotes, localQuotes]);

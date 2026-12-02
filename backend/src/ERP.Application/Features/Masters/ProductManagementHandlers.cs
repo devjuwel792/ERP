@@ -1265,6 +1265,8 @@ public class ProductDropdownDto
     public string? UnitSymbol { get; init; }
     public Guid? UnitId { get; init; }
     public decimal CostPrice { get; init; }
+    public decimal SalePrice { get; init; }
+    public decimal TaxRate { get; init; }
     public string? ProductType { get; init; }
 }
 
@@ -1278,6 +1280,7 @@ public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdo
     public async Task<Result<IReadOnlyList<ProductDropdownDto>>> Handle(GetProductsDropdownQuery q, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""TaxRate"" NUMERIC(10,2) NOT NULL DEFAULT 0;");
         var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
         var productType = string.IsNullOrWhiteSpace(q.ProductType) ? null : q.ProductType.Trim();
         var items = await conn.QueryAsync<ProductDropdownDto>(
@@ -1285,6 +1288,8 @@ public class GetProductsDropdownQueryHandler : IRequestHandler<GetProductsDropdo
                      COALESCE(u.""Symbol"", u_uom.""Symbol"", u_def.""Symbol"", 'pcs') AS ""UnitSymbol"",
                      COALESCE(p.""UnitId"", u_uom.""Id"", u_def.""Id"") AS ""UnitId"",
                      COALESCE(p.""PurchasePrice"", 0) AS ""CostPrice"",
+                     COALESCE(p.""SalePrice"", 0) AS ""SalePrice"",
+                     COALESCE(p.""TaxRate"", 0) AS ""TaxRate"",
                      COALESCE(p.""ProductType"", 'Inventory') AS ""ProductType""
               FROM ""products"" p
               LEFT JOIN ""units"" u ON u.""Id"" = p.""UnitId"" AND u.""IsDeleted"" = FALSE

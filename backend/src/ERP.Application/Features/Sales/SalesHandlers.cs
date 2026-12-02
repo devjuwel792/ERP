@@ -259,12 +259,16 @@ public class SalesExtendedHandlers :
 
     public async Task<Result<IEnumerable<SalesQuotationDto>>> Handle(GetSalesQuotationsQuery request, CancellationToken cancellationToken)
     {
-        var sample = new List<SalesQuotationDto>
-        {
-            new() { Id = Guid.NewGuid(), QuotationNumber = "QUO-2026-001", CustomerName = "Apex Technologies Corp", ValidUntil = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(15)), TotalAmount = 450000.00m, Status = "Draft" },
-            new() { Id = Guid.NewGuid(), QuotationNumber = "QUO-2026-002", CustomerName = "Square Pharmaceuticals Ltd", ValidUntil = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)), TotalAmount = 1850000.00m, Status = "Approved" }
-        };
-        return await Task.FromResult(Result<IEnumerable<SalesQuotationDto>>.Success(sample));
+        using var conn = _db.CreateConnection();
+        const string sql = @"
+            SELECT ""Id"", ""QuotationNumber"", ""CustomerName"",
+                   CAST(""ValidUntil"" AS DATE) AS ""ValidUntil"",
+                   ""TotalAmount"", ""Status""
+            FROM ""salesquotations""
+            WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE
+            ORDER BY ""CreatedAt"" DESC";
+        var rows = await conn.QueryAsync<SalesQuotationDto>(sql, new { request.TenantId });
+        return Result<IEnumerable<SalesQuotationDto>>.Success(rows);
     }
 
     public async Task<Result<Guid>> Handle(CreateSalesQuotationCommand request, CancellationToken cancellationToken)

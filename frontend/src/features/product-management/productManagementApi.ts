@@ -108,7 +108,9 @@ export interface DropdownItem {
   code?: string;
   sku?: string;
   price?: number;
+  salePrice?: number;
   costPrice?: number;
+  taxRate?: number;
   unitId?: string;
   unitSymbol?: string;
   productType?: string;

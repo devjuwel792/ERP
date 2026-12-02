@@ -13,6 +13,7 @@ import {
   Loader2,
   Layers,
   AlertTriangle,
+  X,
 } from 'lucide-react';
 import {
   useGetQuotationByIdQuery,
@@ -49,9 +50,22 @@ interface QuoteLineItem {
   remarks?: string;
 }
 
-export function SalesQuotationCreateEditView() {
+export interface SalesQuotationCreateEditViewProps {
+  quotationId?: string | null;
+  isModal?: boolean;
+  onClose?: () => void;
+  onSuccess?: () => void;
+}
+
+export function SalesQuotationCreateEditView({
+  quotationId,
+  isModal = false,
+  onClose,
+  onSuccess,
+}: SalesQuotationCreateEditViewProps = {}) {
   const navigate = useNavigate();
-  const { id } = useParams<{ id?: string }>();
+  const { id: paramId } = useParams<{ id?: string }>();
+  const id = quotationId !== undefined ? quotationId || undefined : paramId;
   const isEditing = Boolean(id);
   const toast = useToast();
 
@@ -66,8 +80,9 @@ export function SalesQuotationCreateEditView() {
 
   const stockByProductId = useMemo(() => {
     const map: Record<string, number> = {};
-    (productsPage?.data || []).forEach((p: any) => {
-      map[p.id] = Number(p.currentStock ?? 0);
+    const list = Array.isArray(productsPage?.data) ? productsPage.data : [];
+    list.forEach((p: any) => {
+      map[p.id] = Number(p.currentStock ?? p.quantity ?? 0);
     });
     return map;
   }, [productsPage]);
@@ -222,7 +237,8 @@ export function SalesQuotationCreateEditView() {
           const prod = products.find((p: any) => p.id === patch.productId) as any;
           if (prod) {
             next.productName = prod.name || '';
-            next.unitPrice = Number(prod.salePrice || prod.price || 0);
+            next.unitPrice = Number(prod.salePrice || prod.price || prod.costPrice || 0);
+            next.taxRate = Number(prod.taxRate ?? 0);
             if (prod.unitId) {
               next.unitId = prod.unitId;
               const u = units.find((x: any) => x.id === prod.unitId) as any;
@@ -318,11 +334,13 @@ export function SalesQuotationCreateEditView() {
       if (isEditing && id) {
         await updateQuotation({ id, body: payload }).unwrap();
         toast.success('Sales quotation updated successfully.');
-        navigate(`/quotations/${id}`);
+        if (onSuccess) onSuccess();
+        else navigate(`/quotations/${id}`);
       } else {
         const res = await createQuotation(payload).unwrap();
         toast.success('Sales quotation created successfully.');
-        if (res?.data) navigate(`/quotations/${res.data}`);
+        if (onSuccess) onSuccess();
+        else if (res?.data) navigate(`/quotations/${res.data}`);
         else navigate('/quotations');
       }
     } catch (err: any) {
@@ -343,13 +361,15 @@ export function SalesQuotationCreateEditView() {
       {/* Header */}
       <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/quotations')}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+          {!isModal && (
+            <button
+              type="button"
+              onClick={() => navigate('/quotations')}
+              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <FileSpreadsheet className="w-5 h-5 text-blue-600" />
@@ -363,7 +383,7 @@ export function SalesQuotationCreateEditView() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate('/quotations')}
+            onClick={() => (isModal && onClose ? onClose() : navigate('/quotations'))}
             className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
           >
             Cancel
@@ -377,6 +397,16 @@ export function SalesQuotationCreateEditView() {
             <Save className="w-4 h-4" />
             {isEditing ? 'Update Quotation' : 'Save Quotation'}
           </button>
+          {isModal && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+              title="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 

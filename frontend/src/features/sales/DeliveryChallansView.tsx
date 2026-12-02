@@ -40,14 +40,6 @@ export interface DeliveryChallan {
   destination: string;
 }
 
-const SEED_CHALLANS: DeliveryChallan[] = [
-  { id: 'CH001', challanNo: 'DC-2026-0101', soReference: 'SO-2026-0501', customerName: 'Apex Technologies Corp.', dispatchDate: '2026-11-13', vehicleNo: 'DHA-TA-11-4091', driverName: 'Kamrul Islam', driverPhone: '01711-234567', itemsCount: 8, totalWeight: '125 kg', podStatus: 'Signed', destination: 'Gulshan, Dhaka' },
-  { id: 'CH002', challanNo: 'DC-2026-0102', soReference: 'SO-2026-0502', customerName: 'Bengal Pharma Ltd.', dispatchDate: '2026-11-13', vehicleNo: 'CTG-BA-22-7812', driverName: 'Rafiqul Haque', driverPhone: '01812-345678', itemsCount: 4, totalWeight: '48 kg', podStatus: 'InTransit', destination: 'Chittagong Port Area' },
-  { id: 'CH003', challanNo: 'DC-2026-0103', soReference: 'SO-2026-0503', customerName: 'Dhaka Steel Mills', dispatchDate: '2026-11-14', vehicleNo: 'DHA-MN-33-5501', driverName: 'Shahidul Alam', driverPhone: '01911-456789', itemsCount: 20, totalWeight: '2400 kg', podStatus: 'Pending', destination: 'Narayanganj Industrial Zone' },
-  { id: 'CH004', challanNo: 'DC-2026-0104', soReference: 'SO-2026-0498', customerName: 'Nordic Electronics BD', dispatchDate: '2026-11-11', vehicleNo: 'DHA-TA-11-9930', driverName: 'Mizanur Rahman', driverPhone: '01711-567890', itemsCount: 3, totalWeight: '18 kg', podStatus: 'Signed', destination: 'Dhanmondi, Dhaka' },
-  { id: 'CH005', challanNo: 'DC-2026-0105', soReference: 'SO-2026-0499', customerName: 'Chittagong Port Authority', dispatchDate: '2026-11-12', vehicleNo: 'CTG-BA-44-2210', driverName: 'Jalal Uddin', driverPhone: '01812-678901', itemsCount: 15, totalWeight: '800 kg', podStatus: 'Returned', destination: 'CPA Headquarters, Chittagong' },
-];
-
 interface CreateChallanForm {
   soReference: string;
   customerName: string;
@@ -63,7 +55,7 @@ export function DeliveryChallansView() {
   const [createChallan] = useCreateDeliveryChallanMutation();
   const [updateChallan] = useUpdateDeliveryChallanMutation();
   const [deleteChallan] = useDeleteDeliveryChallanMutation();
-  const [localChallans, setLocalChallans] = useState<DeliveryChallan[]>(SEED_CHALLANS);
+  const [localChallans, setLocalChallans] = useState<DeliveryChallan[]>([]);
 
   // Tabs
   const [activeTab, setActiveTab] = useState<'ALL' | 'IN_TRANSIT' | 'SIGNED' | 'PENDING' | 'RETURNED'>('ALL');

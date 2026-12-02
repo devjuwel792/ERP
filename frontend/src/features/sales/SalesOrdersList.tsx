@@ -42,42 +42,6 @@ export interface SalesOrderItem {
   itemCount: number;
 }
 
-const DEFAULT_ORDERS: SalesOrderItem[] = [
-  {
-    id: 'so-1',
-    orderNumber: 'SO-2026-0001',
-    customerName: 'Apex Technologies Corp',
-    orderDate: '2026-11-10',
-    deliveryDate: '2026-11-18',
-    totalAmount: 1350000,
-    paymentStatus: 'Paid',
-    status: 'Delivered',
-    itemCount: 10,
-  },
-  {
-    id: 'so-2',
-    orderNumber: 'SO-2026-0002',
-    customerName: 'Meghna Logistics Ltd',
-    orderDate: '2026-11-11',
-    deliveryDate: '2026-11-20',
-    totalAmount: 712500,
-    paymentStatus: 'Partial',
-    status: 'Processing',
-    itemCount: 25,
-  },
-  {
-    id: 'so-3',
-    orderNumber: 'SO-2026-0003',
-    customerName: 'Square Pharmaceuticals Ltd',
-    orderDate: '2026-11-12',
-    deliveryDate: '2026-11-25',
-    totalAmount: 2450000,
-    paymentStatus: 'Paid',
-    status: 'Confirmed',
-    itemCount: 40,
-  },
-];
-
 export function SalesOrdersList() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
@@ -85,10 +49,10 @@ export function SalesOrdersList() {
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
   const [deleteOrderMutation] = useDeleteSalesOrderMutation();
-  const [orders, setOrders] = useState<SalesOrderItem[]>(DEFAULT_ORDERS);
+  const [orders, setOrders] = useState<SalesOrderItem[]>([]);
 
   useEffect(() => {
-    if (apiOrders && Array.isArray(apiOrders) && apiOrders.length > 0) {
+    if (apiOrders && Array.isArray(apiOrders)) {
       setOrders(apiOrders);
     }
   }, [apiOrders]);

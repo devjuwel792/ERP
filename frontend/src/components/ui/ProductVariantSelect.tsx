@@ -26,9 +26,10 @@ export function ProductVariantSelect({
   onSelect,
 }: ProductVariantSelectProps) {
   const toast = useToast();
-  const { data: variants = [], isFetching } = useGetProductVariantsQuery(productId, {
+  const { data: rawVariants, isFetching } = useGetProductVariantsQuery(productId, {
     skip: !productId,
   });
+  const variants = Array.isArray(rawVariants) ? rawVariants : [];
 
   // Auto-select the first variant when a product has variants and none is selected yet
   useEffect(() => {
@@ -76,6 +77,11 @@ export function ProductVariantSelect({
     }
   };
 
+  const selectedVariant = useMemo(
+    () => variants.find((v) => v.id === variantId),
+    [variants, variantId]
+  );
+
   if (!productId) {
     return (
       <span className="text-[11px] text-slate-400 dark:text-slate-500 italic">
@@ -83,11 +89,6 @@ export function ProductVariantSelect({
       </span>
     );
   }
-
-  const selectedVariant = useMemo(
-    () => variants.find((v) => v.id === variantId),
-    [variants, variantId]
-  );
 
   return (
     <div className="space-y-1">
