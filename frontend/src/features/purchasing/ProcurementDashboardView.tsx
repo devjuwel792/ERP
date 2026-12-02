@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TrendingUp,
@@ -19,6 +19,21 @@ import { useGetProcurementDashboardSummaryQuery } from './purchasingApi';
 export function ProcurementDashboardView() {
   const navigate = useNavigate();
   const { data: summary, isLoading, refetch } = useGetProcurementDashboardSummaryQuery();
+  const [extraCharts, setExtraCharts] = useState<any>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('erp_access_token') || '';
+    fetch('/api/v1/purchasing/reports/dashboard', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data?.charts) {
+          setExtraCharts(res.data.charts);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   if (isLoading) {
     return (
@@ -285,6 +300,45 @@ export function ProcurementDashboardView() {
           </div>
         </div>
       </div>
+
+      {/* Live Supplier & Branch Analytics */}
+      {extraCharts && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Top Suppliers by Spend</h2>
+              <button onClick={() => navigate('/purchasing/reports/sup-purchase-summary')} className="text-xs font-semibold text-indigo-600 hover:underline">
+                View All →
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              {(extraCharts.supplierWise || []).slice(0, 5).map((s: any, i: number) => (
+                <div key={i} className="flex items-center justify-between text-xs p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">{s.label}</span>
+                  <span className="font-mono font-bold text-indigo-600">৳{Number(s.value || 0).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Branch-wise Purchase Spend</h2>
+              <button onClick={() => navigate('/purchasing/reports/overview-branch')} className="text-xs font-semibold text-indigo-600 hover:underline">
+                View Report →
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              {(extraCharts.branchWise || []).map((b: any, i: number) => (
+                <div key={i} className="flex items-center justify-between text-xs p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">{b.label}</span>
+                  <span className="font-mono font-bold text-emerald-600">৳{Number(b.value || 0).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

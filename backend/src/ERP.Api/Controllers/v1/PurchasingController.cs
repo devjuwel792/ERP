@@ -6416,6 +6416,48 @@ public class PurchasingController : ControllerBase
         return Ok(ApiResponse<ProcurementDashboardSummaryDto>.Ok(dto));
     }
 
+    [HttpGet("workflow/metrics")]
+    public async Task<IActionResult> GetWorkflowMetrics([FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+
+        var pr = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchaserequisitions"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;", new { TenantId = targetTenantId });
+        var rfq = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""requestforquotations"" WHERE ""TenantId"" = @TenantId;", new { TenantId = targetTenantId });
+        var quotation = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""supplierquotations"" WHERE ""TenantId"" = @TenantId;", new { TenantId = targetTenantId });
+        var cs = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""comparativestatements"" WHERE ""TenantId"" = @TenantId;", new { TenantId = targetTenantId });
+        var pendingPr = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchaserequisitions"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE AND ""Status"" IN ('Pending', 'PendingApproval');", new { TenantId = targetTenantId });
+        var pendingPo = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchaseorders"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE AND ""Status"" IN ('Draft', 'Pending');", new { TenantId = targetTenantId });
+        var po = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchaseorders"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;", new { TenantId = targetTenantId });
+        var grn = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""goodsreceivednotes"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;", new { TenantId = targetTenantId });
+        var invoice = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchases"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { TenantId = targetTenantId });
+        var payment = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchasepayments"" WHERE ""TenantId"" = @TenantId;", new { TenantId = targetTenantId });
+        var ret = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""purchasereturns"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;", new { TenantId = targetTenantId });
+
+        int imports = 0;
+        var hasImports = await conn.ExecuteScalarAsync<string?>(@"SELECT to_regclass('public.importlcs')::text;");
+        if (hasImports != null)
+        {
+            imports = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""importlcs"" WHERE ""TenantId"" = @TenantId;", new { TenantId = targetTenantId });
+        }
+
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            pr,
+            rfq,
+            quotation,
+            cs,
+            approvals = pendingPr + pendingPo,
+            po,
+            imports,
+            grn,
+            threeWayMatch = invoice,
+            invoice,
+            payment,
+            @return = ret
+        }));
+    }
+
     // --- PURCHASE RETURNS ---
     private static async Task EnsurePurchaseReturnsSchemaAsync(IDbConnection conn, IDbTransaction? tx = null)
     {

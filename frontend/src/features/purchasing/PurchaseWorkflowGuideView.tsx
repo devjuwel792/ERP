@@ -221,7 +221,7 @@ const NODES: WorkflowNode[] = [
     title: '3-Way Matching Engine',
     bengaliTitle: 'থ্রি-ওয়ে ম্যাচিং যাচাই',
     category: 'finance',
-    route: '/purchasing/3-way-match',
+    route: '/purchasing/reports/ctrl-three-way-match',
     icon: 'ShieldCheck',
     x: 660,
     y: 440,
@@ -364,6 +364,40 @@ export function PurchaseWorkflowGuideView() {
   const [selectedNodeId, setSelectedNodeId] = useState<string>('pr');
   const [isAnimating, setIsAnimating] = useState(true);
   const animTimeRef = useRef(0);
+  const [liveMetrics, setLiveMetrics] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const token = localStorage.getItem('erp_access_token') || '';
+    fetch('/api/v1/purchasing/workflow/metrics', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data) {
+          setLiveMetrics(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const getNodeCount = (id: string): number | undefined => {
+    const map: Record<string, string> = {
+      pr: 'pr',
+      rfq: 'rfq',
+      quotation: 'quotation',
+      cs: 'cs',
+      approvals: 'approvals',
+      po: 'po',
+      imports: 'imports',
+      grn: 'grn',
+      '3-way-match': 'threeWayMatch',
+      invoice: 'invoice',
+      payment: 'payment',
+      return: 'return',
+    };
+    const k = map[id] || id;
+    return liveMetrics[k];
+  };
 
   const selectedNode = NODES.find((n) => n.id === selectedNodeId) || NODES[0];
 
@@ -822,11 +856,16 @@ export function PurchaseWorkflowGuideView() {
               #{selectedNode.stepNumber}
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 {selectedNode.title}
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                   {selectedNode.bengaliTitle}
                 </span>
+                {getNodeCount(selectedNode.id) !== undefined && (
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                    {getNodeCount(selectedNode.id)} Live Records
+                  </span>
+                )}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {selectedNode.shortDesc}
@@ -961,7 +1000,9 @@ export function PurchaseWorkflowGuideView() {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400 truncate max-w-[140px]">{node.roles}</span>
+                  <span className="text-slate-500 font-semibold">
+                    {getNodeCount(node.id) !== undefined ? `${getNodeCount(node.id)} records` : node.roles}
+                  </span>
                   <button
                     type="button"
                     onClick={(e) => {

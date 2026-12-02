@@ -23,7 +23,19 @@ import { FixedAssetsView, ChartOfAccountsView, JournalVoucherListView, Financial
 import { BudgetCostManagementView } from './features/finance/BudgetCostManagementView';
 import { UserListView } from './features/security/UserListView';
 import { RolePermissionMatrixView } from './features/security/RolePermissionMatrixView';
-import { EcommerceStorefrontView } from './features/ecommerce/EcommerceStorefrontView';
+import {
+  EcommerceStorefrontView,
+  EcomSalesListView,
+  EcomAddEditSaleView,
+  EcomSaleDetailView,
+  EcomSalesCartsListView,
+  EcomSalesCartFormView,
+  EcomSalesCartDetailView,
+  EcomOrdersListView,
+  EcomSaleReturnsView,
+  EcomCustomersView,
+  EcomWarrantyClaimsView,
+} from './features/ecommerce';
 import { ContractManagementView } from './features/contracts/ContractManagementView';
 import { RiskComplianceView } from './features/governance/RiskComplianceView';
 import { CategoriesView, CustomerMasterView, SupplierMasterView, CatalogManagementView } from './features/masters';
@@ -381,6 +393,18 @@ export function App() {
             <Route path="pos/z-reports" element={<PosShiftsView />} />
             <Route path="ecommerce" element={<EcommerceStorefrontView />} />
             <Route path="ecommerce/storefront" element={<EcommerceStorefrontView />} />
+            <Route path="ecommerce/sales" element={<EcomSalesListView />} />
+            <Route path="ecommerce/sales/add" element={<EcomAddEditSaleView />} />
+            <Route path="ecommerce/sales/:id" element={<EcomSaleDetailView />} />
+            <Route path="ecommerce/sales/:id/edit" element={<EcomAddEditSaleView />} />
+            <Route path="ecommerce/sales-carts" element={<EcomSalesCartsListView />} />
+            <Route path="ecommerce/sales-carts/create" element={<EcomSalesCartFormView />} />
+            <Route path="ecommerce/sales-carts/:id" element={<EcomSalesCartDetailView />} />
+            <Route path="ecommerce/sales-carts/:id/edit" element={<EcomSalesCartFormView />} />
+            <Route path="ecommerce/orders" element={<EcomOrdersListView />} />
+            <Route path="ecommerce/sale-returns" element={<EcomSaleReturnsView />} />
+            <Route path="ecommerce/customers" element={<EcomCustomersView />} />
+            <Route path="ecommerce/warranty-claims" element={<EcomWarrantyClaimsView />} />
           </Route>
 
           {/* Manufacturing & QMS */}

@@ -1,3 +1,13 @@
 export { EcommerceStorefrontView } from './EcommerceStorefrontView';
+export { EcomSalesListView } from './EcomSalesListView';
+export { EcomAddEditSaleView } from './EcomAddEditSaleView';
+export { EcomSaleDetailView } from './EcomSaleDetailView';
+export { EcomSalesCartsListView } from './EcomSalesCartsListView';
+export { EcomSalesCartFormView } from './EcomSalesCartFormView';
+export { EcomSalesCartDetailView } from './EcomSalesCartDetailView';
+export { EcomOrdersListView } from './EcomOrdersListView';
+export { EcomSaleReturnsView } from './EcomSaleReturnsView';
+export { EcomCustomersView } from './EcomCustomersView';
+export { EcomWarrantyClaimsView } from './EcomWarrantyClaimsView';
 export * from './ecommerceApi';
-
+export * from './ecommerceSalesApi';

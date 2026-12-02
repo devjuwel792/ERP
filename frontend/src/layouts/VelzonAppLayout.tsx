@@ -247,6 +247,12 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/organization/counters', label: 'Billing Counters (HQ & Branch)' },
           { path: '/pos/shifts', label: 'Shifts & Z-Reports' },
           { path: '/ecommerce', label: 'Omnichannel Store' },
+          { path: '/ecommerce/sales', label: 'E-Com Sales & POS' },
+          { path: '/ecommerce/sales-carts', label: 'Sales Carts' },
+          { path: '/ecommerce/orders', label: 'E-Com Orders' },
+          { path: '/ecommerce/sale-returns', label: 'E-Com Sale Returns' },
+          { path: '/ecommerce/customers', label: 'E-Com Customers' },
+          { path: '/ecommerce/warranty-claims', label: 'E-Com Warranty Claims' },
         ],
       },
       {
