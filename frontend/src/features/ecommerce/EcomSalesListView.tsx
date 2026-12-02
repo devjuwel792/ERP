@@ -18,6 +18,7 @@ import {
   useCompleteEcomSaleMutation,
   useCancelEcomSaleMutation,
   useDeleteEcomSaleMutation,
+  useHardDeleteEcomSaleMutation,
 } from './ecommerceSalesApi';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -57,6 +58,7 @@ export function EcomSalesListView() {
   const [completeSale] = useCompleteEcomSaleMutation();
   const [cancelSale] = useCancelEcomSaleMutation();
   const [deleteSale] = useDeleteEcomSaleMutation();
+  const [hardDeleteSale] = useHardDeleteEcomSaleMutation();
 
   const sales = data?.data || [];
   const total = data?.total || 0;
@@ -262,18 +264,39 @@ export function EcomSalesListView() {
                             <XCircle className="w-3.5 h-3.5" />
                           </button>
                         )}
-                        <button
-                          onClick={() => navigate(`/ecommerce/sales/${sale.id}?print=1`)}
-                          title="Print Invoice"
-                          className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                        </button>
+                        {perms.canPrint && (
+                          <button
+                            onClick={() => navigate(`/ecommerce/sales/${sale.id}?print=1`)}
+                            title="Print Invoice (Main Content)"
+                            className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         {perms.canDelete && (
                           <button
                             onClick={() => handleDelete(sale.id)}
-                            title="Delete Sale"
-                            className="p-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-600"
+                            title="Soft Delete Sale"
+                            className="p-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-500"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {perms.canHardDelete && (
+                          <button
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Permanent Hard Delete?',
+                                message: `Permanently purge sale ${sale.invoice_no} from PostgreSQL?`,
+                                confirmText: 'Purge Permanently',
+                              });
+                              if (!ok) return;
+                              await hardDeleteSale(sale.id).unwrap();
+                              toast.success('Sale permanently purged.');
+                              refetch();
+                            }}
+                            title="Hard Delete (Permanent Purge)"
+                            className="p-1.5 rounded hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

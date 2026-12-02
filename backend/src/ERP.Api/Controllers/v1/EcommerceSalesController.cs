@@ -437,6 +437,19 @@ public class EcommerceSalesController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(true, "Sale deleted."));
     }
 
+    [HttpDelete("sales/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteSale(Guid id, [FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"DELETE FROM ""ecomsaleitems"" WHERE ""SaleId"" = @Id;", new { Id = id });
+        await conn.ExecuteAsync(@"DELETE FROM ""ecomsalepayments"" WHERE ""SaleId"" = @Id;", new { Id = id });
+        var affected = await conn.ExecuteAsync(@"DELETE FROM ""ecomsales"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sale not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sale permanently purged."));
+    }
+
     // =========================================================================
     // 2. SALES CARTS
     // =========================================================================

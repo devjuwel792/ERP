@@ -5,9 +5,12 @@ import {
   useCreateQuotationMutation,
   useUpdateQuotationMutation,
   useDeleteQuotationMutation,
+  useHardDeleteQuotationMutation,
+  useApproveQuotationMutation,
   useCreateSalesOrderMutation,
 } from './salesApi';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useModulePermission } from '../security/useModulePermission';
 import {
   FileText,
   Plus,
@@ -52,10 +55,13 @@ interface CreateQuoteForm {
 
 export function QuotationsListView() {
   const navigate = useNavigate();
-  const { data: remoteQuotes, isLoading, refetch } = useGetQuotationsQuery();
+  const perms = useModulePermission('Sales.Quotations');
+  const { data: remoteQuotes, isLoading, refetch } = useGetQuotationsQuery(undefined, { skip: !perms.canRead });
   const [createQuotation] = useCreateQuotationMutation();
   const [updateQuotation] = useUpdateQuotationMutation();
   const [deleteQuotation] = useDeleteQuotationMutation();
+  const [hardDeleteQuotation] = useHardDeleteQuotationMutation();
+  const [approveQuotation] = useApproveQuotationMutation();
   const [createSalesOrder] = useCreateSalesOrderMutation();
   const [localQuotes, setLocalQuotes] = useState<QuotationItem[]>([]);
 
@@ -241,6 +247,22 @@ export function QuotationsListView() {
     showToast('Quotation deleted.');
   };
 
+  const handleHardDeleteQuote = async (q: QuotationItem) => {
+    const ok = await confirm({
+      title: 'Permanent Hard Delete?',
+      message: `Permanently purge quotation ${q.quotationNo} and all its items from PostgreSQL? This cannot be undone.`,
+      confirmText: 'Purge Permanently',
+    });
+    if (!ok) return;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
+      await hardDeleteQuotation(q.id).unwrap();
+      refetch();
+    } else {
+      setLocalQuotes((prev) => prev.filter((x) => x.id !== q.id));
+    }
+    showToast('Quotation permanently purged.');
+  };
+
   const handleExcelExport = () => {
     const csvContent =
       'data:text/csv;charset=utf-8,' +
@@ -345,22 +367,26 @@ export function QuotationsListView() {
           </div>
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Create Quotation Button */}
-          <button
-            onClick={() => navigate('/quotations/create')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Create Quotation</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/quotations/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Create Quotation</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -520,7 +546,7 @@ export function QuotationsListView() {
                       <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
                       <td className="px-3 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          {q.status === 'Accepted' && (
+                          {perms.canCreate && q.status === 'Accepted' && (
                             <button
                               onClick={() => handleConvert(q.id)}
                               title="Convert to Sales Order"
@@ -529,7 +555,7 @@ export function QuotationsListView() {
                               <ArrowRight className="w-3.5 h-3.5 text-purple-600" />
                             </button>
                           )}
-                          {q.status === 'Draft' && (
+                          {perms.canUpdate && q.status === 'Draft' && (
                             <button
                               onClick={async () => {
                                 if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
@@ -545,10 +571,6 @@ export function QuotationsListView() {
                                   }).unwrap();
                                   refetch();
                                   showToast('Quotation sent to customer.');
-                                } else {
-                                  setLocalQuotes((prev) =>
-                                    prev.map((x) => (x.id === q.id ? { ...x, status: 'Sent' as const } : x))
-                                  );
                                 }
                               }}
                               title="Send to Customer"
@@ -557,82 +579,70 @@ export function QuotationsListView() {
                               <Send className="w-3.5 h-3.5 text-blue-600" />
                             </button>
                           )}
-                          {q.status === 'Sent' && (
+                          {perms.canApprove && (q.status === 'Draft' || q.status === 'Sent') && (
                             <button
                               onClick={async () => {
-                                if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
-                                  await updateQuotation({
-                                    id: q.id,
-                                    body: {
-                                      quotationNumber: q.quotationNo,
-                                      customerName: q.customerName,
-                                      validUntil: q.validUntil,
-                                      totalAmount: q.amount,
-                                      status: 'Accepted',
-                                    },
-                                  }).unwrap();
-                                  refetch();
-                                  showToast('Quotation marked as Accepted.');
-                                } else {
-                                  setLocalQuotes((prev) =>
-                                    prev.map((x) => (x.id === q.id ? { ...x, status: 'Accepted' as const } : x))
-                                  );
-                                }
+                                const ok = await confirm({
+                                  title: 'Approve Quotation',
+                                  message: `Approve quotation ${q.quotationNo}?`,
+                                  confirmText: 'Approve',
+                                });
+                                if (!ok) return;
+                                await approveQuotation(q.id).unwrap();
+                                refetch();
+                                showToast('Quotation approved.');
                               }}
-                              title="Mark Accepted"
+                              title="Approve Quotation"
                               className="hover:text-emerald-600 transition"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                             </button>
                           )}
-                          <button
-                            onClick={() => {
-                              if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
-                                navigate(`/quotations/${q.id}`);
-                              } else {
-                                showToast('Create a new quotation to view full database voucher details.');
-                              }
-                            }}
-                            title="View Quotation Details"
-                            className="hover:text-indigo-600 transition"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-indigo-600" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
-                                navigate(`/quotations/${q.id}/edit`);
-                                return;
-                              }
-                              setEditingQuoteId(q.id);
-                              setForm({
-                                customerName: q.customerName,
-                                validUntil: q.validUntil,
-                                discount: String(q.discount || 0),
-                                salesPerson: q.salesPerson || '',
-                                notes: '',
-                              });
-                              setShowModal(true);
-                            }}
-                            title="Edit Quotation"
-                            className="hover:text-blue-600 transition"
-                          >
-                            <Edit className="w-3.5 h-3.5 text-blue-600" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteQuote(q)}
-                            title="Delete Quotation"
-                            className="hover:text-rose-600 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                          </button>
-                          <button
-                            onClick={() => window.print()}
-                            title="Print Quotation"
-                            className="hover:text-slate-800 transition"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canDetailsView && (
+                            <button
+                              onClick={() => navigate(`/quotations/${q.id}`)}
+                              title="View Quotation Details"
+                              className="hover:text-indigo-600 transition"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                            </button>
+                          )}
+                          {perms.canUpdate && (
+                            <button
+                              onClick={() => navigate(`/quotations/${q.id}/edit`)}
+                              title="Edit Quotation"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Edit className="w-3.5 h-3.5 text-blue-600" />
+                            </button>
+                          )}
+                          {perms.canDelete && (
+                            <button
+                              onClick={() => handleDeleteQuote(q)}
+                              title="Soft Delete Quotation"
+                              className="hover:text-rose-600 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            </button>
+                          )}
+                          {perms.canHardDelete && (
+                            <button
+                              onClick={() => handleHardDeleteQuote(q)}
+                              title="Hard Delete (Permanent Purge)"
+                              className="hover:text-rose-800 transition font-bold"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-700" />
+                            </button>
+                          )}
+                          {perms.canPrint && (
+                            <button
+                              onClick={() => navigate(`/quotations/${q.id}?print=1`)}
+                              title="Print Quotation Voucher (Main Content)"
+                              className="hover:text-slate-800 transition"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{q.date}</td>

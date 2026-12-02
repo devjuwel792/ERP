@@ -106,6 +106,12 @@ export const ecommerceSalesApi = baseApi.injectEndpoints({
         method: 'DELETE',
       }),
     }),
+    hardDeleteEcomSale: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/ecommerce/sales/${id}/permanent`,
+        method: 'DELETE',
+      }),
+    }),
 
     // ── Sales Carts ──
     getEcomSalesCarts: builder.query<{ success: boolean; data: EcomSalesCartItem[]; total: number; page: number; totalPage: number }, { search?: string; status?: string; page?: number; limit?: number } | void>({
@@ -208,6 +214,7 @@ export const {
   useCompleteEcomSaleMutation,
   useCancelEcomSaleMutation,
   useDeleteEcomSaleMutation,
+  useHardDeleteEcomSaleMutation,
   useGetEcomSalesCartsQuery,
   useGetEcomSalesCartByIdQuery,
   useCreateEcomSalesCartMutation,

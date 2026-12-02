@@ -27,8 +27,10 @@ import {
   useCreateSalesOrderMutation,
   useUpdateSalesOrderMutation,
   useDeleteSalesOrderMutation,
+  useHardDeleteSalesOrderMutation,
 } from './salesApi';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export interface SalesOrderItem {
   id: string;
@@ -45,10 +47,12 @@ export interface SalesOrderItem {
 export function SalesOrdersList() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
-  const { data: apiOrders, isLoading, refetch } = useGetSalesOrdersQuery({});
+  const perms = useModulePermission('Sales.Orders');
+  const { data: apiOrders, isLoading, refetch } = useGetSalesOrdersQuery({}, { skip: !perms.canRead });
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
   const [deleteOrderMutation] = useDeleteSalesOrderMutation();
+  const [hardDeleteOrderMutation] = useHardDeleteSalesOrderMutation();
   const [orders, setOrders] = useState<SalesOrderItem[]>([]);
 
   useEffect(() => {
@@ -578,46 +582,73 @@ export function SalesOrdersList() {
                           </button>
 
                           {/* Edit Order */}
-                          <button
-                            onClick={() => {
-                              setEditingOrderId(order.id);
-                              setNewCustomerName(order.customerName);
-                              setNewOrderNumber(order.orderNumber);
-                              setNewOrderDate(order.orderDate);
-                              setNewDeliveryDate(order.deliveryDate);
-                              setNewAmount(String(order.totalAmount || 0));
-                              setNewStatus(
-                                (order.status === 'Cancelled' ? 'Confirmed' : order.status) as
-                                  | 'Confirmed'
-                                  | 'Processing'
-                                  | 'Delivered'
-                              );
-                              setNewItemCount(String(order.itemCount || 1));
-                              setIsCreateModalOpen(true);
-                            }}
-                            title="Edit Order"
-                            className="hover:text-blue-600 transition"
-                          >
-                            <Edit className="w-3.5 h-3.5 text-blue-600" />
-                          </button>
+                          {perms.canUpdate && (
+                            <button
+                              onClick={() => {
+                                setEditingOrderId(order.id);
+                                setNewCustomerName(order.customerName);
+                                setNewOrderNumber(order.orderNumber);
+                                setNewOrderDate(order.orderDate);
+                                setNewDeliveryDate(order.deliveryDate);
+                                setNewAmount(String(order.totalAmount || 0));
+                                setNewStatus(
+                                  (order.status === 'Cancelled' ? 'Confirmed' : order.status) as
+                                    | 'Confirmed'
+                                    | 'Processing'
+                                    | 'Delivered'
+                                );
+                                setNewItemCount(String(order.itemCount || 1));
+                                setIsCreateModalOpen(true);
+                              }}
+                              title="Edit Order"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Edit className="w-3.5 h-3.5 text-blue-600" />
+                            </button>
+                          )}
 
-                          {/* Delete */}
-                          <button
-                            onClick={() => handleDeleteOrder(order.id)}
-                            title="Delete Order"
-                            className="hover:text-rose-600 transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {/* Soft Delete */}
+                          {perms.canDelete && (
+                            <button
+                              onClick={() => handleDeleteOrder(order.id)}
+                              title="Soft Delete Order"
+                              className="hover:text-rose-600 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            </button>
+                          )}
+
+                          {/* Hard Delete */}
+                          {perms.canHardDelete && (
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Permanent Hard Delete?',
+                                  message: `Permanently purge order ${order.orderNumber} from PostgreSQL?`,
+                                  confirmText: 'Purge Permanently',
+                                });
+                                if (!ok) return;
+                                await hardDeleteOrderMutation(order.id).unwrap();
+                                refetch();
+                                showToast(`Order ${order.orderNumber} permanently purged.`);
+                              }}
+                              title="Hard Delete (Permanent Purge)"
+                              className="hover:text-rose-800 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-700" />
+                            </button>
+                          )}
 
                           {/* Print */}
-                          <button
-                            onClick={() => setSelectedOrderForInvoice(order)}
-                            title="Print Invoice"
-                            className="hover:text-slate-800 transition"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
+                          {perms.canPrint && (
+                            <button
+                              onClick={() => setSelectedOrderForInvoice(order)}
+                              title="Print Invoice"
+                              className="hover:text-slate-800 transition"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{order.orderDate}</td>

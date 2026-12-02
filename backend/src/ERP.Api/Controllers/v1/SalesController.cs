@@ -169,6 +169,19 @@ public class SalesController : ControllerBase
         return Ok(ApiResponse<bool>.Ok(result.Value, "Sales order cancelled and deleted successfully."));
     }
 
+    [HttpDelete("orders/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+        await conn.ExecuteAsync(@"DELETE FROM ""salesorderitems"" WHERE ""SalesOrderId"" = @Id;", new { Id = id });
+        var affected = await conn.ExecuteAsync(@"DELETE FROM ""salesorders"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales order permanently purged."));
+    }
+
     private static async Task EnsureQuotationsSchemaAsync(System.Data.IDbConnection conn)
     {
         await conn.ExecuteAsync(@"
@@ -512,7 +525,32 @@ public class SalesController : ControllerBase
         await EnsureQuotationsSchemaAsync(conn);
         var affected = await conn.ExecuteAsync(@"UPDATE ""salesquotations"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
         if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Quotation not found."));
-        return Ok(ApiResponse<bool>.Ok(true, "Sales quotation deleted."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales quotation soft-deleted."));
+    }
+
+    [HttpDelete("quotations/{id:guid}/permanent")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
+    public async Task<IActionResult> HardDeleteQuotation(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        await conn.ExecuteAsync(@"DELETE FROM ""salesquotationitems"" WHERE ""QuotationId"" = @Id;", new { Id = id });
+        var affected = await conn.ExecuteAsync(@"DELETE FROM ""salesquotations"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Quotation not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales quotation permanently purged."));
+    }
+
+    [HttpPost("quotations/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> ApproveQuotation(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureQuotationsSchemaAsync(conn);
+        var affected = await conn.ExecuteAsync(@"UPDATE ""salesquotations"" SET ""Status"" = 'Accepted' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Quotation not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales quotation approved."));
     }
 
     [HttpGet("challans")]

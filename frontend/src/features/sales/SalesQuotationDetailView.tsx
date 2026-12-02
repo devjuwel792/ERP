@@ -1,4 +1,5 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Printer,
@@ -12,24 +13,41 @@ import {
   CreditCard,
   Truck,
   Loader2,
+  Trash2,
 } from 'lucide-react';
 import {
   useGetQuotationByIdQuery,
   useUpdateQuotationMutation,
+  useApproveQuotationMutation,
+  useDeleteQuotationMutation,
+  useHardDeleteQuotationMutation,
   useCreateSalesOrderMutation,
 } from './salesApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function SalesQuotationDetailView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const { confirm } = useConfirm();
   const toast = useToast();
+  const perms = useModulePermission('Sales.Quotations');
 
   const { data, isLoading, refetch } = useGetQuotationByIdQuery(id || '', { skip: !id });
   const [updateQuotation] = useUpdateQuotationMutation();
+  const [approveQuotation] = useApproveQuotationMutation();
+  const [deleteQuotation] = useDeleteQuotationMutation();
+  const [hardDeleteQuotation] = useHardDeleteQuotationMutation();
   const [createSalesOrder, { isLoading: isConverting }] = useCreateSalesOrderMutation();
+
+  useEffect(() => {
+    if (searchParams.get('print') === '1' && data?.quotation) {
+      const t = setTimeout(() => window.print(), 300);
+      return () => clearTimeout(t);
+    }
+  }, [searchParams, data]);
 
   if (isLoading) {
     return (
@@ -138,13 +156,15 @@ export function SalesQuotationDetailView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button
-            onClick={() => navigate(`/quotations/${q.id}/edit`)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <Edit className="w-3.5 h-3.5" /> Edit
-          </button>
-          {q.status === 'Draft' && (
+          {perms.canUpdate && (
+            <button
+              onClick={() => navigate(`/quotations/${q.id}/edit`)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Edit className="w-3.5 h-3.5" /> Edit
+            </button>
+          )}
+          {perms.canUpdate && q.status === 'Draft' && (
             <button
               onClick={() => handleStatusChange('Sent', 'Send Quotation')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-semibold"
@@ -152,15 +172,25 @@ export function SalesQuotationDetailView() {
               <Send className="w-3.5 h-3.5" /> Send
             </button>
           )}
-          {(q.status === 'Draft' || q.status === 'Sent') && (
+          {perms.canApprove && (q.status === 'Draft' || q.status === 'Sent') && (
             <button
-              onClick={() => handleStatusChange('Accepted', 'Mark Accepted')}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Approve Quotation',
+                  message: `Approve quotation ${q.quotationNumber}?`,
+                  confirmText: 'Approve',
+                });
+                if (!ok) return;
+                await approveQuotation(q.id).unwrap();
+                toast.success('Quotation approved.');
+                refetch();
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Mark Accepted
+              <CheckCircle2 className="w-3.5 h-3.5" /> Approve
             </button>
           )}
-          {q.status !== 'ConvertedToSO' && (
+          {perms.canCreate && q.status !== 'ConvertedToSO' && (
             <button
               disabled={isConverting}
               onClick={handleConvertToSo}
@@ -169,12 +199,50 @@ export function SalesQuotationDetailView() {
               <ArrowRight className="w-3.5 h-3.5" /> Convert to SO
             </button>
           )}
-          <button
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-slate-700 text-white rounded-xl font-semibold"
-          >
-            <Printer className="w-3.5 h-3.5" /> Print
-          </button>
+          {perms.canDelete && (
+            <button
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Soft Delete Quotation',
+                  message: `Move quotation ${q.quotationNumber} to trash?`,
+                  confirmText: 'Soft Delete',
+                });
+                if (!ok) return;
+                await deleteQuotation(q.id).unwrap();
+                toast.success('Quotation soft-deleted.');
+                navigate('/quotations');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-rose-200 text-rose-600 rounded-xl font-semibold hover:bg-rose-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Soft Delete
+            </button>
+          )}
+          {perms.canHardDelete && (
+            <button
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Permanent Hard Delete?',
+                  message: `Permanently purge quotation ${q.quotationNumber} from PostgreSQL? This cannot be undone.`,
+                  confirmText: 'Purge Permanently',
+                });
+                if (!ok) return;
+                await hardDeleteQuotation(q.id).unwrap();
+                toast.success('Quotation permanently purged.');
+                navigate('/quotations');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Hard Delete
+            </button>
+          )}
+          {perms.canPrint && (
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-slate-700 text-white rounded-xl font-semibold"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
+            </button>
+          )}
         </div>
       </div>
 

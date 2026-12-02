@@ -79,6 +79,10 @@ export const salesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['SalesOrder'],
     }),
+    hardDeleteSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({ url: `/sales/orders/${id}/permanent`, method: 'DELETE' }),
+      invalidatesTags: ['SalesOrder'],
+    }),
     getQuotations: builder.query<any[], { tenantId?: string } | void>({
       query: (params) => ({
         url: '/sales/quotations',
@@ -163,6 +167,12 @@ export const salesApi = baseApi.injectEndpoints({
     deleteQuotation: builder.mutation<any, string>({
       query: (id) => ({ url: `/sales/quotations/${id}`, method: 'DELETE' }),
     }),
+    hardDeleteQuotation: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/quotations/${id}/permanent`, method: 'DELETE' }),
+    }),
+    approveQuotation: builder.mutation<any, string>({
+      query: (id) => ({ url: `/sales/quotations/${id}/approve`, method: 'POST' }),
+    }),
     updateDeliveryChallan: builder.mutation<any, { id: string; body: any }>({
       query: ({ id, body }) => ({ url: `/sales/challans/${id}`, method: 'PUT', body }),
     }),
@@ -215,11 +225,14 @@ export const {
   useCreateSalesOrderMutation,
   useUpdateSalesOrderMutation,
   useDeleteSalesOrderMutation,
+  useHardDeleteSalesOrderMutation,
   useGetQuotationsQuery,
   useGetQuotationByIdQuery,
   useCreateQuotationMutation,
   useUpdateQuotationMutation,
   useDeleteQuotationMutation,
+  useHardDeleteQuotationMutation,
+  useApproveQuotationMutation,
   useGetDeliveryChallansQuery,
   useCreateDeliveryChallanMutation,
   useUpdateDeliveryChallanMutation,
