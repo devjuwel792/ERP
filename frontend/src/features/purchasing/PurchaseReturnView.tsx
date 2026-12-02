@@ -45,6 +45,7 @@ interface ReturnFormLine {
   productVariantId?: string;
   unitId?: string;
   quantity: number;
+  maxQty?: number;
   unitCost: number;
   reason: string;
   batchNumber: string;
@@ -155,6 +156,7 @@ export function PurchaseReturnView() {
           productVariantId: it.productVariantId,
           unitId: it.unitId,
           quantity: Number(it.quantity) || 1,
+          maxQty: Number(it.quantity) || 1,
           unitCost: Number(it.unitCost) || 0,
           reason: 'Damaged on Arrival',
           batchNumber: it.batchNumber || '',
@@ -181,6 +183,7 @@ export function PurchaseReturnView() {
           productVariantId: l.productVariantId,
           unitId: l.unitId,
           quantity: Number(l.rejectedQuantity > 0 ? l.rejectedQuantity : l.acceptedQuantity) || 1,
+          maxQty: Number((l.acceptedQuantity || 0) + (l.rejectedQuantity || 0)) || 1,
           unitCost: Number(l.unitCost) || 0,
           reason: l.rejectedQuantity > 0 ? 'Damaged on Arrival' : 'Quality Issue',
           batchNumber: l.batchNumber || '',
@@ -246,6 +249,11 @@ export function PurchaseReturnView() {
     }
     if (lines.length === 0 || lines.some((l) => !l.productId || l.quantity <= 0)) {
       toast.error('Please add at least one valid product line with return quantity > 0.');
+      return;
+    }
+    const overQtyLine = lines.find((l) => l.maxQty !== undefined && l.quantity > l.maxQty);
+    if (overQtyLine) {
+      toast.error(`Return quantity (${overQtyLine.quantity}) cannot exceed purchased/received quantity (${overQtyLine.maxQty}) for ${overQtyLine.productName}.`);
       return;
     }
 

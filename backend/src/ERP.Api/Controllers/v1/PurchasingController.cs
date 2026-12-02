@@ -6339,37 +6339,29 @@ public class PurchasingController : ControllerBase
 
         var pendingRequisitions = await conn.ExecuteScalarAsync<int>(@"
             SELECT COUNT(*) FROM ""purchaserequisitions"" 
-            WHERE ""TenantId"" = @TenantId AND (""Status"" = 'Pending' OR ""Status"" = 'PendingApproval')",
+            WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE AND (""Status"" = 'Pending' OR ""Status"" = 'PendingApproval')",
             new { TenantId = targetTenantId });
 
         var pendingPurchaseOrders = await conn.ExecuteScalarAsync<int>(@"
             SELECT COUNT(*) FROM ""purchaseorders"" 
-            WHERE ""TenantId"" = @TenantId AND ""Status"" != 'Approved' AND ""Status"" != 'Closed'",
+            WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE AND ""Status"" NOT IN ('Approved', 'Closed', 'Cancelled')",
             new { TenantId = targetTenantId });
 
-        var pendingApprovals = 0;
-        try
-        {
-            pendingApprovals = await conn.ExecuteScalarAsync<int>(@"
-                SELECT COUNT(*) FROM ""documentapprovals"" 
-                WHERE ""TenantId"" = @TenantId AND ""Action"" = 'Submitted'",
-                new { TenantId = targetTenantId });
-        }
-        catch { }
+        var pendingApprovals = pendingRequisitions + pendingPurchaseOrders;
 
         var totalSupplierOutstanding = await conn.ExecuteScalarAsync<decimal>(@"
             SELECT COALESCE(SUM(""DueAmount""), 0) FROM ""purchases"" 
-            WHERE ""TenantId"" = @TenantId",
+            WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE",
             new { TenantId = targetTenantId });
 
         var totalGoodsReceivedQty = await conn.ExecuteScalarAsync<decimal>(@"
             SELECT COALESCE(SUM(""TotalAcceptedQty""), 0) FROM ""goodsreceivednotes"" 
-            WHERE ""TenantId"" = @TenantId",
+            WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE",
             new { TenantId = targetTenantId });
 
         var totalReturnAmount = await conn.ExecuteScalarAsync<decimal>(@"
             SELECT COALESCE(SUM(""TotalAmount""), 0) FROM ""purchasereturns"" 
-            WHERE ""TenantId"" = @TenantId",
+            WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE",
             new { TenantId = targetTenantId });
 
         // 2. Real Monthly Spend Trend from Database (last 6 months)
@@ -6399,7 +6391,7 @@ public class PurchasingController : ControllerBase
             FROM ""purchaseitems"" pi
             JOIN ""purchases"" p ON pi.""PurchaseId"" = p.""Id""
             LEFT JOIN ""products"" pr ON pi.""ProductId"" = pr.""Id""
-            LEFT JOIN ""categories"" c ON pr.""CategoryId"" = c.""Id""
+            LEFT JOIN ""productcategories"" c ON pr.""CategoryId"" = c.""Id""
             WHERE p.""TenantId"" = @TenantId AND p.""IsDeleted"" = FALSE
             GROUP BY c.""Name""
             ORDER BY ""Total"" DESC
@@ -6633,6 +6625,40 @@ public class PurchasingController : ControllerBase
                 foreach (var item in req.Items)
                 {
                     if (item.Quantity <= 0) continue;
+                    if (req.PurchaseId.HasValue)
+                    {
+                        var purchasedQty = await conn.ExecuteScalarAsync<decimal?>(@"
+                            SELECT COALESCE(SUM(""Quantity""), 0) FROM ""purchaseitems""
+                            WHERE ""PurchaseId"" = @PurchaseId AND ""ProductId"" = @ProductId;",
+                            new { PurchaseId = req.PurchaseId.Value, item.ProductId }, tx) ?? 0m;
+                        if (purchasedQty <= 0)
+                        {
+                            tx.Rollback();
+                            return BadRequest(ApiResponse<Guid>.Fail("Cannot return an item that was not part of the linked Purchase Invoice."));
+                        }
+                        if (item.Quantity > purchasedQty)
+                        {
+                            tx.Rollback();
+                            return BadRequest(ApiResponse<Guid>.Fail($"Return quantity ({item.Quantity}) exceeds purchased quantity ({purchasedQty})."));
+                        }
+                    }
+                    else if (req.GoodsReceivedNoteId.HasValue)
+                    {
+                        var grnQty = await conn.ExecuteScalarAsync<decimal?>(@"
+                            SELECT COALESCE(SUM(""AcceptedQuantity"" + ""RejectedQuantity""), 0) FROM ""goodsreceivednotelines""
+                            WHERE ""GoodsReceivedNoteId"" = @GrnId AND ""ProductId"" = @ProductId;",
+                            new { GrnId = req.GoodsReceivedNoteId.Value, item.ProductId }, tx) ?? 0m;
+                        if (grnQty <= 0)
+                        {
+                            tx.Rollback();
+                            return BadRequest(ApiResponse<Guid>.Fail("Cannot return an item that was not part of the linked GRN."));
+                        }
+                        if (item.Quantity > grnQty)
+                        {
+                            tx.Rollback();
+                            return BadRequest(ApiResponse<Guid>.Fail($"Return quantity ({item.Quantity}) exceeds GRN received quantity ({grnQty})."));
+                        }
+                    }
                     string? serialsJson = item.SerialNumbers != null && item.SerialNumbers.Count > 0
                         ? System.Text.Json.JsonSerializer.Serialize(item.SerialNumbers.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList())
                         : null;

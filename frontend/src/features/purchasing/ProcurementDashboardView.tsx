@@ -32,7 +32,7 @@ export function ProcurementDashboardView() {
     {
       label: 'Purchase This Month',
       value: `৳${(summary?.totalPurchaseThisMonth || 0).toLocaleString('en-IN')}`,
-      change: '+14.2% vs last month',
+      change: `${new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}`,
       isPositive: true,
       icon: DollarSign,
       color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
@@ -40,7 +40,7 @@ export function ProcurementDashboardView() {
     {
       label: 'Annual Purchase Spend',
       value: `৳${(summary?.totalPurchaseThisYear || 0).toLocaleString('en-IN')}`,
-      change: 'FY 2026-2027',
+      change: `Year ${new Date().getFullYear()}`,
       isPositive: true,
       icon: TrendingUp,
       color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800'
@@ -199,9 +199,14 @@ export function ProcurementDashboardView() {
           </div>
 
           <div className="h-64 flex items-end gap-4 pt-6 px-2">
-            {(summary?.monthlySpendTrend || []).map((item, idx) => {
-              const maxSpend = 1500000;
-              const heightPct = Math.min(100, Math.max(15, (item.amount / maxSpend) * 100));
+            {(summary?.monthlySpendTrend || []).length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+                No monthly purchase data available yet.
+              </div>
+            ) : (
+              (summary?.monthlySpendTrend || []).map((item, idx) => {
+                const maxSpend = Math.max(1, ...(summary?.monthlySpendTrend || []).map((m) => Number(m.amount) || 0));
+                const heightPct = Math.min(100, Math.max(10, (item.amount / maxSpend) * 100));
               return (
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 group">
                   <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -218,7 +223,8 @@ export function ProcurementDashboardView() {
                   </span>
                 </div>
               );
-            })}
+              })
+            )}
           </div>
         </div>
 
@@ -261,12 +267,20 @@ export function ProcurementDashboardView() {
           </div>
 
           <div className="mt-8 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              <span>Procurement Policy Compliance: 100%</span>
+            <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <span>Live P2P Controls Active</span>
+              </div>
+              <button
+                onClick={() => navigate('/purchasing/reports/ctrl-three-way-match')}
+                className="text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                3-Way Match Report →
+              </button>
             </div>
             <p className="text-slate-500 dark:text-slate-400 mt-1">
-              All active orders exceed 3-way matching threshold tolerances with verified GRN acceptance.
+              Pending Approvals: {summary?.pendingApprovals || 0} | Pending POs: {summary?.pendingPurchaseOrders || 0} | Total GRN Qty: {summary?.totalGoodsReceivedQty || 0}
             </p>
           </div>
         </div>
