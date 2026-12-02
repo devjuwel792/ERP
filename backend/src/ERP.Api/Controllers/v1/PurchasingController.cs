@@ -6384,9 +6384,38 @@ public class PurchasingController : ControllerBase
     private static async Task EnsurePurchaseReturnsSchemaAsync(IDbConnection conn, IDbTransaction? tx = null)
     {
         await conn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ""purchasereturns"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""TenantId"" UUID NOT NULL,
+                ""CompanyId"" UUID NOT NULL,
+                ""ReturnNumber"" VARCHAR(100) NOT NULL,
+                ""PurchaseOrderId"" UUID,
+                ""SupplierId"" UUID NOT NULL,
+                ""ReturnDate"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ""ReturnType"" VARCHAR(20) NOT NULL DEFAULT 'credit_note',
+                ""TotalAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00,
+                ""Status"" VARCHAR(30) NOT NULL DEFAULT 'PendingApproval',
+                ""ApprovalStatus"" VARCHAR(30) NOT NULL DEFAULT 'PendingApproval',
+                ""ApprovedBy"" UUID,
+                ""ApprovedAt"" TIMESTAMPTZ,
+                ""RejectionReason"" TEXT,
+                ""Notes"" TEXT,
+                ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS ""purchasereturnitems"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""ReturnId"" UUID NOT NULL REFERENCES ""purchasereturns""(""Id"") ON DELETE CASCADE,
+                ""ProductId"" UUID NOT NULL,
+                ""Quantity"" NUMERIC(18, 2) NOT NULL,
+                ""UnitCost"" NUMERIC(18, 2) NOT NULL,
+                ""TotalAmount"" NUMERIC(18, 2) NOT NULL,
+                ""Reason"" TEXT
+            );
             ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
             ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""PurchaseId"" UUID;
             ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""GoodsReceivedNoteId"" UUID;
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""ApprovedAt"" TIMESTAMPTZ;
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""RejectionReason"" TEXT;
             ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
             ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
             ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;

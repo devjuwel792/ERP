@@ -72,6 +72,7 @@ import {
   PurchaseWorkflowGuideView
 } from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
+import { PurchaseReturnView } from './features/purchasing/PurchaseReturnView';
 import { WarehousesListView, StockBalancesView } from './features/operations';
 import { PosTerminalView, PosShiftsView, PosCountersView } from './features/pos';
 import { WasteManagementView } from './features/inventory';
@@ -323,8 +324,8 @@ export function App() {
             <Route path="purchasing/comparative-statements/:rfqId" element={<AdvanceComparativeStatementView />} />
             <Route path="purchasing/cs" element={<AdvanceComparativeStatementView />} />
             <Route path="comparative-statements" element={<AdvanceComparativeStatementView />} />
-            <Route path="purchasing/returns" element={<ReturnsManagementView />} />
-            <Route path="purchase-returns" element={<ReturnsManagementView />} />
+            <Route path="purchasing/returns" element={<PurchaseReturnView />} />
+            <Route path="purchase-returns" element={<PurchaseReturnView />} />
             <Route path="purchasing/rfqs" element={<RfqTenderView />} />
             <Route path="purchasing/tenders" element={<RfqTenderView />} />
             <Route path="rfqs" element={<RfqTenderView />} />
