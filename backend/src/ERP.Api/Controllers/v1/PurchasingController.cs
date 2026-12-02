@@ -4706,6 +4706,10 @@ public class PurchasingController : ControllerBase
                 }
             }
 
+            await conn.ExecuteAsync(@"
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""EvaluationScore"" NUMERIC(5, 2);
+                ALTER TABLE ""comparativestatements"" ADD COLUMN IF NOT EXISTS ""ApprovalReference"" VARCHAR(100);", transaction: tx);
+
             // Check if comparative statement already exists for this RFQ
             var existingCsId = await conn.QuerySingleOrDefaultAsync<Guid?>(
                 @"SELECT ""Id"" FROM ""comparativestatements"" WHERE ""RfqId"" = @RfqId;",
@@ -4717,6 +4721,8 @@ public class PurchasingController : ControllerBase
                     UPDATE ""comparativestatements""
                     SET ""Status"" = 'Pending',
                         ""ReviewComment"" = @ReviewComment,
+                        ""EvaluationScore"" = @EvaluationScore,
+                        ""ApprovalReference"" = @ApprovalReference,
                         ""ApprovalWorkflowId"" = @ApprovalWorkflowId,
                         ""CurrentApprovalStep"" = 1,
                         ""TotalApprovalSteps"" = @TotalApprovalSteps,
@@ -4727,6 +4733,8 @@ public class PurchasingController : ControllerBase
                     {
                         Id = existingCsId.Value,
                         req.ReviewComment,
+                        req.EvaluationScore,
+                        req.ApprovalReference,
                         ApprovalWorkflowId = workflowId,
                         TotalApprovalSteps = totalSteps,
                         CurrentApproverRole = firstApproverRole
@@ -4737,10 +4745,12 @@ public class PurchasingController : ControllerBase
                 await conn.ExecuteAsync(@"
                     INSERT INTO ""comparativestatements"" (
                         ""Id"", ""TenantId"", ""CompanyId"", ""RfqId"", ""CsNumber"", ""Status"", ""ReviewComment"",
+                        ""EvaluationScore"", ""ApprovalReference"",
                         ""ApprovalWorkflowId"", ""CurrentApprovalStep"", ""TotalApprovalSteps"", ""CurrentApproverRole"",
                         ""CreatedAt""
                     ) VALUES (
                         gen_random_uuid(), @TenantId, @CompanyId, @RfqId, @CsNumber, 'Pending', @ReviewComment,
+                        @EvaluationScore, @ApprovalReference,
                         @ApprovalWorkflowId, 1, @TotalApprovalSteps, @CurrentApproverRole,
                         CURRENT_TIMESTAMP
                     );", new
@@ -4750,6 +4760,8 @@ public class PurchasingController : ControllerBase
                     req.RfqId,
                     CsNumber = $"CS-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(100, 999)}",
                     req.ReviewComment,
+                    req.EvaluationScore,
+                    req.ApprovalReference,
                     ApprovalWorkflowId = workflowId,
                     TotalApprovalSteps = totalSteps,
                     CurrentApproverRole = firstApproverRole
@@ -5649,6 +5661,18 @@ public class PurchasingController : ControllerBase
                     {
                         tx.Rollback();
                         return BadRequest(ApiResponse<Guid>.Fail("Duplicate serial numbers found within the same GRN line."));
+                    }
+
+                    var prodSerialMeta = await conn.QuerySingleOrDefaultAsync<dynamic>(@"
+                        SELECT ""Name"", COALESCE(""IsSerialProduct"", FALSE) AS ""IsSerialProduct""
+                        FROM ""products"" WHERE ""Id"" = @ProductId;", new { line.ProductId }, tx);
+                    bool requiresSerial = (bool)(prodSerialMeta?.IsSerialProduct ?? false);
+                    int expectedSerialCount = (int)Math.Round(line.AcceptedQuantity);
+                    if (requiresSerial && expectedSerialCount > 0 && serials.Count != expectedSerialCount)
+                    {
+                        tx.Rollback();
+                        string pName = (string?)prodSerialMeta?.Name ?? "Product";
+                        return BadRequest(ApiResponse<Guid>.Fail($"Product '{pName}' is serial-tracked and requires {expectedSerialCount} unique serial number(s), but received {serials.Count}."));
                     }
 
                     if (serials.Count > 0)
@@ -7593,7 +7617,9 @@ public record SaveAdvanceCsRequest(
     Guid RfqId,
     string? CsStatus,
     string? ReviewComment,
-    List<SaveAdvanceCsItemDto>? Items
+    List<SaveAdvanceCsItemDto>? Items,
+    decimal? EvaluationScore = null,
+    string? ApprovalReference = null
 );
 
 public record SaveAdvanceCsItemDto(

@@ -188,6 +188,57 @@ public class InventoryController : ControllerBase
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
         return Ok(ApiResponse<bool>.Ok(true, "Waste record rejected."));
     }
+
+    // --- SERIAL NUMBER TRACKING ON TRANSFERS ---
+    [HttpGet("serials/available")]
+    public async Task<IActionResult> GetAvailableSerials([FromQuery] Guid? productId, [FromQuery] Guid? warehouseId, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var rows = await conn.QueryAsync(@"
+            SELECT ps.""Id"", ps.""ProductId"", p.""Name"" AS ""ProductName"", ps.""WarehouseId"",
+                   w.""Name"" AS ""WarehouseName"", ps.""SerialNumber"", ps.""BatchNumber"",
+                   ps.""WarrantyStartDate"", ps.""WarrantyEndDate"", ps.""Status""
+            FROM ""productserialnumbers"" ps
+            LEFT JOIN ""products"" p ON ps.""ProductId"" = p.""Id""
+            LEFT JOIN ""warehouses"" w ON ps.""WarehouseId"" = w.""Id""
+            WHERE ps.""TenantId"" = @TenantId AND ps.""Status"" = 'InStock'
+              AND (@ProductId::uuid IS NULL OR ps.""ProductId"" = @ProductId::uuid)
+              AND (@WarehouseId::uuid IS NULL OR ps.""WarehouseId"" = @WarehouseId::uuid)
+            ORDER BY ps.""SerialNumber"";",
+            new { TenantId = targetTenantId, ProductId = productId, WarehouseId = warehouseId });
+        return Ok(ApiResponse<IEnumerable<dynamic>>.Ok(rows));
+    }
+
+    [HttpPost("serials/transfer")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager")]
+    public async Task<IActionResult> TransferSerials([FromBody] TransferSerialsRequest req, [FromQuery] Guid? tenantId)
+    {
+        if (req.SerialNumbers == null || req.SerialNumbers.Count == 0)
+            return BadRequest(ApiResponse<bool>.Fail("At least one serial number is required."));
+
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var cleanSerials = req.SerialNumbers.Select(s => s.Trim()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+        var validCount = await conn.ExecuteScalarAsync<int>(@"
+            SELECT COUNT(*) FROM ""productserialnumbers""
+            WHERE ""TenantId"" = @TenantId AND ""Status"" = 'InStock'
+              AND (@SourceWarehouseId::uuid IS NULL OR ""WarehouseId"" = @SourceWarehouseId::uuid)
+              AND LOWER(""SerialNumber"") = ANY(@Serials);",
+            new { TenantId = targetTenantId, req.SourceWarehouseId, Serials = cleanSerials.Select(s => s.ToLowerInvariant()).ToArray() });
+
+        if (validCount != cleanSerials.Length)
+            return BadRequest(ApiResponse<bool>.Fail("One or more serial numbers are not available (InStock) in the source warehouse."));
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""productserialnumbers""
+            SET ""WarehouseId"" = @DestinationWarehouseId
+            WHERE ""TenantId"" = @TenantId AND LOWER(""SerialNumber"") = ANY(@Serials);",
+            new { TenantId = targetTenantId, req.DestinationWarehouseId, Serials = cleanSerials.Select(s => s.ToLowerInvariant()).ToArray() });
+
+        return Ok(ApiResponse<bool>.Ok(true, $"{cleanSerials.Length} serial number(s) transferred to destination warehouse."));
+    }
 }
 
 public class WasteLogDto
@@ -210,5 +261,6 @@ public class WasteLogDto
 
 public record RejectActionRequest(string? Reason);
 public record CreateWasteRequest(Guid? CompanyId, Guid WarehouseId, string WasteNumber, decimal TotalAmount, string? Notes, Guid? ReportedBy);
+public record TransferSerialsRequest(Guid? SourceWarehouseId, Guid DestinationWarehouseId, List<string> SerialNumbers);
 
 

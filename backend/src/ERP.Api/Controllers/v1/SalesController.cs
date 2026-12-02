@@ -299,7 +299,40 @@ public class SalesController : ControllerBase
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not covered" });
         return Ok(ApiResponse<bool>.Ok(true, "Warranty claim rejected."));
     }
+
+    // --- SERIAL NUMBER ASSIGNMENT ON SALES / ISSUE ---
+    [HttpPost("serials/assign")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager,Cashier,WarehouseManager")]
+    public async Task<IActionResult> AssignSerialsOnSale([FromBody] AssignSerialsRequest req, [FromQuery] Guid? tenantId)
+    {
+        if (req.SerialNumbers == null || req.SerialNumbers.Count == 0)
+            return BadRequest(ApiResponse<bool>.Fail("At least one serial number is required."));
+
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var cleanSerials = req.SerialNumbers.Select(s => s.Trim()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+        var validCount = await conn.ExecuteScalarAsync<int>(@"
+            SELECT COUNT(*) FROM ""productserialnumbers""
+            WHERE ""TenantId"" = @TenantId AND ""Status"" = 'InStock'
+              AND LOWER(""SerialNumber"") = ANY(@Serials);",
+            new { TenantId = targetTenantId, Serials = cleanSerials.Select(s => s.ToLowerInvariant()).ToArray() });
+
+        if (validCount != cleanSerials.Length)
+            return BadRequest(ApiResponse<bool>.Fail("One or more serial numbers are not InStock or already assigned."));
+
+        string targetStatus = string.Equals(req.TargetStatus, "Issued", StringComparison.OrdinalIgnoreCase) ? "Issued" : "Sold";
+        await conn.ExecuteAsync(@"
+            UPDATE ""productserialnumbers""
+            SET ""Status"" = @TargetStatus
+            WHERE ""TenantId"" = @TenantId AND LOWER(""SerialNumber"") = ANY(@Serials);",
+            new { TenantId = targetTenantId, TargetStatus = targetStatus, Serials = cleanSerials.Select(s => s.ToLowerInvariant()).ToArray() });
+
+        return Ok(ApiResponse<bool>.Ok(true, $"{cleanSerials.Length} serial number(s) marked as {targetStatus}."));
+    }
 }
+
+public record AssignSerialsRequest(List<string> SerialNumbers, string? TargetStatus = "Sold");
 
 public class SalesReturnHeaderDto
 {
