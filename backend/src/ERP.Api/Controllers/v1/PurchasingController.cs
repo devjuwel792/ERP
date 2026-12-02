@@ -5237,9 +5237,28 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
-        var rows = await conn.ExecuteAsync(@"UPDATE ""goodsreceivednotes"" SET ""Status"" = 'Approved', ""InspectionStatus"" = 'Passed' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { Id = id, TenantId = targetTenantId });
-        if (rows == 0) return NotFound(ApiResponse<bool>.Fail("GRN not found."));
-        return Ok(ApiResponse<bool>.Ok(true, "GRN approved successfully."));
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            var rows = await conn.ExecuteAsync(@"UPDATE ""goodsreceivednotes"" SET ""Status"" = 'Approved', ""InspectionStatus"" = 'Passed' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;", new { Id = id, TenantId = targetTenantId }, tx);
+            if (rows == 0)
+            {
+                tx.Rollback();
+                return NotFound(ApiResponse<bool>.Fail("GRN not found."));
+            }
+
+            var autoBillId = await EnsureAutoPurchaseBillFromGrnAsync(conn, tx, targetTenantId, id);
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, autoBillId.HasValue
+                ? "GRN approved and draft/unpaid Purchase Bill auto-generated."
+                : "GRN approved successfully."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Failed to approve GRN: {ex.Message}"));
+        }
     }
 
     [HttpGet("grn/export")]
@@ -5666,14 +5685,227 @@ public class PurchasingController : ControllerBase
                 await conn.ExecuteAsync(updatePoSql, new { Status = newStatus, PoId = req.PurchaseOrderId.Value, TenantId = targetTenantId }, tx);
             }
 
+            Guid? autoBillId = null;
+            if (string.Equals(headerStatus, "Completed", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(headerStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+            {
+                autoBillId = await EnsureAutoPurchaseBillFromGrnAsync(conn, tx, targetTenantId, newGrnId);
+            }
+
             tx.Commit();
-            return Ok(ApiResponse<Guid>.Ok(newGrnId, $"Goods Received Note {grnNumber} processed successfully and inventory updated."));
+            return Ok(ApiResponse<Guid>.Ok(newGrnId, autoBillId.HasValue
+                ? $"Goods Received Note {grnNumber} processed, inventory updated, and unpaid Purchase Bill auto-created."
+                : $"Goods Received Note {grnNumber} processed successfully and inventory updated."));
         }
         catch (Exception ex)
         {
             tx.Rollback();
             return StatusCode(500, ApiResponse<Guid>.Fail($"Failed to process GRN: {ex.Message}"));
         }
+    }
+
+    private static async Task<Guid?> EnsureAutoPurchaseBillFromGrnAsync(IDbConnection conn, IDbTransaction tx, Guid tenantId, Guid grnId)
+    {
+        var existingBillId = await conn.QueryFirstOrDefaultAsync<Guid?>(@"
+            SELECT ""Id"" FROM ""purchases""
+            WHERE ""TenantId"" = @TenantId AND ""GoodsReceivedNoteId"" = @GrnId AND COALESCE(""IsDeleted"", FALSE) = FALSE
+            LIMIT 1;", new { TenantId = tenantId, GrnId = grnId }, tx);
+        if (existingBillId.HasValue) return null;
+
+        var grn = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
+                   ""PurchaseOrderId"", ""GrnNumber"", ""SupplierInvoiceNo"", ""ReceivedDate"",
+                   COALESCE(""SubTotal"", 0) AS ""SubTotal"",
+                   COALESCE(""TotalDiscount"", 0) AS ""TotalDiscount"",
+                   COALESCE(""TotalTax"", 0) AS ""TotalTax"",
+                   COALESCE(""GrandTotal"", 0) AS ""GrandTotal"",
+                   COALESCE(""TotalAcceptedQty"", 0) AS ""TotalAcceptedQty"",
+                   ""Status""
+            FROM ""goodsreceivednotes""
+            WHERE ""Id"" = @GrnId AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new { GrnId = grnId, TenantId = tenantId }, tx);
+        if (grn == null) return null;
+
+        string status = Convert.ToString(grn.Status ?? "");
+        if (!status.Equals("Completed", StringComparison.OrdinalIgnoreCase) &&
+            !status.Equals("Approved", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var lines = (await conn.QueryAsync<dynamic>(@"
+            SELECT ""ProductId"", ""ProductVariantId"", ""UnitId"", ""AcceptedQuantity"", ""UnitCost"",
+                   COALESCE(""DiscountType"", 'percentage') AS ""DiscountType"",
+                   COALESCE(""DiscountValue"", 0) AS ""DiscountValue"",
+                   COALESCE(""TaxType"", 'percentage') AS ""TaxType"",
+                   COALESCE(""TaxValue"", 0) AS ""TaxValue"",
+                   COALESCE(""LineTotal"", ""AcceptedQuantity"" * ""UnitCost"") AS ""LineTotal"",
+                   ""BatchNumber"", ""ExpiryDate"",
+                   COALESCE(""IsWarranty"", FALSE) AS ""IsWarranty"",
+                   COALESCE(""WarrantyPeriodMonths"", 0) AS ""WarrantyPeriodMonths""
+            FROM ""goodsreceivednotelines""
+            WHERE ""GoodsReceivedNoteId"" = @GrnId AND ""TenantId"" = @TenantId AND ""AcceptedQuantity"" > 0;",
+            new { GrnId = grnId, TenantId = tenantId }, tx)).ToList();
+        if (lines.Count == 0) return null;
+
+        var newBillId = Guid.NewGuid();
+        string grnNumber = Convert.ToString(grn.GrnNumber ?? $"GRN-{grnId.ToString()[..6]}");
+        string? supplierInv = grn.SupplierInvoiceNo as string;
+        string invoiceNo = !string.IsNullOrWhiteSpace(supplierInv)
+            ? supplierInv.Trim()
+            : $"BILL-{grnNumber}";
+
+        decimal subTotal = grn.SubTotal != null ? Convert.ToDecimal((object)grn.SubTotal) : 0m;
+        decimal totalDiscount = grn.TotalDiscount != null ? Convert.ToDecimal((object)grn.TotalDiscount) : 0m;
+        decimal totalTax = grn.TotalTax != null ? Convert.ToDecimal((object)grn.TotalTax) : 0m;
+        decimal grandTotal = grn.GrandTotal != null ? Convert.ToDecimal((object)grn.GrandTotal) : 0m;
+        decimal totalQty = grn.TotalAcceptedQty != null ? Convert.ToDecimal((object)grn.TotalAcceptedQty) : 0m;
+        if (grandTotal <= 0m)
+        {
+            decimal calcTotal = 0m;
+            foreach (var l in lines)
+            {
+                calcTotal += l.LineTotal != null ? Convert.ToDecimal((object)l.LineTotal) : 0m;
+            }
+            grandTotal = calcTotal;
+            if (subTotal <= 0m) subTotal = grandTotal;
+        }
+        if (totalQty <= 0m)
+        {
+            decimal calcQty = 0m;
+            foreach (var l in lines)
+            {
+                calcQty += l.AcceptedQuantity != null ? Convert.ToDecimal((object)l.AcceptedQuantity) : 0m;
+            }
+            totalQty = calcQty;
+        }
+
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""purchases"" (
+                ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""WarehouseId"", ""SupplierId"",
+                ""PurchaseOrderId"", ""GoodsReceivedNoteId"",
+                ""InvoiceNo"", ""PurchaseDate"", ""SubTotal"", ""TotalDiscount"", ""TotalTax"",
+                ""ShippingCost"", ""GrandTotal"", ""TotalQty"", ""PurchaseStatus"", ""PaymentStatus"",
+                ""PaidAmount"", ""DueAmount"", ""Notes"", ""CreatedBy""
+            ) VALUES (
+                @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
+                @PurchaseOrderId, @GoodsReceivedNoteId,
+                @InvoiceNo, @PurchaseDate, @SubTotal, @TotalDiscount, @TotalTax,
+                0, @GrandTotal, @TotalQty, 'received', 'unpaid',
+                0, @GrandTotal, @Notes, @CreatedBy
+            );", new
+        {
+            Id = newBillId,
+            TenantId = tenantId,
+            CompanyId = (Guid)grn.CompanyId,
+            BranchId = (Guid?)grn.BranchId,
+            WarehouseId = (Guid?)grn.WarehouseId,
+            SupplierId = (Guid)grn.SupplierId,
+            PurchaseOrderId = (Guid?)grn.PurchaseOrderId,
+            GoodsReceivedNoteId = grnId,
+            InvoiceNo = invoiceNo,
+            PurchaseDate = (DateTime?)grn.ReceivedDate ?? DateTime.UtcNow,
+            SubTotal = subTotal,
+            TotalDiscount = totalDiscount,
+            TotalTax = totalTax,
+            GrandTotal = grandTotal,
+            TotalQty = totalQty,
+            Notes = $"Auto-generated from GRN {grnNumber}. Verify Supplier Invoice No, Shipping Cost & Tax before payment.",
+            CreatedBy = Guid.Parse("33333333-3333-3333-3333-333333333333")
+        }, tx);
+
+        foreach (var l in lines)
+        {
+            decimal qty = Convert.ToDecimal(l.AcceptedQuantity ?? 0m);
+            decimal unitCost = Convert.ToDecimal(l.UnitCost ?? 0m);
+            decimal lineTotal = Convert.ToDecimal(l.LineTotal ?? (qty * unitCost));
+            await conn.ExecuteAsync(@"
+                INSERT INTO ""purchaseitems"" (
+                    ""Id"", ""TenantId"", ""PurchaseId"", ""WarehouseId"", ""ProductId"", ""ProductVariantId"",
+                    ""Quantity"", ""UnitCost"", ""UnitId"", ""DiscountType"", ""DiscountValue"", ""TotalDiscount"",
+                    ""TaxType"", ""TaxValue"", ""TotalTax"", ""Total"", ""BatchNumber"", ""ExpiryDate"",
+                    ""IsWarranty"", ""WarrantyMonths""
+                ) VALUES (
+                    gen_random_uuid(), @TenantId, @PurchaseId, @WarehouseId, @ProductId, @ProductVariantId,
+                    @Quantity, @UnitCost, @UnitId, @DiscountType, @DiscountValue, 0,
+                    @TaxType, @TaxValue, 0, @Total, @BatchNumber, @ExpiryDate,
+                    @IsWarranty, @WarrantyMonths
+                );", new
+            {
+                TenantId = tenantId,
+                PurchaseId = newBillId,
+                WarehouseId = (Guid?)grn.WarehouseId,
+                ProductId = (Guid)l.ProductId,
+                ProductVariantId = (Guid?)l.ProductVariantId,
+                Quantity = qty,
+                UnitCost = unitCost,
+                UnitId = (Guid?)l.UnitId,
+                DiscountType = Convert.ToString(l.DiscountType ?? "percentage"),
+                DiscountValue = Convert.ToDecimal(l.DiscountValue ?? 0m),
+                TaxType = Convert.ToString(l.TaxType ?? "percentage"),
+                TaxValue = Convert.ToDecimal(l.TaxValue ?? 0m),
+                Total = lineTotal,
+                BatchNumber = l.BatchNumber as string,
+                ExpiryDate = (DateTime?)l.ExpiryDate,
+                IsWarranty = Convert.ToBoolean(l.IsWarranty ?? false),
+                WarrantyMonths = Convert.ToInt32(l.WarrantyPeriodMonths ?? 0)
+            }, tx);
+        }
+
+        Guid? poId = (Guid?)grn.PurchaseOrderId;
+        decimal poQty = 0m, poTotal = 0m;
+        if (poId.HasValue)
+        {
+            var poStats = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT COALESCE(SUM(pol.""Quantity""), 0) AS ""Qty"", COALESCE(po.""TotalAmount"", 0) AS ""Total""
+                FROM ""purchaseorders"" po
+                LEFT JOIN ""purchaseorderlines"" pol ON pol.""PurchaseOrderId"" = po.""Id""
+                WHERE po.""Id"" = @PoId
+                GROUP BY po.""TotalAmount"";", new { PoId = poId.Value }, tx);
+            if (poStats != null)
+            {
+                poQty = Convert.ToDecimal(poStats.Qty ?? 0m);
+                poTotal = Convert.ToDecimal(poStats.Total ?? 0m);
+            }
+        }
+
+        decimal varianceAmount = poId.HasValue ? Math.Abs(grandTotal - poTotal) : 0m;
+        string matchStatus = (!poId.HasValue || (varianceAmount <= 0.01m && (poQty == 0 || Math.Abs(totalQty - poQty) <= 0.01m)))
+            ? "Matched"
+            : "VarianceDetected";
+
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""purchasebillmatches"" (
+                ""Id"", ""TenantId"", ""CompanyId"", ""PurchaseOrderId"", ""GoodsReceivedNoteId"", ""PurchaseBillId"",
+                ""MatchStatus"", ""PoQuantity"", ""GrnQuantity"", ""InvoicedQuantity"",
+                ""PoUnitCost"", ""InvoicedUnitCost"", ""PoTotalAmount"", ""InvoicedTotalAmount"",
+                ""VarianceAmount"", ""ToleranceAllowed"", ""IsVarianceApproved"", ""AuditNotes"", ""CreatedAt""
+            ) VALUES (
+                gen_random_uuid(), @TenantId, @CompanyId, @PoId, @GrnId, @BillId,
+                @MatchStatus, @PoQty, @GrnQty, @InvQty,
+                @PoUnitCost, @InvUnitCost, @PoTotal, @InvTotal,
+                @VarianceAmount, 0, @IsApproved, @AuditNotes, CURRENT_TIMESTAMP
+            );", new
+        {
+            TenantId = tenantId,
+            CompanyId = (Guid)grn.CompanyId,
+            PoId = poId,
+            GrnId = grnId,
+            BillId = newBillId,
+            MatchStatus = matchStatus,
+            PoQty = poQty,
+            GrnQty = totalQty,
+            InvQty = totalQty,
+            PoUnitCost = poQty > 0 ? Math.Round(poTotal / poQty, 2) : 0m,
+            InvUnitCost = totalQty > 0 ? Math.Round(grandTotal / totalQty, 2) : 0m,
+            PoTotal = poTotal,
+            InvTotal = grandTotal,
+            VarianceAmount = varianceAmount,
+            IsApproved = matchStatus == "Matched",
+            AuditNotes = $"Auto 3-Way Match on {invoiceNo} from GRN {grnNumber}"
+        }, tx);
+
+        return newBillId;
     }
 
     // =========================================================================
