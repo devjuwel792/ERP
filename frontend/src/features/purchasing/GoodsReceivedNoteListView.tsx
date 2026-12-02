@@ -50,8 +50,8 @@ export function GoodsReceivedNoteListView() {
   const perms = useModulePermission('Purchasing.GoodsReceipt');
   const invoicePerms = useModulePermission('Purchasing.Invoices');
 
-  // Active Tab (matching Screenshot 1 & 3: APPROVED PO, RECEIVED PO)
-  const [activeTab, setActiveTab] = useState<'APPROVED_PO' | 'RECEIVED_PO'>('APPROVED_PO');
+  // Active Tab (default to RECEIVED_PO so /purchasing/grn shows GRN list & all 9 actions immediately)
+  const [activeTab, setActiveTab] = useState<'APPROVED_PO' | 'RECEIVED_PO'>('RECEIVED_PO');
 
   // Filter Bar state (Backend-driven)
   const [expReceiveDate, setExpReceiveDate] = useState('');
