@@ -112,6 +112,7 @@ import { ProductCreateEditPage } from './features/product-management/ProductCrea
 import { BranchPricingOverridesView } from './features/product-management/BranchPricingOverridesView';
 import { ProductCatalogView } from './features/product-management/ProductCatalogView';
 import { ProductBundlesView } from './features/product-management/ProductBundlesView';
+import { ProductWorkflowGuideView } from './features/product-management/ProductWorkflowGuideView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
 import { AccountSettingsView } from './features/account/AccountSettingsView';
@@ -199,6 +200,7 @@ export function App() {
             <Route path="product-management/units" element={<UnitsView />} />
             <Route path="product-management/branch-pricing" element={<BranchPricingOverridesView />} />
             <Route path="product-management/bundles" element={<ProductBundlesView />} />
+            <Route path="product-management/workflow-guide" element={<ProductWorkflowGuideView />} />
             <Route path="products/branch-pricing" element={<BranchPricingOverridesView />} />
             <Route path="branch-pricing" element={<BranchPricingOverridesView />} />
             <Route path="brands" element={<BrandsView />} />

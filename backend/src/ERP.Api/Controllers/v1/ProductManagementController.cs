@@ -790,6 +790,46 @@ public class ProductManagementController : ControllerBase
         await conn.ExecuteAsync(@"UPDATE ""productbundles"" SET ""IsDeleted"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = tid });
         return Ok(ApiResponse<bool>.Ok(true, "Bundle deleted."));
     }
+
+    // ===========================================================
+    // LIVE WORKFLOW METRICS
+    // ===========================================================
+    [HttpGet("workflow/metrics")]
+    public async Task<IActionResult> GetProductWorkflowMetrics([FromQuery] Guid? tenantId = null)
+    {
+        var tid = GetTenantId(tenantId);
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureExtrasAndBundlesSchemaAsync(conn);
+
+        async Task<int> SafeCountAsync(string table, bool checkDeleted = false)
+        {
+            var exists = await conn.ExecuteScalarAsync<string?>(@"SELECT to_regclass(@T)::text;", new { T = $"public.{table}" });
+            if (exists == null) return 0;
+            var delClause = checkDeleted ? @" AND COALESCE(""IsDeleted"", FALSE) = FALSE" : "";
+            return await conn.ExecuteScalarAsync<int>($@"SELECT COUNT(*) FROM ""{table}"" WHERE ""TenantId"" = @TenantId{delClause};", new { TenantId = tid });
+        }
+
+        var categories = await SafeCountAsync("productcategories", true);
+        var brands = await SafeCountAsync("productbrands", true);
+        var units = await SafeCountAsync("units", true);
+        var attributes = await SafeCountAsync("productattributes", true);
+        var products = await SafeCountAsync("products", true);
+        var bundles = await SafeCountAsync("productbundles", true);
+        var serials = await SafeCountAsync("productserialnumbers", false);
+        var stockItems = await SafeCountAsync("stockitems", false);
+
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            categories,
+            brands,
+            units,
+            attributes,
+            products,
+            bundles,
+            serials,
+            stockItems
+        }));
+    }
 }
 
 // ============================================================

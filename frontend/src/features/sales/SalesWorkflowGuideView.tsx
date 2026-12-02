@@ -396,13 +396,23 @@ export function SalesWorkflowGuideView() {
       if (count !== undefined) {
         ctx.fillStyle = isDark ? '#1e293b' : '#f1f5f9';
         ctx.beginPath();
-        ctx.roundRect(node.x + node.width - 54, node.y + 10, 44, 18, 9);
+        ctx.roundRect(node.x + node.width - 106, node.y + 10, 42, 18, 9);
         ctx.fill();
         ctx.fillStyle = isDark ? '#93c5fd' : '#2563eb';
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`${count}`, node.x + node.width - 32, node.y + 22);
+        ctx.fillText(`${count}`, node.x + node.width - 85, node.y + 22);
       }
+
+      // Clickable "Open ↗" pill
+      ctx.fillStyle = isHovered || isSelected ? '#2563eb' : isDark ? '#1e3a8a' : '#dbeafe';
+      ctx.beginPath();
+      ctx.roundRect(node.x + node.width - 60, node.y + 10, 50, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = isHovered || isSelected ? '#ffffff' : isDark ? '#bfdbfe' : '#1d4ed8';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Open ↗', node.x + node.width - 35, node.y + 22);
 
       // Title
       ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
@@ -445,11 +455,28 @@ export function SalesWorkflowGuideView() {
     const pt = toWorld(e.clientX, e.clientY);
     const hit = NODES.find((n) => pt.x >= n.x && pt.x <= n.x + n.width && pt.y >= n.y && pt.y <= n.y + n.height);
     if (hit) {
+      const clickedOpenPill =
+        pt.x >= hit.x + hit.width - 62 &&
+        pt.x <= hit.x + hit.width - 8 &&
+        pt.y >= hit.y + 8 &&
+        pt.y <= hit.y + 30;
+      if (clickedOpenPill || selectedNodeId === hit.id) {
+        navigate(hit.route);
+        return;
+      }
       setSelectedNodeId(hit.id);
       return;
     }
     setIsDragging(true);
     setDragStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    const pt = toWorld(e.clientX, e.clientY);
+    const hit = NODES.find((n) => pt.x >= n.x && pt.x <= n.x + n.width && pt.y >= n.y && pt.y <= n.y + n.height);
+    if (hit) {
+      navigate(hit.route);
+    }
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -490,7 +517,7 @@ export function SalesWorkflowGuideView() {
         <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <Layers className="w-4 h-4 text-blue-600" />
-            Click any stage node to inspect live count & open module
+            Click any node to inspect • Click &quot;Open ↗&quot;, double-click, or click again to open module
           </div>
           <div className="flex items-center gap-1.5">
             <button onClick={() => setIsAnimating(!isAnimating)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs flex items-center gap-1">
@@ -507,10 +534,11 @@ export function SalesWorkflowGuideView() {
           <canvas
             ref={canvasRef}
             onMouseDown={handleMouseDown}
+            onDoubleClick={handleDoubleClick}
             onMouseMove={handleMouseMove}
             onMouseUp={() => setIsDragging(false)}
             onMouseLeave={() => setIsDragging(false)}
-            className="w-full h-full block cursor-pointer"
+            className={`w-full h-full block ${hoveredNodeId ? 'cursor-pointer' : isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
           />
         </div>
       </div>
@@ -573,8 +601,15 @@ export function SalesWorkflowGuideView() {
         {NODES.map((node) => (
           <div
             key={node.id}
-            onClick={() => setSelectedNodeId(node.id)}
-            className={`p-3.5 rounded-xl border cursor-pointer transition ${
+            onClick={() => {
+              if (selectedNodeId === node.id) {
+                navigate(node.route);
+              } else {
+                setSelectedNodeId(node.id);
+              }
+            }}
+            onDoubleClick={() => navigate(node.route)}
+            className={`p-3.5 rounded-xl border cursor-pointer transition hover:border-blue-400 hover:shadow-sm ${
               selectedNodeId === node.id
                 ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
                 : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
@@ -596,7 +631,7 @@ export function SalesWorkflowGuideView() {
                   e.stopPropagation();
                   navigate(node.route);
                 }}
-                className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 hover:bg-blue-600 hover:text-white transition flex items-center gap-1"
               >
                 Open <ArrowRight className="w-3 h-3" />
               </button>

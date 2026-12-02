@@ -6,6 +6,7 @@ export { ProductsView } from './ProductsView';
 export { ProductCreateEditPage } from './ProductCreateEditPage';
 export { BranchPricingOverridesView } from './BranchPricingOverridesView';
 export { ProductBundlesView } from './ProductBundlesView';
+export { ProductWorkflowGuideView } from './ProductWorkflowGuideView';
 export * from './productManagementApi';
 export * from './branchPricingApi';
 

@@ -639,6 +639,17 @@ export function PurchaseWorkflowGuideView() {
       const text = node.shortDesc;
       ctx.fillText(text.length > 36 ? text.substring(0, 34) + '...' : text, node.x + 14, node.y + 56);
 
+      // Clickable "Open ↗" pill
+      ctx.fillStyle = isHovered || isSelected ? col.headerBg : '#e0e7ff';
+      ctx.beginPath();
+      ctx.roundRect(node.x + node.width - 56, node.y + node.height - 24, 46, 17, 8);
+      ctx.fill();
+      ctx.fillStyle = isHovered || isSelected ? '#ffffff' : '#4338ca';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Open ↗', node.x + node.width - 33, node.y + node.height - 15.5);
+
       // Active / Interactive Pill
       if (isSelected) {
         ctx.fillStyle = col.border;
@@ -707,7 +718,31 @@ export function PurchaseWorkflowGuideView() {
       (n) => mouseX >= n.x && mouseX <= n.x + n.width && mouseY >= n.y && mouseY <= n.y + n.height
     );
     if (clickedNode) {
+      const clickedOpenPill =
+        mouseX >= clickedNode.x + clickedNode.width - 58 &&
+        mouseX <= clickedNode.x + clickedNode.width - 8 &&
+        mouseY >= clickedNode.y + clickedNode.height - 26 &&
+        mouseY <= clickedNode.y + clickedNode.height - 5;
+      if (clickedOpenPill || selectedNodeId === clickedNode.id) {
+        navigate(clickedNode.route);
+        return;
+      }
       setSelectedNodeId(clickedNode.id);
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = (e.clientX - rect.left - offset.x) / scale;
+    const mouseY = (e.clientY - rect.top - offset.y) / scale;
+
+    const clickedNode = NODES.find(
+      (n) => mouseX >= n.x && mouseX <= n.x + n.width && mouseY >= n.y && mouseY <= n.y + n.height
+    );
+    if (clickedNode) {
+      navigate(clickedNode.route);
     }
   };
 
@@ -770,7 +805,7 @@ export function PurchaseWorkflowGuideView() {
               <GitCommit className="w-4 h-4 text-indigo-600" /> Interactive Flowchart (Canvas)
             </span>
             <span className="text-[11px] text-slate-400 hidden sm:inline">
-              • Click any node to inspect stage details or jump to module
+              • Click any node to inspect • Click &quot;Open ↗&quot;, double-click, or click again to jump to module
             </span>
           </div>
 
@@ -818,6 +853,7 @@ export function PurchaseWorkflowGuideView() {
           <canvas
             ref={canvasRef}
             onMouseDown={handleMouseDown}
+            onDoubleClick={handleDoubleClick}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onWheel={handleWheel}
@@ -965,8 +1001,15 @@ export function PurchaseWorkflowGuideView() {
             return (
               <div
                 key={node.id}
-                onClick={() => setSelectedNodeId(node.id)}
-                className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
+                onClick={() => {
+                  if (selectedNodeId === node.id) {
+                    navigate(node.route);
+                  } else {
+                    setSelectedNodeId(node.id);
+                  }
+                }}
+                onDoubleClick={() => navigate(node.route)}
+                className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between space-y-3 hover:border-indigo-400 hover:shadow-sm ${
                   isCurrent
                     ? 'border-indigo-600 bg-indigo-50/40 dark:bg-indigo-950/20 shadow-sm'
                     : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-800/40'
@@ -1009,9 +1052,9 @@ export function PurchaseWorkflowGuideView() {
                       e.stopPropagation();
                       navigate(node.route);
                     }}
-                    className="text-indigo-600 hover:underline font-bold flex items-center gap-1"
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition flex items-center gap-1"
                   >
-                    View <ArrowRight className="w-3 h-3" />
+                    Open <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               </div>
