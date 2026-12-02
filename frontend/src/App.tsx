@@ -87,6 +87,7 @@ import {
   SalesCollectionsView,
   FieldCollectionsView,
   SalesTargetsView,
+  SalesWorkflowGuideView,
   ReturnsManagementView,
   WarrantyManagementView,
 } from './features/sales';
@@ -270,6 +271,7 @@ export function App() {
             <Route path="sales/collections" element={<SalesCollectionsView />} />
             <Route path="sales/field-collections" element={<FieldCollectionsView />} />
             <Route path="sales/targets" element={<SalesTargetsView />} />
+            <Route path="sales/workflow-guide" element={<SalesWorkflowGuideView />} />
             <Route path="sales/returns" element={<ReturnsManagementView />} />
             <Route path="sales/rma" element={<WarrantyManagementView />} />
             <Route path="sales/warranties" element={<WarrantyManagementView />} />

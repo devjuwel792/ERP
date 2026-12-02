@@ -154,6 +154,7 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/sales/collections', label: 'Sales Collections' },
           { path: '/sales/field-collections', label: 'Field Collections' },
           { path: '/sales/targets', label: 'Sales Targets & Commission' },
+          { path: '/sales/workflow-guide', label: 'Workflow Guide (Canvas)' },
           { path: '/sales/returns', label: 'Sales Returns & Exchanges' },
           { path: '/sales/warranties', label: 'Warranties & RMA Claims' },
           { path: '/customers', label: 'Customer Directory' },

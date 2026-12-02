@@ -315,6 +315,52 @@ public class SalesManagementController : ControllerBase
             new { Id = id, TenantId = tid, req.TargetType, req.TargetBasedOn, req.TargetName, req.Year, req.TotalAmount, req.AchievedAmount, req.CommissionRate });
         return Ok(ApiResponse<bool>.Ok(true, "Sales target updated."));
     }
+
+    // 5. LIVE WORKFLOW METRICS
+    [HttpGet("workflow/metrics")]
+    public async Task<IActionResult> GetSalesWorkflowMetrics([FromQuery] Guid? tenantId = null)
+    {
+        var tid = tenantId ?? DefaultTenantId;
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSchemaAsync(conn);
+
+        var customers = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""businesspartners"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE AND ""Type"" IN (1, 3);", new { TenantId = tid });
+        var orders = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""salesorders"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { TenantId = tid });
+        var deliverySchedules = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""salesdeliveryschedules"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { TenantId = tid });
+        var collections = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""salescollections"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { TenantId = tid });
+        var fieldCollections = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""fieldcollections"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { TenantId = tid });
+        var targets = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(*) FROM ""salestargets"" WHERE ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;", new { TenantId = tid });
+
+        async Task<int> SafeCountAsync(string table)
+        {
+            var exists = await conn.ExecuteScalarAsync<string?>(@"SELECT to_regclass(@T)::text;", new { T = $"public.{table}" });
+            if (exists == null) return 0;
+            return await conn.ExecuteScalarAsync<int>($@"SELECT COUNT(*) FROM ""{table}"" WHERE ""TenantId"" = @TenantId;", new { TenantId = tid });
+        }
+
+        var quotations = await SafeCountAsync("salesquotations");
+        var challans = await SafeCountAsync("deliveryorders");
+        var ecomSales = await SafeCountAsync("ecomsales");
+        var salesCarts = await SafeCountAsync("ecomsalescarts");
+        var returns = await SafeCountAsync("salesreturns");
+        var warranties = await SafeCountAsync("warranties");
+
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            customers,
+            quotations,
+            orders,
+            deliverySchedules,
+            challans,
+            ecomSales,
+            salesCarts,
+            collections,
+            fieldCollections,
+            returns,
+            warranties,
+            targets
+        }));
+    }
 }
 
 public record CreateDeliveryScheduleRequest(Guid? SalesOrderId, string? SoNo, string? OfficeName, Guid? CustomerId, string? CustomerCode, string? CustomerName, string? ProjectOutlet, string? ShippingAddress, string? Zone, string? Route, string? Section, DateTime? SoDate, DateTime? ExpectedDeliveryDate, string? Notes);

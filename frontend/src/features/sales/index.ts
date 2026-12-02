@@ -5,5 +5,6 @@ export { DeliveryScheduleView } from './DeliveryScheduleView';
 export { SalesCollectionsView } from './SalesCollectionsView';
 export { FieldCollectionsView } from './FieldCollectionsView';
 export { SalesTargetsView } from './SalesTargetsView';
+export { SalesWorkflowGuideView } from './SalesWorkflowGuideView';
 export { ReturnsManagementView } from './ReturnsManagementView';
 export { WarrantyManagementView } from './WarrantyManagementView';
