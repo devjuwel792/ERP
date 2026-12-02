@@ -509,13 +509,19 @@ export function PurchaseReturnView() {
               <Package className="w-3.5 h-3.5 text-rose-600" />
               Return Line Items ({lines.length}) — Total: <span className="font-mono text-emerald-600">৳{totalReturnAmount.toLocaleString()}</span>
             </h2>
-            <button
-              type="button"
-              onClick={handleAddLine}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Return Item
-            </button>
+            {!(purchaseId || goodsReceivedNoteId) ? (
+              <button
+                type="button"
+                onClick={handleAddLine}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Return Item
+              </button>
+            ) : (
+              <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                Linked to Invoice / GRN (Qty Capped)
+              </span>
+            )}
           </div>
 
           <div className="overflow-x-auto">
@@ -571,11 +577,21 @@ export function PurchaseReturnView() {
                       <input
                         type="number"
                         min="0.01"
+                        max={line.maxQty}
                         step="0.01"
                         value={line.quantity}
-                        onChange={(e) => updateLine(line.id, 'quantity', parseFloat(e.target.value) || 0)}
+                        onChange={(e) => {
+                          const raw = parseFloat(e.target.value) || 0;
+                          const capped = line.maxQty !== undefined ? Math.min(raw, line.maxQty) : raw;
+                          updateLine(line.id, 'quantity', capped);
+                        }}
                         className="w-full px-1.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-xs font-bold text-center"
                       />
+                      {line.maxQty !== undefined && (
+                        <div className="text-[10px] text-slate-400 text-center mt-0.5">
+                          Max: {line.maxQty}
+                        </div>
+                      )}
                     </td>
                     <td className="px-2 py-1.5">
                       <input

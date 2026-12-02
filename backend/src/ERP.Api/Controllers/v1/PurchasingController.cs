@@ -6636,10 +6636,19 @@ public class PurchasingController : ControllerBase
                             tx.Rollback();
                             return BadRequest(ApiResponse<Guid>.Fail("Cannot return an item that was not part of the linked Purchase Invoice."));
                         }
-                        if (item.Quantity > purchasedQty)
+                        var alreadyReturned = await conn.ExecuteScalarAsync<decimal?>(@"
+                            SELECT COALESCE(SUM(ri.""Quantity""), 0)
+                            FROM ""purchasereturnitems"" ri
+                            JOIN ""purchasereturns"" r ON ri.""ReturnId"" = r.""Id""
+                            WHERE r.""PurchaseId"" = @PurchaseId AND ri.""ProductId"" = @ProductId
+                              AND COALESCE(r.""IsDeleted"", FALSE) = FALSE
+                              AND LOWER(COALESCE(r.""Status"", '')) NOT IN ('rejected', 'cancelled');",
+                            new { PurchaseId = req.PurchaseId.Value, item.ProductId }, tx) ?? 0m;
+                        var remainingAllowed = Math.Max(0m, purchasedQty - alreadyReturned);
+                        if (item.Quantity > remainingAllowed)
                         {
                             tx.Rollback();
-                            return BadRequest(ApiResponse<Guid>.Fail($"Return quantity ({item.Quantity}) exceeds purchased quantity ({purchasedQty})."));
+                            return BadRequest(ApiResponse<Guid>.Fail($"Return quantity ({item.Quantity}) exceeds remaining returnable quantity ({remainingAllowed}) for this Purchase Invoice."));
                         }
                     }
                     else if (req.GoodsReceivedNoteId.HasValue)
@@ -6653,10 +6662,19 @@ public class PurchasingController : ControllerBase
                             tx.Rollback();
                             return BadRequest(ApiResponse<Guid>.Fail("Cannot return an item that was not part of the linked GRN."));
                         }
-                        if (item.Quantity > grnQty)
+                        var alreadyReturned = await conn.ExecuteScalarAsync<decimal?>(@"
+                            SELECT COALESCE(SUM(ri.""Quantity""), 0)
+                            FROM ""purchasereturnitems"" ri
+                            JOIN ""purchasereturns"" r ON ri.""ReturnId"" = r.""Id""
+                            WHERE r.""GoodsReceivedNoteId"" = @GrnId AND ri.""ProductId"" = @ProductId
+                              AND COALESCE(r.""IsDeleted"", FALSE) = FALSE
+                              AND LOWER(COALESCE(r.""Status"", '')) NOT IN ('rejected', 'cancelled');",
+                            new { GrnId = req.GoodsReceivedNoteId.Value, item.ProductId }, tx) ?? 0m;
+                        var remainingAllowed = Math.Max(0m, grnQty - alreadyReturned);
+                        if (item.Quantity > remainingAllowed)
                         {
                             tx.Rollback();
-                            return BadRequest(ApiResponse<Guid>.Fail($"Return quantity ({item.Quantity}) exceeds GRN received quantity ({grnQty})."));
+                            return BadRequest(ApiResponse<Guid>.Fail($"Return quantity ({item.Quantity}) exceeds remaining returnable quantity ({remainingAllowed}) for this GRN."));
                         }
                     }
                     string? serialsJson = item.SerialNumbers != null && item.SerialNumbers.Count > 0
