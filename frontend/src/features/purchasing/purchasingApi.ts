@@ -601,6 +601,9 @@ export interface PurchaseOrderListItem {
   tenantId: string;
   companyId: string;
   branchId: string;
+  branchName?: string;
+  createdBy?: string;
+  createdByName?: string;
   warehouseId?: string;
   supplierId: string;
   supplierName: string;
@@ -1110,6 +1113,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       paymentStatus?: string;
       supplierId?: string;
       warehouseId?: string;
+      fromDate?: string;
+      toDate?: string;
     } | void>({
       query: (params) => ({
         url: '/purchasing/purchases',
@@ -1237,6 +1242,8 @@ export const purchasingApi = baseApi.injectEndpoints({
       search?: string;
       status?: string;
       supplierId?: string;
+      branchId?: string;
+      createdBy?: string;
       fromDate?: string;
       toDate?: string;
       page?: number;

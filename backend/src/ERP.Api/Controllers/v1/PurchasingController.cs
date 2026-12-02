@@ -37,7 +37,9 @@ public class PurchasingController : ControllerBase
         [FromQuery] string? status,
         [FromQuery] string? paymentStatus,
         [FromQuery] Guid? supplierId,
-        [FromQuery] Guid? warehouseId)
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
@@ -63,11 +65,13 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""goodsreceivednotes"" grn ON p.""GoodsReceivedNoteId"" = grn.""Id""
             WHERE p.""TenantId"" = @TenantId
               AND p.""IsDeleted"" = FALSE
-              AND (@Search IS NULL OR p.""InvoiceNo"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Search IS NULL OR p.""InvoiceNo"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR COALESCE(po.""PoNumber"", '') ILIKE CONCAT('%', @Search, '%') OR COALESCE(grn.""GrnNumber"", '') ILIKE CONCAT('%', @Search, '%'))
               AND (@Status IS NULL OR LOWER(p.""PurchaseStatus"") = LOWER(@Status))
               AND (@PaymentStatus IS NULL OR LOWER(p.""PaymentStatus"") = LOWER(@PaymentStatus))
               AND (@SupplierId::uuid IS NULL OR p.""SupplierId"" = @SupplierId::uuid)
               AND (@WarehouseId IS NULL OR p.""WarehouseId"" = @WarehouseId)
+              AND (@FromDate::date IS NULL OR p.""PurchaseDate""::date >= @FromDate::date)
+              AND (@ToDate::date IS NULL OR p.""PurchaseDate""::date <= @ToDate::date)
             ORDER BY p.""PurchaseDate"" DESC, p.""CreatedAt"" DESC;";
 
         var list = (await conn.QueryAsync<PurchaseListRowDto>(sql, new
@@ -77,7 +81,9 @@ public class PurchasingController : ControllerBase
             Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
             PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) || paymentStatus.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : paymentStatus.Trim(),
             SupplierId = supplierId,
-            WarehouseId = warehouseId
+            WarehouseId = warehouseId,
+            FromDate = fromDate,
+            ToDate = toDate
         })).ToList();
 
         var kpi = new PurchaseKpiDto
@@ -1127,6 +1133,8 @@ public class PurchasingController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? status,
         [FromQuery] Guid? supplierId,
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? createdBy,
         [FromQuery] DateTime? fromDate,
         [FromQuery] DateTime? toDate)
     {
@@ -1136,6 +1144,9 @@ public class PurchasingController : ControllerBase
         var sql = @"
             SELECT 
                 po.""Id"", po.""TenantId"", po.""CompanyId"", po.""BranchId"", po.""SupplierId"",
+                COALESCE(b.""Name"", 'Head Office') AS ""BranchName"",
+                po.""CreatedBy"",
+                COALESCE(NULLIF(TRIM(CONCAT(u.""FirstName"", ' ', u.""LastName"")), ''), u.""Email"", 'System') AS ""CreatedByName"",
                 COALESCE(bp.""Name"", 'Unknown Supplier') AS ""SupplierName"",
                 bp.""Phone"" AS ""SupplierPhone"",
                 bp.""Email"" AS ""SupplierEmail"",
@@ -1165,6 +1176,8 @@ public class PurchasingController : ControllerBase
                 po.""TermsAndConditions"",
                 po.""CreatedAt""
             FROM ""purchaseorders"" po
+            LEFT JOIN ""branches"" b ON po.""BranchId"" = b.""Id""
+            LEFT JOIN ""users"" u ON po.""CreatedBy"" = u.""Id""
             LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
             LEFT JOIN ""purchaserequisitions"" pr ON po.""RequisitionId"" = pr.""Id""
             LEFT JOIN ""requestforquotations"" rfq ON po.""RfqId"" = rfq.""Id""
@@ -1173,6 +1186,8 @@ public class PurchasingController : ControllerBase
               AND po.""IsDeleted"" = FALSE
               AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR pr.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR rfq.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR cs.""CsNumber"" ILIKE CONCAT('%', @Search, '%'))
               AND (@SupplierId::uuid IS NULL OR po.""SupplierId"" = @SupplierId::uuid)
+              AND (@BranchId::uuid IS NULL OR po.""BranchId"" = @BranchId::uuid)
+              AND (@CreatedBy::uuid IS NULL OR po.""CreatedBy"" = @CreatedBy::uuid)
               AND (@FromDate::timestamp IS NULL OR po.""OrderDate"" >= @FromDate::timestamp)
               AND (@ToDate::timestamp IS NULL OR po.""OrderDate"" <= @ToDate::timestamp)
             ORDER BY po.""OrderDate"" DESC, po.""CreatedAt"" DESC;";
@@ -1182,6 +1197,8 @@ public class PurchasingController : ControllerBase
             TenantId = targetTenantId,
             Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             SupplierId = supplierId,
+            BranchId = branchId,
+            CreatedBy = createdBy,
             FromDate = fromDate,
             ToDate = toDate
         })).ToList();
@@ -5353,7 +5370,10 @@ public class PurchasingController : ControllerBase
         using var tx = conn.BeginTransaction();
         try
         {
-            await conn.ExecuteAsync(@"DELETE FROM ""goodsreceivednoteitems"" WHERE ""GoodsReceivedNoteId"" = @Id;", new { Id = id }, tx);
+            await conn.ExecuteAsync(@"DELETE FROM ""productserialnumbers"" WHERE ""GoodsReceivedNoteId"" = @Id;", new { Id = id }, tx);
+            await conn.ExecuteAsync(@"UPDATE ""purchases"" SET ""GoodsReceivedNoteId"" = NULL WHERE ""GoodsReceivedNoteId"" = @Id;", new { Id = id }, tx);
+            await conn.ExecuteAsync(@"UPDATE ""purchasereturns"" SET ""GoodsReceivedNoteId"" = NULL WHERE ""GoodsReceivedNoteId"" = @Id;", new { Id = id }, tx);
+            await conn.ExecuteAsync(@"DELETE FROM ""goodsreceivednotelines"" WHERE ""GoodsReceivedNoteId"" = @Id;", new { Id = id }, tx);
             var rows = await conn.ExecuteAsync(@"DELETE FROM ""goodsreceivednotes"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
             if (rows == 0) { tx.Rollback(); return NotFound(ApiResponse<bool>.Fail("GRN not found.")); }
             tx.Commit();
@@ -7875,6 +7895,9 @@ public class PurchaseOrderRowDto
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid BranchId { get; set; }
+    public string? BranchName { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public string? CreatedByName { get; set; }
     public Guid SupplierId { get; set; }
     public string SupplierName { get; set; } = string.Empty;
     public string? SupplierPhone { get; set; }

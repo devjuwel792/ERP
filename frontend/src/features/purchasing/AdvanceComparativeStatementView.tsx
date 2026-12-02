@@ -39,6 +39,8 @@ import {
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import { useModulePermission } from '../security/useModulePermission';
+import { useGetBranchesQuery } from '../organization/organizationApi';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 export function AdvanceComparativeStatementView() {
   const { rfqId: routeRfqId } = useParams<{ rfqId?: string }>();
@@ -145,6 +147,7 @@ function StatementsListView({
   onSelectRfq,
 }: ListViewProps) {
   const perms = useModulePermission('Purchasing.ComparativeStatement');
+  const { data: branches = [] } = useGetBranchesQuery();
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'CLOSED'>('ALL');
   const [rowsPerPage, setRowsPerPage] = useState(15);
   const [currentPage, setCurrentPage] = useState(1);
@@ -298,16 +301,19 @@ function StatementsListView({
       <div className="bg-white p-2 rounded border border-slate-200 shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2 items-end">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Office</label>
-            <select
-              value={officeFilter}
-              onChange={(e) => setOfficeFilter(e.target.value)}
-              className="w-full bg-[#fafbfc] border border-slate-200 rounded px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-blue-500"
-            >
-              <option value="all">All Offices</option>
-              <option value="MGM Head Office">MGM Head Office</option>
-              <option value="Central Branch">Central Branch</option>
-            </select>
+            <SearchableSelect
+              label="Office"
+              size="sm"
+              isClearable
+              placeholder="All Offices"
+              value={officeFilter === 'all' ? '' : officeFilter}
+              onChange={(val) => setOfficeFilter(val || 'all')}
+              options={branches.map((b: any) => ({
+                value: b.name,
+                label: b.name,
+                sublabel: b.code,
+              }))}
+            />
           </div>
 
           <div>

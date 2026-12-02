@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   RotateCcw,
   Plus,
@@ -64,11 +65,13 @@ const RETURN_REASONS = [
 ];
 
 export function PurchaseReturnView() {
+  const [searchParams] = useSearchParams();
+  const initialGrnId = searchParams.get('grnId') || '';
   const toast = useToast();
   const { confirm, prompt } = useConfirm();
   const perms = useModulePermission('Purchasing.Invoices');
 
-  const [mode, setMode] = useState<'list' | 'create'>('list');
+  const [mode, setMode] = useState<'list' | 'create'>(initialGrnId ? 'create' : 'list');
   const [viewId, setViewId] = useState<string | null>(null);
 
   // List filters
@@ -101,12 +104,16 @@ export function PurchaseReturnView() {
   const { data: grnList = [] } = useGetGrnListQuery();
 
   // Create Form State
-  const [returnNumber, setReturnNumber] = useState('');
+  const [returnNumber, setReturnNumber] = useState(() => {
+    const ym = new Date().toISOString().slice(0, 7).replace('-', '');
+    const rnd = Math.floor(100 + Math.random() * 900);
+    return `RET-${ym}-${rnd}`;
+  });
   const [returnDate, setReturnDate] = useState(new Date().toISOString().split('T')[0]);
   const [supplierId, setSupplierId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
   const [purchaseId, setPurchaseId] = useState('');
-  const [goodsReceivedNoteId, setGoodsReceivedNoteId] = useState('');
+  const [goodsReceivedNoteId, setGoodsReceivedNoteId] = useState(initialGrnId);
   const [returnType, setReturnType] = useState<'credit_note' | 'refund' | 'exchange'>('credit_note');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<ReturnFormLine[]>([]);

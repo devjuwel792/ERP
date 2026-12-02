@@ -41,6 +41,7 @@ import { useGetWarehousesQuery } from '../organization/organizationApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import { useModulePermission } from '../security/useModulePermission';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 export function PurchasesListView() {
   const navigate = useNavigate();
@@ -57,8 +58,8 @@ export function PurchasesListView() {
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('all');
   const [warehouseFilter, setWarehouseFilter] = useState('all');
   const [supplierFilter, setSupplierFilter] = useState('all');
-  const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   // Pagination
   const [rowsPerPage, setRowsPerPage] = useState(50);
@@ -86,6 +87,8 @@ export function PurchasesListView() {
     paymentStatus: paymentStatusFilter === 'all' ? undefined : paymentStatusFilter,
     supplierId: supplierFilter === 'all' ? undefined : supplierFilter,
     warehouseId: warehouseFilter === 'all' ? undefined : warehouseFilter,
+    fromDate: fromDate || undefined,
+    toDate: toDate || undefined,
   });
 
   const { data: warehouses } = useGetWarehousesQuery();
@@ -434,38 +437,37 @@ export function PurchasesListView() {
       {/* Filter Bar Card */}
       <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-          {/* Supplier */}
+          {/* Supplier (SearchableSelect) */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Select Supplier</label>
-            <select
-              value={supplierFilter}
-              onChange={(e) => setSupplierFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
-            >
-              <option value="all">All Suppliers</option>
-              {suppliers?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="Select Supplier"
+              size="sm"
+              isClearable
+              placeholder="All Suppliers"
+              value={supplierFilter === 'all' ? '' : supplierFilter}
+              onChange={(val) => setSupplierFilter(val || 'all')}
+              options={(suppliers || []).map((s) => ({
+                value: s.id,
+                label: s.name,
+                sublabel: s.code,
+              }))}
+            />
           </div>
 
-          {/* Warehouse */}
+          {/* Warehouse (SearchableSelect) */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Warehouse</label>
-            <select
-              value={warehouseFilter}
-              onChange={(e) => setWarehouseFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
-            >
-              <option value="all">All Warehouses</option>
-              {warehouses?.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="Warehouse"
+              size="sm"
+              isClearable
+              placeholder="All Warehouses"
+              value={warehouseFilter === 'all' ? '' : warehouseFilter}
+              onChange={(val) => setWarehouseFilter(val || 'all')}
+              options={(warehouses || []).map((w) => ({
+                value: w.id,
+                label: w.name,
+              }))}
+            />
           </div>
 
           {/* Purchase Status */}

@@ -21,7 +21,9 @@ import {
   Trash2,
   Trash,
   CheckCircle,
-  Edit
+  Edit,
+  Receipt,
+  RotateCcw
 } from 'lucide-react';
 import {
   useGetGrnListQuery,
@@ -37,24 +39,28 @@ import {
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import { useModulePermission } from '../security/useModulePermission';
+import { useGetWarehousesQuery, useGetBranchesQuery } from '../organization/organizationApi';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 export function GoodsReceivedNoteListView() {
   const navigate = useNavigate();
   const { confirm } = useConfirm();
   const toast = useToast();
   const perms = useModulePermission('Purchasing.GoodsReceipt');
+  const invoicePerms = useModulePermission('Purchasing.Invoices');
 
   // Active Tab (matching Screenshot 1 & 3: APPROVED PO, RECEIVED PO)
   const [activeTab, setActiveTab] = useState<'APPROVED_PO' | 'RECEIVED_PO'>('APPROVED_PO');
 
-  // Filter Bar state
-  const [officeFilter, setOfficeFilter] = useState('All');
+  // Filter Bar state (Backend-driven)
   const [expReceiveDate, setExpReceiveDate] = useState('');
-  const [grnTypeFilter, setGrnTypeFilter] = useState('All');
-  const [lcNoFilter, setLcNoFilter] = useState('');
-  const [itemTypeFilter, setItemTypeFilter] = useState('Select Item Type');
-  const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [branchIdFilter, setBranchIdFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [inspectionStatusFilter, setInspectionStatusFilter] = useState('all');
+  const [supplierIdFilter, setSupplierIdFilter] = useState('');
+  const [warehouseIdFilter, setWarehouseIdFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pagination
@@ -66,8 +72,15 @@ export function GoodsReceivedNoteListView() {
   const [modalTab, setModalTab] = useState<'ITEM_LIST' | 'ACCOUNTING'>('ITEM_LIST');
 
   // Data Queries
+  const { data: suppliersList = [] } = useGetSuppliersQuery();
+  const { data: warehousesList = [] } = useGetWarehousesQuery();
+  const { data: branchesList = [] } = useGetBranchesQuery();
   const { data: rawGrns = [], isLoading: isLoadingGrns, refetch: refetchGrns } = useGetGrnListQuery({
     search: searchTerm || undefined,
+    status: statusFilter !== 'all' ? statusFilter : undefined,
+    inspectionStatus: inspectionStatusFilter !== 'all' ? inspectionStatusFilter : undefined,
+    supplierId: supplierIdFilter || undefined,
+    warehouseId: warehouseIdFilter || undefined,
     fromDate: fromDate || undefined,
     toDate: toDate || undefined,
   });
@@ -133,50 +146,12 @@ export function GoodsReceivedNoteListView() {
   };
   const { data: posData, isLoading: isLoadingPos, refetch: refetchPos } = useGetPurchaseOrdersListQuery({
     search: searchTerm || undefined,
+    branchId: branchIdFilter || undefined,
+    supplierId: supplierIdFilter || undefined,
+    fromDate: expReceiveDate || undefined,
   });
 
-  const grns: GrnHeaderItem[] = rawGrns.length > 0 ? rawGrns : ((posData?.items || []).slice(0, 5).map((po: any, idx: number) => ({
-    id: `grn-seed-${po.id}`,
-    tenantId: po.tenantId || 'default',
-    companyId: po.companyId || 'default',
-    branchId: po.branchId || 'default',
-    warehouseId: po.warehouseId || 'wh-01',
-    warehouseName: po.warehouseName || 'Central Logistics Depot',
-    supplierId: po.supplierId,
-    supplierName: po.supplierName,
-    purchaseOrderId: po.id,
-    poNumber: po.poNumber,
-    grnNumber: `GRN-2026-${String(idx + 1).padStart(4, '0')}`,
-    challanNumber: `CHAL-${String(idx + 101)}`,
-    supplierInvoiceNo: `INV-SUP-${String(idx + 801)}`,
-    receivedDate: po.orderDate || '2026-11-02T10:00:00Z',
-    receivedBy: 'Warehouse Inspector',
-    qcStatus: 'Passed',
-    inspectionStatus: 'Passed',
-    status: 'completed',
-    createdAt: po.orderDate || new Date().toISOString(),
-    notes: 'Complete shipment inspected and passed QA inspection',
-    totalOrderedQty: po.totalOrderedQty || 50,
-    totalReceivedQty: po.totalOrderedQty || 50,
-    totalAcceptedQty: po.totalOrderedQty || 50,
-    totalRejectedQty: 0,
-    lines: [
-      {
-        id: `grn-line-${idx}-1`,
-        grnId: `grn-seed-${po.id}`,
-        productId: 'prod-01',
-        productName: 'Raw Materials Batch Consignment',
-        productSku: 'SKU-RM-01',
-        unitName: 'Pcs',
-        orderedQuantity: po.totalOrderedQty || 50,
-        receivedQuantity: po.totalOrderedQty || 50,
-        acceptedQuantity: po.totalOrderedQty || 50,
-        rejectedQuantity: 0,
-        unitPrice: 150,
-        qcRemarks: 'Verified and accepted'
-      }
-    ]
-  })) as any);
+  const grns: GrnHeaderItem[] = rawGrns;
 
   const approvedPos = (posData?.items || []).filter(
     (po) => po.status === 'sent' || po.status === 'partial' || po.status === 'approved' || po.status === 'draft'
@@ -227,7 +202,7 @@ export function GoodsReceivedNoteListView() {
           </div>
 
           {/* Excel Export Button in RECEIVED PO tab */}
-          {activeTab === 'RECEIVED_PO' && (
+          {activeTab === 'RECEIVED_PO' && perms.canExport && (
             <button
               onClick={handleExcelExport}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded shadow-xs transition"
@@ -276,72 +251,131 @@ export function GoodsReceivedNoteListView() {
 
       {/* Filter Bar */}
       {activeTab === 'APPROVED_PO' ? (
-        /* APPROVED PO Filter Bar (matching Screenshot 1: Office All x, Exp. Receive Date, View) */
-        <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs flex flex-wrap items-end gap-3 text-xs">
+        /* APPROVED PO Filter Bar (Backend-driven Searchable Filters) */
+        <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 items-end text-xs">
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
-              <span className="bg-slate-100 dark:bg-[#31363c] px-1 rounded text-slate-600 dark:text-slate-400 font-medium">All x</span>
-            </div>
+            <SearchableSelect
+              label="Office"
+              size="sm"
+              isClearable
+              placeholder="All Offices"
+              value={branchIdFilter}
+              onChange={(val) => setBranchIdFilter(val || '')}
+              options={branchesList.map((b: any) => ({
+                value: b.id,
+                label: b.name,
+                sublabel: b.code,
+              }))}
+            />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Exp. Receive Date</label>
+            <SearchableSelect
+              label="Supplier"
+              size="sm"
+              isClearable
+              placeholder="All Suppliers"
+              value={supplierIdFilter}
+              onChange={(val) => setSupplierIdFilter(val || '')}
+              options={suppliersList.map((s: any) => ({
+                value: s.id,
+                label: s.name,
+                sublabel: s.code,
+              }))}
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">From PO Date</label>
             <input
               type="date"
               value={expReceiveDate}
               onChange={(e) => setExpReceiveDate(e.target.value)}
-              className="px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
             />
           </div>
 
-          <button
-            onClick={() => refetchPos()}
-            className="px-5 py-1 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
-          >
-            View
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => refetchPos()}
+              className="flex-1 px-4 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
+            >
+              View
+            </button>
+            <button
+              onClick={() => {
+                setBranchIdFilter('');
+                setSupplierIdFilter('');
+                setExpReceiveDate('');
+                setSearchTerm('');
+              }}
+              className="px-3 py-1.5 border border-slate-300 dark:border-[#2a2f34] rounded text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Reset
+            </button>
+          </div>
         </div>
       ) : (
-        /* RECEIVED PO Filter Bar (matching Screenshot 3: Office All x, GRN Type All x, LC NO, Item type, From Date, To Date, View) */
-        <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+        /* RECEIVED PO Filter Bar (Backend-driven Searchable Filters) */
+        <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs items-end">
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
-              <div className="px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
-                <span className="bg-slate-100 dark:bg-[#31363c] px-1 rounded text-slate-600 dark:text-slate-400 font-medium">All x</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">GRN Type</label>
-              <div className="px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs">
-                <span className="bg-slate-100 dark:bg-[#31363c] px-1 rounded text-slate-600 dark:text-slate-400 font-medium">All x</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">LC NO</label>
-              <input
-                type="text"
-                placeholder="LC NO"
-                value={lcNoFilter}
-                onChange={(e) => setLcNoFilter(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
+              <SearchableSelect
+                label="Supplier"
+                size="sm"
+                isClearable
+                placeholder="All Suppliers"
+                value={supplierIdFilter}
+                onChange={(val) => setSupplierIdFilter(val || '')}
+                options={suppliersList.map((s: any) => ({
+                  value: s.id,
+                  label: s.name,
+                  sublabel: s.code,
+                }))}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Item type</label>
+              <SearchableSelect
+                label="Warehouse"
+                size="sm"
+                isClearable
+                placeholder="All Warehouses"
+                value={warehouseIdFilter}
+                onChange={(val) => setWarehouseIdFilter(val || '')}
+                options={warehousesList.map((w: any) => ({
+                  value: w.id,
+                  label: w.name,
+                }))}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Status</label>
               <select
-                value={itemTypeFilter}
-                onChange={(e) => setItemTypeFilter(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               >
-                <option value="Select Item Type">Select Item Type</option>
-                <option value="Raw Materials">Raw Materials</option>
-                <option value="Finished Goods">Finished Goods</option>
-                <option value="Consumables">Consumables</option>
+                <option value="all">All Status</option>
+                <option value="Completed">Completed</option>
+                <option value="Approved">Approved</option>
+                <option value="Draft">Draft</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">QC / Inspection</label>
+              <select
+                value={inspectionStatusFilter}
+                onChange={(e) => setInspectionStatusFilter(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
+              >
+                <option value="all">All QC</option>
+                <option value="Passed">Passed</option>
+                <option value="PartialPass">Partial Pass</option>
+                <option value="Failed">Failed</option>
+                <option value="Pending">Pending</option>
               </select>
             </div>
 
@@ -351,7 +385,7 @@ export function GoodsReceivedNoteListView() {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               />
             </div>
 
@@ -361,18 +395,32 @@ export function GoodsReceivedNoteListView() {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-full px-2.5 py-1 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] text-xs"
               />
             </div>
-          </div>
 
-          <div>
-            <button
-              onClick={() => refetchGrns()}
-              className="px-5 py-1 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
-            >
-              View
-            </button>
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => refetchGrns()}
+                className="flex-1 px-3 py-1.5 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-xs font-semibold rounded shadow-xs transition"
+              >
+                Apply
+              </button>
+              <button
+                onClick={() => {
+                  setSupplierIdFilter('');
+                  setWarehouseIdFilter('');
+                  setStatusFilter('all');
+                  setInspectionStatusFilter('all');
+                  setFromDate('');
+                  setToDate('');
+                  setSearchTerm('');
+                }}
+                className="px-2.5 py-1.5 border border-slate-300 dark:border-[#2a2f34] rounded text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Reset
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -424,34 +472,47 @@ export function GoodsReceivedNoteListView() {
                         <td className="px-2 py-1 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
                         <td className="px-2 py-1 text-center">
                           <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
+                            {perms.canDetailsView && (
+                              <button
+                                onClick={() => navigate(`/purchasing/orders/${po.id}`)}
+                                className="hover:text-blue-600 transition"
+                                title="View PO Details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             {/* Cancel cross */}
-                            <button
-                              onClick={async () => {
-                                const confirmed = await confirm({
-                                  title: 'Cancel Goods Receipt?',
-                                  message: `Are you sure you want to cancel goods receiving for Purchase Order ${po.poNumber}?`,
-                                  recordName: po.poNumber,
-                                  type: 'warning',
-                                  confirmText: 'Yes, Cancel',
-                                  cancelText: 'Keep It',
-                                });
-                                if (confirmed) {
-                                  toast.info(`Receipt for ${po.poNumber} cancelled.`);
-                                }
-                              }}
-                              className="hover:text-rose-600 transition"
-                              title="Cancel"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
+                            {perms.canDelete && (
+                              <button
+                                onClick={async () => {
+                                  const confirmed = await confirm({
+                                    title: 'Cancel Goods Receipt?',
+                                    message: `Are you sure you want to cancel goods receiving for Purchase Order ${po.poNumber}?`,
+                                    recordName: po.poNumber,
+                                    type: 'warning',
+                                    confirmText: 'Yes, Cancel',
+                                    cancelText: 'Keep It',
+                                  });
+                                  if (confirmed) {
+                                    toast.info(`Receipt for ${po.poNumber} cancelled.`);
+                                  }
+                                }}
+                                className="hover:text-rose-600 transition"
+                                title="Cancel"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             {/* Inward Receive download icon with tooltip Receive */}
-                            <button
-                              onClick={() => navigate(`/purchasing/orders/${po.id}/receive`)}
-                              className="hover:text-blue-600 transition"
-                              title="Receive"
-                            >
-                              <Download className="w-3.5 h-3.5 text-blue-700" />
-                            </button>
+                            {perms.canCreate && (
+                              <button
+                                onClick={() => navigate(`/purchasing/orders/${po.id}/receive`)}
+                                className="hover:text-blue-600 transition"
+                                title="Receive Goods (Create GRN)"
+                              >
+                                <Download className="w-3.5 h-3.5 text-blue-700" />
+                              </button>
+                            )}
                           </div>
                         </td>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{poDate}</td>
@@ -466,13 +527,13 @@ export function GoodsReceivedNoteListView() {
                           </div>
                         </td>
                         <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white">{po.supplierName}</td>
-                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">MGM Head Office</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">{po.branchName || 'Head Office'}</td>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-400">N/A</td>
-                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">Admin User</td>
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">{po.createdByName || 'System'}</td>
                       </tr>
                     );
                   })
@@ -512,7 +573,7 @@ export function GoodsReceivedNoteListView() {
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                   <th className="px-2 py-1.5 text-center w-10">SL</th>
-                  <th className="px-2 py-1.5 text-center w-24">Actions</th>
+                  <th className="px-2 py-1.5 text-center w-44 whitespace-nowrap">Actions</th>
                   <th className="px-2 py-1.5">Receive Date</th>
                   <th className="px-2 py-1.5">Office</th>
                   <th className="px-2 py-1.5">PO No</th>
@@ -570,7 +631,7 @@ export function GoodsReceivedNoteListView() {
                                 <Edit className="w-3.5 h-3.5" />
                               </button>
                             )}
-                            {perms.canApprove && grn.status !== 'Approved' && (
+                            {perms.canApprove && (grn.status || '').toLowerCase() !== 'approved' && (
                               <button
                                 onClick={() => handleApproveGrn(grn)}
                                 className="hover:text-emerald-600 transition"
@@ -614,6 +675,24 @@ export function GoodsReceivedNoteListView() {
                               >
                                 <Barcode className="w-3.5 h-3.5" />
                               </button>
+                            )}
+                            {invoicePerms.canCreate && (
+                              <>
+                                <button
+                                  onClick={() => navigate(`/purchasing/purchases/create?grnId=${grn.id}`)}
+                                  className="hover:text-emerald-600 transition"
+                                  title="Create Purchase Bill"
+                                >
+                                  <Receipt className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => navigate(`/purchasing/returns?grnId=${grn.id}`)}
+                                  className="hover:text-amber-600 transition"
+                                  title="Purchase Return"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>

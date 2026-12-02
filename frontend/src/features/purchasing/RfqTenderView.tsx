@@ -51,8 +51,8 @@ export function RfqTenderView() {
   const [search, setSearch] = useState('');
   const [itemTypeFilter, setItemTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [fromDate, setFromDate] = useState('2026-10-02');
-  const [toDate, setToDate] = useState('2026-11-02');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   // Pagination
   const [rowsPerPage, setRowsPerPage] = useState(50);

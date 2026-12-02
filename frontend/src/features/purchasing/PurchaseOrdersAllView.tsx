@@ -41,6 +41,8 @@ import {
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import { useModulePermission } from '../security/useModulePermission';
+import { useGetBranchesQuery, useGetUsersQuery } from '../organization/organizationApi';
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 
 export function PurchaseOrdersAllView() {
   const navigate = useNavigate();
@@ -51,11 +53,10 @@ export function PurchaseOrdersAllView() {
   // Active Tab (matching Screenshot 1)
   const [activeTab, setActiveTab] = useState<'LOCAL' | 'FOREIGN' | 'INDENTING' | 'SUMMARY' | 'METHOD'>('LOCAL');
 
-  // Filters State (matching Screenshot 1 Filter Bar)
-  const [officeFilter, setOfficeFilter] = useState('Select Office');
+  // Filters State (Database-driven)
+  const [officeFilter, setOfficeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [filterBy, setFilterBy] = useState('Filter By');
-  const [createdByFilter, setCreatedByFilter] = useState('Created By');
+  const [createdByFilter, setCreatedByFilter] = useState('');
   const [supplierSearch, setSupplierSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -81,11 +82,15 @@ export function PurchaseOrdersAllView() {
     search: searchTerm || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
     supplierId: supplierSearch && supplierSearch !== 'all' ? supplierSearch : undefined,
+    branchId: officeFilter || undefined,
+    createdBy: createdByFilter || undefined,
     fromDate: fromDate || undefined,
     toDate: toDate || undefined,
   });
 
   const { data: suppliers = [] } = useGetSuppliersQuery();
+  const { data: branches = [] } = useGetBranchesQuery();
+  const { data: usersList = [] } = useGetUsersQuery();
 
   // Mutations
   const [deleteOrder, { isLoading: isDeleting }] = useDeletePurchaseOrderFullMutation();
@@ -234,10 +239,10 @@ export function PurchaseOrdersAllView() {
               o.expectedDeliveryDate?.split('T')[0] || '',
               'PR-' + (o.poNumber?.slice(-6) || 'N/A'),
               o.poNumber,
-              'MGM Head Office',
+              o.branchName || 'Head Office',
               'Head Office',
               `"${o.supplierName}"`,
-              'Admin User',
+              o.createdByName || 'System',
               o.totalAmount || 0,
               o.status,
             ].join(',')
@@ -381,19 +386,21 @@ export function PurchaseOrdersAllView() {
       {/* Filter Bar (matching Screenshot 1: Office, Filter By, Created By, Select Supplier, From Date, To Date, View) */}
       <div className="bg-white dark:bg-[#262a2f] p-2.5 rounded-lg border border-slate-200 dark:border-[#2a2f34] shadow-2xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-          {/* Office */}
+          {/* Office (Database Searchable Dropdown) */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Office</label>
-            <select
+            <SearchableSelect
+              label="Office"
+              size="sm"
+              isClearable
+              placeholder="All Offices"
               value={officeFilter}
-              onChange={(e) => setOfficeFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
-            >
-              <option value="Select Office">Select Office</option>
-              <option value="MGM Head Office">MGM Head Office</option>
-              <option value="Rangpur Office">Rangpur Office</option>
-              <option value="Chattogram Branch">Chattogram Branch</option>
-            </select>
+              onChange={(val) => setOfficeFilter(val || '')}
+              options={branches.map((b: any) => ({
+                value: b.id,
+                label: b.name,
+                sublabel: b.code,
+              }))}
+            />
           </div>
 
           {/* Status Filter */}
@@ -416,35 +423,38 @@ export function PurchaseOrdersAllView() {
             </select>
           </div>
 
-          {/* Created By */}
+          {/* Created By (Database Searchable Dropdown) */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Created By</label>
-            <select
+            <SearchableSelect
+              label="Created By"
+              size="sm"
+              isClearable
+              placeholder="All Users"
               value={createdByFilter}
-              onChange={(e) => setCreatedByFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
-            >
-              <option value="Created By">Created By</option>
-              <option value="Admin User">Admin User</option>
-              <option value="Procurement Officer">Procurement Officer</option>
-            </select>
+              onChange={(val) => setCreatedByFilter(val || '')}
+              options={usersList.map((u: any) => ({
+                value: u.id,
+                label: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+                sublabel: u.role || u.email,
+              }))}
+            />
           </div>
 
-          {/* Select Supplier (searchable min 3 letters) */}
+          {/* Select Supplier (Database Searchable Dropdown) */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Select Supplier</label>
-            <select
-              value={supplierSearch}
-              onChange={(e) => setSupplierSearch(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
-            >
-              <option value="all">Select/Search Supplier (min 3 letters)</option>
-              {suppliers.map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="Select Supplier"
+              size="sm"
+              isClearable
+              placeholder="All Suppliers"
+              value={supplierSearch === 'all' ? '' : supplierSearch}
+              onChange={(val) => setSupplierSearch(val || '')}
+              options={suppliers.map((s: any) => ({
+                value: s.id,
+                label: s.name,
+                sublabel: s.code,
+              }))}
+            />
           </div>
 
           {/* From Date */}
@@ -608,12 +618,12 @@ export function PurchaseOrdersAllView() {
                       <td className="px-2 py-1 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer" onClick={() => navigate(`/purchasing/orders/${order.id}`)}>
                         {order.poNumber}
                       </td>
-                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">MGM Head Office</td>
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-700 dark:text-[#ced4da]">{order.branchName || 'Head Office'}</td>
                       <td className="px-2 py-1 whitespace-nowrap text-slate-500 dark:text-slate-400">-</td>
                       <td className="px-2 py-1 whitespace-nowrap font-medium text-slate-800 dark:text-white max-w-[180px] truncate" title={order.supplierName}>
                         {order.supplierName}
                       </td>
-                      <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">Admin User</td>
+                      <td className="px-2 py-1 whitespace-nowrap text-slate-600 dark:text-slate-400">{order.createdByName || 'System'}</td>
                       <td className="px-2 py-1 whitespace-nowrap text-right font-medium text-slate-800 dark:text-white">
                         {(order.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
