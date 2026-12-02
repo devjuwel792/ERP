@@ -33,6 +33,7 @@ import {
   useDeleteGrnMutation,
   useHardDeleteGrnMutation,
   useApproveGrnMutation,
+  useCancelPurchaseOrderMutation,
   type GrnHeaderItem,
   type PurchaseOrderListItem
 } from './purchasingApi';
@@ -87,6 +88,7 @@ export function GoodsReceivedNoteListView() {
   const [deleteGrn] = useDeleteGrnMutation();
   const [hardDeleteGrn] = useHardDeleteGrnMutation();
   const [approveGrn] = useApproveGrnMutation();
+  const [cancelOrder] = useCancelPurchaseOrderMutation();
 
   const handleApproveGrn = async (grn: GrnHeaderItem) => {
     const confirmed = await confirm({
@@ -202,7 +204,7 @@ export function GoodsReceivedNoteListView() {
           </div>
 
           {/* Excel Export Button in RECEIVED PO tab */}
-          {activeTab === 'RECEIVED_PO' && perms.canExport && (
+          {perms.canExport && (
             <button
               onClick={handleExcelExport}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] opacity-90 hover:opacity-100 rounded shadow-xs transition"
@@ -433,7 +435,7 @@ export function GoodsReceivedNoteListView() {
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#e9f2fb] dark:bg-[#1f2226] text-slate-700 dark:text-[#ced4da] font-bold border-b border-slate-300 dark:border-[#2a2f34] select-none">
                   <th className="px-2 py-1.5 text-center w-10">SL</th>
-                  <th className="px-2 py-1.5 text-center w-20">Actions</th>
+                  <th className="px-2 py-1.5 text-center w-28 whitespace-nowrap">Actions</th>
                   <th className="px-2 py-1.5">PO Date</th>
                   <th className="px-2 py-1.5">Received Date</th>
                   <th className="px-2 py-1.5">Requisition No</th>
@@ -494,7 +496,13 @@ export function GoodsReceivedNoteListView() {
                                     cancelText: 'Keep It',
                                   });
                                   if (confirmed) {
-                                    toast.info(`Receipt for ${po.poNumber} cancelled.`);
+                                    try {
+                                      await cancelOrder(po.id).unwrap();
+                                      toast.success(`Receipt for ${po.poNumber} cancelled.`);
+                                      refetchPos();
+                                    } catch (err: any) {
+                                      toast.error(err?.data?.message || 'Failed to cancel receipt.');
+                                    }
                                   }
                                 }}
                                 className="hover:text-rose-600 transition"

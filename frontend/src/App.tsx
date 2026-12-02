@@ -73,6 +73,7 @@ import {
 } from './features/purchasing';
 import { QuotationsListView, DeliveryChallansView, ReturnsManagementView, WarrantyManagementView } from './features/sales';
 import { PurchaseReturnView } from './features/purchasing/PurchaseReturnView';
+import { PurchaseReportsHubView } from './features/purchasing/PurchaseReportsHubView';
 import { WarehousesListView, StockBalancesView } from './features/operations';
 import { PosTerminalView, PosShiftsView, PosCountersView } from './features/pos';
 import { WasteManagementView } from './features/inventory';
@@ -358,8 +359,10 @@ export function App() {
             <Route path="purchasing/approvals" element={<ApprovalWorkflowBuilderView />} />
             <Route path="procurement/approvals" element={<ApprovalWorkflowBuilderView />} />
             <Route path="purchasing/approval-workflows" element={<ApprovalWorkflowBuilderView />} />
-            <Route path="purchasing/reports" element={<ProcurementReportsView />} />
-            <Route path="procurement/reports" element={<ProcurementReportsView />} />
+            <Route path="purchasing/reports" element={<PurchaseReportsHubView />} />
+            <Route path="purchasing/reports/:reportKey" element={<PurchaseReportsHubView />} />
+            <Route path="procurement/reports" element={<PurchaseReportsHubView />} />
+            <Route path="procurement/reports/:reportKey" element={<PurchaseReportsHubView />} />
           </Route>
 
           {/* Operations & Logistics TMS */}

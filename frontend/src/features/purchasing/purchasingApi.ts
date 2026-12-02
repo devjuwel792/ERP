@@ -1997,6 +1997,27 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Purchase'],
     }),
+
+    // --- ENTERPRISE PURCHASE REPORTS ENGINE ---
+    getPurchaseReport: builder.query<PurchaseReportResult, {
+      reportKey: string;
+      fromDate?: string;
+      toDate?: string;
+      branchId?: string;
+      warehouseId?: string;
+      supplierId?: string;
+      departmentId?: string;
+      categoryId?: string;
+      status?: string;
+      paymentStatus?: string;
+      search?: string;
+    }>({
+      query: ({ reportKey, ...params }) => ({
+        url: `/purchasing/reports/${reportKey}`,
+        params,
+      }),
+      transformResponse: (response: any) => response?.data || response,
+    }),
   }),
 });
 
@@ -2107,7 +2128,25 @@ export const {
   useApprovePurchaseReturnMutation,
   useRejectPurchaseReturnMutation,
   useDeletePurchaseReturnMutation,
+  useGetPurchaseReportQuery,
 } = purchasingApi;
+
+export interface PurchaseReportColumn {
+  key: string;
+  label: string;
+  align: string;
+  format: string;
+}
+
+export interface PurchaseReportResult {
+  reportKey: string;
+  title: string;
+  category: string;
+  columns: PurchaseReportColumn[];
+  rows: Array<Record<string, any>>;
+  summary: Record<string, any>;
+  totalCount: number;
+}
 
 export interface PurchaseReturnItemDetail {
   id: string;
