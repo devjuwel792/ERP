@@ -847,6 +847,7 @@ export interface GrnHeaderItem {
   discountValue?: number;
   totalDiscount?: number;
   totalTax?: number;
+  shippingCost?: number;
   grandTotal?: number;
   paidAmount?: number;
   dueAmount?: number;
@@ -1936,6 +1937,59 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Purchase'],
     }),
+
+    // --- PURCHASE RETURNS ---
+    getPurchaseReturns: builder.query<PurchaseReturnHeaderItem[], {
+      tenantId?: string;
+      search?: string;
+      status?: string;
+      returnType?: string;
+      supplierId?: string;
+      fromDate?: string;
+      toDate?: string;
+    } | void>({
+      query: (params) => ({
+        url: '/purchasing/returns',
+        params: params || {},
+      }),
+      transformResponse: (response: any) => response?.data || response || [],
+      providesTags: ['Purchase'],
+    }),
+    getPurchaseReturnById: builder.query<PurchaseReturnDetailsItem, string>({
+      query: (id) => `/purchasing/returns/${id}`,
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase'],
+    }),
+    createPurchaseReturn: builder.mutation<{ success: boolean; data: string; message: string }, CreatePurchaseReturnPayload>({
+      query: (body) => ({
+        url: '/purchasing/returns',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    approvePurchaseReturn: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/returns/${id}/approve`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    rejectPurchaseReturn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; reason?: string }>({
+      query: ({ id, reason }) => ({
+        url: `/purchasing/returns/${id}/reject`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    deletePurchaseReturn: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({
+        url: `/purchasing/returns/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
   }),
 });
 
@@ -2039,4 +2093,88 @@ export const {
   useCreateApprovalWorkflowMutation,
   useGetApprovalDelegationsQuery,
   useCreateApprovalDelegationMutation,
+  // Purchase Returns
+  useGetPurchaseReturnsQuery,
+  useGetPurchaseReturnByIdQuery,
+  useCreatePurchaseReturnMutation,
+  useApprovePurchaseReturnMutation,
+  useRejectPurchaseReturnMutation,
+  useDeletePurchaseReturnMutation,
 } = purchasingApi;
+
+export interface PurchaseReturnItemDetail {
+  id: string;
+  returnId: string;
+  productId: string;
+  productVariantId?: string;
+  productName: string;
+  sku: string;
+  variantName?: string;
+  unitId?: string;
+  unitName: string;
+  quantity: number;
+  unitCost: number;
+  totalAmount: number;
+  reason?: string;
+  batchNumber?: string;
+  lotNumber?: string;
+  expiryDate?: string;
+  serialNumbers: string[];
+}
+
+export interface PurchaseReturnHeaderItem {
+  id: string;
+  tenantId: string;
+  companyId: string;
+  returnNumber: string;
+  purchaseOrderId?: string;
+  purchaseId?: string;
+  goodsReceivedNoteId?: string;
+  warehouseId?: string;
+  warehouseName?: string;
+  poNumber?: string;
+  purchaseInvoiceNo?: string;
+  grnNumber?: string;
+  supplierId: string;
+  supplierName?: string;
+  returnDate: string;
+  returnType: string;
+  totalAmount: number;
+  status: string;
+  approvalStatus: string;
+  rejectionReason?: string;
+  notes?: string;
+  itemsCount: number;
+  createdAt: string;
+}
+
+export interface PurchaseReturnDetailsItem extends PurchaseReturnHeaderItem {
+  items: PurchaseReturnItemDetail[];
+}
+
+export interface CreatePurchaseReturnPayload {
+  returnNumber?: string;
+  purchaseOrderId?: string;
+  purchaseId?: string;
+  goodsReceivedNoteId?: string;
+  warehouseId?: string;
+  supplierId: string;
+  returnDate?: string;
+  returnType: string;
+  totalAmount: number;
+  status?: string;
+  notes?: string;
+  items: Array<{
+    productId: string;
+    productVariantId?: string;
+    unitId?: string;
+    quantity: number;
+    unitCost: number;
+    totalAmount: number;
+    reason?: string;
+    batchNumber?: string;
+    lotNumber?: string;
+    expiryDate?: string;
+    serialNumbers?: string[];
+  }>;
+}

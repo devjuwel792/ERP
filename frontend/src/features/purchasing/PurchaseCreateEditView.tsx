@@ -218,6 +218,7 @@ export function PurchaseCreateEditView() {
     if (selectedGrn.supplierId) setSupplierId(selectedGrn.supplierId);
     if (selectedGrn.warehouseId) setWarehouseId(selectedGrn.warehouseId);
     if (selectedGrn.purchaseOrderId) setPurchaseOrderId(selectedGrn.purchaseOrderId);
+    if (selectedGrn.shippingCost != null) setShippingCost(Number(selectedGrn.shippingCost) || 0);
     if (selectedGrn.supplierInvoiceNo && !notes) {
       setNotes(`Billed against GRN ${selectedGrn.grnNumber} (Supplier Inv: ${selectedGrn.supplierInvoiceNo})`);
     }

@@ -627,6 +627,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchases"" SET ""IsDeleted"" = TRUE, ""DeletedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase not found."));
@@ -1080,6 +1081,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchases"" SET ""PurchaseStatus"" = @Status, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Status = req.Status.ToLowerInvariant() });
         return Ok(ApiResponse<bool>.Ok(true, $"Purchase status updated to {req.Status}."));
@@ -1105,6 +1107,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"
             SELECT ""Id"", ""TenantId"", ""CompanyId"", ""Code"", ""Name"", ""Email"", ""Phone"", ""Address"", ""TaxNumber"",
                    ""CreditLimit"", ""CreditDays"", ""Balance"", ""IsActive"", ""CreatedAt""
@@ -1597,6 +1600,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchaseorders"" SET ""IsDeleted"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
@@ -1609,6 +1613,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchaseorders"" SET ""Status"" = 'sent', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
@@ -1621,6 +1626,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchaseorders"" SET ""Status"" = 'completed', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
@@ -1747,6 +1753,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchaseorders"" SET ""Status"" = 'cancelled', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND ""IsDeleted"" = FALSE;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase order not found."));
@@ -2240,6 +2247,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchaserequisitions"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Requisition not found."));
@@ -2252,6 +2260,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"
             SELECT r.""Id"", r.""PrNumber"" AS ""RequisitionNo"",
                    COALESCE(r.""Department"", 'General') AS ""Department"",
@@ -2373,6 +2382,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""purchaserequisitions"" SET ""Status"" = 'Rejected', ""RejectionReason"" = @Reason, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
         return Ok(ApiResponse<bool>.Ok(true, "Purchase requisition rejected."));
@@ -3440,6 +3450,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""supplierquotations"" SET ""IsDeleted"" = TRUE WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Quotation not found."));
@@ -3453,6 +3464,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""supplierquotations"" SET ""Status"" = 'Selected', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         return Ok(ApiResponse<bool>.Ok(true, "Quotation selected and awarded."));
@@ -3464,6 +3476,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""supplierquotations"" SET ""Status"" = 'Rejected', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         return Ok(ApiResponse<bool>.Ok(true, "Quotation rejected."));
@@ -3510,6 +3523,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"
             SELECT 
                 q.""QuotationNumber"" AS ""QuotationNo"",
@@ -4271,6 +4285,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""requestforquotations"" SET ""IsDeleted"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         var rows = await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         if (rows == 0) return NotFound(ApiResponse<bool>.Fail("RFQ not found."));
@@ -4383,6 +4398,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""requestforquotations"" SET ""Status"" = 'Rejected', ""RejectionReason"" = @Reason, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
         return Ok(ApiResponse<bool>.Ok(true, "RFQ rejected."));
@@ -4394,6 +4410,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         var sql = @"UPDATE ""requestforquotations"" SET ""Status"" = 'Closed', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
         return Ok(ApiResponse<bool>.Ok(true, "RFQ closed."));
@@ -5125,6 +5142,7 @@ public class PurchasingController : ControllerBase
                 COALESCE(grn.""DiscountValue"", 0) AS ""DiscountValue"",
                 COALESCE(grn.""TotalDiscount"", 0) AS ""TotalDiscount"",
                 COALESCE(grn.""TotalTax"", 0) AS ""TotalTax"",
+                COALESCE(grn.""ShippingCost"", 0) AS ""ShippingCost"",
                 COALESCE(grn.""GrandTotal"", 0) AS ""GrandTotal"",
                 COALESCE(grn.""PaidAmount"", 0) AS ""PaidAmount"",
                 COALESCE(grn.""DueAmount"", 0) AS ""DueAmount"",
@@ -5170,13 +5188,15 @@ public class PurchasingController : ControllerBase
         using var tx = conn.BeginTransaction();
         try
         {
+            await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;", transaction: tx);
             var totalDelivered = req.Lines?.Sum(l => l.DeliveredQuantity) ?? 0;
             var totalAccepted = req.Lines?.Sum(l => l.AcceptedQuantity) ?? 0;
             var totalRejected = req.Lines?.Sum(l => l.RejectedQuantity) ?? 0;
             decimal subTotal = req.SubTotal ?? (req.Lines?.Sum(l => l.LineTotal ?? (l.AcceptedQuantity * l.UnitCost)) ?? 0);
             decimal totalDiscount = req.TotalDiscount ?? 0;
             decimal totalTax = req.TotalTax ?? 0;
-            decimal grandTotal = req.GrandTotal ?? Math.Max(0, subTotal - totalDiscount + totalTax);
+            decimal shippingCost = req.ShippingCost ?? 0;
+            decimal grandTotal = req.GrandTotal ?? Math.Max(0, subTotal - totalDiscount + totalTax + shippingCost);
             decimal paidAmount = req.PaidAmount ?? 0;
             decimal dueAmount = Math.Max(0, grandTotal - paidAmount);
             string paymentStatus = paidAmount >= grandTotal && grandTotal > 0 ? "paid" : (paidAmount > 0 ? "partial" : "due");
@@ -5198,6 +5218,7 @@ public class PurchasingController : ControllerBase
                     ""DiscountValue"" = @DiscountValue,
                     ""TotalDiscount"" = @TotalDiscount,
                     ""TotalTax"" = @TotalTax,
+                    ""ShippingCost"" = @ShippingCost,
                     ""GrandTotal"" = @GrandTotal,
                     ""PaidAmount"" = @PaidAmount,
                     ""DueAmount"" = @DueAmount,
@@ -5222,6 +5243,7 @@ public class PurchasingController : ControllerBase
                 DiscountValue = req.DiscountValue ?? 0,
                 TotalDiscount = totalDiscount,
                 TotalTax = totalTax,
+                ShippingCost = shippingCost,
                 GrandTotal = grandTotal,
                 PaidAmount = paidAmount,
                 DueAmount = dueAmount,
@@ -5418,6 +5440,7 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;");
         const string headerSql = @"
             SELECT 
                 grn.""Id"", grn.""TenantId"", grn.""CompanyId"", grn.""BranchId"", grn.""WarehouseId"",
@@ -5432,6 +5455,7 @@ public class PurchasingController : ControllerBase
                 COALESCE(grn.""DiscountValue"", 0) AS ""DiscountValue"",
                 COALESCE(grn.""TotalDiscount"", 0) AS ""TotalDiscount"",
                 COALESCE(grn.""TotalTax"", 0) AS ""TotalTax"",
+                COALESCE(grn.""ShippingCost"", 0) AS ""ShippingCost"",
                 COALESCE(grn.""GrandTotal"", 0) AS ""GrandTotal"",
                 COALESCE(grn.""PaidAmount"", 0) AS ""PaidAmount"",
                 COALESCE(grn.""DueAmount"", 0) AS ""DueAmount"",
@@ -5504,6 +5528,7 @@ public class PurchasingController : ControllerBase
 
         try
         {
+            await conn.ExecuteAsync(@"ALTER TABLE ""goodsreceivednotes"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18,2) NOT NULL DEFAULT 0;", transaction: tx);
             if (req.PurchaseOrderId.HasValue && req.PurchaseOrderId.Value != Guid.Empty)
             {
                 var poStatus = await conn.QuerySingleOrDefaultAsync<string?>(@"
@@ -5530,7 +5555,8 @@ public class PurchasingController : ControllerBase
             decimal subTotal = req.SubTotal ?? (req.Lines?.Sum(l => l.LineTotal ?? (l.AcceptedQuantity * l.UnitCost)) ?? 0);
             decimal totalDiscount = req.TotalDiscount ?? 0;
             decimal totalTax = req.TotalTax ?? 0;
-            decimal grandTotal = req.GrandTotal ?? Math.Max(0, subTotal - totalDiscount + totalTax);
+            decimal shippingCost = req.ShippingCost ?? 0;
+            decimal grandTotal = req.GrandTotal ?? Math.Max(0, subTotal - totalDiscount + totalTax + shippingCost);
             decimal paidAmount = req.PaidAmount ?? 0;
             decimal dueAmount = Math.Max(0, grandTotal - paidAmount);
             string paymentStatus = paidAmount >= grandTotal && grandTotal > 0 ? "paid" : (paidAmount > 0 ? "partial" : "due");
@@ -5544,14 +5570,14 @@ public class PurchasingController : ControllerBase
                     ""ReceivedDate"", ""ReceivedBy"", ""ReceivedByName"", ""TotalReceivedQty"",
                     ""TotalAcceptedQty"", ""TotalRejectedQty"", ""InspectionStatus"", ""Status"",
                     ""SubTotal"", ""DiscountType"", ""DiscountValue"", ""TotalDiscount"", ""TotalTax"",
-                    ""GrandTotal"", ""PaidAmount"", ""DueAmount"", ""PaymentStatus"", ""Notes"", ""IsDeleted""
+                    ""ShippingCost"", ""GrandTotal"", ""PaidAmount"", ""DueAmount"", ""PaymentStatus"", ""Notes"", ""IsDeleted""
                 ) VALUES (
                     @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
                     @PurchaseOrderId, @GrnNumber, @ChallanNumber, @SupplierInvoiceNo,
                     @ReceivedDate, @ReceivedBy, @ReceivedByName, @TotalReceivedQty,
                     @TotalAcceptedQty, @TotalRejectedQty, @InspectionStatus, @Status,
                     @SubTotal, @DiscountType, @DiscountValue, @TotalDiscount, @TotalTax,
-                    @GrandTotal, @PaidAmount, @DueAmount, @PaymentStatus, @Notes, FALSE
+                    @ShippingCost, @GrandTotal, @PaidAmount, @DueAmount, @PaymentStatus, @Notes, FALSE
                 )";
 
             await conn.ExecuteAsync(insertHeaderSql, new
@@ -5579,6 +5605,7 @@ public class PurchasingController : ControllerBase
                 DiscountValue = req.DiscountValue ?? 0,
                 TotalDiscount = totalDiscount,
                 TotalTax = totalTax,
+                ShippingCost = shippingCost,
                 GrandTotal = grandTotal,
                 PaidAmount = paidAmount,
                 DueAmount = dueAmount,
@@ -5827,6 +5854,7 @@ public class PurchasingController : ControllerBase
                    COALESCE(""SubTotal"", 0) AS ""SubTotal"",
                    COALESCE(""TotalDiscount"", 0) AS ""TotalDiscount"",
                    COALESCE(""TotalTax"", 0) AS ""TotalTax"",
+                   COALESCE(""ShippingCost"", 0) AS ""ShippingCost"",
                    COALESCE(""GrandTotal"", 0) AS ""GrandTotal"",
                    COALESCE(""TotalAcceptedQty"", 0) AS ""TotalAcceptedQty"",
                    ""Status""
@@ -5867,6 +5895,7 @@ public class PurchasingController : ControllerBase
         decimal subTotal = grn.SubTotal != null ? Convert.ToDecimal((object)grn.SubTotal) : 0m;
         decimal totalDiscount = grn.TotalDiscount != null ? Convert.ToDecimal((object)grn.TotalDiscount) : 0m;
         decimal totalTax = grn.TotalTax != null ? Convert.ToDecimal((object)grn.TotalTax) : 0m;
+        decimal shippingCost = grn.ShippingCost != null ? Convert.ToDecimal((object)grn.ShippingCost) : 0m;
         decimal grandTotal = grn.GrandTotal != null ? Convert.ToDecimal((object)grn.GrandTotal) : 0m;
         decimal totalQty = grn.TotalAcceptedQty != null ? Convert.ToDecimal((object)grn.TotalAcceptedQty) : 0m;
         if (grandTotal <= 0m)
@@ -5900,7 +5929,7 @@ public class PurchasingController : ControllerBase
                 @Id, @TenantId, @CompanyId, @BranchId, @WarehouseId, @SupplierId,
                 @PurchaseOrderId, @GoodsReceivedNoteId,
                 @InvoiceNo, @PurchaseDate, @SubTotal, @TotalDiscount, @TotalTax,
-                0, @GrandTotal, @TotalQty, 'received', 'unpaid',
+                @ShippingCost, @GrandTotal, @TotalQty, 'received', 'unpaid',
                 0, @GrandTotal, @Notes, @CreatedBy
             );", new
         {
@@ -5917,6 +5946,7 @@ public class PurchasingController : ControllerBase
             SubTotal = subTotal,
             TotalDiscount = totalDiscount,
             TotalTax = totalTax,
+            ShippingCost = shippingCost,
             GrandTotal = grandTotal,
             TotalQty = totalQty,
             Notes = $"Auto-generated from GRN {grnNumber}. Verify Supplier Invoice No, Shipping Cost & Tax before payment.",
@@ -5962,9 +5992,9 @@ public class PurchasingController : ControllerBase
         }
 
         Guid? poId = (Guid?)grn.PurchaseOrderId;
-        decimal poQty = 0m, poTotal = 0m;
         if (poId.HasValue)
         {
+            decimal poQty = 0m, poTotal = 0m;
             var poStats = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
                 SELECT COALESCE(SUM(pol.""Quantity""), 0) AS ""Qty"", COALESCE(po.""TotalAmount"", 0) AS ""Total""
                 FROM ""purchaseorders"" po
@@ -5976,43 +6006,43 @@ public class PurchasingController : ControllerBase
                 poQty = Convert.ToDecimal(poStats.Qty ?? 0m);
                 poTotal = Convert.ToDecimal(poStats.Total ?? 0m);
             }
+
+            decimal varianceAmount = Math.Abs(grandTotal - poTotal);
+            string matchStatus = (varianceAmount <= 0.01m && (poQty == 0 || Math.Abs(totalQty - poQty) <= 0.01m))
+                ? "Matched"
+                : "VarianceDetected";
+
+            await conn.ExecuteAsync(@"
+                INSERT INTO ""purchasebillmatches"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""PurchaseOrderId"", ""GoodsReceivedNoteId"", ""PurchaseBillId"",
+                    ""MatchStatus"", ""PoQuantity"", ""GrnQuantity"", ""InvoicedQuantity"",
+                    ""PoUnitCost"", ""InvoicedUnitCost"", ""PoTotalAmount"", ""InvoicedTotalAmount"",
+                    ""VarianceAmount"", ""ToleranceAllowed"", ""IsVarianceApproved"", ""AuditNotes"", ""CreatedAt""
+                ) VALUES (
+                    gen_random_uuid(), @TenantId, @CompanyId, @PoId, @GrnId, @BillId,
+                    @MatchStatus, @PoQty, @GrnQty, @InvQty,
+                    @PoUnitCost, @InvUnitCost, @PoTotal, @InvTotal,
+                    @VarianceAmount, 0, @IsApproved, @AuditNotes, CURRENT_TIMESTAMP
+                );", new
+            {
+                TenantId = tenantId,
+                CompanyId = (Guid)grn.CompanyId,
+                PoId = poId,
+                GrnId = grnId,
+                BillId = newBillId,
+                MatchStatus = matchStatus,
+                PoQty = poQty,
+                GrnQty = totalQty,
+                InvQty = totalQty,
+                PoUnitCost = poQty > 0 ? Math.Round(poTotal / poQty, 2) : 0m,
+                InvUnitCost = totalQty > 0 ? Math.Round(grandTotal / totalQty, 2) : 0m,
+                PoTotal = poTotal,
+                InvTotal = grandTotal,
+                VarianceAmount = varianceAmount,
+                IsApproved = matchStatus == "Matched",
+                AuditNotes = $"Auto 3-Way Match on {invoiceNo} from GRN {grnNumber}"
+            }, tx);
         }
-
-        decimal varianceAmount = poId.HasValue ? Math.Abs(grandTotal - poTotal) : 0m;
-        string matchStatus = (!poId.HasValue || (varianceAmount <= 0.01m && (poQty == 0 || Math.Abs(totalQty - poQty) <= 0.01m)))
-            ? "Matched"
-            : "VarianceDetected";
-
-        await conn.ExecuteAsync(@"
-            INSERT INTO ""purchasebillmatches"" (
-                ""Id"", ""TenantId"", ""CompanyId"", ""PurchaseOrderId"", ""GoodsReceivedNoteId"", ""PurchaseBillId"",
-                ""MatchStatus"", ""PoQuantity"", ""GrnQuantity"", ""InvoicedQuantity"",
-                ""PoUnitCost"", ""InvoicedUnitCost"", ""PoTotalAmount"", ""InvoicedTotalAmount"",
-                ""VarianceAmount"", ""ToleranceAllowed"", ""IsVarianceApproved"", ""AuditNotes"", ""CreatedAt""
-            ) VALUES (
-                gen_random_uuid(), @TenantId, @CompanyId, @PoId, @GrnId, @BillId,
-                @MatchStatus, @PoQty, @GrnQty, @InvQty,
-                @PoUnitCost, @InvUnitCost, @PoTotal, @InvTotal,
-                @VarianceAmount, 0, @IsApproved, @AuditNotes, CURRENT_TIMESTAMP
-            );", new
-        {
-            TenantId = tenantId,
-            CompanyId = (Guid)grn.CompanyId,
-            PoId = poId,
-            GrnId = grnId,
-            BillId = newBillId,
-            MatchStatus = matchStatus,
-            PoQty = poQty,
-            GrnQty = totalQty,
-            InvQty = totalQty,
-            PoUnitCost = poQty > 0 ? Math.Round(poTotal / poQty, 2) : 0m,
-            InvUnitCost = totalQty > 0 ? Math.Round(grandTotal / totalQty, 2) : 0m,
-            PoTotal = poTotal,
-            InvTotal = grandTotal,
-            VarianceAmount = varianceAmount,
-            IsApproved = matchStatus == "Matched",
-            AuditNotes = $"Auto 3-Way Match on {invoiceNo} from GRN {grnNumber}"
-        }, tx);
 
         return newBillId;
     }
@@ -6351,22 +6381,124 @@ public class PurchasingController : ControllerBase
     }
 
     // --- PURCHASE RETURNS ---
+    private static async Task EnsurePurchaseReturnsSchemaAsync(IDbConnection conn, IDbTransaction? tx = null)
+    {
+        await conn.ExecuteAsync(@"
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""WarehouseId"" UUID;
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""PurchaseId"" UUID;
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""GoodsReceivedNoteId"" UUID;
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""IsDeleted"" BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE ""purchasereturns"" ADD COLUMN IF NOT EXISTS ""UpdatedAt"" TIMESTAMPTZ;
+            ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""ProductVariantId"" UUID;
+            ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""UnitId"" UUID;
+            ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""BatchNumber"" VARCHAR(100);
+            ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""LotNumber"" VARCHAR(100);
+            ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""ExpiryDate"" TIMESTAMPTZ;
+            ALTER TABLE ""purchasereturnitems"" ADD COLUMN IF NOT EXISTS ""SerialNumbersJson"" TEXT;", transaction: tx);
+    }
+
     [HttpGet("returns")]
-    public async Task<IActionResult> GetPurchaseReturns([FromQuery] Guid? tenantId)
+    public async Task<IActionResult> GetPurchaseReturns(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] string? returnType,
+        [FromQuery] Guid? supplierId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsurePurchaseReturnsSchemaAsync(conn);
         var sql = @"
             SELECT r.""Id"", r.""TenantId"", r.""CompanyId"", r.""ReturnNumber"", r.""PurchaseOrderId"",
-                   r.""SupplierId"", bp.""Name"" AS ""SupplierName"", r.""ReturnDate"", r.""ReturnType"",
-                   r.""TotalAmount"", r.""Status"", r.""ApprovalStatus"", r.""Notes"", r.""CreatedAt""
+                   r.""PurchaseId"", r.""GoodsReceivedNoteId"", r.""WarehouseId"",
+                   COALESCE(w.""Name"", 'Central Logistics Depot') AS ""WarehouseName"",
+                   COALESCE(po.""PoNumber"", '') AS ""PoNumber"",
+                   COALESCE(p.""InvoiceNo"", '') AS ""PurchaseInvoiceNo"",
+                   COALESCE(grn.""GrnNumber"", '') AS ""GrnNumber"",
+                   r.""SupplierId"", COALESCE(bp.""Name"", '-') AS ""SupplierName"", r.""ReturnDate"", r.""ReturnType"",
+                   r.""TotalAmount"", r.""Status"", r.""ApprovalStatus"", r.""RejectionReason"", r.""Notes"", r.""CreatedAt"",
+                   (SELECT COUNT(*) FROM ""purchasereturnitems"" ri WHERE ri.""ReturnId"" = r.""Id"") AS ""ItemsCount""
             FROM ""purchasereturns"" r
             LEFT JOIN ""businesspartners"" bp ON r.""SupplierId"" = bp.""Id""
+            LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
+            LEFT JOIN ""purchaseorders"" po ON r.""PurchaseOrderId"" = po.""Id""
+            LEFT JOIN ""purchases"" p ON r.""PurchaseId"" = p.""Id""
+            LEFT JOIN ""goodsreceivednotes"" grn ON r.""GoodsReceivedNoteId"" = grn.""Id""
             WHERE r.""TenantId"" = @TenantId
+              AND COALESCE(r.""IsDeleted"", FALSE) = FALSE
+              AND (@Search IS NULL OR r.""ReturnNumber"" ILIKE CONCAT('%', @Search, '%') OR COALESCE(bp.""Name"", '') ILIKE CONCAT('%', @Search, '%') OR COALESCE(p.""InvoiceNo"", '') ILIKE CONCAT('%', @Search, '%') OR COALESCE(grn.""GrnNumber"", '') ILIKE CONCAT('%', @Search, '%'))
+              AND (@Status IS NULL OR LOWER(COALESCE(r.""Status"", '')) = LOWER(@Status))
+              AND (@ReturnType IS NULL OR LOWER(COALESCE(r.""ReturnType"", '')) = LOWER(@ReturnType))
+              AND (@SupplierId::uuid IS NULL OR r.""SupplierId"" = @SupplierId::uuid)
+              AND (@FromDate::date IS NULL OR r.""ReturnDate""::date >= @FromDate::date)
+              AND (@ToDate::date IS NULL OR r.""ReturnDate""::date <= @ToDate::date)
             ORDER BY r.""CreatedAt"" DESC";
 
-        var list = await conn.QueryAsync<PurchaseReturnHeaderDto>(sql, new { TenantId = targetTenantId });
+        var list = await conn.QueryAsync<PurchaseReturnHeaderDto>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
+            ReturnType = string.IsNullOrWhiteSpace(returnType) || returnType.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : returnType.Trim(),
+            SupplierId = supplierId,
+            FromDate = fromDate,
+            ToDate = toDate
+        });
         return Ok(ApiResponse<IEnumerable<PurchaseReturnHeaderDto>>.Ok(list));
+    }
+
+    [HttpGet("returns/{id:guid}")]
+    public async Task<IActionResult> GetPurchaseReturnById(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsurePurchaseReturnsSchemaAsync(conn);
+
+        var header = await conn.QueryFirstOrDefaultAsync<PurchaseReturnDetailsDto>(@"
+            SELECT r.""Id"", r.""TenantId"", r.""CompanyId"", r.""ReturnNumber"", r.""PurchaseOrderId"",
+                   r.""PurchaseId"", r.""GoodsReceivedNoteId"", r.""WarehouseId"",
+                   COALESCE(w.""Name"", 'Central Logistics Depot') AS ""WarehouseName"",
+                   COALESCE(po.""PoNumber"", '') AS ""PoNumber"",
+                   COALESCE(p.""InvoiceNo"", '') AS ""PurchaseInvoiceNo"",
+                   COALESCE(grn.""GrnNumber"", '') AS ""GrnNumber"",
+                   r.""SupplierId"", COALESCE(bp.""Name"", '-') AS ""SupplierName"", r.""ReturnDate"", r.""ReturnType"",
+                   r.""TotalAmount"", r.""Status"", r.""ApprovalStatus"", r.""RejectionReason"", r.""Notes"", r.""CreatedAt""
+            FROM ""purchasereturns"" r
+            LEFT JOIN ""businesspartners"" bp ON r.""SupplierId"" = bp.""Id""
+            LEFT JOIN ""warehouses"" w ON r.""WarehouseId"" = w.""Id""
+            LEFT JOIN ""purchaseorders"" po ON r.""PurchaseOrderId"" = po.""Id""
+            LEFT JOIN ""purchases"" p ON r.""PurchaseId"" = p.""Id""
+            LEFT JOIN ""goodsreceivednotes"" grn ON r.""GoodsReceivedNoteId"" = grn.""Id""
+            WHERE r.""Id"" = @Id AND r.""TenantId"" = @TenantId AND COALESCE(r.""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId });
+        if (header == null) return NotFound(ApiResponse<PurchaseReturnDetailsDto>.Fail("Purchase return not found."));
+
+        var items = (await conn.QueryAsync<PurchaseReturnItemDto>(@"
+            SELECT ri.""Id"", ri.""ReturnId"", ri.""ProductId"", ri.""ProductVariantId"",
+                   COALESCE(p.""Name"", '-') AS ""ProductName"",
+                   COALESCE(p.""SKU"", '') AS ""Sku"",
+                   COALESCE(pv.""VariantName"", '') AS ""VariantName"",
+                   ri.""UnitId"", COALESCE(u.""Name"", 'Pcs') AS ""UnitName"",
+                   ri.""Quantity"", ri.""UnitCost"", ri.""TotalAmount"", ri.""Reason"",
+                   ri.""BatchNumber"", ri.""LotNumber"", ri.""ExpiryDate"", ri.""SerialNumbersJson""
+            FROM ""purchasereturnitems"" ri
+            LEFT JOIN ""products"" p ON ri.""ProductId"" = p.""Id""
+            LEFT JOIN ""productvariants"" pv ON ri.""ProductVariantId"" = pv.""Id""
+            LEFT JOIN ""units"" u ON ri.""UnitId"" = u.""Id""
+            WHERE ri.""ReturnId"" = @ReturnId;", new { ReturnId = id })).ToList();
+
+        foreach (var it in items)
+        {
+            if (!string.IsNullOrWhiteSpace(it.SerialNumbersJson))
+            {
+                try { it.SerialNumbers = System.Text.Json.JsonSerializer.Deserialize<List<string>>(it.SerialNumbersJson) ?? new(); }
+                catch { it.SerialNumbers = new(); }
+            }
+        }
+        header.Items = items;
+        return Ok(ApiResponse<PurchaseReturnDetailsDto>.Ok(header));
     }
 
     [HttpPost("returns")]
@@ -6375,34 +6507,147 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         var targetCompanyId = req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var targetWarehouseId = req.WarehouseId ?? Guid.Parse("99999999-9999-9999-9999-999999999991");
         var newId = Guid.NewGuid();
+
         using var conn = _dbConnectionFactory.CreateConnection();
-
-        var sql = @"
-            INSERT INTO ""purchasereturns"" (
-                ""Id"", ""TenantId"", ""CompanyId"", ""ReturnNumber"", ""PurchaseOrderId"",
-                ""SupplierId"", ""ReturnDate"", ""ReturnType"", ""TotalAmount"", ""Status"",
-                ""ApprovalStatus"", ""Notes""
-            ) VALUES (
-                @Id, @TenantId, @CompanyId, @ReturnNumber, @PurchaseOrderId,
-                @SupplierId, CURRENT_TIMESTAMP, @ReturnType, @TotalAmount, 'PendingApproval',
-                'PendingApproval', @Notes
-            )";
-
-        await conn.ExecuteAsync(sql, new
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
         {
-            Id = newId,
-            TenantId = targetTenantId,
-            CompanyId = targetCompanyId,
-            req.ReturnNumber,
-            req.PurchaseOrderId,
-            req.SupplierId,
-            req.ReturnType,
-            req.TotalAmount,
-            req.Notes
-        });
+            await EnsurePurchaseReturnsSchemaAsync(conn, tx);
+            string returnNumber = string.IsNullOrWhiteSpace(req.ReturnNumber)
+                ? $"RET-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(100, 999)}"
+                : req.ReturnNumber.Trim();
+            string status = string.IsNullOrWhiteSpace(req.Status) ? "PendingApproval" : req.Status.Trim();
+            string approvalStatus = status.Equals("Approved", StringComparison.OrdinalIgnoreCase) ? "Approved" : "PendingApproval";
+            decimal totalAmount = req.TotalAmount > 0
+                ? req.TotalAmount
+                : (req.Items?.Sum(i => i.TotalAmount > 0 ? i.TotalAmount : i.Quantity * i.UnitCost) ?? 0);
 
-        return Ok(ApiResponse<Guid>.Ok(newId, "Purchase return submitted for standard approval."));
+            await conn.ExecuteAsync(@"
+                INSERT INTO ""purchasereturns"" (
+                    ""Id"", ""TenantId"", ""CompanyId"", ""ReturnNumber"", ""PurchaseOrderId"",
+                    ""PurchaseId"", ""GoodsReceivedNoteId"", ""WarehouseId"",
+                    ""SupplierId"", ""ReturnDate"", ""ReturnType"", ""TotalAmount"", ""Status"",
+                    ""ApprovalStatus"", ""Notes"", ""IsDeleted""
+                ) VALUES (
+                    @Id, @TenantId, @CompanyId, @ReturnNumber, @PurchaseOrderId,
+                    @PurchaseId, @GoodsReceivedNoteId, @WarehouseId,
+                    @SupplierId, @ReturnDate, @ReturnType, @TotalAmount, @Status,
+                    @ApprovalStatus, @Notes, FALSE
+                );", new
+            {
+                Id = newId,
+                TenantId = targetTenantId,
+                CompanyId = targetCompanyId,
+                ReturnNumber = returnNumber,
+                req.PurchaseOrderId,
+                req.PurchaseId,
+                req.GoodsReceivedNoteId,
+                WarehouseId = targetWarehouseId,
+                req.SupplierId,
+                ReturnDate = req.ReturnDate ?? DateTime.UtcNow,
+                ReturnType = string.IsNullOrWhiteSpace(req.ReturnType) ? "credit_note" : req.ReturnType.Trim(),
+                TotalAmount = totalAmount,
+                Status = status,
+                ApprovalStatus = approvalStatus,
+                req.Notes
+            }, tx);
+
+            if (req.Items != null)
+            {
+                foreach (var item in req.Items)
+                {
+                    if (item.Quantity <= 0) continue;
+                    string? serialsJson = item.SerialNumbers != null && item.SerialNumbers.Count > 0
+                        ? System.Text.Json.JsonSerializer.Serialize(item.SerialNumbers.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList())
+                        : null;
+                    decimal lineTotal = item.TotalAmount > 0 ? item.TotalAmount : item.Quantity * item.UnitCost;
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""purchasereturnitems"" (
+                            ""Id"", ""ReturnId"", ""ProductId"", ""ProductVariantId"", ""UnitId"",
+                            ""Quantity"", ""UnitCost"", ""TotalAmount"", ""Reason"",
+                            ""BatchNumber"", ""LotNumber"", ""ExpiryDate"", ""SerialNumbersJson""
+                        ) VALUES (
+                            gen_random_uuid(), @ReturnId, @ProductId, @ProductVariantId, @UnitId,
+                            @Quantity, @UnitCost, @TotalAmount, @Reason,
+                            @BatchNumber, @LotNumber, @ExpiryDate, @SerialNumbersJson
+                        );", new
+                    {
+                        ReturnId = newId,
+                        item.ProductId,
+                        item.ProductVariantId,
+                        item.UnitId,
+                        item.Quantity,
+                        item.UnitCost,
+                        TotalAmount = lineTotal,
+                        item.Reason,
+                        item.BatchNumber,
+                        item.LotNumber,
+                        item.ExpiryDate,
+                        SerialNumbersJson = serialsJson
+                    }, tx);
+                }
+            }
+
+            if (status.Equals("Approved", StringComparison.OrdinalIgnoreCase) ||
+                status.Equals("Completed", StringComparison.OrdinalIgnoreCase))
+            {
+                await ApplyPurchaseReturnStockDeductionAsync(conn, tx, targetTenantId, newId, targetWarehouseId);
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<Guid>.Ok(newId, status.Equals("Approved", StringComparison.OrdinalIgnoreCase)
+                ? $"Purchase return {returnNumber} approved and inventory deducted."
+                : $"Purchase return {returnNumber} submitted for approval."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<Guid>.Fail($"Failed to create purchase return: {ex.Message}"));
+        }
+    }
+
+    private static async Task ApplyPurchaseReturnStockDeductionAsync(IDbConnection conn, IDbTransaction tx, Guid tenantId, Guid returnId, Guid warehouseId)
+    {
+        var items = (await conn.QueryAsync<dynamic>(@"
+            SELECT ""ProductId"", ""Quantity"", ""SerialNumbersJson""
+            FROM ""purchasereturnitems""
+            WHERE ""ReturnId"" = @ReturnId;", new { ReturnId = returnId }, tx)).ToList();
+
+        foreach (var it in items)
+        {
+            Guid productId = (Guid)it.ProductId;
+            decimal qty = Convert.ToDecimal((object)it.Quantity);
+            if (qty > 0)
+            {
+                await conn.ExecuteAsync(@"
+                    UPDATE ""stockitems""
+                    SET ""CurrentStock"" = GREATEST(0, COALESCE(""CurrentStock"", 0) - @Qty),
+                        ""AvailableStock"" = GREATEST(0, COALESCE(""AvailableStock"", 0) - @Qty)
+                    WHERE ""TenantId"" = @TenantId AND ""WarehouseId"" = @WarehouseId AND ""ProductId"" = @ProductId;",
+                    new { TenantId = tenantId, WarehouseId = warehouseId, ProductId = productId, Qty = qty }, tx);
+            }
+
+            string? serialsJson = it.SerialNumbersJson as string;
+            if (!string.IsNullOrWhiteSpace(serialsJson))
+            {
+                try
+                {
+                    var serials = System.Text.Json.JsonSerializer.Deserialize<List<string>>(serialsJson) ?? new();
+                    if (serials.Count > 0)
+                    {
+                        await conn.ExecuteAsync(@"
+                            UPDATE ""productserialnumbers""
+                            SET ""Status"" = 'ReturnedToSupplier'
+                            WHERE ""TenantId"" = @TenantId AND LOWER(""SerialNumber"") = ANY(@Serials);",
+                            new { TenantId = tenantId, Serials = serials.Select(s => s.Trim().ToLowerInvariant()).ToArray() }, tx);
+                    }
+                }
+                catch { }
+            }
+        }
     }
 
     [HttpPost("returns/{id:guid}/approve")]
@@ -6411,9 +6656,44 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
-        var sql = @"UPDATE ""purchasereturns"" SET ""Status"" = 'Approved', ""ApprovalStatus"" = 'Approved' WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
-        await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId });
-        return Ok(ApiResponse<bool>.Ok(true, "Purchase return approved."));
+        if (conn.State != ConnectionState.Open) conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            await EnsurePurchaseReturnsSchemaAsync(conn, tx);
+            var existing = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+                SELECT ""Status"", ""WarehouseId""
+                FROM ""purchasereturns""
+                WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+                new { Id = id, TenantId = targetTenantId }, tx);
+            if (existing == null)
+            {
+                tx.Rollback();
+                return NotFound(ApiResponse<bool>.Fail("Purchase return not found."));
+            }
+
+            string currentStatus = Convert.ToString(existing.Status ?? "");
+            if (!currentStatus.Equals("Approved", StringComparison.OrdinalIgnoreCase) &&
+                !currentStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase))
+            {
+                Guid whId = existing.WarehouseId != null
+                    ? (Guid)existing.WarehouseId
+                    : Guid.Parse("99999999-9999-9999-9999-999999999991");
+                await ApplyPurchaseReturnStockDeductionAsync(conn, tx, targetTenantId, id, whId);
+            }
+
+            await conn.ExecuteAsync(@"
+                UPDATE ""purchasereturns""
+                SET ""Status"" = 'Approved', ""ApprovalStatus"" = 'Approved', ""ApprovedAt"" = CURRENT_TIMESTAMP, ""UpdatedAt"" = CURRENT_TIMESTAMP
+                WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Purchase return approved and stock deducted."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return BadRequest(ApiResponse<bool>.Fail($"Failed to approve return: {ex.Message}"));
+        }
     }
 
     [HttpPost("returns/{id:guid}/reject")]
@@ -6422,9 +6702,26 @@ public class PurchasingController : ControllerBase
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
-        var sql = @"UPDATE ""purchasereturns"" SET ""Status"" = 'Rejected', ""ApprovalStatus"" = 'Rejected', ""RejectionReason"" = @Reason WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
+        await EnsurePurchaseReturnsSchemaAsync(conn);
+        var sql = @"UPDATE ""purchasereturns"" SET ""Status"" = 'Rejected', ""ApprovalStatus"" = 'Rejected', ""RejectionReason"" = @Reason, ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId";
         await conn.ExecuteAsync(sql, new { Id = id, TenantId = targetTenantId, Reason = req.Reason ?? "Not approved" });
         return Ok(ApiResponse<bool>.Ok(true, "Purchase return rejected."));
+    }
+
+    [HttpDelete("returns/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> DeleteReturn(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsurePurchaseReturnsSchemaAsync(conn);
+        var rows = await conn.ExecuteAsync(@"
+            UPDATE ""purchasereturns""
+            SET ""IsDeleted"" = TRUE, ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId });
+        if (rows == 0) return NotFound(ApiResponse<bool>.Fail("Purchase return not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Purchase return deleted."));
     }
 }
 
@@ -6454,20 +6751,83 @@ public class PurchaseReturnHeaderDto
     public Guid CompanyId { get; set; }
     public string ReturnNumber { get; set; } = string.Empty;
     public Guid? PurchaseOrderId { get; set; }
+    public Guid? PurchaseId { get; set; }
+    public Guid? GoodsReceivedNoteId { get; set; }
+    public Guid? WarehouseId { get; set; }
+    public string? WarehouseName { get; set; }
+    public string? PoNumber { get; set; }
+    public string? PurchaseInvoiceNo { get; set; }
+    public string? GrnNumber { get; set; }
     public Guid SupplierId { get; set; }
     public string? SupplierName { get; set; }
     public DateTime ReturnDate { get; set; }
-    public string ReturnType { get; set; } = "refund";
+    public string ReturnType { get; set; } = "credit_note";
     public decimal TotalAmount { get; set; }
     public string Status { get; set; } = "Draft";
     public string ApprovalStatus { get; set; } = "Draft";
+    public string? RejectionReason { get; set; }
     public string? Notes { get; set; }
+    public int ItemsCount { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public class PurchaseReturnDetailsDto : PurchaseReturnHeaderDto
+{
+    public List<PurchaseReturnItemDto> Items { get; set; } = new();
+}
+
+public class PurchaseReturnItemDto
+{
+    public Guid Id { get; set; }
+    public Guid ReturnId { get; set; }
+    public Guid ProductId { get; set; }
+    public Guid? ProductVariantId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string? VariantName { get; set; }
+    public Guid? UnitId { get; set; }
+    public string UnitName { get; set; } = "Pcs";
+    public decimal Quantity { get; set; }
+    public decimal UnitCost { get; set; }
+    public decimal TotalAmount { get; set; }
+    public string? Reason { get; set; }
+    public string? BatchNumber { get; set; }
+    public string? LotNumber { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public string? SerialNumbersJson { get; set; }
+    public List<string> SerialNumbers { get; set; } = new();
 }
 
 public record Audit3WayMatchRequest(Guid PurchaseOrderId);
 public record CreateSupplierQuotationRequest(Guid? CompanyId, string QuotationNumber, Guid? RequisitionId, Guid SupplierId, DateTime? ValidUntil, decimal SubTotal, decimal TaxAmount, decimal GrandTotal, string? Notes);
-public record CreatePurchaseReturnRequest(Guid? CompanyId, string ReturnNumber, Guid? PurchaseOrderId, Guid SupplierId, string ReturnType, decimal TotalAmount, string? Notes);
+public record CreatePurchaseReturnItemRequest(
+    Guid ProductId,
+    Guid? ProductVariantId,
+    Guid? UnitId,
+    decimal Quantity,
+    decimal UnitCost,
+    decimal TotalAmount,
+    string? Reason,
+    string? BatchNumber = null,
+    string? LotNumber = null,
+    DateTime? ExpiryDate = null,
+    List<string>? SerialNumbers = null
+);
+public record CreatePurchaseReturnRequest(
+    Guid? CompanyId,
+    string? ReturnNumber,
+    Guid? PurchaseOrderId,
+    Guid SupplierId,
+    string ReturnType,
+    decimal TotalAmount,
+    string? Notes,
+    Guid? PurchaseId = null,
+    Guid? GoodsReceivedNoteId = null,
+    Guid? WarehouseId = null,
+    DateTime? ReturnDate = null,
+    string? Status = null,
+    List<CreatePurchaseReturnItemRequest>? Items = null
+);
 
 public class PurchaseListRowDto
 {
@@ -7249,6 +7609,7 @@ public class GrnListDto
     public decimal DiscountValue { get; set; }
     public decimal TotalDiscount { get; set; }
     public decimal TotalTax { get; set; }
+    public decimal ShippingCost { get; set; }
     public decimal GrandTotal { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal DueAmount { get; set; }
@@ -7324,7 +7685,8 @@ public record CreateGrnRequest(
     decimal? GrandTotal,
     decimal? PaidAmount,
     string? Notes,
-    List<CreateGrnLineRequest>? Lines
+    List<CreateGrnLineRequest>? Lines,
+    decimal? ShippingCost = null
 );
 
 public record CreateGrnLineRequest(

@@ -166,6 +166,7 @@ export function GoodsReceiptInwardView() {
   // Summary / Payment State
   const [overallDiscountType, setOverallDiscountType] = useState<'percentage' | 'fixed'>('percentage');
   const [overallDiscountValue, setOverallDiscountValue] = useState<number>(0);
+  const [shippingCost, setShippingCost] = useState<number>(0);
   const [paidAmount, setPaidAmount] = useState<number>(0);
 
   // Auto-generate GRN Number
@@ -191,6 +192,7 @@ export function GoodsReceiptInwardView() {
     setNotes(existingGrn.notes || '');
     setOverallDiscountType((existingGrn.discountType === 'fixed' ? 'fixed' : 'percentage'));
     setOverallDiscountValue(Number(existingGrn.discountValue) || 0);
+    setShippingCost(Number(existingGrn.shippingCost) || 0);
     setPaidAmount(Number(existingGrn.paidAmount) || 0);
 
     if (existingGrn.lines && existingGrn.lines.length > 0) {
@@ -473,7 +475,8 @@ export function GoodsReceiptInwardView() {
         : Math.min(afterLineDisc, Number(overallDiscountValue) || 0);
 
     const totalDiscount = Math.round((lineDiscounts + headerDiscount) * 100) / 100;
-    const grandTotal = Math.max(0, Math.round((subTotal - totalDiscount + totalTax) * 100) / 100);
+    const ship = Math.max(0, Number(shippingCost) || 0);
+    const grandTotal = Math.max(0, Math.round((subTotal - totalDiscount + totalTax + ship) * 100) / 100);
     const dueAmount = Math.max(0, Math.round((grandTotal - (Number(paidAmount) || 0)) * 100) / 100);
 
     return {
@@ -484,7 +487,7 @@ export function GoodsReceiptInwardView() {
       totalQty,
       dueAmount,
     };
-  }, [lines, overallDiscountType, overallDiscountValue, paidAmount]);
+  }, [lines, overallDiscountType, overallDiscountValue, shippingCost, paidAmount]);
 
   const handleSubmit = async (submitStatus: 'Completed' | 'Draft') => {
     if (isEditMode && !perms.canUpdate) {
@@ -528,6 +531,7 @@ export function GoodsReceiptInwardView() {
       discountValue: Number(overallDiscountValue) || 0,
       totalDiscount: totals.totalDiscount,
       totalTax: totals.totalTax,
+      shippingCost: Math.max(0, Number(shippingCost) || 0),
       grandTotal: totals.grandTotal,
       paidAmount: Number(paidAmount) || 0,
       notes,
@@ -1432,6 +1436,18 @@ export function GoodsReceiptInwardView() {
                 {overallDiscountType === 'percentage' ? '%' : '৳'}
               </button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-slate-600 dark:text-slate-400">Shipping Cost (৳):</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={shippingCost}
+              onChange={(e) => setShippingCost(parseFloat(e.target.value) || 0)}
+              className="w-32 text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-right font-mono"
+            />
           </div>
 
           <div className="flex items-center justify-between gap-2">
