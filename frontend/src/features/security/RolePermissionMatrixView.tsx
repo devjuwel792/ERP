@@ -16,9 +16,12 @@ import {
   CheckSquare,
   Square,
   Download,
+  Plus,
+  X,
 } from 'lucide-react';
 import {
   useGetRolesQuery,
+  useCreateRoleMutation,
   useGetRolePermissionsQuery,
   useUpdateRolePermissionsMutation,
   type ModulePermissionItem,
@@ -86,6 +89,31 @@ export function RolePermissionMatrixView() {
   });
 
   const [updateRolePermissions, { isLoading: isSaving }] = useUpdateRolePermissionsMutation();
+  const [createRole, { isLoading: isCreatingRole }] = useCreateRoleMutation();
+
+  // Create Role Modal State
+  const [isCreateRoleOpen, setIsCreateRoleOpen] = useState(false);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [newRoleDesc, setNewRoleDesc] = useState('');
+
+  const handleCreateRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRoleName.trim()) {
+      toast.error('Role name is required.');
+      return;
+    }
+    try {
+      await createRole({ roleName: newRoleName.trim(), description: newRoleDesc.trim() }).unwrap();
+      toast.success(`Role "${newRoleName.trim()}" created.`);
+      const createdName = newRoleName.trim();
+      setNewRoleName('');
+      setNewRoleDesc('');
+      setIsCreateRoleOpen(false);
+      handleSelectRole(createdName);
+    } catch (err: any) {
+      toast.error(err?.data?.message || 'Failed to create role.');
+    }
+  };
 
   // Local editable permissions state
   const [localPermissions, setLocalPermissions] = useState<ModulePermissionItem[]>([]);
@@ -260,6 +288,14 @@ export function RolePermissionMatrixView() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsCreateRoleOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Create Role
+          </button>
           <button
             type="button"
             onClick={() => navigate('/organization/roles')}
@@ -512,6 +548,69 @@ export function RolePermissionMatrixView() {
           </div>
         </div>
       </div>
+      {/* Create Role Modal */}
+      {isCreateRoleOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleCreateRole}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Create New Role</h3>
+              <button
+                type="button"
+                onClick={() => setIsCreateRoleOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Role Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newRoleName}
+                  onChange={(e) => setNewRoleName(e.target.value)}
+                  placeholder="e.g. PurchaseOfficer"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={newRoleDesc}
+                  onChange={(e) => setNewRoleDesc(e.target.value)}
+                  placeholder="Role responsibilities..."
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsCreateRoleOpen(false)}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isCreatingRole}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold"
+              >
+                {isCreatingRole ? 'Creating...' : 'Create Role'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -53,6 +53,7 @@ export function PurchaseOrdersAllView() {
 
   // Filters State (matching Screenshot 1 Filter Bar)
   const [officeFilter, setOfficeFilter] = useState('Select Office');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [filterBy, setFilterBy] = useState('Filter By');
   const [createdByFilter, setCreatedByFilter] = useState('Created By');
   const [supplierSearch, setSupplierSearch] = useState('');
@@ -78,6 +79,7 @@ export function PurchaseOrdersAllView() {
   // Queries
   const { data, isLoading, refetch, isFetching } = useGetPurchaseOrdersListQuery({
     search: searchTerm || undefined,
+    status: statusFilter !== 'all' ? statusFilter : undefined,
     supplierId: supplierSearch && supplierSearch !== 'all' ? supplierSearch : undefined,
     fromDate: fromDate || undefined,
     toDate: toDate || undefined,
@@ -394,18 +396,23 @@ export function PurchaseOrdersAllView() {
             </select>
           </div>
 
-          {/* Filter By */}
+          {/* Status Filter */}
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Filter By</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Status</label>
             <select
-              value={filterBy}
-              onChange={(e) => setFilterBy(e.target.value)}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full px-2.5 py-1.5 bg-white dark:bg-[#262a2f] border border-slate-300 dark:border-[#2a2f34] rounded text-slate-700 dark:text-[#ced4da] focus:outline-hidden focus:border-[var(--color-primary)] text-xs"
             >
-              <option value="Filter By">Filter By</option>
-              <option value="PO Date">PO Date</option>
-              <option value="Receive Date">Receive Date</option>
-              <option value="Approval Date">Approval Date</option>
+              <option value="all">All Status</option>
+              <option value="draft">Draft</option>
+              <option value="pending">Pending / Review</option>
+              <option value="approved">Approved</option>
+              <option value="sent">Sent</option>
+              <option value="partial">Partial</option>
+              <option value="completed">Completed</option>
+              <option value="rejected">Rejected</option>
+              <option value="cancelled">Cancelled</option>
             </select>
           </div>
 

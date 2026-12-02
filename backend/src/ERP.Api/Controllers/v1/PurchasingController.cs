@@ -1059,7 +1059,7 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""comparativestatements"" cs ON po.""CsId"" = cs.""Id""
             WHERE po.""TenantId"" = @TenantId
               AND po.""IsDeleted"" = FALSE
-              AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR pr.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR rfq.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR cs.""CsNumber"" ILIKE CONCAT('%', @Search, '%'))
               AND (@SupplierId::uuid IS NULL OR po.""SupplierId"" = @SupplierId::uuid)
               AND (@FromDate::timestamp IS NULL OR po.""OrderDate"" >= @FromDate::timestamp)
               AND (@ToDate::timestamp IS NULL OR po.""OrderDate"" <= @ToDate::timestamp)
@@ -1096,6 +1096,8 @@ public class PurchasingController : ControllerBase
                 filteredList = allList.Where(o => o.Status == "partial" || o.Status == "partiallyreceived").ToList();
             else if (s == "completed")
                 filteredList = allList.Where(o => o.Status == "completed" || o.Status == "received").ToList();
+            else if (s == "pending")
+                filteredList = allList.Where(o => o.Status == "pending" || o.Status == "pending_approval" || o.Status == "review").ToList();
             else
                 filteredList = allList.Where(o => o.Status == s).ToList();
         }
@@ -1672,7 +1674,7 @@ public class PurchasingController : ControllerBase
             FROM ""purchaseorders"" po
             LEFT JOIN ""businesspartners"" bp ON po.""SupplierId"" = bp.""Id""
             WHERE po.""TenantId"" = @TenantId AND po.""IsDeleted"" = FALSE
-              AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Search IS NULL OR po.""PoNumber"" ILIKE CONCAT('%', @Search, '%') OR bp.""Name"" ILIKE CONCAT('%', @Search, '%') OR pr.""PrNumber"" ILIKE CONCAT('%', @Search, '%') OR rfq.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR cs.""CsNumber"" ILIKE CONCAT('%', @Search, '%'))
               AND (@Status IS NULL OR LOWER(po.""Status"") = LOWER(@Status))
             ORDER BY po.""OrderDate"" DESC;", new { TenantId = targetTenantId, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(), Status = string.IsNullOrWhiteSpace(status) || status == "all" ? null : status.Trim() })).ToList();
 
@@ -4330,7 +4332,7 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""users"" u ON r.""CreatedBy"" = u.""Id""
             WHERE r.""TenantId"" = @TenantId
               AND r.""IsDeleted"" = FALSE
-              AND (@Search IS NULL OR r.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR cs.""ReviewComment"" ILIKE CONCAT('%', @Search, '%'))
+              AND (@Search IS NULL OR r.""RfqCode"" ILIKE CONCAT('%', @Search, '%') OR r.""Office"" ILIKE CONCAT('%', @Search, '%') OR cs.""CsNumber"" ILIKE CONCAT('%', @Search, '%') OR cs.""ReviewComment"" ILIKE CONCAT('%', @Search, '%'))
               AND (@Office IS NULL OR r.""Office"" ILIKE CONCAT('%', @Office, '%'))
               AND ((@RfqStatus IS NULL AND LOWER(COALESCE(r.""Status"", '')) = 'approved') OR (@RfqStatus IS NOT NULL AND LOWER(COALESCE(r.""Status"", '')) = LOWER(@RfqStatus)))
               AND (@CsStatus IS NULL OR LOWER(COALESCE(cs.""Status"", 'Pending Review')) = LOWER(@CsStatus))
@@ -4784,6 +4786,20 @@ public class PurchasingController : ControllerBase
         }
     }
 
+    [HttpDelete("advance-comparative-statement/{rfqId:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,PurchaseManager")]
+    public async Task<IActionResult> DeleteComparativeStatement(Guid rfqId, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        var affected = await conn.ExecuteAsync(@"
+            DELETE FROM ""comparativestatements""
+            WHERE ""RfqId"" = @RfqId AND ""TenantId"" = @TenantId;",
+            new { RfqId = rfqId, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Comparative statement not found for this RFQ."));
+        return Ok(ApiResponse<bool>.Ok(true, "Comparative statement deleted successfully."));
+    }
+
     [HttpGet("comparative-statements")]
     public async Task<IActionResult> GetComparativeStatements(
         [FromQuery] Guid? tenantId,
@@ -4960,7 +4976,15 @@ public class PurchasingController : ControllerBase
     // =========================================================================
 
     [HttpGet("grn")]
-    public async Task<IActionResult> GetGrn([FromQuery] Guid? tenantId)
+    public async Task<IActionResult> GetGrn(
+        [FromQuery] Guid? tenantId,
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        [FromQuery] string? inspectionStatus,
+        [FromQuery] Guid? supplierId,
+        [FromQuery] Guid? warehouseId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
@@ -5002,11 +5026,179 @@ public class PurchasingController : ControllerBase
             LEFT JOIN ""businesspartners"" bp ON grn.""SupplierId"" = bp.""Id""
             LEFT JOIN ""warehouses"" w ON grn.""WarehouseId"" = w.""Id""
             LEFT JOIN ""purchaseorders"" po ON grn.""PurchaseOrderId"" = po.""Id""
-            WHERE grn.""TenantId"" = @TenantId AND COALESCE(grn.""IsDeleted"", FALSE) = FALSE
+            WHERE grn.""TenantId"" = @TenantId
+              AND COALESCE(grn.""IsDeleted"", FALSE) = FALSE
+              AND (@Search IS NULL OR grn.""GrnNumber"" ILIKE CONCAT('%', @Search, '%') OR COALESCE(po.""PoNumber"", '') ILIKE CONCAT('%', @Search, '%') OR COALESCE(bp.""Name"", '') ILIKE CONCAT('%', @Search, '%') OR COALESCE(grn.""ChallanNumber"", '') ILIKE CONCAT('%', @Search, '%'))
+              AND (@Status IS NULL OR LOWER(COALESCE(grn.""Status"", '')) = LOWER(@Status))
+              AND (@InspectionStatus IS NULL OR LOWER(COALESCE(grn.""InspectionStatus"", '')) = LOWER(@InspectionStatus))
+              AND (@SupplierId::uuid IS NULL OR grn.""SupplierId"" = @SupplierId::uuid)
+              AND (@WarehouseId::uuid IS NULL OR grn.""WarehouseId"" = @WarehouseId::uuid)
+              AND (@FromDate::date IS NULL OR grn.""ReceivedDate""::date >= @FromDate::date)
+              AND (@ToDate::date IS NULL OR grn.""ReceivedDate""::date <= @ToDate::date)
             ORDER BY grn.""ReceivedDate"" DESC";
 
-        var list = (await conn.QueryAsync<GrnListDto>(sql, new { TenantId = targetTenantId })).ToList();
+        var list = (await conn.QueryAsync<GrnListDto>(sql, new
+        {
+            TenantId = targetTenantId,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            Status = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim(),
+            InspectionStatus = string.IsNullOrWhiteSpace(inspectionStatus) || inspectionStatus.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : inspectionStatus.Trim(),
+            SupplierId = supplierId,
+            WarehouseId = warehouseId,
+            FromDate = fromDate,
+            ToDate = toDate
+        })).ToList();
         return Ok(ApiResponse<List<GrnListDto>>.Ok(list));
+    }
+
+    [HttpPut("grn/{id:guid}")]
+    [Authorize(Roles = "Admin,SuperAdmin,WarehouseManager,PurchaseManager")]
+    public async Task<IActionResult> UpdateGrn(Guid id, [FromBody] CreateGrnRequest req, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            var totalDelivered = req.Lines?.Sum(l => l.DeliveredQuantity) ?? 0;
+            var totalAccepted = req.Lines?.Sum(l => l.AcceptedQuantity) ?? 0;
+            var totalRejected = req.Lines?.Sum(l => l.RejectedQuantity) ?? 0;
+            decimal subTotal = req.SubTotal ?? (req.Lines?.Sum(l => l.LineTotal ?? (l.AcceptedQuantity * l.UnitCost)) ?? 0);
+            decimal totalDiscount = req.TotalDiscount ?? 0;
+            decimal totalTax = req.TotalTax ?? 0;
+            decimal grandTotal = req.GrandTotal ?? Math.Max(0, subTotal - totalDiscount + totalTax);
+            decimal paidAmount = req.PaidAmount ?? 0;
+            decimal dueAmount = Math.Max(0, grandTotal - paidAmount);
+            string paymentStatus = paidAmount >= grandTotal && grandTotal > 0 ? "paid" : (paidAmount > 0 ? "partial" : "due");
+
+            var affected = await conn.ExecuteAsync(@"
+                UPDATE ""goodsreceivednotes""
+                SET ""WarehouseId"" = COALESCE(@WarehouseId, ""WarehouseId""),
+                    ""SupplierId"" = COALESCE(@SupplierId, ""SupplierId""),
+                    ""ChallanNumber"" = @ChallanNumber,
+                    ""SupplierInvoiceNo"" = @SupplierInvoiceNo,
+                    ""ReceivedDate"" = COALESCE(@ReceivedDate, ""ReceivedDate""),
+                    ""TotalReceivedQty"" = @TotalReceivedQty,
+                    ""TotalAcceptedQty"" = @TotalAcceptedQty,
+                    ""TotalRejectedQty"" = @TotalRejectedQty,
+                    ""InspectionStatus"" = COALESCE(@InspectionStatus, ""InspectionStatus""),
+                    ""Status"" = COALESCE(@Status, ""Status""),
+                    ""SubTotal"" = @SubTotal,
+                    ""DiscountType"" = @DiscountType,
+                    ""DiscountValue"" = @DiscountValue,
+                    ""TotalDiscount"" = @TotalDiscount,
+                    ""TotalTax"" = @TotalTax,
+                    ""GrandTotal"" = @GrandTotal,
+                    ""PaidAmount"" = @PaidAmount,
+                    ""DueAmount"" = @DueAmount,
+                    ""PaymentStatus"" = @PaymentStatus,
+                    ""Notes"" = @Notes
+                WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;", new
+            {
+                Id = id,
+                TenantId = targetTenantId,
+                req.WarehouseId,
+                req.SupplierId,
+                req.ChallanNumber,
+                req.SupplierInvoiceNo,
+                req.ReceivedDate,
+                TotalReceivedQty = totalDelivered,
+                TotalAcceptedQty = totalAccepted,
+                TotalRejectedQty = totalRejected,
+                req.InspectionStatus,
+                req.Status,
+                SubTotal = subTotal,
+                DiscountType = req.DiscountType ?? "percentage",
+                DiscountValue = req.DiscountValue ?? 0,
+                TotalDiscount = totalDiscount,
+                TotalTax = totalTax,
+                GrandTotal = grandTotal,
+                PaidAmount = paidAmount,
+                DueAmount = dueAmount,
+                PaymentStatus = paymentStatus,
+                req.Notes
+            }, tx);
+
+            if (affected == 0)
+            {
+                tx.Rollback();
+                return NotFound(ApiResponse<bool>.Fail("Goods Received Note not found."));
+            }
+
+            if (req.Lines != null)
+            {
+                await conn.ExecuteAsync(@"DELETE FROM ""goodsreceivednotelines"" WHERE ""GoodsReceivedNoteId"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId }, tx);
+                var receivedDate = req.ReceivedDate ?? DateTime.UtcNow;
+                foreach (var line in req.Lines)
+                {
+                    var serials = (line.SerialNumbers ?? new List<string>()).Select(s => s?.Trim()).Where(s => !string.IsNullOrWhiteSpace(s)).Cast<string>().ToList();
+                    DateTime? warrantyStart = line.IsWarranty ? (line.WarrantyStartDate ?? receivedDate.Date) : null;
+                    DateTime? warrantyEnd = line.IsWarranty ? (line.WarrantyEndDate ?? (line.WarrantyPeriodMonths > 0 ? warrantyStart!.Value.AddMonths(line.WarrantyPeriodMonths) : null)) : null;
+                    string? serialsJson = serials.Count > 0 ? System.Text.Json.JsonSerializer.Serialize(serials) : null;
+
+                    await conn.ExecuteAsync(@"
+                        INSERT INTO ""goodsreceivednotelines"" (
+                            ""Id"", ""TenantId"", ""GoodsReceivedNoteId"", ""PurchaseOrderItemId"", ""ProductId"",
+                            ""ProductVariantId"", ""UnitId"", ""UnitName"",
+                            ""OrderedQuantity"", ""DeliveredQuantity"", ""AcceptedQuantity"", ""RejectedQuantity"",
+                            ""DamagedQuantity"", ""UnitCost"", ""DiscountType"", ""DiscountValue"", ""TaxType"", ""TaxValue"", ""IsTaxInclusive"", ""LineTotal"",
+                            ""BatchNumber"", ""LotNumber"", ""ManufacturingDate"", ""ExpiryDate"",
+                            ""IsWarranty"", ""WarrantyPeriodMonths"", ""WarrantyStartDate"", ""WarrantyEndDate"", ""SerialNumbersJson"",
+                            ""StorageLocationId"", ""StorageLocation"", ""Remarks""
+                        ) VALUES (
+                            gen_random_uuid(), @TenantId, @GoodsReceivedNoteId, @PurchaseOrderItemId, @ProductId,
+                            @ProductVariantId, @UnitId, @UnitName,
+                            @OrderedQuantity, @DeliveredQuantity, @AcceptedQuantity, @RejectedQuantity,
+                            @DamagedQuantity, @UnitCost, @DiscountType, @DiscountValue, @TaxType, @TaxValue, @IsTaxInclusive, @LineTotal,
+                            @BatchNumber, @LotNumber, @ManufacturingDate, @ExpiryDate,
+                            @IsWarranty, @WarrantyPeriodMonths, @WarrantyStartDate, @WarrantyEndDate, @SerialNumbersJson,
+                            @StorageLocationId, @StorageLocation, @Remarks
+                        );", new
+                    {
+                        TenantId = targetTenantId,
+                        GoodsReceivedNoteId = id,
+                        line.PurchaseOrderItemId,
+                        line.ProductId,
+                        line.ProductVariantId,
+                        line.UnitId,
+                        line.UnitName,
+                        line.OrderedQuantity,
+                        line.DeliveredQuantity,
+                        line.AcceptedQuantity,
+                        line.RejectedQuantity,
+                        line.DamagedQuantity,
+                        line.UnitCost,
+                        DiscountType = line.DiscountType ?? "percentage",
+                        DiscountValue = line.DiscountValue ?? 0,
+                        TaxType = line.TaxType ?? "percentage",
+                        TaxValue = line.TaxValue ?? 0,
+                        line.IsTaxInclusive,
+                        LineTotal = line.LineTotal ?? (line.AcceptedQuantity * line.UnitCost),
+                        line.BatchNumber,
+                        line.LotNumber,
+                        line.ManufacturingDate,
+                        line.ExpiryDate,
+                        line.IsWarranty,
+                        line.WarrantyPeriodMonths,
+                        WarrantyStartDate = warrantyStart,
+                        WarrantyEndDate = warrantyEnd,
+                        SerialNumbersJson = serialsJson,
+                        line.StorageLocationId,
+                        line.StorageLocation,
+                        line.Remarks
+                    }, tx);
+                }
+            }
+
+            tx.Commit();
+            return Ok(ApiResponse<bool>.Ok(true, "Goods Received Note updated successfully."));
+        }
+        catch (Exception ex)
+        {
+            tx.Rollback();
+            return StatusCode(500, ApiResponse<bool>.Fail($"Failed to update GRN: {ex.Message}"));
+        }
     }
 
     [HttpDelete("grn/{id:guid}")]

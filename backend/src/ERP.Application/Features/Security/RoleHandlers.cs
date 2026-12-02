@@ -65,14 +65,55 @@ public class RoleHandlers :
         _dbConnectionFactory = dbConnectionFactory;
     }
 
+    private static async Task EnsureRolesSchemaAsync(IDbConnection conn, Guid tenantId)
+    {
+        await conn.ExecuteAsync(@"
+            CREATE TABLE IF NOT EXISTS ""roles"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""TenantId"" UUID NOT NULL,
+                ""Name"" VARCHAR(100) NOT NULL,
+                ""NormalizedName"" VARCHAR(100) NOT NULL,
+                ""Description"" TEXT,
+                ""IsSystem"" BOOLEAN NOT NULL DEFAULT FALSE,
+                ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (""TenantId"", ""Name"")
+            );
+            CREATE TABLE IF NOT EXISTS ""userroles"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""UserId"" UUID NOT NULL,
+                ""RoleId"" UUID NOT NULL,
+                ""CreatedAt"" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );");
+
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""roles"" (""Id"", ""TenantId"", ""Name"", ""NormalizedName"", ""Description"", ""IsSystem"", ""CreatedAt"")
+            VALUES
+                (gen_random_uuid(), @TenantId, 'SuperAdmin', 'SUPERADMIN', 'Full system-wide super administrator', TRUE, CURRENT_TIMESTAMP),
+                (gen_random_uuid(), @TenantId, 'Admin', 'ADMIN', 'Tenant administrator with full module access', TRUE, CURRENT_TIMESTAMP),
+                (gen_random_uuid(), @TenantId, 'PurchaseManager', 'PURCHASEMANAGER', 'Procurement & purchasing approval manager', TRUE, CURRENT_TIMESTAMP),
+                (gen_random_uuid(), @TenantId, 'InventoryManager', 'INVENTORYMANAGER', 'Warehouse, stock & GRN manager', TRUE, CURRENT_TIMESTAMP),
+                (gen_random_uuid(), @TenantId, 'Accountant', 'ACCOUNTANT', 'Finance, billing & ledger accountant', TRUE, CURRENT_TIMESTAMP),
+                (gen_random_uuid(), @TenantId, 'SalesManager', 'SALESMANAGER', 'Sales, CRM & customer order manager', TRUE, CURRENT_TIMESTAMP),
+                (gen_random_uuid(), @TenantId, 'User', 'USER', 'Standard ERP operator', TRUE, CURRENT_TIMESTAMP)
+            ON CONFLICT (""TenantId"", ""Name"") DO NOTHING;", new { TenantId = tenantId });
+    }
+
     public async Task<Result<IEnumerable<SecurityRoleDto>>> Handle(GetSecurityRolesQuery request, CancellationToken cancellationToken)
     {
         using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureRolesSchemaAsync(conn, request.TenantId);
         var sql = @"
             SELECT 
                 r.""Name"" AS RoleName,
                 COALESCE(r.""Description"", '') AS Description,
-                (SELECT COUNT(*) FROM ""userroles"" ur WHERE ur.""RoleId"" = r.""Id"") AS UserCount,
+                (
+                    SELECT COUNT(DISTINCT u.""Id"")
+                    FROM ""users"" u
+                    LEFT JOIN ""userroles"" ur ON ur.""UserId"" = u.""Id"" AND ur.""RoleId"" = r.""Id""
+                    WHERE u.""TenantId"" = r.""TenantId""
+                      AND COALESCE(u.""IsDeleted"", FALSE) = FALSE
+                      AND (ur.""Id"" IS NOT NULL OR LOWER(COALESCE(u.""Role"", '')) = LOWER(r.""Name""))
+                ) AS UserCount,
                 r.""IsSystem"" AS IsSystemRole
             FROM ""roles"" r
             WHERE r.""TenantId"" = @TenantId
@@ -84,7 +125,11 @@ public class RoleHandlers :
 
     public async Task<Result<bool>> Handle(CreateSecurityRoleCommand request, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.RoleName))
+            return Result<bool>.Failure("Role name is required.");
+
         using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureRolesSchemaAsync(conn, request.TenantId);
         var sql = @"
             INSERT INTO ""roles"" (""Id"", ""TenantId"", ""Name"", ""NormalizedName"", ""Description"", ""IsSystem"", ""CreatedAt"")
             VALUES (gen_random_uuid(), @TenantId, @RoleName, UPPER(@RoleName), @Description, FALSE, CURRENT_TIMESTAMP)
@@ -93,8 +138,8 @@ public class RoleHandlers :
         await conn.ExecuteAsync(sql, new
         {
             TenantId = request.TenantId,
-            RoleName = request.RoleName,
-            Description = request.Description
+            RoleName = request.RoleName.Trim(),
+            Description = request.Description?.Trim() ?? string.Empty
         });
 
         return Result<bool>.Success(true);
@@ -105,6 +150,7 @@ public class RoleHandlers :
         // Procurement & Purchasing
         new ModulePermissionDto { ModuleKey = "Purchasing.Requisitions", ModuleName = "Purchase Requisitions (PR)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.Quotations", ModuleName = "Supplier Quotations & RFQ", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
+        new ModulePermissionDto { ModuleKey = "Purchasing.ComparativeStatement", ModuleName = "Comparative Statements (CS)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.PurchaseOrders", ModuleName = "Purchase Orders (PO)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.GoodsReceipt", ModuleName = "Goods Receipt Notes (GRN)", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },
         new ModulePermissionDto { ModuleKey = "Purchasing.Invoices", ModuleName = "Purchase Invoices & Bills", CanRead = true, CanCreate = true, CanUpdate = true, CanDelete = false, CanApprove = true, CanPrint = true, CanDetailsView = true, CanExport = true, CanImport = false, CanHardDelete = false },

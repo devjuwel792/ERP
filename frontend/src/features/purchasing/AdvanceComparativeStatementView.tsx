@@ -23,6 +23,7 @@ import {
   TrendingDown,
   Sparkles,
   FileCheck2,
+  Trash2,
 } from 'lucide-react';
 import {
   useGetAdvanceComparativeStatementsQuery,
@@ -31,17 +32,20 @@ import {
   useCreatePoFromCsMutation,
   useApproveComparativeStatementMutation,
   useRejectComparativeStatementMutation,
+  useDeleteComparativeStatementMutation,
   type AdvanceCsListItem,
   type AdvanceCsMatrix,
 } from './purchasingApi';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
+import { useModulePermission } from '../security/useModulePermission';
 
 export function AdvanceComparativeStatementView() {
   const { rfqId: routeRfqId } = useParams<{ rfqId?: string }>();
   const navigate = useNavigate();
   const { confirm } = useConfirm();
   const toast = useToast();
+  const perms = useModulePermission('Purchasing.ComparativeStatement');
   const [search, setSearch] = useState('');
   const [officeFilter, setOfficeFilter] = useState('all');
   const [rfqStatusFilter, setRfqStatusFilter] = useState('all');
@@ -140,6 +144,7 @@ function StatementsListView({
   setToDate,
   onSelectRfq,
 }: ListViewProps) {
+  const perms = useModulePermission('Purchasing.ComparativeStatement');
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'CLOSED'>('ALL');
   const [rowsPerPage, setRowsPerPage] = useState(15);
   const [currentPage, setCurrentPage] = useState(1);
@@ -211,15 +216,17 @@ function StatementsListView({
           </div>
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExcelExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
-          >
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExcelExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition cursor-pointer"
+            >
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Primary Action Button */}
-          {statements.length > 0 && (
+          {perms.canDetailsView && statements.length > 0 && (
             <button
               onClick={() => onSelectRfq(statements[0].rfqId)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition cursor-pointer"
@@ -432,14 +439,18 @@ function StatementsListView({
                       {st.reviewComment || '-'}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      <button
-                        onClick={() => onSelectRfq(st.rfqId)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-medium transition cursor-pointer shadow-2xs"
-                        title="Open Comparison Matrix"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>View Matrix</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {perms.canDetailsView && (
+                          <button
+                            onClick={() => onSelectRfq(st.rfqId)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0088cc] hover:bg-[#0077b5] text-white rounded text-xs font-medium transition cursor-pointer shadow-2xs"
+                            title="Open Comparison Matrix"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Matrix</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -504,11 +515,13 @@ interface MatrixDetailViewProps {
 function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
   const { confirm } = useConfirm();
   const toast = useToast();
+  const perms = useModulePermission('Purchasing.ComparativeStatement');
   const { data: matrix, isLoading, refetch } = useGetAdvanceCsMatrixQuery(rfqId);
   const [saveAdvanceCs, { isLoading: isSaving }] = useSaveAdvanceCsMutation();
   const [createPo, { isLoading: isCreatingPo }] = useCreatePoFromCsMutation();
   const [approveCs, { isLoading: isApprovingCs }] = useApproveComparativeStatementMutation();
   const [rejectCs, { isLoading: isRejectingCs }] = useRejectComparativeStatementMutation();
+  const [deleteCs] = useDeleteComparativeStatementMutation();
 
   // Local state for interactive matrix inputs & awards
   // key: quotationItemId -> { negotiatedRate, isAwarded }
@@ -694,7 +707,7 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-2">
-            {matrix.csId && (matrix.csStatus === 'Pending' || matrix.csStatus === 'UnderReview' || matrix.csStatus === 'Under Review') && (
+            {perms.canApprove && matrix.csId && (matrix.csStatus === 'Pending' || matrix.csStatus === 'UnderReview' || matrix.csStatus === 'Under Review') && (
               <>
                 <button
                   onClick={async () => {
@@ -731,14 +744,41 @@ function MatrixDetailView({ rfqId, onBack }: MatrixDetailViewProps) {
                 </button>
               </>
             )}
-            <button
-              onClick={handleSaveStatement}
-              disabled={isSaving}
-              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              {isSaving ? 'Saving...' : 'Save Statement'}
-            </button>
+            {perms.canUpdate && (
+              <button
+                onClick={handleSaveStatement}
+                disabled={isSaving}
+                className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {isSaving ? 'Saving...' : 'Save Statement'}
+              </button>
+            )}
+            {perms.canDelete && matrix.csId && (
+              <button
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: 'Delete Comparative Statement?',
+                    message: `Soft-delete CS for ${matrix.rfqCode}?`,
+                    type: 'danger',
+                    confirmText: 'Delete',
+                    cancelText: 'Cancel',
+                  });
+                  if (!ok) return;
+                  try {
+                    await deleteCs(rfqId).unwrap();
+                    toast.success('Comparative Statement deleted.');
+                    onBack();
+                  } catch (err: any) {
+                    toast.error(err?.data?.message || 'Failed to delete CS');
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete CS
+              </button>
+            )}
           </div>
         </div>
 

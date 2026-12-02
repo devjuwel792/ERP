@@ -1781,6 +1781,13 @@ export const purchasingApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Purchase'],
     }),
+    deleteComparativeStatement: builder.mutation<{ success: boolean; message: string }, string>({
+      query: (rfqId) => ({
+        url: `/purchasing/advance-comparative-statement/${rfqId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
     getComparativeStatements: builder.query<ComparativeStatementItem[], { search?: string; fromDate?: string; toDate?: string } | void>({
       query: (params) => ({
         url: '/purchasing/comparative-statements',
@@ -1801,7 +1808,7 @@ export const purchasingApi = baseApi.injectEndpoints({
     }),
 
     // Goods Received Notes (GRN) (Phase 8)
-    getGrnList: builder.query<GrnHeaderItem[], { tenantId?: string } | void>({
+    getGrnList: builder.query<GrnHeaderItem[], { tenantId?: string; search?: string; status?: string; inspectionStatus?: string; supplierId?: string; warehouseId?: string; fromDate?: string; toDate?: string } | void>({
       query: (params) => ({
         url: '/purchasing/grn',
         params: params || {},
@@ -1821,6 +1828,14 @@ export const purchasingApi = baseApi.injectEndpoints({
       query: (body) => ({
         url: '/purchasing/grn',
         method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Purchase'],
+    }),
+    updateGrn: builder.mutation<any, { id: string; body: any }>({
+      query: ({ id, body }) => ({
+        url: `/purchasing/grn/${id}`,
+        method: 'PUT',
         body,
       }),
       invalidatesTags: ['Purchase'],
@@ -1998,12 +2013,14 @@ export const {
   useCreatePoFromCsMutation,
   useApproveComparativeStatementMutation,
   useRejectComparativeStatementMutation,
+  useDeleteComparativeStatementMutation,
   useGetComparativeStatementsQuery,
   // Extended Modules Hooks (Phases 8-14)
   useGetProcurementDashboardSummaryQuery,
   useGetGrnListQuery,
   useGetGrnDetailsQuery,
   useCreateGrnFullMutation,
+  useUpdateGrnMutation,
   useGetThreeWayMatchesQuery,
   useApproveMatchVarianceMutation,
   useGetSupplierEvaluationsQuery,

@@ -283,6 +283,7 @@ export function App() {
             <Route path="purchase-orders/:id" element={<PurchaseOrderDetailView />} />
             <Route path="purchasing/orders/:id/receive" element={<GoodsReceiptInwardView />} />
             <Route path="purchasing/grn/new" element={<GoodsReceiptInwardView />} />
+            <Route path="purchasing/grn/:id/edit" element={<GoodsReceiptInwardView />} />
             <Route path="purchasing/grn/:poId" element={<GoodsReceiptInwardView />} />
 
             {/* Purchase Payments (100% Replicated from e-commerce & inventory system) */}

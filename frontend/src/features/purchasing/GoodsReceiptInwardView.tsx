@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   Package,
@@ -23,6 +23,8 @@ import {
   useGetPurchaseOrdersListQuery,
   useGetSuppliersQuery,
   useCreateGrnFullMutation,
+  useGetGrnDetailsQuery,
+  useUpdateGrnMutation,
 } from './purchasingApi';
 import {
   useGetProductsDropdownQuery,
@@ -113,14 +115,21 @@ function addMonthsToDate(dateStr: string, months: number): string {
 
 export function GoodsReceiptInwardView() {
   const navigate = useNavigate();
+  const location = useLocation();
   const params = useParams<{ id?: string; poId?: string }>();
   const [searchParams] = useSearchParams();
   const toast = useToast();
   const perms = useModulePermission('Purchasing.GoodsReceipt');
 
-  const activePoId = params.poId || params.id || searchParams.get('poId') || '';
+  const isEditMode = location.pathname.endsWith('/edit') && Boolean(params.id);
+  const editGrnId = isEditMode ? params.id || '' : '';
+  const activePoId = isEditMode ? '' : (params.poId || params.id || searchParams.get('poId') || '');
 
   // Queries
+  const { data: existingGrn } = useGetGrnDetailsQuery(
+    { id: editGrnId },
+    { skip: !editGrnId }
+  );
   const { data: posList } = useGetPurchaseOrdersListQuery({});
   const { data: poData } = useGetPurchaseOrderFullByIdQuery(
     { id: activePoId },
@@ -131,7 +140,9 @@ export function GoodsReceiptInwardView() {
   const { data: products = [] } = useGetProductsDropdownQuery();
   const { data: units = [] } = useGetUnitsDropdownQuery();
   const [triggerGetByBarcode] = useLazyGetProductByBarcodeQuery();
-  const [createGrn, { isLoading: isSubmitting }] = useCreateGrnFullMutation();
+  const [createGrn, { isLoading: isCreatingGrn }] = useCreateGrnFullMutation();
+  const [updateGrn, { isLoading: isUpdatingGrn }] = useUpdateGrnMutation();
+  const isSubmitting = isCreatingGrn || isUpdatingGrn;
 
   // Header State
   const [selectedPoId, setSelectedPoId] = useState(activePoId);
@@ -159,12 +170,70 @@ export function GoodsReceiptInwardView() {
 
   // Auto-generate GRN Number
   useEffect(() => {
-    if (!grnNumber) {
+    if (!isEditMode && !grnNumber) {
       const ym = new Date().toISOString().slice(0, 7).replace('-', '');
       const rnd = Math.floor(100 + Math.random() * 900);
       setGrnNumber(`GRN-${ym}-${rnd}`);
     }
-  }, [grnNumber]);
+  }, [isEditMode, grnNumber]);
+
+  // Populate from existing GRN when in Edit mode
+  useEffect(() => {
+    if (!isEditMode || !existingGrn) return;
+    if (existingGrn.purchaseOrderId) setSelectedPoId(existingGrn.purchaseOrderId);
+    if (existingGrn.supplierId) setSupplierId(existingGrn.supplierId);
+    if (existingGrn.warehouseId) setWarehouseId(existingGrn.warehouseId);
+    setGrnNumber(existingGrn.grnNumber || '');
+    setChallanNumber(existingGrn.challanNumber || '');
+    setSupplierInvoiceNo(existingGrn.supplierInvoiceNo || '');
+    if (existingGrn.receivedDate) setReceivedDate(String(existingGrn.receivedDate).split('T')[0]);
+    if (existingGrn.inspectionStatus) setInspectionStatus(existingGrn.inspectionStatus as any);
+    setNotes(existingGrn.notes || '');
+    setOverallDiscountType((existingGrn.discountType === 'fixed' ? 'fixed' : 'percentage'));
+    setOverallDiscountValue(Number(existingGrn.discountValue) || 0);
+    setPaidAmount(Number(existingGrn.paidAmount) || 0);
+
+    if (existingGrn.lines && existingGrn.lines.length > 0) {
+      setLines(
+        existingGrn.lines.map((l: any) => ({
+          id: l.id || `line-${Math.random().toString(36).slice(2, 9)}`,
+          purchaseOrderItemId: l.purchaseOrderItemId,
+          productId: l.productId,
+          productName: l.productName || 'Item',
+          sku: l.sku || '',
+          productVariantId: l.productVariantId,
+          variantName: l.variantName,
+          isSerialProduct: Boolean(l.isSerialProduct || (l.serialNumbers && l.serialNumbers.length > 0)),
+          orderedQuantity: Number(l.orderedQuantity) || 0,
+          deliveredQuantity: Number(l.deliveredQuantity) || 0,
+          acceptedQuantity: Number(l.acceptedQuantity) || 0,
+          rejectedQuantity: Number(l.rejectedQuantity) || 0,
+          damagedQuantity: Number(l.damagedQuantity) || 0,
+          unitId: l.unitId,
+          unitName: l.unitName || 'Pcs',
+          unitCost: Number(l.unitCost) || 0,
+          discountType: l.discountType === 'fixed' ? 'fixed' : 'percentage',
+          discountValue: Number(l.discountValue) || 0,
+          taxType: l.taxType === 'fixed' ? 'fixed' : 'percentage',
+          taxValue: Number(l.taxValue) || 0,
+          isTaxInclusive: Boolean(l.isTaxInclusive),
+          batchNumber: l.batchNumber || '',
+          lotNumber: l.lotNumber || '',
+          manufacturingDate: l.manufacturingDate ? String(l.manufacturingDate).split('T')[0] : '',
+          expiryDate: l.expiryDate ? String(l.expiryDate).split('T')[0] : '',
+          isWarranty: Boolean(l.isWarranty),
+          warrantyPeriodMonths: Number(l.warrantyPeriodMonths) || 0,
+          warrantyStartDate: l.warrantyStartDate ? String(l.warrantyStartDate).split('T')[0] : '',
+          warrantyEndDate: l.warrantyEndDate ? String(l.warrantyEndDate).split('T')[0] : '',
+          serialNumbers: Array.isArray(l.serialNumbers) ? l.serialNumbers : [],
+          serialDraft: '',
+          storageLocationId: l.storageLocationId,
+          storageLocation: l.storageLocation || '',
+          remarks: l.remarks || '',
+        }))
+      );
+    }
+  }, [isEditMode, existingGrn]);
 
   // Populate from PO when PO loads
   useEffect(() => {
@@ -418,7 +487,11 @@ export function GoodsReceiptInwardView() {
   }, [lines, overallDiscountType, overallDiscountValue, paidAmount]);
 
   const handleSubmit = async (submitStatus: 'Completed' | 'Draft') => {
-    if (!perms.canCreate) {
+    if (isEditMode && !perms.canUpdate) {
+      toast.error('You do not have permission to update Goods Received Notes.');
+      return;
+    }
+    if (!isEditMode && !perms.canCreate) {
       toast.error('You do not have permission to create Goods Received Notes.');
       return;
     }
@@ -496,8 +569,13 @@ export function GoodsReceiptInwardView() {
     };
 
     try {
-      await createGrn(payload).unwrap();
-      toast.success(`GRN ${grnNumber} ${submitStatus === 'Draft' ? 'saved as draft' : 'completed & stock updated'}!`);
+      if (isEditMode && editGrnId) {
+        await updateGrn({ id: editGrnId, body: payload }).unwrap();
+        toast.success(`GRN ${grnNumber} updated successfully!`);
+      } else {
+        await createGrn(payload).unwrap();
+        toast.success(`GRN ${grnNumber} ${submitStatus === 'Draft' ? 'saved as draft' : 'completed & stock updated'}!`);
+      }
       navigate('/purchasing/grn');
     } catch (err: any) {
       toast.error(err?.data?.message || 'Failed to process Goods Received Note.');
@@ -534,7 +612,7 @@ export function GoodsReceiptInwardView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {perms.canCreate && (
+          {(isEditMode ? perms.canUpdate : perms.canCreate) && (
             <>
               <button
                 type="button"

@@ -20,7 +20,8 @@ import {
   Barcode,
   Trash2,
   Trash,
-  CheckCircle
+  CheckCircle,
+  Edit
 } from 'lucide-react';
 import {
   useGetGrnListQuery,
@@ -65,7 +66,11 @@ export function GoodsReceivedNoteListView() {
   const [modalTab, setModalTab] = useState<'ITEM_LIST' | 'ACCOUNTING'>('ITEM_LIST');
 
   // Data Queries
-  const { data: rawGrns = [], isLoading: isLoadingGrns, refetch: refetchGrns } = useGetGrnListQuery();
+  const { data: rawGrns = [], isLoading: isLoadingGrns, refetch: refetchGrns } = useGetGrnListQuery({
+    search: searchTerm || undefined,
+    fromDate: fromDate || undefined,
+    toDate: toDate || undefined,
+  });
   const [deleteGrn] = useDeleteGrnMutation();
   const [hardDeleteGrn] = useHardDeleteGrnMutation();
   const [approveGrn] = useApproveGrnMutation();
@@ -233,13 +238,15 @@ export function GoodsReceivedNoteListView() {
           )}
 
           {/* + Direct Receive Button */}
-          <button
-            onClick={() => navigate('/purchasing/grn/new')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Direct Receive</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/purchasing/grn/new')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] rounded shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Direct Receive</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -552,6 +559,15 @@ export function GoodsReceivedNoteListView() {
                                 title="View Received Details"
                               >
                                 <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {perms.canUpdate && (
+                              <button
+                                onClick={() => navigate(`/purchasing/grn/${grn.id}/edit`)}
+                                className="hover:text-indigo-600 transition"
+                                title="Edit GRN"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
                               </button>
                             )}
                             {perms.canApprove && grn.status !== 'Approved' && (
