@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   FileSpreadsheet,
@@ -11,6 +11,11 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  BarChart3,
+  TrendingUp,
+  Users,
+  ClipboardList,
+  Wallet,
 } from 'lucide-react';
 import {
   useGetPurchaseReportQuery,
@@ -105,6 +110,206 @@ export const PURCHASE_REPORT_CATALOG: ReportGroup[] = [
       { key: 'grn-warehouse-receiving', label: 'Warehouse Receiving', phase: 2 },
     ],
   },
+  {
+    id: 'supplier',
+    title: '5. Supplier Reports (12)',
+    items: [
+      { key: 'sup-list', label: 'Supplier List', phase: 3 },
+      { key: 'sup-purchase-history', label: 'Supplier Purchase History', phase: 3 },
+      { key: 'sup-purchase-summary', label: 'Supplier-wise Purchase Summary', phase: 3 },
+      { key: 'sup-outstanding', label: 'Supplier Outstanding', phase: 3 },
+      { key: 'sup-payment-history', label: 'Supplier Payment History', phase: 3 },
+      { key: 'sup-ledger', label: 'Supplier Ledger', phase: 3 },
+      { key: 'sup-performance', label: 'Supplier Performance', phase: 3 },
+      { key: 'sup-delivery-performance', label: 'Delivery Performance', phase: 3 },
+      { key: 'sup-price-comparison', label: 'Price Comparison', phase: 3 },
+      { key: 'sup-rating', label: 'Supplier Rating', phase: 3 },
+      { key: 'sup-inactive', label: 'Inactive Suppliers', phase: 3 },
+      { key: 'sup-return', label: 'Supplier Return Report', phase: 3 },
+    ],
+  },
+  {
+    id: 'invoice',
+    title: '6. Purchase Invoice (12)',
+    items: [
+      { key: 'inv-register', label: 'Purchase Invoice Register', phase: 3 },
+      { key: 'inv-paid', label: 'Paid Invoice Report', phase: 3 },
+      { key: 'inv-unpaid', label: 'Unpaid Invoice Report', phase: 3 },
+      { key: 'inv-partial', label: 'Partial Paid Invoice', phase: 3 },
+      { key: 'inv-overdue', label: 'Overdue Invoice Report', phase: 3 },
+      { key: 'inv-aging', label: 'Invoice Aging Report', phase: 3 },
+      { key: 'inv-tax', label: 'Invoice-wise Tax', phase: 3 },
+      { key: 'inv-discount', label: 'Invoice Discount', phase: 3 },
+      { key: 'inv-vs-po', label: 'Invoice vs PO Report', phase: 3 },
+      { key: 'inv-vs-grn', label: 'Invoice vs GRN Report', phase: 3 },
+      { key: 'inv-duplicate', label: 'Duplicate Invoice Report', phase: 3 },
+      { key: 'inv-cancelled', label: 'Invoice Cancellation', phase: 3 },
+    ],
+  },
+  {
+    id: 'payment',
+    title: '7. Purchase Payment (14)',
+    items: [
+      { key: 'pay-register', label: 'Payment Register', phase: 3 },
+      { key: 'pay-daily', label: 'Daily Payment Report', phase: 3 },
+      { key: 'pay-monthly', label: 'Monthly Payment Report', phase: 3 },
+      { key: 'pay-supplier-wise', label: 'Supplier-wise Payment', phase: 3 },
+      { key: 'pay-cash', label: 'Cash Purchase Payment', phase: 3 },
+      { key: 'pay-bank', label: 'Bank Purchase Payment', phase: 3 },
+      { key: 'pay-mfs', label: 'Mobile Banking Payment', phase: 3 },
+      { key: 'pay-advance', label: 'Advance Payment Report', phase: 3 },
+      { key: 'pay-due', label: 'Payment Due Report', phase: 3 },
+      { key: 'pay-allocation', label: 'Payment Allocation', phase: 3 },
+      { key: 'pay-voucher', label: 'Payment Voucher Report', phase: 3 },
+      { key: 'pay-cancelled', label: 'Payment Cancellation', phase: 3 },
+      { key: 'pay-refund-received', label: 'Refund Received Report', phase: 3 },
+      { key: 'pay-unallocated', label: 'Unallocated Payment', phase: 3 },
+    ],
+  },
+  {
+    id: 'return',
+    title: '8. Purchase Return (10)',
+    items: [
+      { key: 'ret-register', label: 'Purchase Return Register', phase: 3 },
+      { key: 'ret-daily', label: 'Daily Purchase Return', phase: 3 },
+      { key: 'ret-supplier-wise', label: 'Supplier-wise Return', phase: 3 },
+      { key: 'ret-item-wise', label: 'Item-wise Return', phase: 3 },
+      { key: 'ret-damaged', label: 'Damaged Item Return', phase: 3 },
+      { key: 'ret-expired', label: 'Expired Item Return', phase: 3 },
+      { key: 'ret-approval', label: 'Return Approval Report', phase: 3 },
+      { key: 'ret-settlement', label: 'Return Settlement Report', phase: 3 },
+      { key: 'ret-credit-note', label: 'Return Credit Note', phase: 3 },
+      { key: 'ret-vs-purchase', label: 'Purchase vs Return', phase: 3 },
+    ],
+  },
+  {
+    id: 'analysis',
+    title: '9. Purchase Analysis (12)',
+    items: [
+      { key: 'ana-item-wise', label: 'Item-wise Purchase Analysis', phase: 4 },
+      { key: 'ana-category-wise', label: 'Category-wise Analysis', phase: 4 },
+      { key: 'ana-brand-wise', label: 'Brand-wise Analysis', phase: 4 },
+      { key: 'ana-highest-item', label: 'Highest Purchase Item', phase: 4 },
+      { key: 'ana-lowest-item', label: 'Lowest Purchase Item', phase: 4 },
+      { key: 'ana-price-trend', label: 'Purchase Price Trend', phase: 4 },
+      { key: 'ana-last-price', label: 'Last Purchase Price', phase: 4 },
+      { key: 'ana-avg-price', label: 'Average Purchase Price', phase: 4 },
+      { key: 'ana-cost', label: 'Purchase Cost Analysis', phase: 4 },
+      { key: 'ana-discount', label: 'Purchase Discount Analysis', phase: 4 },
+      { key: 'ana-tax', label: 'Purchase Tax Analysis', phase: 4 },
+      { key: 'ana-frequency', label: 'Purchase Frequency Report', phase: 4 },
+    ],
+  },
+  {
+    id: 'inventory',
+    title: '10. Inventory & Purchase (12)',
+    items: [
+      { key: 'stk-purchase-in', label: 'Purchase Stock In Report', phase: 4 },
+      { key: 'stk-movement', label: 'Purchase Stock Movement', phase: 4 },
+      { key: 'stk-received-vs-purchased', label: 'Received vs Purchased', phase: 4 },
+      { key: 'stk-item-history', label: 'Item Purchase History', phase: 4 },
+      { key: 'stk-warehouse', label: 'Warehouse-wise Stock', phase: 4 },
+      { key: 'stk-branch', label: 'Branch-wise Stock', phase: 4 },
+      { key: 'stk-low-stock', label: 'Low Stock Suggestion', phase: 4 },
+      { key: 'stk-reorder', label: 'Reorder Level Report', phase: 4 },
+      { key: 'stk-valuation', label: 'Stock Valuation Report', phase: 4 },
+      { key: 'stk-non-moving', label: 'Non-moving Purchase Items', phase: 4 },
+      { key: 'stk-fast-moving', label: 'Fast-moving Purchase Items', phase: 4 },
+      { key: 'stk-expiry', label: 'Expiry-wise Purchase Report', phase: 4 },
+    ],
+  },
+  {
+    id: 'expense',
+    title: '11. Purchase Expenses (8)',
+    items: [
+      { key: 'exp-register', label: 'Purchase Expense Register', phase: 4 },
+      { key: 'exp-transport', label: 'Transportation Cost Report', phase: 4 },
+      { key: 'exp-loading', label: 'Loading & Unloading Report', phase: 4 },
+      { key: 'exp-customs', label: 'Customs Duty Report', phase: 4 },
+      { key: 'exp-insurance', label: 'Insurance Cost Report', phase: 4 },
+      { key: 'exp-other', label: 'Other Purchase Charges', phase: 4 },
+      { key: 'exp-landed-cost', label: 'Landed Cost Report', phase: 4 },
+      { key: 'exp-allocation', label: 'Expense Allocation Report', phase: 4 },
+    ],
+  },
+  {
+    id: 'tax',
+    title: '12. Tax & Compliance (8)',
+    items: [
+      { key: 'tax-vat', label: 'Purchase VAT Report', phase: 4 },
+      { key: 'tax-purchase', label: 'Purchase Tax Report', phase: 4 },
+      { key: 'tax-vat-deduction', label: 'VAT Deduction Report', phase: 4 },
+      { key: 'tax-deduction', label: 'Tax Deduction Report', phase: 4 },
+      { key: 'tax-vat-challan', label: 'VAT Challan Report', phase: 4 },
+      { key: 'tax-mushak', label: 'Mushak-related Purchase', phase: 4 },
+      { key: 'tax-exemption', label: 'Tax Exemption Report', phase: 4 },
+      { key: 'tax-summary', label: 'Tax-wise Purchase Summary', phase: 4 },
+    ],
+  },
+  {
+    id: 'audit',
+    title: '13. Audit & Control (10)',
+    items: [
+      { key: 'aud-activity-log', label: 'Purchase Activity Log', phase: 5 },
+      { key: 'aud-edit-history', label: 'Purchase Edit History', phase: 5 },
+      { key: 'aud-delete-history', label: 'Purchase Delete History', phase: 5 },
+      { key: 'aud-approval-log', label: 'Purchase Approval Log', phase: 5 },
+      { key: 'aud-price-change', label: 'Purchase Price Change Log', phase: 5 },
+      { key: 'aud-unauthorized', label: 'Unauthorized Purchase', phase: 5 },
+      { key: 'aud-duplicate', label: 'Duplicate Purchase Report', phase: 5 },
+      { key: 'aud-policy-violation', label: 'Policy Violation Report', phase: 5 },
+      { key: 'aud-cancellation', label: 'Cancellation History', phase: 5 },
+      { key: 'aud-user-wise', label: 'User-wise Purchase Report', phase: 5 },
+    ],
+  },
+  {
+    id: 'rfq-cs',
+    title: '14. RFQ & CS Savings (6)',
+    items: [
+      { key: 'cs-savings-award', label: 'CS Savings & Award Report', phase: 6 },
+      { key: 'rfq-comparison', label: 'RFQ Comparison Report', phase: 6 },
+      { key: 'rfq-quotation-analysis', label: 'Supplier Quotation Analysis', phase: 6 },
+      { key: 'rfq-bid-evaluation', label: 'Bid Evaluation Report', phase: 6 },
+      { key: 'rfq-cycle-time', label: 'Procurement Cycle Time', phase: 6 },
+      { key: 'rfq-lead-time', label: 'Supplier Lead Time Report', phase: 6 },
+    ],
+  },
+  {
+    id: 'warranty-serial',
+    title: '15. Warranty & Serial (4)',
+    items: [
+      { key: 'war-serial-registry', label: 'Warranty & Serial Registry', phase: 6 },
+      { key: 'war-claim-history', label: 'Warranty Claim History', phase: 6 },
+      { key: 'war-expiry-alert', label: 'Warranty Expiry Alert', phase: 6 },
+      { key: 'war-serial-movement', label: 'Serial-wise Movement', phase: 6 },
+    ],
+  },
+  {
+    id: 'budget-contract',
+    title: '16. Budget & Contract (4)',
+    items: [
+      { key: 'bud-vs-actual', label: 'Purchase Budget vs Actual', phase: 6 },
+      { key: 'bud-contract-purchase', label: 'Contract Purchase Report', phase: 6 },
+      { key: 'bud-blanket-po', label: 'Blanket PO Utilization', phase: 6 },
+      { key: 'bud-price-variance', label: 'Purchase Price Variance', phase: 6 },
+    ],
+  },
+  {
+    id: 'special-control',
+    title: '17. Special Control (10)',
+    items: [
+      { key: 'ctrl-three-way-match', label: 'Three-Way Matching Report', phase: 6 },
+      { key: 'ctrl-duplicate-payment', label: 'Duplicate Payment Detection', phase: 6 },
+      { key: 'ctrl-maverick-purchase', label: 'Maverick Purchase Report', phase: 6 },
+      { key: 'ctrl-supplier-concentration', label: 'Supplier Concentration', phase: 6 },
+      { key: 'ctrl-purchase-commitment', label: 'Purchase Commitment Report', phase: 6 },
+      { key: 'ctrl-unmatched-grn', label: 'Unmatched GRN Report', phase: 6 },
+      { key: 'ctrl-unbilled-receipt', label: 'Unbilled Receipt Report', phase: 6 },
+      { key: 'ctrl-return-recovery', label: 'Return Recovery Report', phase: 6 },
+      { key: 'ctrl-price-change-alert', label: 'Supplier Price Change Alert', phase: 6 },
+      { key: 'ctrl-approval-bottleneck', label: 'Approval Bottleneck Report', phase: 6 },
+    ],
+  },
 ];
 
 export function PurchaseReportsHubView() {
@@ -129,6 +334,20 @@ export function PurchaseReportsHubView() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [dashboardData, setDashboardData] = useState<any>(null);
+
+  useEffect(() => {
+    if (activeKey !== 'overview-dashboard') return;
+    const token = localStorage.getItem('erp_access_token') || '';
+    fetch('/api/v1/purchasing/reports/dashboard', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success) setDashboardData(res.data);
+      })
+      .catch(() => {});
+  }, [activeKey]);
 
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: warehouses = [] } = useGetWarehousesQuery();
@@ -218,7 +437,7 @@ export function PurchaseReportsHubView() {
         <div className="flex items-center gap-2 px-2 pb-2 border-b border-slate-100 dark:border-slate-800">
           <FileSpreadsheet className="w-4 h-4 text-blue-600" />
           <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-white">
-            Purchase Reports (44)
+            Purchase Reports (166)
           </span>
         </div>
 
@@ -398,7 +617,118 @@ export function PurchaseReportsHubView() {
               className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
             />
           </div>
+
+          {activeKey === 'cs-savings-award' && (
+            <SearchableSelect
+              label="Savings Benchmark"
+              size="sm"
+              value={status === 'approved_estimate' ? 'approved_estimate' : 'highest_quote'}
+              onChange={(val) => setStatus(val || 'highest_quote')}
+              options={[
+                { value: 'highest_quote', label: 'Highest Quoted Price' },
+                { value: 'approved_estimate', label: 'Approved PR Estimate' },
+              ]}
+            />
+          )}
         </div>
+
+        {/* Section 14: Purchase Dashboard KPIs & 8 Charts */}
+        {activeKey === 'overview-dashboard' && dashboardData && (
+          <div className="space-y-3">
+            {/* 4 KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Total Purchase</div>
+                  <div className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                    ৳ {Number(dashboardData.kpi?.TotalPurchase ?? dashboardData.kpi?.totalPurchase ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center">
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Outstanding</div>
+                  <div className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                    ৳ {Number(dashboardData.kpi?.Outstanding ?? dashboardData.kpi?.outstanding ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-rose-50 dark:bg-rose-900/30 text-rose-600 flex items-center justify-center">
+                  <Wallet className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Total Suppliers</div>
+                  <div className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                    {Number(dashboardData.kpi?.TotalSuppliers ?? dashboardData.kpi?.totalSuppliers ?? 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 flex items-center justify-center">
+                  <Users className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase text-slate-500">Pending Purchase Orders</div>
+                  <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                    {Number(dashboardData.kpi?.PendingPurchaseOrders ?? dashboardData.kpi?.pendingPurchaseOrders ?? 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 flex items-center justify-center">
+                  <ClipboardList className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
+
+            {/* 8 Interactive Charts */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[
+                { title: '1. Monthly Purchase Trend', rows: dashboardData.charts?.monthlyTrend || [], color: 'bg-blue-500' },
+                { title: '2. Category-wise Purchase', rows: dashboardData.charts?.categoryWise || [], color: 'bg-indigo-500' },
+                { title: '3. Supplier-wise Purchase', rows: dashboardData.charts?.supplierWise || [], color: 'bg-emerald-500' },
+                { title: '4. Purchase vs Purchase Return', rows: dashboardData.charts?.purchaseVsReturn || [], color: 'bg-amber-500' },
+                { title: '5. Paid vs Unpaid Purchase', rows: dashboardData.charts?.paidVsUnpaid || [], color: 'bg-teal-500' },
+                { title: '6. Top 10 Purchased Items', rows: dashboardData.charts?.top10Items || [], color: 'bg-purple-500' },
+                { title: '7. Branch-wise Purchase Comparison', rows: dashboardData.charts?.branchWise || [], color: 'bg-cyan-500' },
+                { title: '8. Purchase Expense Breakdown', rows: dashboardData.charts?.expenseBreakdown || [], color: 'bg-rose-500' },
+              ].map((chart) => {
+                const maxVal = Math.max(1, ...chart.rows.map((r: any) => Number(r.value || 0)));
+                return (
+                  <div key={chart.title} className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div className="flex items-center gap-2 mb-2.5">
+                      <BarChart3 className="w-4 h-4 text-slate-400" />
+                      <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">{chart.title}</h3>
+                    </div>
+                    {chart.rows.length === 0 ? (
+                      <div className="text-xs text-slate-400 py-6 text-center">No data available</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {chart.rows.map((item: any, idx: number) => {
+                          const val = Number(item.value || 0);
+                          const pct = Math.min(100, Math.max(2, (val / maxVal) * 100));
+                          return (
+                            <div key={`${item.label}-${idx}`} className="text-[11px]">
+                              <div className="flex justify-between text-slate-600 dark:text-slate-300 mb-0.5">
+                                <span className="truncate max-w-[60%] font-medium">{item.label || 'N/A'}</span>
+                                <span className="font-mono font-semibold">৳ {val.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                              </div>
+                              <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${chart.color}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Report Table */}
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
