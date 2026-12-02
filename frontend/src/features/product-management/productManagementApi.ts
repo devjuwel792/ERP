@@ -126,6 +126,9 @@ export interface CategoryDropdownItem extends DropdownItem {
 
 export interface UnitDropdownItem extends DropdownItem {
   symbol: string;
+  baseUnitId?: string | null;
+  conversionFactor?: number;
+  conversionOperator?: string;
 }
 
 export interface PagedResponse<T> {

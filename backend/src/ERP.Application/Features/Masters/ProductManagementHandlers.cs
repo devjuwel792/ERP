@@ -721,6 +721,9 @@ public class UnitDropdownDto
     public Guid Id { get; init; }
     public string Name { get; init; } = "";
     public string Symbol { get; init; } = "";
+    public Guid? BaseUnitId { get; init; }
+    public decimal ConversionFactor { get; init; } = 1;
+    public string ConversionOperator { get; init; } = "*";
 }
 
 public record GetUnitsQuery(
@@ -771,7 +774,7 @@ public class GetUnitsDropdownQueryHandler : IRequestHandler<GetUnitsDropdownQuer
         using var conn = _db.CreateConnection();
         var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
         var items = await conn.QueryAsync<UnitDropdownDto>(
-            @"SELECT ""Id"", ""Name"", ""Symbol"" FROM ""units""
+            @"SELECT ""Id"", ""Name"", ""Symbol"", ""BaseUnitId"", ""ConversionFactor"", ""ConversionOperator"" FROM ""units""
               WHERE ""TenantId"" = @TenantId AND ""CompanyId"" = @CompanyId
                 AND ""IsDeleted"" = FALSE AND ""IsActive"" = TRUE
                 AND (@Search IS NULL OR ""Name"" ILIKE CONCAT('%', @Search, '%') OR ""Symbol"" ILIKE CONCAT('%', @Search, '%'))

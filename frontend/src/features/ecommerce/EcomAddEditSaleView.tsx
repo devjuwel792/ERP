@@ -27,6 +27,7 @@ import {
 } from '../product-management/productManagementApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { ProductVariantSelect } from '../../components/ui/ProductVariantSelect';
+import { getCompatibleUnitOptions } from '../../utils/unitConversion';
 import { useToast } from '../../context/ToastContext';
 
 interface SaleFormItem {
@@ -576,7 +577,11 @@ export function EcomAddEditSaleView({ saleId, isModal = false, onClose, onSucces
                         placeholder="Unit"
                         value={it.unitId || ''}
                         onChange={(v) => updateItem(it.id, 'unitId', v)}
-                        options={units.map((u: any) => ({ value: u.id, label: u.name }))}
+                        options={getCompatibleUnitOptions(
+                          units,
+                          (products.find((p: any) => p.id === it.productId) as any)?.unitId,
+                          it.unitId
+                        )}
                       />
                     </td>
                     <td className="px-2 py-1.5">

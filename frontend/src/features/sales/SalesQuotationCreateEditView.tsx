@@ -29,6 +29,7 @@ import {
 } from '../product-management/productManagementApi';
 import { SearchableSelect, type SelectOption } from '../../components/ui/SearchableSelect';
 import { ProductVariantSelect } from '../../components/ui/ProductVariantSelect';
+import { getCompatibleUnitOptions } from '../../utils/unitConversion';
 import { useToast } from '../../context/ToastContext';
 
 interface QuoteLineItem {
@@ -189,10 +190,13 @@ export function SalesQuotationCreateEditView({
     [products]
   );
 
-  const unitOptions = useMemo<SelectOption[]>(
-    () => units.map((u: any) => ({ value: u.id, label: u.name, sublabel: u.symbol || undefined })),
-    [units]
-  );
+  const productById = useMemo(() => {
+    const map: Record<string, any> = {};
+    products.forEach((p: any) => {
+      map[p.id] = p;
+    });
+    return map;
+  }, [products]);
 
   const recalcRow = (row: QuoteLineItem): QuoteLineItem => {
     const base = (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0);
@@ -242,7 +246,7 @@ export function SalesQuotationCreateEditView({
             if (prod.unitId) {
               next.unitId = prod.unitId;
               const u = units.find((x: any) => x.id === prod.unitId) as any;
-              if (u) next.unitName = u.name;
+              next.unitName = u ? u.name : (prod.unitSymbol || next.unitName);
             }
           }
         }
@@ -664,7 +668,7 @@ export function SalesQuotationCreateEditView({
                         placeholder="Unit"
                         value={row.unitId || ''}
                         onChange={(v) => updateRow(row.id, { unitId: v || '' })}
-                        options={unitOptions}
+                        options={getCompatibleUnitOptions(units, productById[row.productId]?.unitId, row.unitId)}
                       />
                     </td>
                     <td className="px-3 py-2">
