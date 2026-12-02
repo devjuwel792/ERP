@@ -108,6 +108,7 @@ export function SalesOrdersList() {
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<SalesOrderItem | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -153,9 +154,49 @@ export function SalesOrdersList() {
   const startIndex = (currentPage - 1) * rowsPerPage;
   const paginatedOrders = filteredOrders.slice(startIndex, startIndex + rowsPerPage);
 
-  const handleCreateOrder = (e: React.FormEvent) => {
+  const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCustomerName.trim() || !newAmount) return;
+
+    if (editingOrderId) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(editingOrderId);
+      if (isUuid) {
+        try {
+          await updateOrderMutation({
+            id: editingOrderId,
+            tenantId: '00000000-0000-0000-0000-000000000001',
+            status: newStatus,
+            totalAmount: parseFloat(newAmount) || 0,
+            updatedBy: 'Admin',
+          }).unwrap();
+          refetch();
+        } catch {
+          showToast('Failed to update sales order.', 'error');
+          return;
+        }
+      } else {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === editingOrderId
+              ? {
+                  ...o,
+                  orderNumber: newOrderNumber,
+                  customerName: newCustomerName,
+                  orderDate: newOrderDate,
+                  deliveryDate: newDeliveryDate,
+                  totalAmount: parseFloat(newAmount) || 0,
+                  status: newStatus,
+                  itemCount: parseInt(newItemCount) || 1,
+                }
+              : o
+          )
+        );
+      }
+      setEditingOrderId(null);
+      setIsCreateModalOpen(false);
+      showToast('Sales order updated successfully.');
+      return;
+    }
 
     const newOrder: SalesOrderItem = {
       id: Date.now().toString(),
@@ -176,16 +217,17 @@ export function SalesOrdersList() {
     showToast('Sales order created successfully.');
 
     try {
-      createOrderMutation({
+      await createOrderMutation({
         tenantId: '00000000-0000-0000-0000-000000000001',
         companyId: '11111111-1111-1111-1111-111111111111',
         customerId: '00000000-0000-0000-0000-000000000001',
         orderNumber: newOrder.orderNumber,
         orderDate: newOrder.orderDate,
         totalAmount: newOrder.totalAmount,
-      });
+      }).unwrap();
+      refetch();
     } catch {
-      // offline fallback
+      // Fallback kept
     }
   };
 
@@ -571,6 +613,30 @@ export function SalesOrdersList() {
                             <Receipt className="w-3.5 h-3.5" />
                           </button>
 
+                          {/* Edit Order */}
+                          <button
+                            onClick={() => {
+                              setEditingOrderId(order.id);
+                              setNewCustomerName(order.customerName);
+                              setNewOrderNumber(order.orderNumber);
+                              setNewOrderDate(order.orderDate);
+                              setNewDeliveryDate(order.deliveryDate);
+                              setNewAmount(String(order.totalAmount || 0));
+                              setNewStatus(
+                                (order.status === 'Cancelled' ? 'Confirmed' : order.status) as
+                                  | 'Confirmed'
+                                  | 'Processing'
+                                  | 'Delivered'
+                              );
+                              setNewItemCount(String(order.itemCount || 1));
+                              setIsCreateModalOpen(true);
+                            }}
+                            title="Edit Order"
+                            className="hover:text-blue-600 transition"
+                          >
+                            <Edit className="w-3.5 h-3.5 text-blue-600" />
+                          </button>
+
                           {/* Delete */}
                           <button
                             onClick={() => handleDeleteOrder(order.id)}
@@ -672,7 +738,7 @@ export function SalesOrdersList() {
           <div className="bg-white rounded border border-slate-200 max-w-lg w-full p-5 shadow-2xl space-y-4 text-slate-800">
             <div className="flex justify-between items-center border-b border-slate-200 pb-3">
               <h4 className="font-bold text-sm text-slate-900">
-                Create New Sales Order
+                {editingOrderId ? `Edit Sales Order (${newOrderNumber})` : 'Create New Sales Order'}
               </h4>
               <button
                 onClick={() => setIsCreateModalOpen(false)}

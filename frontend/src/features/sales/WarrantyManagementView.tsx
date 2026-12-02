@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -13,10 +14,13 @@ import {
   FileText,
   AlertTriangle,
   Wrench,
+  Edit,
+  Trash2,
 } from 'lucide-react';
 
 export function WarrantyManagementView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [activeTab, setActiveTab] = useState<'warranties' | 'claims'>('warranties');
   const [loading, setLoading] = useState(false);
   const [warranties, setWarranties] = useState<any[]>([]);
@@ -25,6 +29,7 @@ export function WarrantyManagementView() {
 
   // Claim modal
   const [showClaimModal, setShowClaimModal] = useState(false);
+  const [editingClaimId, setEditingClaimId] = useState<string | null>(null);
   const [claimForm, setClaimForm] = useState({
     warrantyId: '',
     claimNumber: `CLM-${Date.now().toString().slice(-6)}`,
@@ -56,22 +61,31 @@ export function WarrantyManagementView() {
   const handleCreateClaim = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res: any = await apiClient.post('/sales/warranties/claims', claimForm);
-      if (res?.data || res?.id || res) {
-        const claimId = res?.data || res?.id || res;
-        await apiClient.post(`/sales/warranties/claims/${claimId}/approve`).catch(() => {});
+      if (editingClaimId) {
+        await apiClient.put(`/sales/warranties/claims/${editingClaimId}`, {
+          customerIssue: claimForm.customerIssue,
+          resolution: claimForm.resolution,
+        });
+        toast.success('Warranty claim updated.');
+      } else {
+        const res: any = await apiClient.post('/sales/warranties/claims', claimForm);
+        if (res?.data || res?.id || res) {
+          const claimId = res?.data || res?.id || res;
+          await apiClient.post(`/sales/warranties/claims/${claimId}/approve`).catch(() => {});
+        }
+        toast.success('Warranty RMA claim submitted and authorized.');
       }
       setShowClaimModal(false);
+      setEditingClaimId(null);
       setClaimForm({
         warrantyId: '',
         claimNumber: `CLM-${Date.now().toString().slice(-6)}`,
         customerIssue: '',
         resolution: 'Immediate replacement / service authorized',
       });
-      toast.success('Warranty RMA claim submitted and authorized.');
       loadData();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to submit warranty claim');
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save warranty claim');
     }
   };
 
@@ -228,6 +242,7 @@ export function WarrantyManagementView() {
                   <th className="px-6 py-4">Customer Reported Issue</th>
                   <th className="px-6 py-4">Resolution Status</th>
                   <th className="px-6 py-4">Claim Date</th>
+                  <th className="px-6 py-4 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -250,6 +265,43 @@ export function WarrantyManagementView() {
                     </td>
                     <td className="px-6 py-4 text-slate-400 text-xs">
                       {new Date(c.claimDate || c.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setEditingClaimId(c.id);
+                            setClaimForm({
+                              warrantyId: c.warrantyId || '',
+                              claimNumber: c.claimNumber || '',
+                              customerIssue: c.customerIssue || '',
+                              resolution: c.resolution || '',
+                            });
+                            setShowClaimModal(true);
+                          }}
+                          className="text-blue-600 hover:text-blue-800"
+                          title="Edit Claim"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Delete Warranty Claim',
+                              message: `Delete warranty claim ${c.claimNumber}?`,
+                              confirmText: 'Delete',
+                            });
+                            if (!ok) return;
+                            await apiClient.delete(`/sales/warranties/claims/${c.id}`);
+                            toast.success('Warranty claim deleted.');
+                            loadData();
+                          }}
+                          className="text-rose-600 hover:text-rose-800"
+                          title="Delete Claim"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -334,7 +386,7 @@ export function WarrantyManagementView() {
                   type="submit"
                   className="px-4 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs"
                 >
-                  Issue RMA
+                  {editingClaimId ? 'Update Claim' : 'Issue RMA'}
                 </button>
               </div>
             </form>

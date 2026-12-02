@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useModulePermission } from '../security/useModulePermission';
 import {
   RotateCcw,
@@ -16,10 +17,13 @@ import {
   ChevronRight,
   Filter,
   X,
+  Edit,
+  Trash2,
 } from 'lucide-react';
 
 export function ReturnsManagementView() {
   const toast = useToast();
+  const { confirm } = useConfirm();
   const perms = useModulePermission('Purchasing.PurchaseOrders');
   const [activeTab, setActiveTab] = useState<'purchase' | 'sales' | 'completed' | 'pending'>('purchase');
   const [loading, setLoading] = useState(false);
@@ -36,6 +40,7 @@ export function ReturnsManagementView() {
 
   // New return modal
   const [showModal, setShowModal] = useState(false);
+  const [editingReturnId, setEditingReturnId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     returnNumber: `RET-${Date.now().toString().slice(-6)}`,
     partnerId: '33333333-3333-3333-3333-333333333333',
@@ -68,7 +73,19 @@ export function ReturnsManagementView() {
   const handleCreateReturn = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      if (activeTab === 'sales') {
+      if (editingReturnId) {
+        if (activeTab === 'sales') {
+          await apiClient.put(`/sales/returns/${editingReturnId}`, {
+            returnNumber: formData.returnNumber,
+            customerId: formData.partnerId,
+            returnType: formData.returnType,
+            totalRefund: formData.totalAmount,
+            notes: formData.notes,
+          });
+          toast.success('Sales return updated.');
+        }
+        setEditingReturnId(null);
+      } else if (activeTab === 'sales') {
         const res: any = await apiClient.post('/sales/returns', {
           returnNumber: formData.returnNumber,
           customerId: formData.partnerId,
@@ -390,14 +407,54 @@ export function ReturnsManagementView() {
                       {ret.notes || '-'}
                     </td>
                     <td className="py-1.5 px-2 text-center">
-                      <button
-                        onClick={() => toast.info(`Return receipt generated for ${ret.returnNumber}`)}
-                        className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-[#31363c] hover:bg-slate-200 text-slate-700 dark:text-[#ced4da] rounded text-xs font-medium transition cursor-pointer"
-                        title="Print Return Slip"
-                      >
-                        <Receipt className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                        <span>Slip</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        {activeTab === 'sales' && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setEditingReturnId(ret.id);
+                                setFormData({
+                                  returnNumber: ret.returnNumber || '',
+                                  partnerId: ret.customerId || '33333333-3333-3333-3333-333333333333',
+                                  returnType: ret.returnType || 'refund',
+                                  totalAmount: Number(ret.totalRefund || 0),
+                                  notes: ret.notes || '',
+                                });
+                                setShowModal(true);
+                              }}
+                              className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                              title="Edit Return"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Delete Return',
+                                  message: `Delete return ${ret.returnNumber}?`,
+                                  confirmText: 'Delete',
+                                });
+                                if (!ok) return;
+                                await apiClient.delete(`/sales/returns/${ret.id}`);
+                                toast.success('Sales return deleted.');
+                                loadData();
+                              }}
+                              className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                              title="Delete Return"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => toast.info(`Return receipt generated for ${ret.returnNumber}`)}
+                          className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-[#31363c] hover:bg-slate-200 text-slate-700 dark:text-[#ced4da] rounded text-xs font-medium transition cursor-pointer"
+                          title="Print Return Slip"
+                        >
+                          <Receipt className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                          <span>Slip</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

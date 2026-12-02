@@ -79,24 +79,18 @@ export const salesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['SalesOrder'],
     }),
-    getQuotations: builder.query<SalesQuotationItem[], { tenantId?: string } | void>({
+    getQuotations: builder.query<any[], { tenantId?: string } | void>({
       query: (params) => ({
         url: '/sales/quotations',
         params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response || [],
     }),
-    createQuotation: builder.mutation<{ success: boolean; data: string; message: string }, {
-      tenantId?: string;
-      companyId?: string;
-      customerId?: string;
-      customerName?: string;
-      quotationNumber: string;
-      totalAmount: number;
-      validUntil?: string;
-      status?: string;
-      notes?: string;
-    }>({
+    getQuotationById: builder.query<{ quotation: any; items: any[] }, string>({
+      query: (id) => `/sales/quotations/${id}`,
+      transformResponse: (response: any) => response?.data || response,
+    }),
+    createQuotation: builder.mutation<{ success: boolean; data: string; message: string }, any>({
       query: (body) => ({
         url: '/sales/quotations',
         method: 'POST',
@@ -222,6 +216,7 @@ export const {
   useUpdateSalesOrderMutation,
   useDeleteSalesOrderMutation,
   useGetQuotationsQuery,
+  useGetQuotationByIdQuery,
   useCreateQuotationMutation,
   useUpdateQuotationMutation,
   useDeleteQuotationMutation,

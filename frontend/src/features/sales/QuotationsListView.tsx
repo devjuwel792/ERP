@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   useGetQuotationsQuery,
   useCreateQuotationMutation,
@@ -58,6 +59,7 @@ interface CreateQuoteForm {
 }
 
 export function QuotationsListView() {
+  const navigate = useNavigate();
   const { data: remoteQuotes, isLoading, refetch } = useGetQuotationsQuery();
   const [createQuotation] = useCreateQuotationMutation();
   const [updateQuotation] = useUpdateQuotationMutation();
@@ -361,7 +363,7 @@ export function QuotationsListView() {
 
           {/* Create Quotation Button */}
           <button
-            onClick={() => setShowModal(true)}
+            onClick={() => navigate('/quotations/create')}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -562,7 +564,18 @@ export function QuotationsListView() {
                             </button>
                           )}
                           <button
+                            onClick={() => navigate(`/quotations/${q.id}`)}
+                            title="View Quotation Details"
+                            className="hover:text-indigo-600 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                          </button>
+                          <button
                             onClick={() => {
+                              if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) {
+                                navigate(`/quotations/${q.id}/edit`);
+                                return;
+                              }
                               setEditingQuoteId(q.id);
                               setForm({
                                 customerName: q.customerName,
@@ -595,7 +608,12 @@ export function QuotationsListView() {
                         </div>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-slate-700">{q.date}</td>
-                      <td className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono">
+                      <td
+                        onClick={() => {
+                          if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(q.id)) navigate(`/quotations/${q.id}`);
+                        }}
+                        className="px-3 py-2 whitespace-nowrap font-medium text-blue-700 hover:underline cursor-pointer font-mono"
+                      >
                         {q.quotationNo}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap font-medium text-slate-800 max-w-[200px] truncate" title={q.customerName}>

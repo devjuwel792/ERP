@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   useGetDeliveryChallansQuery,
+  useCreateDeliveryChallanMutation,
   useUpdateDeliveryChallanMutation,
   useDeleteDeliveryChallanMutation,
 } from './salesApi';
@@ -59,6 +60,7 @@ interface CreateChallanForm {
 
 export function DeliveryChallansView() {
   const { data: remoteChallans, isLoading, refetch } = useGetDeliveryChallansQuery();
+  const [createChallan] = useCreateDeliveryChallanMutation();
   const [updateChallan] = useUpdateDeliveryChallanMutation();
   const [deleteChallan] = useDeleteDeliveryChallanMutation();
   const [localChallans, setLocalChallans] = useState<DeliveryChallan[]>(SEED_CHALLANS);
@@ -189,9 +191,21 @@ export function DeliveryChallansView() {
       }
       showToast('Delivery challan updated successfully.');
     } else {
+      const challanNo = `DC-2026-${String((remoteChallans?.length || localChallans.length) + 106).padStart(4, '0')}`;
+      try {
+        await createChallan({
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          salesOrderId: '00000000-0000-0000-0000-000000000001',
+          challanNumber: challanNo,
+          vehicleNumber: form.vehicleNo,
+        }).unwrap();
+        refetch();
+      } catch {
+        // fallback to local list if backend SO reference isn't linked
+      }
       const newC: DeliveryChallan = {
         id: `CH${Date.now()}`,
-        challanNo: `DC-2026-${String(localChallans.length + 106).padStart(4, '0')}`,
+        challanNo,
         soReference: form.soReference || 'SO-N/A',
         customerName: form.customerName,
         dispatchDate: form.dispatchDate || new Date().toISOString().split('T')[0],

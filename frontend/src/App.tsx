@@ -82,6 +82,8 @@ import {
 } from './features/purchasing';
 import {
   QuotationsListView,
+  SalesQuotationCreateEditView,
+  SalesQuotationDetailView,
   DeliveryChallansView,
   DeliveryScheduleView,
   SalesCollectionsView,
@@ -267,7 +269,13 @@ export function App() {
             <Route path="sales/orders" element={<SalesOrdersList />} />
             <Route path="sales/sales-orders" element={<SalesOrdersList />} />
             <Route path="quotations" element={<QuotationsListView />} />
+            <Route path="quotations/create" element={<SalesQuotationCreateEditView />} />
+            <Route path="quotations/:id" element={<SalesQuotationDetailView />} />
+            <Route path="quotations/:id/edit" element={<SalesQuotationCreateEditView />} />
             <Route path="sales/quotations" element={<QuotationsListView />} />
+            <Route path="sales/quotations/create" element={<SalesQuotationCreateEditView />} />
+            <Route path="sales/quotations/:id" element={<SalesQuotationDetailView />} />
+            <Route path="sales/quotations/:id/edit" element={<SalesQuotationCreateEditView />} />
             <Route path="sales/challans" element={<DeliveryChallansView />} />
             <Route path="sales/delivery-challans" element={<DeliveryChallansView />} />
             <Route path="delivery-challans" element={<DeliveryChallansView />} />
