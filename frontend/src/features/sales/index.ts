@@ -1,4 +1,6 @@
 export { SalesOrdersList } from './SalesOrdersList';
+export { SalesOrderCreateEditView } from './SalesOrderCreateEditView';
+export { SalesOrderDetailView } from './SalesOrderDetailView';
 export { QuotationsListView } from './QuotationsListView';
 export { SalesQuotationCreateEditView } from './SalesQuotationCreateEditView';
 export { SalesQuotationDetailView } from './SalesQuotationDetailView';

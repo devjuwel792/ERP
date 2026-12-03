@@ -29,28 +29,152 @@ public class SalesController : ControllerBase
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         var targetCompanyId = companyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
 
-        var result = await _sender.Send(new GetSalesOrdersQuery(targetTenantId, targetCompanyId), cancellationToken);
-        return Ok(ApiResponse<IReadOnlyList<SalesOrderDto>>.Ok(result.Value));
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+
+        var rows = await conn.QueryAsync<dynamic>(@"
+            SELECT
+                o.""Id"" AS ""id"",
+                o.""OrderNumber"" AS ""orderNumber"",
+                TO_CHAR(o.""OrderDate"", 'YYYY-MM-DD') AS ""orderDate"",
+                TO_CHAR(COALESCE(o.""DeliveryDate"", o.""OrderDate"" + INTERVAL '5 days'), 'YYYY-MM-DD') AS ""deliveryDate"",
+                o.""CustomerId"" AS ""customerId"",
+                COALESCE(NULLIF(o.""CustomerName"", ''), bp.""Name"", 'Walk-in Customer') AS ""customerName"",
+                o.""BranchId"" AS ""branchId"",
+                COALESCE(NULLIF(o.""BranchName"", ''), br.""Name"", 'Head Office') AS ""branchName"",
+                o.""QuotationId"" AS ""quotationId"",
+                o.""QuotationNumber"" AS ""quotationNumber"",
+                o.""ReferenceNo"" AS ""referenceNo"",
+                o.""SalesPerson"" AS ""salesPerson"",
+                o.""PaymentTerms"" AS ""paymentTerms"",
+                o.""DeliveryTerms"" AS ""deliveryTerms"",
+                COALESCE(o.""SubTotal"", 0) AS ""subTotal"",
+                COALESCE(o.""DiscountAmount"", 0) AS ""discountAmount"",
+                COALESCE(o.""TaxAmount"", 0) AS ""taxAmount"",
+                COALESCE(o.""ShippingCost"", 0) AS ""shippingCost"",
+                COALESCE(o.""TotalAmount"", 0) AS ""totalAmount"",
+                COALESCE(NULLIF(o.""PaymentStatus"", ''), 'Pending') AS ""paymentStatus"",
+                COALESCE(NULLIF(o.""Status"", ''), 'Draft') AS ""status"",
+                o.""Notes"" AS ""notes"",
+                o.""CreatedAt"" AS ""createdAt"",
+                (SELECT COUNT(1) FROM ""salesorderitems"" i WHERE i.""SalesOrderId"" = o.""Id"") AS ""itemCount""
+            FROM ""salesorders"" o
+            LEFT JOIN ""businesspartners"" bp ON bp.""Id"" = o.""CustomerId""
+            LEFT JOIN ""branches"" br ON br.""Id"" = o.""BranchId""
+            WHERE o.""TenantId"" = @TenantId
+              AND (o.""CompanyId"" = @CompanyId OR @CompanyId IS NULL)
+              AND COALESCE(o.""IsDeleted"", FALSE) = FALSE
+            ORDER BY o.""CreatedAt"" DESC;",
+            new { TenantId = targetTenantId, CompanyId = targetCompanyId });
+
+        return Ok(ApiResponse<IEnumerable<dynamic>>.Ok(rows));
     }
 
     [HttpGet("orders/{id:guid}")]
     public async Task<IActionResult> GetOrderById(Guid id, [FromQuery] Guid? tenantId, CancellationToken cancellationToken)
     {
         var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var result = await _sender.Send(new GetSalesOrderByIdQuery(targetTenantId, id), cancellationToken);
-        if (result.Value == null)
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+
+        var order = await conn.QueryFirstOrDefaultAsync<dynamic>(@"
+            SELECT
+                o.""Id"" AS ""id"",
+                o.""OrderNumber"" AS ""orderNumber"",
+                TO_CHAR(o.""OrderDate"", 'YYYY-MM-DD') AS ""orderDate"",
+                TO_CHAR(COALESCE(o.""DeliveryDate"", o.""OrderDate"" + INTERVAL '5 days'), 'YYYY-MM-DD') AS ""deliveryDate"",
+                o.""CustomerId"" AS ""customerId"",
+                COALESCE(NULLIF(o.""CustomerName"", ''), bp.""Name"", 'Walk-in Customer') AS ""customerName"",
+                o.""BranchId"" AS ""branchId"",
+                COALESCE(NULLIF(o.""BranchName"", ''), br.""Name"", 'Head Office') AS ""branchName"",
+                o.""QuotationId"" AS ""quotationId"",
+                o.""QuotationNumber"" AS ""quotationNumber"",
+                o.""ReferenceNo"" AS ""referenceNo"",
+                o.""SalesPerson"" AS ""salesPerson"",
+                o.""PaymentTerms"" AS ""paymentTerms"",
+                o.""DeliveryTerms"" AS ""deliveryTerms"",
+                COALESCE(o.""SubTotal"", 0) AS ""subTotal"",
+                COALESCE(o.""DiscountAmount"", 0) AS ""discountAmount"",
+                COALESCE(o.""TaxAmount"", 0) AS ""taxAmount"",
+                COALESCE(o.""ShippingCost"", 0) AS ""shippingCost"",
+                COALESCE(o.""TotalAmount"", 0) AS ""totalAmount"",
+                COALESCE(NULLIF(o.""PaymentStatus"", ''), 'Pending') AS ""paymentStatus"",
+                COALESCE(NULLIF(o.""Status"", ''), 'Draft') AS ""status"",
+                o.""Notes"" AS ""notes"",
+                o.""CreatedAt"" AS ""createdAt""
+            FROM ""salesorders"" o
+            LEFT JOIN ""businesspartners"" bp ON bp.""Id"" = o.""CustomerId""
+            LEFT JOIN ""branches"" br ON br.""Id"" = o.""BranchId""
+            WHERE o.""Id"" = @Id AND o.""TenantId"" = @TenantId AND COALESCE(o.""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId });
+
+        if (order == null)
         {
-            return NotFound(ApiResponse<SalesOrderDto?>.Fail("Sales order not found."));
+            return NotFound(ApiResponse<object?>.Fail("Sales order not found."));
         }
 
-        return Ok(ApiResponse<SalesOrderDto>.Ok(result.Value));
+        var items = await conn.QueryAsync<dynamic>(@"
+            SELECT
+                ""Id"" AS ""id"",
+                ""SalesOrderId"" AS ""salesOrderId"",
+                ""ProductId"" AS ""productId"",
+                ""ProductName"" AS ""productName"",
+                ""ProductVariantId"" AS ""productVariantId"",
+                ""VariantName"" AS ""variantName"",
+                ""UnitId"" AS ""unitId"",
+                ""UnitName"" AS ""unitName"",
+                ""Quantity"" AS ""quantity"",
+                ""UnitPrice"" AS ""unitPrice"",
+                ""DiscountRate"" AS ""discountRate"",
+                ""DiscountAmount"" AS ""discountAmount"",
+                ""TaxRate"" AS ""taxRate"",
+                ""TaxAmount"" AS ""taxAmount"",
+                ""TotalPrice"" AS ""totalPrice"",
+                ""Remarks"" AS ""remarks""
+            FROM ""salesorderitems""
+            WHERE ""SalesOrderId"" = @Id;",
+            new { Id = id });
+
+        return Ok(ApiResponse<object>.Ok(new { order, items }));
     }
 
     private static async Task EnsureSalesCoreTablesAsync(IDbConnection conn)
     {
         await conn.ExecuteAsync(@"
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""CustomerName"" VARCHAR(255);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""BranchName"" VARCHAR(255);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""QuotationId"" UUID;
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""QuotationNumber"" VARCHAR(100);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""ReferenceNo"" VARCHAR(100);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""SalesPerson"" VARCHAR(150);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""PaymentTerms"" VARCHAR(100);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""DeliveryTerms"" VARCHAR(100);
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""ShippingCost"" NUMERIC(18, 2) NOT NULL DEFAULT 0.00;
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""Notes"" TEXT;
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""PaymentStatus"" VARCHAR(50) NOT NULL DEFAULT 'Pending';
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""ApprovedBy"" UUID;
+            ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""ApprovedAt"" TIMESTAMPTZ;
             ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""DeletedAt"" TIMESTAMPTZ;
             ALTER TABLE IF EXISTS ""salesorders"" ADD COLUMN IF NOT EXISTS ""DeletedBy"" UUID;
+
+            CREATE TABLE IF NOT EXISTS ""salesorderitems"" (
+                ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                ""SalesOrderId"" UUID NOT NULL,
+                ""ProductId"" UUID,
+                ""ProductName"" VARCHAR(255) NOT NULL DEFAULT '',
+                ""ProductVariantId"" UUID,
+                ""VariantName"" VARCHAR(255),
+                ""UnitId"" UUID,
+                ""UnitName"" VARCHAR(100) NOT NULL DEFAULT 'Pcs',
+                ""Quantity"" NUMERIC(18, 4) NOT NULL DEFAULT 1,
+                ""UnitPrice"" NUMERIC(18, 2) NOT NULL DEFAULT 0,
+                ""DiscountRate"" NUMERIC(8, 2) NOT NULL DEFAULT 0,
+                ""DiscountAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0,
+                ""TaxRate"" NUMERIC(8, 2) NOT NULL DEFAULT 0,
+                ""TaxAmount"" NUMERIC(18, 2) NOT NULL DEFAULT 0,
+                ""TotalPrice"" NUMERIC(18, 2) NOT NULL DEFAULT 0,
+                ""Remarks"" TEXT
+            );
 
             CREATE TABLE IF NOT EXISTS ""salereturns"" (
                 ""Id"" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -104,50 +228,334 @@ public class SalesController : ControllerBase
 
     [HttpPost("orders")]
     [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
-    public async Task<IActionResult> CreateOrder([FromBody] CreateSalesOrderCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateOrder([FromBody] UpsertSalesOrderRequest req, CancellationToken cancellationToken)
     {
+        var targetTenantId = req.TenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var targetCompanyId = req.CompanyId ?? Guid.Parse("11111111-1111-1111-1111-111111111111");
         using var conn = _dbConnectionFactory.CreateConnection();
         await EnsureSalesCoreTablesAsync(conn);
 
-        var customerId = command.CustomerId;
-        var exists = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""businesspartners"" WHERE ""Id"" = @Id;", new { Id = customerId });
-        if (exists == 0)
+        var customerId = req.CustomerId;
+        if (!customerId.HasValue || await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""businesspartners"" WHERE ""Id"" = @Id;", new { Id = customerId.Value }) == 0)
         {
-            var fallbackCust = await conn.QueryFirstOrDefaultAsync<Guid?>(
+            customerId = await conn.QueryFirstOrDefaultAsync<Guid?>(
                 @"SELECT ""Id"" FROM ""businesspartners"" WHERE ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE ORDER BY ""CreatedAt"" ASC LIMIT 1;",
-                new { command.TenantId });
-            if (fallbackCust.HasValue) customerId = fallbackCust.Value;
+                new { TenantId = targetTenantId });
         }
 
-        var fixedCmd = command with { CustomerId = customerId };
-        var result = await _sender.Send(fixedCmd, cancellationToken);
-        if (result.IsFailure)
+        if (!customerId.HasValue)
+            return BadRequest(ApiResponse<Guid>.Fail("No valid customer found."));
+
+        var branchId = req.BranchId;
+        if (!branchId.HasValue || await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""branches"" WHERE ""Id"" = @Id;", new { Id = branchId.Value }) == 0)
         {
-            return BadRequest(ApiResponse<Guid>.Fail(result.Error!));
+            branchId = await conn.QueryFirstOrDefaultAsync<Guid?>(
+                @"SELECT ""Id"" FROM ""branches"" WHERE ""TenantId"" = @TenantId ORDER BY ""CreatedAt"" ASC LIMIT 1;",
+                new { TenantId = targetTenantId }) ?? Guid.Parse("22222222-2222-2222-2222-222222222222");
         }
 
-        return Ok(ApiResponse<Guid>.Ok(result.Value, "Sales order created successfully."));
+        var id = Guid.NewGuid();
+        var orderDate = DateTime.TryParse(req.OrderDate, out var od) ? od : DateTime.UtcNow.Date;
+        DateTime? deliveryDate = DateTime.TryParse(req.DeliveryDate, out var dd) ? dd : orderDate.AddDays(5);
+        var orderNumber = string.IsNullOrWhiteSpace(req.OrderNumber) ? $"SO-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(100, 999)}" : req.OrderNumber.Trim();
+        var status = string.IsNullOrWhiteSpace(req.Status) ? "Draft" : req.Status.Trim();
+
+        await conn.ExecuteAsync(@"
+            INSERT INTO ""salesorders"" (
+                ""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""BranchName"", ""CustomerId"", ""CustomerName"",
+                ""OrderNumber"", ""OrderDate"", ""DeliveryDate"", ""QuotationId"", ""QuotationNumber"",
+                ""ReferenceNo"", ""SalesPerson"", ""PaymentTerms"", ""DeliveryTerms"",
+                ""SubTotal"", ""DiscountAmount"", ""TaxAmount"", ""ShippingCost"", ""TotalAmount"",
+                ""PaymentStatus"", ""Status"", ""Notes"", ""CreatedBy"", ""IsDeleted""
+            ) VALUES (
+                @Id, @TenantId, @CompanyId, @BranchId, @BranchName, @CustomerId, @CustomerName,
+                @OrderNumber, @OrderDate, @DeliveryDate, @QuotationId, @QuotationNumber,
+                @ReferenceNo, @SalesPerson, @PaymentTerms, @DeliveryTerms,
+                @SubTotal, @DiscountAmount, @TaxAmount, @ShippingCost, @TotalAmount,
+                @PaymentStatus, @Status, @Notes, @CreatedBy, FALSE
+            );",
+            new
+            {
+                Id = id,
+                TenantId = targetTenantId,
+                CompanyId = targetCompanyId,
+                BranchId = branchId.Value,
+                req.BranchName,
+                CustomerId = customerId.Value,
+                req.CustomerName,
+                OrderNumber = orderNumber,
+                OrderDate = orderDate,
+                DeliveryDate = deliveryDate,
+                req.QuotationId,
+                req.QuotationNumber,
+                req.ReferenceNo,
+                req.SalesPerson,
+                req.PaymentTerms,
+                req.DeliveryTerms,
+                SubTotal = req.SubTotal ?? req.TotalAmount,
+                DiscountAmount = req.DiscountAmount ?? 0m,
+                TaxAmount = req.TaxAmount ?? 0m,
+                ShippingCost = req.ShippingCost ?? 0m,
+                req.TotalAmount,
+                PaymentStatus = string.IsNullOrWhiteSpace(req.PaymentStatus) ? "Pending" : req.PaymentStatus,
+                Status = status,
+                req.Notes,
+                CreatedBy = targetTenantId
+            });
+
+        if (req.Items != null)
+        {
+            foreach (var it in req.Items)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""salesorderitems"" (
+                        ""Id"", ""SalesOrderId"", ""ProductId"", ""ProductName"", ""ProductVariantId"", ""VariantName"",
+                        ""UnitId"", ""UnitName"", ""Quantity"", ""UnitPrice"", ""DiscountRate"", ""DiscountAmount"",
+                        ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks""
+                    ) VALUES (
+                        @Id, @SalesOrderId, @ProductId, @ProductName, @ProductVariantId, @VariantName,
+                        @UnitId, @UnitName, @Quantity, @UnitPrice, @DiscountRate, @DiscountAmount,
+                        @TaxRate, @TaxAmount, @TotalPrice, @Remarks
+                    );",
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        SalesOrderId = id,
+                        it.ProductId,
+                        ProductName = it.ProductName ?? "",
+                        it.ProductVariantId,
+                        it.VariantName,
+                        it.UnitId,
+                        UnitName = it.UnitName ?? "Pcs",
+                        it.Quantity,
+                        it.UnitPrice,
+                        it.DiscountRate,
+                        it.DiscountAmount,
+                        it.TaxRate,
+                        it.TaxAmount,
+                        it.TotalPrice,
+                        it.Remarks
+                    });
+            }
+        }
+
+        if (req.QuotationId.HasValue)
+        {
+            await conn.ExecuteAsync(
+                @"UPDATE ""salesquotations"" SET ""Status"" = 'ConvertedToSO', ""UpdatedAt"" = CURRENT_TIMESTAMP WHERE ""Id"" = @QId;",
+                new { QId = req.QuotationId.Value });
+        }
+
+        return Ok(ApiResponse<Guid>.Ok(id, "Sales order created successfully."));
     }
 
     [HttpPut("orders/{id:guid}")]
     [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
-    public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] UpdateSalesOrderCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] UpsertSalesOrderRequest req, CancellationToken cancellationToken)
     {
-        if (id != command.Id)
-        {
-            return BadRequest(ApiResponse<bool>.Fail("Route ID does not match command ID."));
-        }
-
+        var targetTenantId = req.TenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         using var conn = _dbConnectionFactory.CreateConnection();
         await EnsureSalesCoreTablesAsync(conn);
 
-        var result = await _sender.Send(command, cancellationToken);
-        if (result.IsFailure)
+        var orderDate = DateTime.TryParse(req.OrderDate, out var od) ? od : (DateTime?)null;
+        var deliveryDate = DateTime.TryParse(req.DeliveryDate, out var dd) ? dd : (DateTime?)null;
+
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesorders""
+            SET ""OrderNumber"" = COALESCE(NULLIF(@OrderNumber, ''), ""OrderNumber""),
+                ""OrderDate"" = COALESCE(@OrderDate, ""OrderDate""),
+                ""DeliveryDate"" = COALESCE(@DeliveryDate, ""DeliveryDate""),
+                ""CustomerId"" = COALESCE(@CustomerId, ""CustomerId""),
+                ""CustomerName"" = COALESCE(@CustomerName, ""CustomerName""),
+                ""BranchId"" = COALESCE(@BranchId, ""BranchId""),
+                ""BranchName"" = COALESCE(@BranchName, ""BranchName""),
+                ""ReferenceNo"" = COALESCE(@ReferenceNo, ""ReferenceNo""),
+                ""SalesPerson"" = COALESCE(@SalesPerson, ""SalesPerson""),
+                ""PaymentTerms"" = COALESCE(@PaymentTerms, ""PaymentTerms""),
+                ""DeliveryTerms"" = COALESCE(@DeliveryTerms, ""DeliveryTerms""),
+                ""SubTotal"" = COALESCE(@SubTotal, ""SubTotal""),
+                ""DiscountAmount"" = COALESCE(@DiscountAmount, ""DiscountAmount""),
+                ""TaxAmount"" = COALESCE(@TaxAmount, ""TaxAmount""),
+                ""ShippingCost"" = COALESCE(@ShippingCost, ""ShippingCost""),
+                ""TotalAmount"" = @TotalAmount,
+                ""PaymentStatus"" = COALESCE(NULLIF(@PaymentStatus, ''), ""PaymentStatus""),
+                ""Status"" = COALESCE(NULLIF(@Status, ''), ""Status""),
+                ""Notes"" = COALESCE(@Notes, ""Notes""),
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new
+            {
+                Id = id,
+                TenantId = targetTenantId,
+                req.OrderNumber,
+                OrderDate = orderDate,
+                DeliveryDate = deliveryDate,
+                req.CustomerId,
+                req.CustomerName,
+                req.BranchId,
+                req.BranchName,
+                req.ReferenceNo,
+                req.SalesPerson,
+                req.PaymentTerms,
+                req.DeliveryTerms,
+                req.SubTotal,
+                req.DiscountAmount,
+                req.TaxAmount,
+                req.ShippingCost,
+                req.TotalAmount,
+                req.PaymentStatus,
+                req.Status,
+                req.Notes
+            });
+
+        if (affected == 0)
+            return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
+
+        if (req.Items != null)
         {
-            return BadRequest(ApiResponse<bool>.Fail(result.Error!));
+            await conn.ExecuteAsync(@"DELETE FROM ""salesorderitems"" WHERE ""SalesOrderId"" = @Id;", new { Id = id });
+            foreach (var it in req.Items)
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO ""salesorderitems"" (
+                        ""Id"", ""SalesOrderId"", ""ProductId"", ""ProductName"", ""ProductVariantId"", ""VariantName"",
+                        ""UnitId"", ""UnitName"", ""Quantity"", ""UnitPrice"", ""DiscountRate"", ""DiscountAmount"",
+                        ""TaxRate"", ""TaxAmount"", ""TotalPrice"", ""Remarks""
+                    ) VALUES (
+                        @Id, @SalesOrderId, @ProductId, @ProductName, @ProductVariantId, @VariantName,
+                        @UnitId, @UnitName, @Quantity, @UnitPrice, @DiscountRate, @DiscountAmount,
+                        @TaxRate, @TaxAmount, @TotalPrice, @Remarks
+                    );",
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        SalesOrderId = id,
+                        it.ProductId,
+                        ProductName = it.ProductName ?? "",
+                        it.ProductVariantId,
+                        it.VariantName,
+                        it.UnitId,
+                        UnitName = it.UnitName ?? "Pcs",
+                        it.Quantity,
+                        it.UnitPrice,
+                        it.DiscountRate,
+                        it.DiscountAmount,
+                        it.TaxRate,
+                        it.TaxAmount,
+                        it.TotalPrice,
+                        it.Remarks
+                    });
+            }
         }
 
-        return Ok(ApiResponse<bool>.Ok(result.Value, "Sales order updated successfully."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales order updated successfully."));
+    }
+
+    [HttpPost("orders/{id:guid}/approve")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> ApproveOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesorders""
+            SET ""Status"" = 'Confirmed',
+                ""ApprovedBy"" = @ApprovedBy,
+                ""ApprovedAt"" = CURRENT_TIMESTAMP,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId, ApprovedBy = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales order approved and confirmed."));
+    }
+
+    [HttpPost("orders/{id:guid}/process")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> ProcessOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesorders""
+            SET ""Status"" = 'Processing', ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales order moved to Processing."));
+    }
+
+    [HttpPost("orders/{id:guid}/deliver")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> DeliverOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+        var order = await conn.QueryFirstOrDefaultAsync<(Guid Id, Guid CompanyId, Guid BranchId, string OrderNumber)?>(
+            @"SELECT ""Id"", ""CompanyId"", ""BranchId"", ""OrderNumber"" FROM ""salesorders"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId });
+        if (!order.HasValue) return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
+
+        await conn.ExecuteAsync(@"
+            UPDATE ""salesorders""
+            SET ""Status"" = 'Delivered', ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;",
+            new { Id = id, TenantId = targetTenantId });
+
+        var hasDo = await conn.ExecuteScalarAsync<int>(@"SELECT COUNT(1) FROM ""deliveryorders"" WHERE ""SalesOrderId"" = @Id;", new { Id = id });
+        if (hasDo == 0)
+        {
+            await conn.ExecuteAsync(@"
+                INSERT INTO ""deliveryorders"" (""Id"", ""TenantId"", ""CompanyId"", ""BranchId"", ""SalesOrderId"", ""DoNumber"", ""DispatchDate"", ""Carrier"", ""Status"", ""ProofOfDeliveryNotes"", ""CreatedBy"")
+                VALUES (@Id, @TenantId, @CompanyId, @BranchId, @SalesOrderId, @DoNumber, CURRENT_TIMESTAMP, 'Fleet', 'Delivered', 'Auto-generated from Sales Order delivery', @CreatedBy);",
+                new
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = targetTenantId,
+                    CompanyId = order.Value.CompanyId,
+                    BranchId = order.Value.BranchId,
+                    SalesOrderId = id,
+                    DoNumber = $"DO-{DateTime.UtcNow:yyyyMMdd}-{Random.Shared.Next(100, 999)}",
+                    CreatedBy = targetTenantId
+                });
+        }
+
+        return Ok(ApiResponse<bool>.Ok(true, "Sales order delivered and Delivery Challan recorded."));
+    }
+
+    [HttpPost("orders/{id:guid}/cancel")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> CancelOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesorders""
+            SET ""Status"" = 'Cancelled', ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE AND ""Status"" <> 'Delivered';",
+            new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return BadRequest(ApiResponse<bool>.Fail("Sales order not found or already delivered."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales order cancelled."));
+    }
+
+    [HttpPost("orders/{id:guid}/invoice")]
+    [Authorize(Roles = "Admin,SuperAdmin,SalesManager")]
+    public async Task<IActionResult> InvoiceOrder(Guid id, [FromQuery] Guid? tenantId)
+    {
+        var targetTenantId = tenantId ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
+        using var conn = _dbConnectionFactory.CreateConnection();
+        await EnsureSalesCoreTablesAsync(conn);
+        var affected = await conn.ExecuteAsync(@"
+            UPDATE ""salesorders""
+            SET ""PaymentStatus"" = CASE WHEN ""PaymentStatus"" = 'Pending' THEN 'Invoiced' ELSE ""PaymentStatus"" END,
+                ""UpdatedAt"" = CURRENT_TIMESTAMP
+            WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId AND COALESCE(""IsDeleted"", FALSE) = FALSE;",
+            new { Id = id, TenantId = targetTenantId });
+        if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
+        return Ok(ApiResponse<bool>.Ok(true, "Sales invoice generated for order."));
     }
 
     [HttpDelete("orders/{id:guid}")]
@@ -177,6 +585,7 @@ public class SalesController : ControllerBase
         using var conn = _dbConnectionFactory.CreateConnection();
         await EnsureSalesCoreTablesAsync(conn);
         await conn.ExecuteAsync(@"DELETE FROM ""salesorderitems"" WHERE ""SalesOrderId"" = @Id;", new { Id = id });
+        await conn.ExecuteAsync(@"DELETE FROM ""deliveryorders"" WHERE ""SalesOrderId"" = @Id;", new { Id = id });
         var affected = await conn.ExecuteAsync(@"DELETE FROM ""salesorders"" WHERE ""Id"" = @Id AND ""TenantId"" = @TenantId;", new { Id = id, TenantId = targetTenantId });
         if (affected == 0) return NotFound(ApiResponse<bool>.Fail("Sales order not found."));
         return Ok(ApiResponse<bool>.Ok(true, "Sales order permanently purged."));
@@ -976,6 +1385,32 @@ public record UpsertSalesQuotationRequest(
     decimal TotalAmount,
     string? Status,
     string? TermsAndConditions,
+    string? Notes,
+    List<UpsertSalesQuotationItemRequest>? Items
+);
+public record UpsertSalesOrderRequest(
+    Guid? TenantId,
+    Guid? CompanyId,
+    string? OrderNumber,
+    string? OrderDate,
+    string? DeliveryDate,
+    Guid? CustomerId,
+    string? CustomerName,
+    Guid? BranchId,
+    string? BranchName,
+    Guid? QuotationId,
+    string? QuotationNumber,
+    string? ReferenceNo,
+    string? SalesPerson,
+    string? PaymentTerms,
+    string? DeliveryTerms,
+    decimal? SubTotal,
+    decimal? DiscountAmount,
+    decimal? TaxAmount,
+    decimal? ShippingCost,
+    decimal TotalAmount,
+    string? PaymentStatus,
+    string? Status,
     string? Notes,
     List<UpsertSalesQuotationItemRequest>? Items
 );

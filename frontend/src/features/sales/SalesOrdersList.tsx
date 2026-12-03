@@ -26,6 +26,11 @@ import {
   useGetSalesOrdersQuery,
   useCreateSalesOrderMutation,
   useUpdateSalesOrderMutation,
+  useApproveSalesOrderMutation,
+  useProcessSalesOrderMutation,
+  useDeliverSalesOrderMutation,
+  useCancelSalesOrderMutation,
+  useInvoiceSalesOrderMutation,
   useDeleteSalesOrderMutation,
   useHardDeleteSalesOrderMutation,
 } from './salesApi';
@@ -39,8 +44,8 @@ export interface SalesOrderItem {
   orderDate: string;
   deliveryDate: string;
   totalAmount: number;
-  paymentStatus: 'Paid' | 'Partial' | 'Pending';
-  status: 'Confirmed' | 'Processing' | 'Delivered' | 'Cancelled';
+  paymentStatus: 'Paid' | 'Partial' | 'Pending' | 'Invoiced';
+  status: 'Draft' | 'Confirmed' | 'Processing' | 'Delivered' | 'Cancelled' | 'CreditHold';
   itemCount: number;
 }
 
@@ -51,6 +56,11 @@ export function SalesOrdersList() {
   const { data: apiOrders, isLoading, refetch } = useGetSalesOrdersQuery({}, { skip: !perms.canRead });
   const [createOrderMutation] = useCreateSalesOrderMutation();
   const [updateOrderMutation] = useUpdateSalesOrderMutation();
+  const [approveOrderMutation] = useApproveSalesOrderMutation();
+  const [processOrderMutation] = useProcessSalesOrderMutation();
+  const [deliverOrderMutation] = useDeliverSalesOrderMutation();
+  const [cancelOrderMutation] = useCancelSalesOrderMutation();
+  const [invoiceOrderMutation] = useInvoiceSalesOrderMutation();
   const [deleteOrderMutation] = useDeleteSalesOrderMutation();
   const [hardDeleteOrderMutation] = useHardDeleteSalesOrderMutation();
   const [orders, setOrders] = useState<SalesOrderItem[]>([]);
@@ -62,7 +72,7 @@ export function SalesOrdersList() {
   }, [apiOrders]);
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'ALL' | 'CONFIRMED' | 'PROCESSING' | 'DELIVERED' | 'CANCELLED'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'DRAFT' | 'CONFIRMED' | 'PROCESSING' | 'DELIVERED' | 'CANCELLED'>('ALL');
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,6 +114,7 @@ export function SalesOrdersList() {
       const matchesSearch = custName.includes(query) || ordNum.includes(query);
 
       let matchesTab = true;
+      if (activeTab === 'DRAFT') matchesTab = order.status === 'Draft';
       if (activeTab === 'CONFIRMED') matchesTab = order.status === 'Confirmed';
       if (activeTab === 'PROCESSING') matchesTab = order.status === 'Processing';
       if (activeTab === 'DELIVERED') matchesTab = order.status === 'Delivered';
@@ -368,22 +379,26 @@ export function SalesOrdersList() {
           </div>
 
           {/* Excel Export Button */}
-          <button
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+          {perms.canExport && (
+            <button
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0070ba] hover:bg-[#005ea6] rounded shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* New Sales Order Button */}
-          <button
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Create Sales Order</span>
-          </button>
+          {perms.canCreate && (
+            <button
+              onClick={() => navigate('/sales/orders/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0088cc] hover:bg-[#0077b5] rounded shadow-xs transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Create Sales Order</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -398,6 +413,16 @@ export function SalesOrdersList() {
           }`}
         >
           ALL ORDERS
+        </button>
+        <button
+          onClick={() => setActiveTab('DRAFT')}
+          className={`pb-2 transition ${
+            activeTab === 'DRAFT'
+              ? 'text-blue-700 border-b-2 border-blue-700 uppercase'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          DRAFT
         </button>
         <button
           onClick={() => setActiveTab('CONFIRMED')}
@@ -533,82 +558,146 @@ export function SalesOrdersList() {
                       <td className="px-3 py-2 text-center text-slate-500">{sl}</td>
                       <td className="px-3 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5 text-slate-500">
-                          {/* View Invoice */}
-                          <button
-                            onClick={() => setSelectedOrderForInvoice(order)}
-                            title="View / Print Tax Invoice"
-                            className="hover:text-indigo-600 transition"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Transition to processing or delivered */}
-                          {order.status === 'Confirmed' && (
+                          {/* View Details */}
+                          {perms.canDetailsView && (
                             <button
-                              onClick={() => handleUpdateStatus(order.id, 'Processing')}
-                              title="Process Order"
-                              className="hover:text-blue-600 transition"
+                              onClick={() => navigate(`/sales/orders/${order.id}`)}
+                              title="View Order Details"
+                              className="hover:text-indigo-600 transition"
                             >
-                              <Send className="w-3.5 h-3.5" />
+                              <Eye className="w-3.5 h-3.5" />
                             </button>
                           )}
 
-                          {order.status === 'Processing' && (
+                          {/* Print */}
+                          {perms.canPrint && (
                             <button
-                              onClick={() => handleUpdateStatus(order.id, 'Delivered')}
-                              title="Deliver Goods (POD)"
-                              className="hover:text-emerald-600 transition"
+                              onClick={() => navigate(`/sales/orders/${order.id}?print=1`)}
+                              title="Print Sales Order"
+                              className="hover:text-slate-800 transition"
                             >
-                              <Truck className="w-3.5 h-3.5" />
+                              <Printer className="w-3.5 h-3.5" />
                             </button>
                           )}
 
-                          {/* Schedule Delivery */}
-                          <button
-                            onClick={() => navigate('/sales/delivery-schedule')}
-                            title="Schedule Delivery"
-                            className="hover:text-amber-600 transition"
-                          >
-                            <Calendar className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Create Sale Invoice */}
-                          <button
-                            onClick={() => navigate('/ecommerce/sales/add')}
-                            title="Generate Sale Invoice"
-                            className="hover:text-emerald-600 transition"
-                          >
-                            <Receipt className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Edit Order */}
-                          {perms.canUpdate && (
+                          {/* Edit */}
+                          {perms.canUpdate && ['Draft', 'Confirmed', 'CreditHold'].includes(order.status) && (
                             <button
-                              onClick={() => {
-                                setEditingOrderId(order.id);
-                                setNewCustomerName(order.customerName);
-                                setNewOrderNumber(order.orderNumber);
-                                setNewOrderDate(order.orderDate);
-                                setNewDeliveryDate(order.deliveryDate);
-                                setNewAmount(String(order.totalAmount || 0));
-                                setNewStatus(
-                                  (order.status === 'Cancelled' ? 'Confirmed' : order.status) as
-                                    | 'Confirmed'
-                                    | 'Processing'
-                                    | 'Delivered'
-                                );
-                                setNewItemCount(String(order.itemCount || 1));
-                                setIsCreateModalOpen(true);
-                              }}
-                              title="Edit Order"
+                              onClick={() => navigate(`/sales/orders/${order.id}/edit`)}
+                              title="Edit Sales Order"
                               className="hover:text-blue-600 transition"
                             >
                               <Edit className="w-3.5 h-3.5 text-blue-600" />
                             </button>
                           )}
 
+                          {/* Approve / Confirm */}
+                          {perms.canApprove && ['Draft', 'Pending', 'CreditHold'].includes(order.status as string) && (
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Approve Sales Order?',
+                                  message: `Approve and confirm Sales Order ${order.orderNumber}?`,
+                                  confirmText: 'Approve',
+                                });
+                                if (!ok) return;
+                                await approveOrderMutation(order.id).unwrap();
+                                refetch();
+                                showToast(`Order ${order.orderNumber} approved and confirmed.`);
+                              }}
+                              title="Approve & Confirm"
+                              className="hover:text-emerald-700 transition"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            </button>
+                          )}
+
+                          {/* Process Order */}
+                          {perms.canUpdate && order.status === 'Confirmed' && (
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Process Order?',
+                                  message: `Move ${order.orderNumber} to Processing?`,
+                                  confirmText: 'Process',
+                                });
+                                if (!ok) return;
+                                await processOrderMutation(order.id).unwrap();
+                                refetch();
+                                showToast(`Order ${order.orderNumber} moved to Processing.`);
+                              }}
+                              title="Process Order"
+                              className="hover:text-blue-600 transition"
+                            >
+                              <Send className="w-3.5 h-3.5 text-blue-600" />
+                            </button>
+                          )}
+
+                          {/* Deliver & Create DO */}
+                          {perms.canUpdate && ['Confirmed', 'Processing'].includes(order.status) && (
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Deliver Order & Create DO?',
+                                  message: `Mark ${order.orderNumber} as Delivered and create a Delivery Challan?`,
+                                  confirmText: 'Deliver',
+                                });
+                                if (!ok) return;
+                                await deliverOrderMutation(order.id).unwrap();
+                                refetch();
+                                showToast(`Order ${order.orderNumber} delivered & DO recorded.`);
+                              }}
+                              title="Deliver Goods (Create DO)"
+                              className="hover:text-indigo-600 transition"
+                            >
+                              <Truck className="w-3.5 h-3.5 text-indigo-600" />
+                            </button>
+                          )}
+
+                          {/* Generate Invoice */}
+                          {perms.canCreate && ['Confirmed', 'Processing', 'Delivered'].includes(order.status) && order.paymentStatus === 'Pending' && (
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Generate Invoice?',
+                                  message: `Mark ${order.orderNumber} as Invoiced?`,
+                                  confirmText: 'Generate Invoice',
+                                });
+                                if (!ok) return;
+                                await invoiceOrderMutation(order.id).unwrap();
+                                refetch();
+                                showToast(`Invoice generated for ${order.orderNumber}.`);
+                              }}
+                              title="Generate Sale Invoice"
+                              className="hover:text-teal-600 transition"
+                            >
+                              <Receipt className="w-3.5 h-3.5 text-teal-600" />
+                            </button>
+                          )}
+
+                          {/* Cancel Order */}
+                          {perms.canUpdate && !['Delivered', 'Cancelled'].includes(order.status) && (
+                            <button
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Cancel Order?',
+                                  message: `Cancel Sales Order ${order.orderNumber}?`,
+                                  confirmText: 'Cancel Order',
+                                });
+                                if (!ok) return;
+                                await cancelOrderMutation(order.id).unwrap();
+                                refetch();
+                                showToast(`Order ${order.orderNumber} cancelled.`);
+                              }}
+                              title="Cancel Order"
+                              className="hover:text-amber-600 transition"
+                            >
+                              <X className="w-3.5 h-3.5 text-amber-600" />
+                            </button>
+                          )}
+
                           {/* Soft Delete */}
-                          {perms.canDelete && (
+                          {perms.canDelete && ['Draft', 'Cancelled'].includes(order.status) && (
                             <button
                               onClick={() => handleDeleteOrder(order.id)}
                               title="Soft Delete Order"
@@ -636,17 +725,6 @@ export function SalesOrdersList() {
                               className="hover:text-rose-800 transition"
                             >
                               <Trash2 className="w-3.5 h-3.5 text-rose-700" />
-                            </button>
-                          )}
-
-                          {/* Print */}
-                          {perms.canPrint && (
-                            <button
-                              onClick={() => setSelectedOrderForInvoice(order)}
-                              title="Print Invoice"
-                              className="hover:text-slate-800 transition"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>

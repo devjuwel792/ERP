@@ -81,6 +81,8 @@ import {
   PurchaseWorkflowGuideView
 } from './features/purchasing';
 import {
+  SalesOrderCreateEditView,
+  SalesOrderDetailView,
   QuotationsListView,
   SalesQuotationCreateEditView,
   SalesQuotationDetailView,
@@ -267,6 +269,9 @@ export function App() {
           <Route element={<ModuleRouteGuard moduleKey="Feature.Sales"><Outlet /></ModuleRouteGuard>}>
             <Route path="sales" element={<SalesOrdersList />} />
             <Route path="sales/orders" element={<SalesOrdersList />} />
+            <Route path="sales/orders/create" element={<SalesOrderCreateEditView />} />
+            <Route path="sales/orders/:id" element={<SalesOrderDetailView />} />
+            <Route path="sales/orders/:id/edit" element={<SalesOrderCreateEditView />} />
             <Route path="sales/sales-orders" element={<SalesOrdersList />} />
             <Route path="quotations" element={<QuotationsListView />} />
             <Route path="quotations/create" element={<SalesQuotationCreateEditView />} />

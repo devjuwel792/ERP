@@ -47,7 +47,7 @@ export const salesApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['SalesOrder'],
     }),
-    getSalesOrderById: builder.query<SalesOrderItem, { id: string; tenantId?: string }>({
+    getSalesOrderById: builder.query<{ order: any; items: any[] }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/sales/orders/${id}`,
         params: { tenantId },
@@ -55,7 +55,7 @@ export const salesApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['SalesOrder'],
     }),
-    createSalesOrder: builder.mutation<{ success: boolean; data: string; message: string }, CreateSalesOrderRequest>({
+    createSalesOrder: builder.mutation<{ success: boolean; data: string; message: string }, any>({
       query: (body) => ({
         url: '/sales/orders',
         method: 'POST',
@@ -63,12 +63,32 @@ export const salesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['SalesOrder'],
     }),
-    updateSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, UpdateSalesOrderRequest>({
+    updateSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; [key: string]: any }>({
       query: ({ id, ...body }) => ({
         url: `/sales/orders/${id}`,
         method: 'PUT',
         body: { id, ...body },
       }),
+      invalidatesTags: ['SalesOrder'],
+    }),
+    approveSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({ url: `/sales/orders/${id}/approve`, method: 'POST' }),
+      invalidatesTags: ['SalesOrder'],
+    }),
+    processSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({ url: `/sales/orders/${id}/process`, method: 'POST' }),
+      invalidatesTags: ['SalesOrder'],
+    }),
+    deliverSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({ url: `/sales/orders/${id}/deliver`, method: 'POST' }),
+      invalidatesTags: ['SalesOrder'],
+    }),
+    cancelSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({ url: `/sales/orders/${id}/cancel`, method: 'POST' }),
+      invalidatesTags: ['SalesOrder'],
+    }),
+    invoiceSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+      query: (id) => ({ url: `/sales/orders/${id}/invoice`, method: 'POST' }),
       invalidatesTags: ['SalesOrder'],
     }),
     deleteSalesOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string; deletedBy?: string }>({
@@ -224,6 +244,11 @@ export const {
   useGetSalesOrderByIdQuery,
   useCreateSalesOrderMutation,
   useUpdateSalesOrderMutation,
+  useApproveSalesOrderMutation,
+  useProcessSalesOrderMutation,
+  useDeliverSalesOrderMutation,
+  useCancelSalesOrderMutation,
+  useInvoiceSalesOrderMutation,
   useDeleteSalesOrderMutation,
   useHardDeleteSalesOrderMutation,
   useGetQuotationsQuery,
