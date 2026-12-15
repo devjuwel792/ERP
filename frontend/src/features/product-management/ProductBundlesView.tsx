@@ -1,138 +1,41 @@
-import React, { useMemo, useState } from 'react';
-import { PackagePlus, Plus, Search, Edit, Trash2, X, Save, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  useGetProductBundlesQuery,
-  useCreateProductBundleMutation,
-  useUpdateProductBundleMutation,
+  Edit,
+  Eye,
+  Hash,
+  Layers,
+  Loader2,
+  PackagePlus,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  type ProductBundleItem,
   useDeleteProductBundleMutation,
-  useGetProductsDropdownQuery,
+  useGetProductBundlesQuery,
 } from './productManagementApi';
-import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 
-interface BundleLineItem {
-  id: string;
-  productId: string;
-  quantity: number;
-  unitPrice: number;
-}
-
 export function ProductBundlesView() {
+  const navigate = useNavigate();
   const toast = useToast();
   const { confirm } = useConfirm();
 
   const [search, setSearch] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [bundleCode, setBundleCode] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
-  const [bundlePrice, setBundlePrice] = useState(0);
-  const [isActive, setIsActive] = useState(true);
-  const [items, setItems] = useState<BundleLineItem[]>([]);
+  const [inspectingBundle, setInspectingBundle] = useState<ProductBundleItem | null>(null);
 
   const { data: bundles = [], isLoading, refetch } = useGetProductBundlesQuery({
     search: search || undefined,
   });
-  const { data: productsData } = useGetProductsDropdownQuery({});
-  const products = (productsData as any)?.data || productsData || [];
 
-  const [createBundle, { isLoading: isCreating }] = useCreateProductBundleMutation();
-  const [updateBundle, { isLoading: isUpdating }] = useUpdateProductBundleMutation();
   const [deleteBundle] = useDeleteProductBundleMutation();
 
-  const calculatedValue = useMemo(
-    () => items.reduce((s, i) => s + i.quantity * i.unitPrice, 0),
-    [items]
-  );
-
-  const openAdd = () => {
-    setEditingId(null);
-    setBundleCode(`KIT-${Math.floor(1000 + Math.random() * 9000)}`);
-    setName('');
-    setDescription('');
-    setDiscountPercent(0);
-    setBundlePrice(0);
-    setIsActive(true);
-    setItems([{ id: `bi-${Date.now()}`, productId: '', quantity: 1, unitPrice: 0 }]);
-    setModalOpen(true);
-  };
-
-  const openEdit = async (b: any) => {
-    setEditingId(b.id);
-    setBundleCode(b.bundleCode || '');
-    setName(b.name || '');
-    setDescription(b.description || '');
-    setDiscountPercent(Number(b.discountPercent || 0));
-    setBundlePrice(Number(b.bundlePrice || 0));
-    setIsActive(b.isActive ?? true);
-    try {
-      const token = localStorage.getItem('erp_access_token') || '';
-      const res = await fetch(`/api/v1/product-management/bundles/${b.id}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      }).then((r) => r.json());
-      if (res?.success && res.data?.items) {
-        setItems(
-          res.data.items.map((it: any) => ({
-            id: it.id || `bi-${Math.random()}`,
-            productId: it.productId,
-            quantity: Number(it.quantity) || 1,
-            unitPrice: Number(it.unitPrice) || 0,
-          }))
-        );
-      }
-    } catch {
-      setItems([]);
-    }
-    setModalOpen(true);
-  };
-
-  const handleSave = async () => {
-    if (!name.trim()) {
-      toast.error('Bundle name is required.');
-      return;
-    }
-    const validItems = items.filter((i) => i.productId && i.quantity > 0);
-    if (validItems.length === 0) {
-      toast.error('Please add at least one component product.');
-      return;
-    }
-    const finalPrice =
-      bundlePrice > 0
-        ? bundlePrice
-        : Math.max(0, calculatedValue * (1 - (Number(discountPercent) || 0) / 100));
-
-    try {
-      const payload = {
-        bundleCode,
-        name,
-        description,
-        bundlePrice: Math.round(finalPrice * 100) / 100,
-        discountPercent,
-        isActive,
-        items: validItems.map((i) => ({
-          productId: i.productId,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-        })),
-      };
-      if (editingId) {
-        await updateBundle({ id: editingId, body: payload }).unwrap();
-        toast.success('Product bundle updated.');
-      } else {
-        await createBundle(payload).unwrap();
-        toast.success('Product bundle created.');
-      }
-      setModalOpen(false);
-      refetch();
-    } catch {
-      toast.error('Failed to save product bundle.');
-    }
-  };
-
-  const handleDelete = async (b: any) => {
+  const handleDelete = async (b: ProductBundleItem) => {
     const ok = await confirm({
       title: 'Delete Bundle',
       message: `Are you sure you want to delete bundle "${b.name}"?`,
@@ -156,14 +59,16 @@ export function ProductBundlesView() {
             <PackagePlus className="w-5 h-5 text-indigo-600" />
             Product Bundles &amp; Kits
           </h1>
-          <p className="text-xs text-slate-500">Create combo kits &amp; multi-product bundles with special pricing</p>
+          <p className="text-xs text-slate-500">
+            Create combo kits &amp; multi-product bundles with unit, variant, serial tracking, and special pricing
+          </p>
         </div>
-        <button
-          onClick={openAdd}
+        <Link
+          to="/product-management/bundles/create"
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
         >
           <Plus className="w-4 h-4" /> Create Bundle / Kit
-        </button>
+        </Link>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
@@ -172,7 +77,7 @@ export function ProductBundlesView() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search bundles by name or code..."
+              placeholder="Search bundles by name, code, barcode, or category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
@@ -193,32 +98,104 @@ export function ProductBundlesView() {
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
-                  <th className="px-3 py-2.5">Bundle Code</th>
+                  <th className="px-3 py-2.5">Code / Barcode</th>
                   <th className="px-3 py-2.5">Bundle / Kit Name</th>
-                  <th className="px-3 py-2.5 text-center">Components</th>
-                  <th className="px-3 py-2.5 text-right">Discount %</th>
+                  <th className="px-3 py-2.5 text-center">Unit &amp; Stock</th>
+                  <th className="px-3 py-2.5 text-center">Components &amp; Specs</th>
+                  <th className="px-3 py-2.5 text-right">Discount / Tax</th>
                   <th className="px-3 py-2.5 text-right">Bundle Price</th>
                   <th className="px-3 py-2.5 text-center">Status</th>
                   <th className="px-3 py-2.5 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {bundles.map((b: any) => (
+                {bundles.map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-3 py-2.5 font-mono font-semibold text-indigo-600">{b.bundleCode}</td>
-                    <td className="px-3 py-2.5 font-semibold">{b.name}</td>
-                    <td className="px-3 py-2.5 text-center font-mono">{b.itemCount}</td>
-                    <td className="px-3 py-2.5 text-right font-mono">{Number(b.discountPercent || 0)}%</td>
-                    <td className="px-3 py-2.5 text-right font-mono font-bold">৳{Number(b.bundlePrice || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="font-mono font-semibold text-indigo-600">{b.bundleCode}</div>
+                      {b.barcode && (
+                        <div className="text-[10px] font-mono text-slate-400">{b.barcode}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="font-semibold text-slate-900 dark:text-white">{b.name}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        {b.categoryName && (
+                          <span className="text-[10px] text-slate-500">{b.categoryName}</span>
+                        )}
+                        {b.warrantyMonths ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-600 font-medium">
+                            <ShieldCheck className="w-3 h-3" /> {b.warrantyMonths}m warranty
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
                     <td className="px-3 py-2.5 text-center">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${b.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                      <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                        {b.stockQuantity ?? 0} {b.unitSymbol || 'KIT'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-center">
+                      <div className="inline-flex flex-wrap items-center justify-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px]">
+                          {b.itemCount ?? (b.items?.length || 0)} Items
+                        </span>
+                        {b.hasVariants && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[10px] font-semibold">
+                            <Layers className="w-2.5 h-2.5" /> Variants
+                          </span>
+                        )}
+                        {b.hasSerials && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">
+                            <Hash className="w-2.5 h-2.5" />{' '}
+                            {b.assignedSerialCount || b.kitSerialNumbers?.length || 0} SN
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono">
+                      <div>-{Number(b.discountPercent || 0)}%</div>
+                      {Number(b.taxRate || 0) > 0 && (
+                        <div className="text-[10px] text-slate-400">VAT {b.taxRate}%</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                      ৳{Number(b.bundlePrice || 0).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-2.5 text-center">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          b.isActive
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
                         {b.isActive ? 'Active' : 'Inactive'}
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center justify-center gap-1">
-                        <button onClick={() => openEdit(b)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"><Edit className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => handleDelete(b)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded"><Trash2 className="w-3.5 h-3.5" /></button>
+                        <button
+                          onClick={() => setInspectingBundle(b)}
+                          title="Inspect Kit Details"
+                          className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => navigate(`/product-management/bundles/${b.id}/edit`)}
+                          title="Edit Bundle / Kit"
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(b)}
+                          title="Delete Bundle / Kit"
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -229,100 +206,148 @@ export function ProductBundlesView() {
         )}
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl p-5 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-              <h3 className="font-bold text-sm">{editingId ? 'Edit Product Bundle / Kit' : 'Create Product Bundle / Kit'}</h3>
-              <button onClick={() => setModalOpen(false)}><X className="w-4 h-4" /></button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Quick Inspect Kit Modal */}
+      {inspectingBundle && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <div>
-                <label className="block font-semibold mb-1">Bundle Code</label>
-                <input value={bundleCode} onChange={(e) => setBundleCode(e.target.value)} disabled={Boolean(editingId)} className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 font-mono" />
+                <div className="text-[11px] font-mono text-indigo-600 font-semibold">
+                  {inspectingBundle.bundleCode}
+                  {inspectingBundle.barcode ? ` · Barcode: ${inspectingBundle.barcode}` : ''}
+                </div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  {inspectingBundle.name}
+                </h3>
               </div>
-              <div className="sm:col-span-2">
-                <label className="block font-semibold mb-1">Bundle / Kit Name *</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Office Starter Kit" className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800" />
-              </div>
+              <button
+                onClick={() => setInspectingBundle(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold uppercase text-[11px] text-slate-600 dark:text-slate-300">Bundle Components</span>
-                <button
-                  type="button"
-                  onClick={() => setItems((p) => [...p, { id: `bi-${Date.now()}`, productId: '', quantity: 1, unitPrice: 0 }])}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-semibold"
-                >
-                  <Plus className="w-3 h-3" /> Add Component
-                </button>
-              </div>
-              {items.map((it) => (
-                <div key={it.id} className="grid grid-cols-12 gap-2 items-center">
-                  <div className="col-span-6">
-                    <SearchableSelect
-                      size="sm"
-                      placeholder="Select Product..."
-                      value={it.productId}
-                      onChange={(v) => {
-                        const prod = products.find((p: any) => p.id === v) as any;
-                        setItems((prev) =>
-                          prev.map((x) =>
-                            x.id === it.id ? { ...x, productId: v || '', unitPrice: prod ? Number(prod.salePrice || prod.price || 0) : x.unitPrice } : x
-                          )
-                        );
-                      }}
-                      options={products.map((p: any) => ({ value: p.id, label: p.name, sublabel: p.sku }))}
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min="1"
-                      value={it.quantity}
-                      onChange={(e) => setItems((p) => p.map((x) => (x.id === it.id ? { ...x, quantity: parseFloat(e.target.value) || 1 } : x)))}
-                      className="w-full px-2 py-1.5 border border-slate-200 dark:border-slate-700 rounded text-center bg-slate-50 dark:bg-slate-800"
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <input
-                      type="number"
-                      min="0"
-                      value={it.unitPrice}
-                      onChange={(e) => setItems((p) => p.map((x) => (x.id === it.id ? { ...x, unitPrice: parseFloat(e.target.value) || 0 } : x)))}
-                      className="w-full px-2 py-1.5 border border-slate-200 dark:border-slate-700 rounded text-right font-mono bg-slate-50 dark:bg-slate-800"
-                    />
-                  </div>
-                  <div className="col-span-1 text-center">
-                    <button type="button" onClick={() => setItems((p) => p.filter((x) => x.id !== it.id))} className="text-rose-500 p-1">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Kit Unit &amp; Stock</div>
+                  <div className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">
+                    {inspectingBundle.stockQuantity ?? 0} {inspectingBundle.unitSymbol || 'KIT'}
                   </div>
                 </div>
-              ))}
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Final Kit Price</div>
+                  <div className="font-mono font-bold text-indigo-600 mt-0.5">
+                    ৳{Number(inspectingBundle.bundlePrice || 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Discount / VAT</div>
+                  <div className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">
+                    -{inspectingBundle.discountPercent || 0}% · {inspectingBundle.taxRate || 0}% VAT
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Warranty</div>
+                  <div className="font-mono font-bold text-emerald-600 mt-0.5">
+                    {inspectingBundle.warrantyMonths || 0} Months
+                  </div>
+                </div>
+              </div>
+
+              {inspectingBundle.description && (
+                <p className="text-slate-600 dark:text-slate-300">{inspectingBundle.description}</p>
+              )}
+
+              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 font-bold text-slate-700 dark:text-slate-200">
+                  Included Components ({inspectingBundle.items?.length || 0})
+                </div>
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-500">
+                      <th className="px-3 py-2">Product &amp; Variant</th>
+                      <th className="px-3 py-2">Unit</th>
+                      <th className="px-3 py-2 text-center">Qty</th>
+                      <th className="px-3 py-2">Assigned Serials</th>
+                      <th className="px-3 py-2 text-right">Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {(inspectingBundle.items || []).map((it) => (
+                      <tr key={it.id}>
+                        <td className="px-3 py-2">
+                          <div className="font-semibold text-slate-900 dark:text-white">{it.productName}</div>
+                          <div className="text-[10px] text-slate-500 font-mono">
+                            {it.sku}
+                            {it.variantName ? ` · Variant: ${it.variantName}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 font-mono">{it.unitSymbol || 'PCS'}</td>
+                        <td className="px-3 py-2 text-center font-mono">{it.quantity}</td>
+                        <td className="px-3 py-2">
+                          {it.serialNumbers && it.serialNumbers.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {it.serialNumbers.map((sn) => (
+                                <span
+                                  key={sn}
+                                  className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[10px]"
+                                >
+                                  {sn}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">
+                              {it.isSerialProduct ? 'Unassigned' : 'N/A'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold">
+                          ৳{((Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {inspectingBundle.isSerialProduct && (inspectingBundle.kitSerialNumbers?.length || 0) > 0 && (
+                <div className="p-3 rounded-lg bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 space-y-1.5">
+                  <div className="font-bold text-slate-800 dark:text-slate-200">
+                    Kit-Level Serials ({inspectingBundle.kitSerialNumbers?.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {inspectingBundle.kitSerialNumbers?.map((ks) => (
+                      <span
+                        key={ks.id}
+                        className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 font-mono text-[11px]"
+                      >
+                        {ks.serialNumber} ({ks.status})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <div>
-                <label className="block font-semibold mb-1">Components Total</label>
-                <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg font-mono font-bold">৳{calculatedValue.toLocaleString()}</div>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Bundle Discount %</label>
-                <input type="number" min="0" max="100" value={discountPercent} onChange={(e) => setDiscountPercent(parseFloat(e.target.value) || 0)} className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 font-mono text-right" />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Override Price (৳)</label>
-                <input type="number" min="0" value={bundlePrice} onChange={(e) => setBundlePrice(parseFloat(e.target.value) || 0)} placeholder="Auto" className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 font-mono text-right" />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => setModalOpen(false)} className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg">Cancel</button>
-              <button disabled={isCreating || isUpdating} onClick={handleSave} className="inline-flex items-center gap-1 px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold">
-                <Save className="w-3.5 h-3.5" /> Save Bundle
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+              <button
+                onClick={() => {
+                  const targetId = inspectingBundle.id;
+                  setInspectingBundle(null);
+                  navigate(`/product-management/bundles/${targetId}/edit`);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
+              >
+                <Edit className="w-3.5 h-3.5" /> Edit Kit
+              </button>
+              <button
+                onClick={() => setInspectingBundle(null)}
+                className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold"
+              >
+                Close
               </button>
             </div>
           </div>
@@ -331,3 +356,5 @@ export function ProductBundlesView() {
     </div>
   );
 }
+
+export default ProductBundlesView;

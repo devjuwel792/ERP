@@ -48,7 +48,7 @@ export interface PosShiftItem {
 export const posApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // --- COUNTERS (HQ & Branch) ---
-    getCounters: builder.query<PosCounterItem[], { branchId?: string } | void>({
+    getPosCounters: builder.query<PosCounterItem[], { branchId?: string } | void>({
       query: (params) => ({
         url: '/pos/counters',
         params: params?.branchId ? { branchId: params.branchId } : {},
@@ -57,13 +57,13 @@ export const posApi = baseApi.injectEndpoints({
       providesTags: ['PosCounter'],
     }),
 
-    getCounterById: builder.query<PosCounterItem, string>({
+    getPosCounterById: builder.query<PosCounterItem, string>({
       query: (id) => `/pos/counters/${id}`,
       transformResponse: (response: any) => response?.data || response,
       providesTags: (_result, _error, id) => [{ type: 'PosCounter', id }],
     }),
 
-    createCounter: builder.mutation<{ success: boolean; data: string; message: string }, {
+    createPosCounter: builder.mutation<{ success: boolean; data: string; message: string }, {
       branchId: string;
       counterName: string;
       counterCode: string;
@@ -80,7 +80,7 @@ export const posApi = baseApi.injectEndpoints({
       invalidatesTags: ['PosCounter'],
     }),
 
-    updateCounter: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+    updatePosCounter: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       id: string;
       counterName: string;
       printerName?: string;
@@ -96,7 +96,7 @@ export const posApi = baseApi.injectEndpoints({
       invalidatesTags: ['PosCounter'],
     }),
 
-    deleteCounter: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
+    deletePosCounter: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/pos/counters/${id}`,
         method: 'DELETE',
@@ -202,11 +202,11 @@ export const posApi = baseApi.injectEndpoints({
 });
 
 export const {
-  useGetCountersQuery,
-  useGetCounterByIdQuery,
-  useCreateCounterMutation,
-  useUpdateCounterMutation,
-  useDeleteCounterMutation,
+  useGetPosCountersQuery: useGetCountersQuery,
+  useGetPosCounterByIdQuery: useGetCounterByIdQuery,
+  useCreatePosCounterMutation: useCreateCounterMutation,
+  useUpdatePosCounterMutation: useUpdateCounterMutation,
+  useDeletePosCounterMutation: useDeleteCounterMutation,
   useToggleCounterStatusMutation,
   useGetCashMovementsQuery,
   useLogCashMovementMutation,

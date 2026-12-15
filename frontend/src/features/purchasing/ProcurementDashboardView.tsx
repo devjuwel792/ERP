@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TrendingUp,
@@ -14,26 +14,16 @@ import {
   Building2,
   FileSpreadsheet
 } from 'lucide-react';
-import { useGetProcurementDashboardSummaryQuery } from './purchasingApi';
+import {
+  useGetProcurementDashboardSummaryQuery,
+  useGetProcurementReportsDashboardQuery,
+} from './purchasingApi';
 
 export function ProcurementDashboardView() {
   const navigate = useNavigate();
-  const { data: summary, isLoading, refetch } = useGetProcurementDashboardSummaryQuery();
-  const [extraCharts, setExtraCharts] = useState<any>(null);
-
-  useEffect(() => {
-    const token = localStorage.getItem('erp_access_token') || '';
-    fetch('/api/v1/purchasing/reports/dashboard', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && res.data?.charts) {
-          setExtraCharts(res.data.charts);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const { data: summary, isLoading } = useGetProcurementDashboardSummaryQuery();
+  const { data: reportsDashboard } = useGetProcurementReportsDashboardQuery();
+  const extraCharts = reportsDashboard?.charts || null;
 
   if (isLoading) {
     return (
@@ -324,7 +314,7 @@ export function ProcurementDashboardView() {
           <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Branch-wise Purchase Spend</h2>
-              <button onClick={() => navigate('/purchasing/reports/overview-branch')} className="text-xs font-semibold text-indigo-600 hover:underline">
+              <button onClick={() => navigate('/purchasing/reports/overview-by-branch')} className="text-xs font-semibold text-indigo-600 hover:underline">
                 View Report →
               </button>
             </div>

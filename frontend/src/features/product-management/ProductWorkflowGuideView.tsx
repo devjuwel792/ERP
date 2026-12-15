@@ -13,7 +13,9 @@ import {
   ArrowRight,
   Layers,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
+import { useGetProductWorkflowMetricsQuery } from './productManagementApi';
 
 interface ProductWorkflowNode {
   id: string;
@@ -254,19 +256,8 @@ export function ProductWorkflowGuideView() {
   const [selectedNodeId, setSelectedNodeId] = useState<string>('categories');
   const [isAnimating, setIsAnimating] = useState(true);
   const animTimeRef = useRef(0);
-  const [metrics, setMetrics] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    const token = localStorage.getItem('erp_access_token') || '';
-    fetch('/api/v1/product-management/workflow/metrics', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && res.data) setMetrics(res.data);
-      })
-      .catch(() => {});
-  }, []);
+  const { data: metrics = {}, isFetching: isMetricsFetching, refetch: refetchMetrics } =
+    useGetProductWorkflowMetricsQuery();
 
   const selectedNode = NODES.find((n) => n.id === selectedNodeId) || NODES[0];
 
@@ -455,13 +446,47 @@ export function ProductWorkflowGuideView() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
-          <button onClick={() => navigate('/product-management/catalog')} className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg font-semibold">
+          <button
+            type="button"
+            onClick={() => refetchMetrics()}
+            className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isMetricsFetching ? 'animate-spin' : ''}`} />
+            Refresh Live Metrics
+          </button>
+          <button onClick={() => navigate('/product-management/catalog')} className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg font-semibold cursor-pointer">
             Product Catalog
           </button>
-          <button onClick={() => navigate('/product-management/products/create')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold">
+          <button onClick={() => navigate('/product-management/products/create')} className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold cursor-pointer">
             + Create Product
           </button>
         </div>
+      </div>
+
+      {/* Live Metrics Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+        {[
+          { label: 'Categories', key: 'categories', route: '/product-management/categories' },
+          { label: 'Brands', key: 'brands', route: '/product-management/brands' },
+          { label: 'Units (UOM)', key: 'units', route: '/product-management/units' },
+          { label: 'Attributes', key: 'attributes', route: '/product-management/attributes' },
+          { label: 'Products', key: 'products', route: '/product-management/catalog' },
+          { label: 'Bundles/Kits', key: 'bundles', route: '/product-management/bundles' },
+          { label: 'Stock Rows', key: 'stockItems', route: '/stock' },
+          { label: 'Serials', key: 'serials', route: '/purchasing/reports/war-serial-registry' },
+        ].map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            onClick={() => navigate(m.route)}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-left hover:border-indigo-400 transition cursor-pointer"
+          >
+            <div className="text-[10px] font-semibold uppercase text-slate-500">{m.label}</div>
+            <div className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5 font-mono">
+              {metrics[m.key] ?? 0}
+            </div>
+          </button>
+        ))}
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">

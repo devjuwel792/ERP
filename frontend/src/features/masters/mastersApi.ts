@@ -69,14 +69,14 @@ export const mastersApi = baseApi.injectEndpoints({
         params: { tenantId },
       }),
     }),
-    getSuppliers: builder.query<BusinessPartnerItem[], { tenantId?: string } | void>({
+    getMasterSuppliers: builder.query<BusinessPartnerItem[], { tenantId?: string } | void>({
       query: (params) => ({
         url: '/suppliers',
         params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response || [],
     }),
-    createSupplier: builder.mutation<{ success: boolean; data: string; message: string }, {
+    createMasterSupplier: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
       name: string;
       code: string;
@@ -89,7 +89,7 @@ export const mastersApi = baseApi.injectEndpoints({
         body,
       }),
     }),
-    updateSupplier: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+    updateMasterSupplier: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       id: string;
       tenantId?: string;
       name?: string;
@@ -102,7 +102,7 @@ export const mastersApi = baseApi.injectEndpoints({
         body: { id, ...body },
       }),
     }),
-    deleteSupplier: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+    deleteMasterSupplier: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/suppliers/${id}`,
         method: 'DELETE',
@@ -154,10 +154,10 @@ export const {
   useCreateCustomerMutation,
   useUpdateCustomerMutation,
   useDeleteCustomerMutation,
-  useGetSuppliersQuery,
-  useCreateSupplierMutation,
-  useUpdateSupplierMutation,
-  useDeleteSupplierMutation,
+  useGetMasterSuppliersQuery: useGetSuppliersQuery,
+  useCreateMasterSupplierMutation: useCreateSupplierMutation,
+  useUpdateMasterSupplierMutation: useUpdateSupplierMutation,
+  useDeleteMasterSupplierMutation: useDeleteSupplierMutation,
   useGetProductCategoriesQuery,
   useCreateProductCategoryMutation,
   useGetUnitsOfMeasureQuery,

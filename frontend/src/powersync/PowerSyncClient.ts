@@ -35,10 +35,12 @@ export const connector = new SystemConnector();
 export async function initPowerSync() {
   try {
     await powerSyncDb.init();
-    await powerSyncDb.connect(connector);
+    if (import.meta.env.VITE_POWERSYNC_URL) {
+      await powerSyncDb.connect(connector);
+    }
     console.log('✅ Local-First SQLite (PowerSync) initialized successfully.');
   } catch (error) {
-    console.error('❌ Failed to initialize PowerSync local database:', error);
+    console.warn('Local-First SQLite running in offline/API mode:', error);
   }
 }
 

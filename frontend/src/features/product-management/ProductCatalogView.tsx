@@ -26,6 +26,9 @@ import {
   X,
   Factory,
   Hash,
+  Upload,
+  QrCode,
+  FileText,
 } from 'lucide-react';
 import {
   useGetProductsEnhancedQuery,
@@ -33,8 +36,11 @@ import {
   useGetBrandsDropdownQuery,
   useDeleteProductEnhancedMutation,
   useUpdateProductStatusMutation,
+  useGetProductSerialsQuery,
+  useGetProductExtrasQuery,
   type ProductEnhancedItem,
 } from './productManagementApi';
+import { BulkProductImportModal } from './BulkProductImportModal';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import { useAppSelector } from '../../app/hooks';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -66,6 +72,32 @@ export function ProductCatalogView() {
   const [stockFilter, setStockFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>(initialMode);
   const [previewProduct, setPreviewProduct] = useState<ProductEnhancedItem | null>(null);
+  const [showBulkImportModal, setShowBulkImportModal] = useState(false);
+
+  const { data: previewSerials = [] } = useGetProductSerialsQuery(previewProduct?.id || '', {
+    skip: !previewProduct?.id || !previewProduct?.isSerialProduct,
+  });
+  const { data: previewExtras } = useGetProductExtrasQuery(previewProduct?.id || '', {
+    skip: !previewProduct?.id,
+  });
+
+  const parsedPreviewSpecs = useMemo(() => {
+    try {
+      const list = JSON.parse(previewExtras?.specificationsJson || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }, [previewExtras]);
+
+  const parsedPreviewDocs = useMemo(() => {
+    try {
+      const list = JSON.parse(previewExtras?.documentsJson || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }, [previewExtras]);
 
   const handleSetViewMode = (mode: 'GRID' | 'TABLE') => {
     setViewMode(mode);
@@ -183,6 +215,15 @@ export function ProductCatalogView() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowBulkImportModal(true)}
+            className="h-9 px-3.5 rounded border border-[#e9ebec] dark:border-[#2a2f34] bg-white dark:bg-[#262a2f] text-[#495057] dark:text-[#ced4da] text-[12px] font-semibold hover:bg-[#f3f3f9] dark:hover:bg-[#31363c] transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+          >
+            <Upload className="w-4 h-4 text-indigo-600" />
+            <span>Bulk CSV Import</span>
+          </button>
+
           <button
             type="button"
             onClick={() => navigate('/product-management/branch-pricing')}
@@ -401,11 +442,22 @@ export function ProductCatalogView() {
                 className="vz-card flex flex-col justify-between hover:shadow-md transition-shadow group overflow-hidden"
               >
                 <div>
-                  {/* Top Image / Banner placeholder */}
-                  <div className="h-32 bg-[#f3f6f9] dark:bg-[#31363c] relative flex items-center justify-center border-b border-[#e9ebec] dark:border-[#2a2f34] p-4">
-                    <div className="w-16 h-16 rounded-full bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-center shadow-xs text-[var(--color-primary,#4a37b3)] group-hover:scale-105 transition-transform">
-                      <Package className="w-8 h-8" />
-                    </div>
+                  {/* Top Image / Banner */}
+                  <div className="h-32 bg-[#f3f6f9] dark:bg-[#31363c] relative flex items-center justify-center border-b border-[#e9ebec] dark:border-[#2a2f34] overflow-hidden">
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34] flex items-center justify-center shadow-xs text-[var(--color-primary,#4a37b3)] group-hover:scale-105 transition-transform">
+                        <Package className="w-8 h-8" />
+                      </div>
+                    )}
 
                     {/* Status Badge */}
                     <button
@@ -429,7 +481,7 @@ export function ProductCatalogView() {
 
                   {/* Body Content */}
                   <div className="p-4 space-y-2.5">
-                    {/* Category, Brand & Production Type */}
+                    {/* Category, Brand, Variants & Production Type */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border flex items-center gap-1 ${
                         p.productType === 'manufactured'
@@ -442,6 +494,11 @@ export function ProductCatalogView() {
                       {p.isSerialProduct && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
                           <Hash className="w-2.5 h-2.5" /> SERIAL
+                        </span>
+                      )}
+                      {p.variants && p.variants.length > 0 && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                          {p.variants.length} Variants
                         </span>
                       )}
                       {p.categoryName && (
@@ -571,6 +628,11 @@ export function ProductCatalogView() {
                               SERIAL
                             </span>
                           )}
+                          {p.variants && p.variants.length > 0 && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                              {p.variants.length} VAR
+                            </span>
+                          )}
                         </div>
                         {p.shortDescription && (
                           <div className="text-[11px] text-[#878a99] truncate max-w-xs">{p.shortDescription}</div>
@@ -663,11 +725,20 @@ export function ProductCatalogView() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-[12px]">
-              <div>
-                <span className="text-[10px] font-mono text-[#878a99] block">{previewProduct.sku}</span>
-                <h2 className="text-base font-bold text-[#212529] dark:text-white">{previewProduct.name}</h2>
-                <p className="text-[#878a99] mt-1">{previewProduct.description || 'No detailed description provided.'}</p>
+            <div className="p-5 space-y-4 text-[12px] max-h-[75vh] overflow-y-auto">
+              <div className="flex items-start gap-3">
+                {previewProduct.imageUrl && (
+                  <img
+                    src={previewProduct.imageUrl}
+                    alt={previewProduct.name}
+                    className="w-16 h-16 rounded-lg object-cover border border-[#e9ebec] dark:border-[#2a2f34] shrink-0"
+                  />
+                )}
+                <div>
+                  <span className="text-[10px] font-mono text-[#878a99] block">{previewProduct.sku}</span>
+                  <h2 className="text-base font-bold text-[#212529] dark:text-white">{previewProduct.name}</h2>
+                  <p className="text-[#878a99] mt-1">{previewProduct.description || 'No detailed description provided.'}</p>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 p-3 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34]">
@@ -688,6 +759,19 @@ export function ProductCatalogView() {
                   <div className="font-semibold text-[#495057] dark:text-[#ced4da]">{previewProduct.brandName || 'Unbranded'}</div>
                 </div>
                 <div>
+                  <span className="text-[10px] text-[#878a99]">Unit (UOM)</span>
+                  <div className="font-semibold text-[#495057] dark:text-[#ced4da]">
+                    {previewProduct.unitSymbol || 'PCS'}
+                    {previewProduct.purchaseUnitSymbol ? ` (Buy: ${previewProduct.purchaseUnitSymbol})` : ''}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#878a99]">VAT / Warranty</span>
+                  <div className="font-semibold text-[#495057] dark:text-[#ced4da]">
+                    {previewProduct.taxRate ?? 15}% Tax • {previewProduct.warrantyMonths ?? 0} Mo
+                  </div>
+                </div>
+                <div>
                   <span className="text-[10px] text-[#878a99]">Operational Type</span>
                   <div className="font-semibold text-[#495057] dark:text-[#ced4da] capitalize">
                     {previewProduct.productType === 'manufactured' ? '🏭 Manufactured (BOM)' : '📦 Unmanufactured (Trading)'}
@@ -700,6 +784,149 @@ export function ProductCatalogView() {
                   </div>
                 </div>
               </div>
+
+              {Array.isArray(previewProduct.galleryUrls) && previewProduct.galleryUrls.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase text-[#878a99]">
+                    Media Gallery ({previewProduct.galleryUrls.length})
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {previewProduct.galleryUrls.map((url, idx) => (
+                      <img
+                        key={idx}
+                        src={url}
+                        alt={`${previewProduct.name} gallery ${idx + 1}`}
+                        className="w-14 h-14 rounded-lg object-cover border border-[#e9ebec] dark:border-[#2a2f34]"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(previewProduct.slug || previewExtras?.qrCode) && (
+                <div className="grid grid-cols-2 gap-3 p-3 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34]">
+                  <div>
+                    <span className="text-[10px] text-[#878a99]">Catalog Slug</span>
+                    <div className="font-mono text-[11px] font-semibold text-[#495057] dark:text-[#ced4da] truncate">
+                      /{previewProduct.slug || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#878a99] flex items-center gap-1">
+                      <QrCode className="w-3 h-3 text-indigo-500" /> QR Payload
+                    </span>
+                    <div className="font-mono text-[11px] font-semibold text-[#495057] dark:text-[#ced4da] truncate">
+                      {previewExtras?.qrCode || previewProduct.sku}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {parsedPreviewSpecs.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase text-[#878a99]">
+                    Technical Specifications ({parsedPreviewSpecs.length})
+                  </div>
+                  <div className="border border-[#e9ebec] dark:border-[#2a2f34] rounded overflow-hidden">
+                    <table className="w-full text-[11px]">
+                      <tbody className="divide-y divide-[#e9ebec] dark:divide-[#2a2f34]">
+                        {parsedPreviewSpecs.map((sp: any, idx: number) => (
+                          <tr key={idx}>
+                            <td className="px-2.5 py-1.5 font-semibold text-[#878a99] w-2/5">{sp.key}</td>
+                            <td className="px-2.5 py-1.5 text-[#212529] dark:text-[#ced4da]">{sp.value}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {parsedPreviewDocs.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase text-[#878a99]">
+                    Datasheets &amp; Documents ({parsedPreviewDocs.length})
+                  </div>
+                  <div className="space-y-1">
+                    {parsedPreviewDocs.map((doc: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34]"
+                      >
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <FileText className="w-3.5 h-3.5 text-indigo-500" />
+                          {doc.title || doc.url}
+                        </span>
+                        <span className="text-[10px] font-semibold text-[#878a99]">{doc.type || 'Doc'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {previewProduct.variants && previewProduct.variants.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase text-[#878a99]">
+                    Product Variants ({previewProduct.variants.length})
+                  </div>
+                  <div className="border border-[#e9ebec] dark:border-[#2a2f34] rounded overflow-hidden">
+                    <table className="w-full text-[11px] text-left">
+                      <thead className="bg-[#f3f6f9] dark:bg-[#31363c] text-[#878a99]">
+                        <tr>
+                          <th className="px-2.5 py-1.5">Variant</th>
+                          <th className="px-2.5 py-1.5">SKU</th>
+                          <th className="px-2.5 py-1.5 text-right">Price</th>
+                          <th className="px-2.5 py-1.5 text-right">Stock</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#e9ebec] dark:divide-[#2a2f34]">
+                        {previewProduct.variants.map((v, i) => (
+                          <tr key={v.id || i}>
+                            <td className="px-2.5 py-1.5 font-medium">{v.variantName}</td>
+                            <td className="px-2.5 py-1.5 font-mono text-[10px]">{v.sku}</td>
+                            <td className="px-2.5 py-1.5 text-right font-mono">৳{Number(v.price || 0).toLocaleString()}</td>
+                            <td className="px-2.5 py-1.5 text-right font-mono">{v.currentStock ?? 0}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {previewProduct.isSerialProduct && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-[#878a99]">
+                      Registered Serials ({previewSerials.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewProduct(null);
+                        navigate('/purchasing/reports/war-serial-registry');
+                      }}
+                      className="text-[11px] font-semibold text-[var(--color-primary,#4a37b3)] hover:underline"
+                    >
+                      Open Serial Registry →
+                    </button>
+                  </div>
+                  {previewSerials.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded bg-[#f3f6f9] dark:bg-[#31363c] border border-[#e9ebec] dark:border-[#2a2f34]">
+                      {previewSerials.map((sn) => (
+                        <span
+                          key={sn.id}
+                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-[#262a2f] border border-[#e9ebec] dark:border-[#2a2f34]"
+                        >
+                          {sn.serialNumber} <span className="text-[#878a99]">({sn.status})</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#878a99]">No serial numbers registered yet.</p>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="p-4 border-t border-[#e9ebec] dark:border-[#2a2f34] bg-[#f3f6f9] dark:bg-[#31363c] flex justify-end gap-2">
@@ -725,6 +952,12 @@ export function ProductCatalogView() {
           </div>
         </div>
       )}
+
+      <BulkProductImportModal
+        isOpen={showBulkImportModal}
+        onClose={() => setShowBulkImportModal(false)}
+        onSuccess={() => refetch()}
+      />
     </div>
   );
 }

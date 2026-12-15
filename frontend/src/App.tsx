@@ -116,6 +116,7 @@ import { ProductCreateEditPage } from './features/product-management/ProductCrea
 import { BranchPricingOverridesView } from './features/product-management/BranchPricingOverridesView';
 import { ProductCatalogView } from './features/product-management/ProductCatalogView';
 import { ProductBundlesView } from './features/product-management/ProductBundlesView';
+import { ProductBundleCreateEditPage } from './features/product-management/ProductBundleCreateEditPage';
 import { ProductWorkflowGuideView } from './features/product-management/ProductWorkflowGuideView';
 import { ExecutionRoadmapView } from './features/roadmap/ExecutionRoadmapView';
 import { CommonSystemFeaturesView } from './features/common-system/CommonSystemFeaturesView';
@@ -190,6 +191,8 @@ export function App() {
             <Route path="product-management" element={<ProductCatalogView />} />
             <Route path="product-management/catalog" element={<ProductCatalogView />} />
             <Route path="product-management/products" element={<ProductCatalogView />} />
+            <Route path="product-management/list" element={<ProductsView />} />
+            <Route path="product-management/products/list" element={<ProductsView />} />
             <Route path="product-management/products/create" element={<ProductCreateEditPage />} />
             <Route path="product-management/products/:id/edit" element={<ProductCreateEditPage />} />
             <Route path="products" element={<ProductCatalogView />} />
@@ -204,6 +207,11 @@ export function App() {
             <Route path="product-management/units" element={<UnitsView />} />
             <Route path="product-management/branch-pricing" element={<BranchPricingOverridesView />} />
             <Route path="product-management/bundles" element={<ProductBundlesView />} />
+            <Route path="product-management/bundles/create" element={<ProductBundleCreateEditPage />} />
+            <Route path="product-management/bundles/:id/edit" element={<ProductBundleCreateEditPage />} />
+            <Route path="bundles" element={<ProductBundlesView />} />
+            <Route path="bundles/create" element={<ProductBundleCreateEditPage />} />
+            <Route path="bundles/:id/edit" element={<ProductBundleCreateEditPage />} />
             <Route path="product-management/workflow-guide" element={<ProductWorkflowGuideView />} />
             <Route path="products/branch-pricing" element={<BranchPricingOverridesView />} />
             <Route path="branch-pricing" element={<BranchPricingOverridesView />} />
@@ -244,7 +252,6 @@ export function App() {
           <Route element={<ModuleRouteGuard moduleKey="Feature.Inventory"><Outlet /></ModuleRouteGuard>}>
             <Route path="inventory/products" element={<ProductsList />} />
             <Route path="masters/products" element={<ProductsList />} />
-            <Route path="catalog" element={<CatalogManagementView />} />
             <Route path="masters/catalog" element={<CatalogManagementView />} />
             <Route path="master-data/brands" element={<CatalogManagementView />} />
             <Route path="master-data/attributes" element={<CatalogManagementView />} />

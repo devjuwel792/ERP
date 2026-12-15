@@ -31,7 +31,7 @@ export interface StockTransferItem {
 
 export const inventoryApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getWarehouses: builder.query<WarehouseItem[], { tenantId?: string; branchId?: string } | void>({
+    getInventoryWarehouses: builder.query<WarehouseItem[], { tenantId?: string; branchId?: string } | void>({
       query: (params) => ({
         url: '/warehouses',
         params: params || {},
@@ -39,7 +39,7 @@ export const inventoryApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['Warehouse'],
     }),
-    getWarehouseById: builder.query<WarehouseItem, { id: string; tenantId?: string }>({
+    getInventoryWarehouseById: builder.query<WarehouseItem, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/warehouses/${id}`,
         params: { tenantId },
@@ -47,7 +47,7 @@ export const inventoryApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['Warehouse'],
     }),
-    createWarehouse: builder.mutation<{ success: boolean; data: string; message: string }, {
+    createInventoryWarehouse: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
       branchId?: string;
       name: string;
@@ -61,7 +61,7 @@ export const inventoryApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Warehouse'],
     }),
-    updateWarehouse: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+    updateInventoryWarehouse: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       id: string;
       tenantId?: string;
       name?: string;
@@ -75,7 +75,7 @@ export const inventoryApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Warehouse'],
     }),
-    deleteWarehouse: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+    deleteInventoryWarehouse: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/warehouses/${id}`,
         method: 'DELETE',
@@ -138,11 +138,11 @@ export const inventoryApi = baseApi.injectEndpoints({
 });
 
 export const {
-  useGetWarehousesQuery,
-  useGetWarehouseByIdQuery,
-  useCreateWarehouseMutation,
-  useUpdateWarehouseMutation,
-  useDeleteWarehouseMutation,
+  useGetInventoryWarehousesQuery: useGetWarehousesQuery,
+  useGetInventoryWarehouseByIdQuery: useGetWarehouseByIdQuery,
+  useCreateInventoryWarehouseMutation: useCreateWarehouseMutation,
+  useUpdateInventoryWarehouseMutation: useUpdateWarehouseMutation,
+  useDeleteInventoryWarehouseMutation: useDeleteWarehouseMutation,
   useGetStockBalancesQuery,
   useGetStockTransfersQuery,
   useCreateStockTransferMutation,

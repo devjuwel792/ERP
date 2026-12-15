@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   FileSpreadsheet,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   useGetPurchaseReportQuery,
+  useGetProcurementReportsDashboardQuery,
   useGetSuppliersQuery,
 } from './purchasingApi';
 import {
@@ -334,20 +335,10 @@ export function PurchaseReportsHubView() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [dashboardData, setDashboardData] = useState<any>(null);
 
-  useEffect(() => {
-    if (activeKey !== 'overview-dashboard') return;
-    const token = localStorage.getItem('erp_access_token') || '';
-    fetch('/api/v1/purchasing/reports/dashboard', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success) setDashboardData(res.data);
-      })
-      .catch(() => {});
-  }, [activeKey]);
+  const { data: dashboardData } = useGetProcurementReportsDashboardQuery(undefined, {
+    skip: activeKey !== 'overview-dashboard',
+  });
 
   const { data: branches = [] } = useGetBranchesQuery();
   const { data: warehouses = [] } = useGetWarehousesQuery();

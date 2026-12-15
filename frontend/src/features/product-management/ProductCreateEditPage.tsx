@@ -44,7 +44,9 @@ import {
   useGetAttributesQuery,
   useGetProductExtrasQuery,
   useSaveProductExtrasMutation,
+  useGetProductSerialsQuery,
   type ProductVariantItem,
+  type ProductSerialItem,
 } from './productManagementApi';
 import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { toast } from '../../context/ToastContext';
@@ -65,6 +67,7 @@ interface VariantMatrixRow {
   price: number;
   costPrice: number;
   currentStock: number;
+  isActive?: boolean;
 }
 
 function generateSlug(text: string): string {
@@ -115,10 +118,11 @@ export function ProductCreateEditPage() {
     skip: !id,
   });
 
-  const { data: categoriesData } = useGetCategoriesQuery({});
-  const { data: brandsData } = useGetBrandsQuery({});
-  const { data: unitsData } = useGetUnitsQuery({});
-  const { data: attributesData } = useGetAttributesQuery({});
+  const { data: categoriesData } = useGetCategoriesQuery({ limit: 100 });
+  const { data: brandsData } = useGetBrandsQuery({ limit: 100 });
+  const { data: unitsData } = useGetUnitsQuery({ limit: 100 });
+  const { data: attributesData } = useGetAttributesQuery({ limit: 100 });
+  const { data: serverSerials } = useGetProductSerialsQuery(id || '', { skip: !isEditMode || !id });
 
   const [createProduct, { isLoading: isCreating }] = useCreateProductEnhancedMutation();
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductEnhancedMutation();
@@ -141,9 +145,12 @@ export function ProductCreateEditPage() {
     description: '',
     productType: 'unmanufactured' as 'unmanufactured' | 'manufactured',
     isSerialProduct: false,
+    warrantyMonths: 12,
+    taxRate: 15,
     categoryId: '',
     brandId: '',
     unitId: '',
+    purchaseUnitId: '',
     purchasePrice: 0,
     salePrice: 0,
     standardCost: 0,
@@ -165,6 +172,18 @@ export function ProductCreateEditPage() {
   const [selectedValuesByAttr, setSelectedValuesByAttr] = useState<Record<string, string[]>>({});
   const [newCustomValues, setNewCustomValues] = useState<Record<string, string>>({});
   const [variants, setVariants] = useState<VariantMatrixRow[]>([]);
+
+  // Serial Numbers / IMEI State
+  const [serialNumbers, setSerialNumbers] = useState<ProductSerialItem[]>([]);
+  const [serialInput, setSerialInput] = useState('');
+  const [serialImei, setSerialImei] = useState('');
+  const [serialBatch, setSerialBatch] = useState('');
+  const [serialVariantId, setSerialVariantId] = useState('');
+  const [serialGenCount, setSerialGenCount] = useState(5);
+  const [serialSearch, setSerialSearch] = useState('');
+
+  // Gallery input helper
+  const [galleryInput, setGalleryInput] = useState('');
 
   // QR Code, Structured Specifications & Documents
   const [qrCode, setQrCode] = useState('');
@@ -194,6 +213,12 @@ export function ProductCreateEditPage() {
     }
   }, [isEditMode, extrasData]);
 
+  useEffect(() => {
+    if (isEditMode && Array.isArray(serverSerials)) {
+      setSerialNumbers(serverSerials);
+    }
+  }, [isEditMode, serverSerials]);
+
   // Consolidate Backend Attributes from database
   const allAttributes = useMemo(() => {
     const list: SystemAttribute[] = [];
@@ -216,6 +241,7 @@ export function ProductCreateEditPage() {
   useEffect(() => {
     if (isEditMode && serverProduct) {
       const src = serverProduct;
+      const galleryArr = Array.isArray(src.galleryUrls) ? src.galleryUrls : [];
       setFormData({
         name: src.name || '',
         code: src.code || '',
@@ -226,9 +252,12 @@ export function ProductCreateEditPage() {
         description: src.description || '',
         productType: (src.productType as 'unmanufactured' | 'manufactured') || 'unmanufactured',
         isSerialProduct: Boolean(src.isSerialProduct),
+        warrantyMonths: Number(src.warrantyMonths ?? 12),
+        taxRate: Number(src.taxRate ?? 15),
         categoryId: src.categoryId || '',
         brandId: src.brandId || '',
         unitId: src.unitId || '',
+        purchaseUnitId: src.purchaseUnitId || '',
         purchasePrice: src.purchasePrice || 0,
         salePrice: src.salePrice || 0,
         standardCost: src.standardCost || 0,
@@ -242,7 +271,7 @@ export function ProductCreateEditPage() {
         publishStatus: src.publishStatus || 'publish',
         isActive: src.isActive ?? true,
         imageUrl: src.imageUrl || '',
-        galleryUrls: '',
+        galleryUrls: galleryArr.join('\n'),
       });
       setAutoSlug(false);
 
@@ -257,11 +286,45 @@ export function ProductCreateEditPage() {
             price: Number(v.price ?? src.salePrice ?? 0),
             costPrice: Number(v.costPrice ?? src.purchasePrice ?? 0),
             currentStock: Number(v.currentStock ?? 0),
+            isActive: v.isActive ?? true,
           }))
         );
       }
     }
   }, [isEditMode, serverProduct]);
+
+  // Hydrate selected attribute chips in edit mode from existing variant names
+  useEffect(() => {
+    if (!isEditMode || variants.length === 0 || allAttributes.length === 0 || selectedAttributeIds.length > 0) return;
+    const matchedAttrIds: string[] = [];
+    const matchedVals: Record<string, string[]> = {};
+
+    variants.forEach((v) => {
+      const fullName = String(v.variantName || '').trim();
+      const lowerFull = fullName.toLowerCase();
+      const parts = fullName.split(' / ').map((s) => s.trim()).filter(Boolean);
+
+      allAttributes.forEach((attr) => {
+        // Sort longest first so multi-token default values like "16GB RAM / 512GB SSD" match before sub-parts
+        const candidates = [...attr.defaultValues].sort((a, b) => b.length - a.length);
+        candidates.forEach((dv) => {
+          const dvLower = dv.toLowerCase();
+          const matchedExact = parts.some((p) => p.toLowerCase() === dvLower);
+          const matchedWhole = lowerFull === dvLower || lowerFull.includes(dvLower);
+          if (matchedExact || matchedWhole) {
+            if (!matchedAttrIds.includes(attr.id)) matchedAttrIds.push(attr.id);
+            const cur = matchedVals[attr.id] || [];
+            if (!cur.includes(dv)) matchedVals[attr.id] = [...cur, dv];
+          }
+        });
+      });
+    });
+
+    if (matchedAttrIds.length > 0) {
+      setSelectedAttributeIds(matchedAttrIds);
+      setSelectedValuesByAttr(matchedVals);
+    }
+  }, [isEditMode, variants, allAttributes, selectedAttributeIds.length]);
 
   // Sync auto slug and code
   const handleNameChange = (val: string) => {
@@ -398,10 +461,16 @@ export function ProductCreateEditPage() {
       combos = nextCombos;
     }
 
-    const newRows: VariantMatrixRow[] = combos.map((combo, idx) => {
+    const generatedRows: VariantMatrixRow[] = combos.map((combo, idx) => {
       const variantName = combo.map((c) => c.val).join(' / ');
       const skuSuffix = combo.map((c) => cleanSkuPart(c.val)).join('-');
       const rowSku = `${baseSku}-${skuSuffix}`;
+      const existing = variants.find(
+        (ev) => ev.sku.toUpperCase() === rowSku.toUpperCase() || ev.variantName.toLowerCase() === variantName.toLowerCase()
+      );
+      if (existing) {
+        return existing;
+      }
       return {
         variantName,
         sku: rowSku,
@@ -409,11 +478,23 @@ export function ProductCreateEditPage() {
         price: Number(formData.salePrice) || 0,
         costPrice: Number(formData.purchasePrice) || 0,
         currentStock: 0,
+        isActive: true,
       };
     });
 
-    setVariants(newRows);
-    const successMsg = `Generated ${newRows.length} SKU variant combinations from ${chosen.length} attributes.`;
+    // Preserve any existing saved or custom variants not overwritten by current matrix combinations
+    const generatedSkuSet = new Set(generatedRows.map((r) => r.sku.toUpperCase()));
+    const generatedNameSet = new Set(generatedRows.map((r) => r.variantName.toLowerCase()));
+    const preservedUnmatched = variants.filter(
+      (ev) => !generatedSkuSet.has(ev.sku.toUpperCase()) && !generatedNameSet.has(ev.variantName.toLowerCase())
+    );
+    const mergedRows = [...preservedUnmatched, ...generatedRows];
+
+    setVariants(mergedRows);
+    const successMsg =
+      preservedUnmatched.length > 0
+        ? `Generated ${generatedRows.length} combinations and preserved ${preservedUnmatched.length} existing variant(s).`
+        : `Generated ${generatedRows.length} SKU variant combinations from ${chosen.length} attributes.`;
     setNotification({
       type: 'success',
       message: successMsg,
@@ -433,6 +514,7 @@ export function ProductCreateEditPage() {
         price: Number(formData.salePrice) || 0,
         costPrice: Number(formData.purchasePrice) || 0,
         currentStock: 0,
+        isActive: true,
       },
     ]);
   };
@@ -463,6 +545,81 @@ export function ProductCreateEditPage() {
       message: msg,
     });
     toast.success(msg, 'Pricing Applied');
+  };
+
+  // Serial Number / IMEI Management Handlers
+  const handleAddSerialNumbers = () => {
+    const rawTokens = serialInput
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (rawTokens.length === 0) {
+      toast.error('Enter at least one serial number or IMEI.');
+      return;
+    }
+    const existingSet = new Set(serialNumbers.map((s) => s.serialNumber.toLowerCase()));
+    const chosenVariant = serialVariantId ? variants.find((v) => (v.id || v.sku) === serialVariantId) : null;
+    const toAdd: ProductSerialItem[] = [];
+    rawTokens.forEach((sn) => {
+      if (existingSet.has(sn.toLowerCase())) return;
+      existingSet.add(sn.toLowerCase());
+      toAdd.push({
+        id: `sn-local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        serialNumber: sn,
+        imei: rawTokens.length === 1 ? serialImei.trim() : '',
+        variantId: chosenVariant?.id || '',
+        variantName: chosenVariant?.variantName || '',
+        batchNumber: serialBatch.trim(),
+        status: 'InStock',
+        warrantyMonths: Number(formData.warrantyMonths) || 12,
+        notes: '',
+      });
+    });
+    if (toAdd.length === 0) {
+      toast.error('All entered serial numbers already exist in this list.');
+      return;
+    }
+    setSerialNumbers((prev) => [...toAdd, ...prev]);
+    setSerialInput('');
+    setSerialImei('');
+    toast.success(`Added ${toAdd.length} serial number(s).`);
+  };
+
+  const handleAutoGenerateSerials = () => {
+    const count = Math.min(100, Math.max(1, Number(serialGenCount) || 1));
+    const baseSku = (formData.sku || formData.code || 'ITEM').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const existingSet = new Set(serialNumbers.map((s) => s.serialNumber.toLowerCase()));
+    const chosenVariant = serialVariantId ? variants.find((v) => (v.id || v.sku) === serialVariantId) : null;
+    const generated: ProductSerialItem[] = [];
+    let seq = serialNumbers.length + 1;
+    while (generated.length < count) {
+      const candidate = `SN-${baseSku}-${String(seq).padStart(4, '0')}`;
+      seq++;
+      if (!existingSet.has(candidate.toLowerCase())) {
+        existingSet.add(candidate.toLowerCase());
+        generated.push({
+          id: `sn-gen-${Date.now()}-${seq}`,
+          serialNumber: candidate,
+          imei: '',
+          variantId: chosenVariant?.id || '',
+          variantName: chosenVariant?.variantName || '',
+          batchNumber: serialBatch.trim() || `BATCH-${new Date().getFullYear()}`,
+          status: 'InStock',
+          warrantyMonths: Number(formData.warrantyMonths) || 12,
+          notes: 'Auto-generated',
+        });
+      }
+    }
+    setSerialNumbers((prev) => [...generated, ...prev]);
+    toast.success(`Generated ${generated.length} unique serial numbers.`);
+  };
+
+  const handleUpdateSerial = (serialId: string, field: keyof ProductSerialItem, value: any) => {
+    setSerialNumbers((prev) => prev.map((s) => (s.id === serialId ? { ...s, [field]: value } : s)));
+  };
+
+  const handleRemoveSerial = (serialId: string) => {
+    setSerialNumbers((prev) => prev.filter((s) => s.id !== serialId));
   };
 
   // Comprehensive Field Validation (All Field Check)
@@ -572,79 +729,74 @@ export function ProductCreateEditPage() {
 
     // Prepare variant payload
     const variantsPayload: ProductVariantItem[] = variants.map((v) => ({
+      id: v.id,
       variantName: v.variantName.trim(),
       sku: v.sku.trim().toUpperCase(),
       barcode: v.barcode?.trim() || undefined,
       price: Number(v.price) || 0,
       costPrice: Number(v.costPrice) || 0,
       currentStock: Number(v.currentStock) || 0,
-      isActive: true,
+      isActive: v.isActive ?? true,
     }));
+
+    const galleryList = formData.galleryUrls
+      .split(/\n|,/)
+      .map((u) => u.trim())
+      .filter(Boolean);
+
+    const commonPayload = {
+      name: formData.name.trim(),
+      code: formData.code.trim() || undefined,
+      sku: formData.sku.trim().toUpperCase(),
+      barcode: formData.barcode.trim() || undefined,
+      slug: formData.slug.trim() || generateSlug(formData.name),
+      shortDescription: formData.shortDescription.trim() || undefined,
+      description: formData.description.trim() || undefined,
+      productType: formData.productType,
+      isSerialProduct: formData.isSerialProduct,
+      warrantyMonths: Number(formData.warrantyMonths) || 0,
+      taxRate: Number(formData.taxRate) || 0,
+      categoryId: formData.categoryId || undefined,
+      brandId: formData.brandId || undefined,
+      unitId: formData.unitId || undefined,
+      purchaseUnitId: formData.purchaseUnitId || undefined,
+      purchasePrice: Number(formData.purchasePrice),
+      salePrice: Number(formData.salePrice),
+      standardCost: Number(formData.standardCost),
+      minStock: Number(formData.minStock),
+      maxStock: Number(formData.maxStock),
+      reorderPoint: Number(formData.reorderPoint),
+      publishStatus: formData.publishStatus,
+      manageStock: formData.manageStock,
+      soldIndividually: formData.soldIndividually,
+      lowStockThreshold: Number(formData.lowStockThreshold),
+      quantity: Number(formData.quantity),
+      isActive: formData.isActive,
+      imageUrl: formData.imageUrl.trim() || undefined,
+      galleryUrls: galleryList,
+      variants: variantsPayload,
+      serialNumbers: formData.isSerialProduct || serialNumbers.length > 0 ? serialNumbers : undefined,
+    };
 
     try {
       if (isEditMode && id) {
         await updateProduct({
           id,
-          name: formData.name.trim(),
-          code: formData.code.trim() || undefined,
-          sku: formData.sku.trim().toUpperCase(),
-          barcode: formData.barcode.trim() || undefined,
-          shortDescription: formData.shortDescription.trim() || undefined,
-          description: formData.description.trim() || undefined,
-          productType: formData.productType,
-          isSerialProduct: formData.isSerialProduct,
-          categoryId: formData.categoryId || undefined,
-          brandId: formData.brandId || undefined,
-          unitId: formData.unitId || undefined,
-          purchasePrice: Number(formData.purchasePrice),
-          salePrice: Number(formData.salePrice),
-          standardCost: Number(formData.standardCost),
-          minStock: Number(formData.minStock),
-          maxStock: Number(formData.maxStock),
-          reorderPoint: Number(formData.reorderPoint),
-          publishStatus: formData.publishStatus,
-          manageStock: formData.manageStock,
-          soldIndividually: formData.soldIndividually,
-          lowStockThreshold: Number(formData.lowStockThreshold),
-          quantity: Number(formData.quantity),
-          isActive: formData.isActive,
-          variants: variantsPayload,
+          ...commonPayload,
         }).unwrap();
         await saveProductExtras({
           id,
           qrCode: qrCode.trim() || formData.sku.trim().toUpperCase() || formData.barcode.trim() || undefined,
           specificationsJson: JSON.stringify(specifications.filter((s) => s.key.trim())),
           documentsJson: JSON.stringify(documents.filter((d) => d.title.trim() || d.url.trim())),
-        }).catch(() => {});
+        }).unwrap();
         const successMsg = 'Product catalog entry updated successfully!';
         setNotification({ type: 'success', message: successMsg });
         toast.success(successMsg, 'Product Updated');
       } else {
         const created = await createProduct({
-          name: formData.name.trim(),
-          code: formData.code.trim() || ('PRD-' + Math.floor(1000 + Math.random() * 9000)),
-          sku: formData.sku.trim().toUpperCase(),
-          barcode: formData.barcode.trim() || undefined,
-          shortDescription: formData.shortDescription.trim() || undefined,
-          description: formData.description.trim() || undefined,
-          productType: formData.productType,
-          isSerialProduct: formData.isSerialProduct,
-          categoryId: formData.categoryId || undefined,
-          brandId: formData.brandId || undefined,
-          unitId: formData.unitId || undefined,
-          purchasePrice: Number(formData.purchasePrice),
-          salePrice: Number(formData.salePrice),
-          standardCost: Number(formData.standardCost),
-          minStock: Number(formData.minStock),
-          maxStock: Number(formData.maxStock),
-          reorderPoint: Number(formData.reorderPoint),
-          publishStatus: formData.publishStatus,
-          manageStock: formData.manageStock,
-          soldIndividually: formData.soldIndividually,
-          lowStockThreshold: Number(formData.lowStockThreshold),
-          quantity: Number(formData.quantity),
-          isActive: formData.isActive,
-          variants: variantsPayload,
+          ...commonPayload,
+          code: commonPayload.code || ('PRD-' + Math.floor(1000 + Math.random() * 9000)),
         }).unwrap();
         if (created?.id) {
           await saveProductExtras({
@@ -652,7 +804,7 @@ export function ProductCreateEditPage() {
             qrCode: qrCode.trim() || formData.sku.trim().toUpperCase() || formData.barcode.trim() || undefined,
             specificationsJson: JSON.stringify(specifications.filter((s) => s.key.trim())),
             documentsJson: JSON.stringify(documents.filter((d) => d.title.trim() || d.url.trim())),
-          }).catch(() => {});
+          }).unwrap();
         }
         const successMsg = 'New catalog product created and registered!';
         setNotification({ type: 'success', message: successMsg });
@@ -677,6 +829,22 @@ export function ProductCreateEditPage() {
   const categories = categoriesData?.data || [];
   const brands = brandsData?.data || [];
   const units = unitsData?.data || [];
+  const selectedUnitObj = useMemo(() => units.find((u: any) => u.id === formData.unitId), [units, formData.unitId]);
+  const selectedPurchaseUnitObj = useMemo(
+    () => units.find((u: any) => u.id === formData.purchaseUnitId),
+    [units, formData.purchaseUnitId]
+  );
+  const filteredSerials = useMemo(() => {
+    const q = serialSearch.trim().toLowerCase();
+    if (!q) return serialNumbers;
+    return serialNumbers.filter(
+      (s) =>
+        s.serialNumber.toLowerCase().includes(q) ||
+        (s.imei || '').toLowerCase().includes(q) ||
+        (s.batchNumber || '').toLowerCase().includes(q) ||
+        (s.variantName || '').toLowerCase().includes(q)
+    );
+  }, [serialNumbers, serialSearch]);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
@@ -1038,7 +1206,13 @@ export function ProductCreateEditPage() {
                       </label>
                       <button
                         type="button"
-                        onClick={() => setAutoSlug(!autoSlug)}
+                        onClick={() => {
+                          const next = !autoSlug;
+                          setAutoSlug(next);
+                          if (next && formData.name) {
+                            setFormData((prev) => ({ ...prev, slug: generateSlug(prev.name) }));
+                          }
+                        }}
                         className={`text-[10px] font-semibold px-1.5 py-0.5 rounded cursor-pointer ${
                           autoSlug ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
                         }`}
@@ -1271,7 +1445,7 @@ export function ProductCreateEditPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Opening / Current Stock
+                    Opening / Current Stock {selectedUnitObj ? `(${selectedUnitObj.symbol})` : ''}
                   </label>
                   <input
                     type="number"
@@ -1324,7 +1498,7 @@ export function ProductCreateEditPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Minimum Safety Stock (Buffer)
@@ -1360,6 +1534,241 @@ export function ProductCreateEditPage() {
                     <span className="text-[11px] text-rose-500 font-medium mt-1 block">{fieldErrors.maxStock}</span>
                   )}
                 </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Default Warranty (Months)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.warrantyMonths}
+                    onChange={(e) => setFormData({ ...formData, warrantyMonths: Math.max(0, Number(e.target.value)) })}
+                    className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-700 dark:text-slate-300"
+                  />
+                </div>
+              </div>
+
+              {/* SERIAL NUMBER / IMEI REGISTRY PANEL */}
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Hash className="w-4 h-4 text-amber-600" /> Serial Numbers / IMEI Registry
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                        {serialNumbers.length} Registered
+                      </span>
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Register or auto-generate individual serial numbers, IMEIs, and batch tags for serialized stock.
+                    </p>
+                  </div>
+                  {!formData.isSerialProduct && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, isSerialProduct: true }))}
+                      className="px-3 py-1.5 text-[11px] font-bold rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 cursor-pointer"
+                    >
+                      Enable Serial Tracking
+                    </button>
+                  )}
+                </div>
+
+                {formData.isSerialProduct ? (
+                  <div className="p-4 rounded-xl bg-amber-50/40 dark:bg-amber-950/10 border border-amber-200/70 dark:border-amber-800/60 space-y-4">
+                    {/* Add / Bulk Paste / Auto-Generate Controls */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs">
+                      <div className="md:col-span-5">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Serial Number(s) (comma or new-line for bulk)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={serialInput}
+                          onChange={(e) => setSerialInput(e.target.value)}
+                          placeholder="e.g. SN-2026-0001, SN-2026-0002"
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Variant (Optional)
+                        </label>
+                        <select
+                          value={serialVariantId}
+                          onChange={(e) => setSerialVariantId(e.target.value)}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                        >
+                          <option value="">Master / Default</option>
+                          {variants.map((v, i) => (
+                            <option key={v.id || v.sku || i} value={v.id || v.sku}>
+                              {v.variantName} ({v.sku})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          IMEI / Tag
+                        </label>
+                        <input
+                          type="text"
+                          value={serialImei}
+                          onChange={(e) => setSerialImei(e.target.value)}
+                          placeholder="Optional"
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Batch / Lot
+                        </label>
+                        <input
+                          type="text"
+                          value={serialBatch}
+                          onChange={(e) => setSerialBatch(e.target.value)}
+                          placeholder="BATCH-01"
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleAddSerialNumbers}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Add Serial(s)
+                        </button>
+                        <div className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-1">
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={serialGenCount}
+                            onChange={(e) => setSerialGenCount(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-12 px-1.5 py-0.5 text-xs font-mono text-center bg-transparent focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAutoGenerateSerials}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded text-[11px] font-semibold hover:bg-indigo-100 cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3" /> Auto-Generate
+                          </button>
+                        </div>
+                        {serialNumbers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const inStockCount = serialNumbers.filter((s) => s.status === 'InStock').length;
+                              setFormData((prev) => ({ ...prev, quantity: inStockCount }));
+                              toast.success(`Opening stock synced to ${inStockCount} InStock serial(s).`);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 rounded-lg text-[11px] font-semibold cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3" /> Sync Stock Qty ({serialNumbers.filter((s) => s.status === 'InStock').length})
+                          </button>
+                        )}
+                      </div>
+
+                      {serialNumbers.length > 0 && (
+                        <input
+                          type="text"
+                          value={serialSearch}
+                          onChange={(e) => setSerialSearch(e.target.value)}
+                          placeholder="Filter serials..."
+                          className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                      )}
+                    </div>
+
+                    {filteredSerials.length > 0 ? (
+                      <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
+                        <div className="max-h-64 overflow-y-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] font-bold uppercase text-slate-500 sticky top-0">
+                              <tr>
+                                <th className="px-3 py-2">Serial Number</th>
+                                <th className="px-3 py-2">IMEI / Asset</th>
+                                <th className="px-3 py-2">Variant</th>
+                                <th className="px-3 py-2">Batch</th>
+                                <th className="px-3 py-2">Warranty (Mo)</th>
+                                <th className="px-3 py-2">Status</th>
+                                <th className="px-3 py-2 text-center">Del</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                              {filteredSerials.map((sn) => (
+                                <tr key={sn.id}>
+                                  <td className="px-3 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-200">
+                                    {sn.serialNumber}
+                                  </td>
+                                  <td className="px-3 py-1.5">
+                                    <input
+                                      type="text"
+                                      value={sn.imei || ''}
+                                      onChange={(e) => handleUpdateSerial(sn.id, 'imei', e.target.value)}
+                                      placeholder="-"
+                                      className="w-24 px-1.5 py-0.5 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded bg-transparent"
+                                    />
+                                  </td>
+                                  <td className="px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                    {sn.variantName || 'Master'}
+                                  </td>
+                                  <td className="px-3 py-1.5 font-mono text-[11px] text-slate-500">
+                                    {sn.batchNumber || '-'}
+                                  </td>
+                                  <td className="px-3 py-1.5">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={sn.warrantyMonths ?? 0}
+                                      onChange={(e) => handleUpdateSerial(sn.id, 'warrantyMonths', Number(e.target.value))}
+                                      className="w-14 px-1.5 py-0.5 text-[11px] font-mono text-center border border-slate-200 dark:border-slate-700 rounded bg-transparent"
+                                    />
+                                  </td>
+                                  <td className="px-3 py-1.5">
+                                    <select
+                                      value={sn.status || 'InStock'}
+                                      onChange={(e) => handleUpdateSerial(sn.id, 'status', e.target.value)}
+                                      className="px-2 py-0.5 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                                    >
+                                      <option value="InStock">InStock</option>
+                                      <option value="Reserved">Reserved</option>
+                                      <option value="Sold">Sold</option>
+                                      <option value="WarrantyClaim">WarrantyClaim</option>
+                                      <option value="Defective">Defective</option>
+                                    </select>
+                                  </td>
+                                  <td className="px-3 py-1.5 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveSerial(sn.id)}
+                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 text-[11px] text-slate-500 border border-dashed border-amber-300 dark:border-amber-800 rounded-lg">
+                        No serial numbers registered yet. Paste serials above or click Auto-Generate.
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500">
+                    This product is currently configured as a <strong>Standard (Quantity Tracked)</strong> item. Enable Serial Tracking to manage individual Serial Numbers / IMEIs.
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1369,12 +1778,14 @@ export function ProductCreateEditPage() {
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-6 shadow-xs">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-emerald-600" /> Pricing Structure & Margin Calculator
+                  <DollarSign className="w-4 h-4 text-emerald-600" /> Pricing Structure, Tax &amp; Margin Calculator
                 </h3>
-                <span className="text-[11px] text-slate-400">Currency: BDT (৳)</span>
+                <span className="text-[11px] text-slate-400">
+                  Currency: BDT (৳) {selectedUnitObj ? `• per ${selectedUnitObj.symbol}` : ''}
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Purchase / Cost Price (৳)
@@ -1435,6 +1846,27 @@ export function ProductCreateEditPage() {
                       className="w-full pl-7 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-400"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    VAT / Tax Rate (%)
+                  </label>
+                  <div className="relative">
+                    <Percent className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      value={formData.taxRate}
+                      onChange={(e) => setFormData({ ...formData, taxRate: Math.max(0, Number(e.target.value)) })}
+                      className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono font-semibold text-slate-700 dark:text-slate-300"
+                    />
+                  </div>
+                  <span className="text-[10px] text-slate-400 block mt-1">
+                    Incl. VAT: ৳{Math.round(formData.salePrice * (1 + (formData.taxRate || 0) / 100)).toLocaleString()}
+                  </span>
                 </div>
               </div>
 
@@ -1762,13 +2194,29 @@ export function ProductCreateEditPage() {
                                   )}
                                 </td>
                                 <td className="px-3 py-2">
-                                  <input
-                                    type="text"
-                                    value={v.barcode}
-                                    onChange={(e) => handleUpdateVariant(idx, 'barcode', e.target.value)}
-                                    placeholder="Barcode"
-                                    className="w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-300"
-                                  />
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="text"
+                                      value={v.barcode}
+                                      onChange={(e) => handleUpdateVariant(idx, 'barcode', e.target.value)}
+                                      placeholder="Barcode"
+                                      className="w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-300"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleUpdateVariant(
+                                          idx,
+                                          'barcode',
+                                          generateBasewiseBarcode(formData.sku || v.sku || 'ERP', idx + 1)
+                                        )
+                                      }
+                                      title="Generate variant barcode"
+                                      className="p-1 text-indigo-600 hover:bg-indigo-50 rounded cursor-pointer shrink-0"
+                                    >
+                                      <Sparkles className="w-3 h-3" />
+                                    </button>
+                                  </div>
                                 </td>
                                 <td className="px-3 py-2 text-right">
                                   <input
@@ -1806,14 +2254,28 @@ export function ProductCreateEditPage() {
                                   />
                                 </td>
                                 <td className="px-3 py-2 text-center">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteVariant(idx)}
-                                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                                    title="Delete Variant"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  <div className="flex items-center justify-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateVariant(idx, 'isActive', !(v.isActive ?? true))}
+                                      title={(v.isActive ?? true) ? 'Active Variant (Click to disable)' : 'Inactive Variant'}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                        (v.isActive ?? true)
+                                          ? 'bg-emerald-100 text-emerald-700'
+                                          : 'bg-slate-100 text-slate-500'
+                                      }`}
+                                    >
+                                      {(v.isActive ?? true) ? 'On' : 'Off'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteVariant(idx)}
+                                      className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                                      title="Delete Variant"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -1887,6 +2349,63 @@ export function ProductCreateEditPage() {
                   </div>
                 </div>
               )}
+
+              {/* Gallery Images */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Additional Gallery Image URLs
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={galleryInput}
+                    onChange={(e) => setGalleryInput(e.target.value)}
+                    placeholder="https://.../gallery-angle-2.jpg"
+                    className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = galleryInput.trim();
+                      if (!val) return;
+                      const current = formData.galleryUrls.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
+                      if (!current.includes(val)) {
+                        setFormData((prev) => ({ ...prev, galleryUrls: [...current, val].join('\n') }));
+                      }
+                      setGalleryInput('');
+                    }}
+                    className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg hover:bg-indigo-100 cursor-pointer"
+                  >
+                    + Add Image
+                  </button>
+                </div>
+                {formData.galleryUrls.trim() && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {formData.galleryUrls
+                      .split(/\n|,/)
+                      .map((u) => u.trim())
+                      .filter(Boolean)
+                      .map((url, gIdx) => (
+                        <div key={gIdx} className="relative group w-16 h-16 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100">
+                          <img src={url} alt="" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = formData.galleryUrls
+                                .split(/\n|,/)
+                                .map((u) => u.trim())
+                                .filter((u, i) => u && i !== gIdx);
+                              setFormData((prev) => ({ ...prev, galleryUrls: next.join('\n') }));
+                            }}
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center opacity-90 hover:opacity-100"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
 
               {/* QR Code Management */}
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
@@ -2230,7 +2749,8 @@ export function ProductCreateEditPage() {
             <SearchableSelect
               options={units.map((u: any) => ({
                 value: u.id,
-                label: `${u.name} (${u.symbol || u.code || ''})`,
+                label: `${u.name} (${u.symbol || ''})`,
+                sublabel: u.baseUnitName ? `= ${u.conversionFactor} × ${u.baseUnitName}` : 'Base Unit',
               }))}
               value={formData.unitId}
               onChange={(val) => {
@@ -2247,6 +2767,34 @@ export function ProductCreateEditPage() {
               searchPlaceholder="Filter unit or symbol..."
               error={fieldErrors.unitId}
             />
+            {selectedUnitObj && selectedUnitObj.baseUnitId && (
+              <div className="text-[11px] px-2.5 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 font-mono">
+                Conversion: 1 {selectedUnitObj.symbol} {selectedUnitObj.conversionOperator === '/' ? '÷' : '×'} {selectedUnitObj.conversionFactor} = {selectedUnitObj.baseUnitName || 'Base Unit'}
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                Purchase / Pack Unit (Optional)
+              </label>
+              <SearchableSelect
+                options={units.map((u: any) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.symbol || ''})`,
+                  sublabel: u.baseUnitName ? `= ${u.conversionFactor} × ${u.baseUnitName}` : undefined,
+                }))}
+                value={formData.purchaseUnitId}
+                onChange={(val) => setFormData({ ...formData, purchaseUnitId: val })}
+                placeholder="Same as Base UOM..."
+                searchPlaceholder="Filter purchase unit..."
+                isClearable
+              />
+              {selectedPurchaseUnitObj && (
+                <p className="text-[10px] text-slate-500">
+                  Purchased in <strong>{selectedPurchaseUnitObj.name}</strong> ({selectedPurchaseUnitObj.symbol})
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </form>

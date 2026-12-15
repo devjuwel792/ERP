@@ -41,31 +41,16 @@ export function LoginView() {
     setErrorMessage('');
 
     try {
-      // Primary attempt via relative proxy URL, fallback to direct port 5000
-      let response: Response;
-      try {
-        response = await fetch('/api/v1/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            tenantId: '00000000-0000-0000-0000-000000000001',
-            email: email.trim(),
-            emailOrUsername: email.trim(),
-            password: password,
-          }),
-        });
-      } catch {
-        response = await fetch('http://localhost:5000/api/v1/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            tenantId: '00000000-0000-0000-0000-000000000001',
-            email: email.trim(),
-            emailOrUsername: email.trim(),
-            password: password,
-          }),
-        });
-      }
+      const response = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          email: email.trim(),
+          emailOrUsername: email.trim(),
+          password: password,
+        }),
+      });
 
       const json = await response.json().catch(() => null);
 
@@ -125,25 +110,16 @@ export function LoginView() {
     setOtpInfo('');
 
     try {
-      let response: Response;
       const payload = {
         tenantId: '00000000-0000-0000-0000-000000000001',
         phoneNumber: phoneNumber.trim(),
       };
 
-      try {
-        response = await fetch('/api/v1/auth/login/phone/otp-request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      } catch {
-        response = await fetch('http://localhost:5000/api/v1/auth/login/phone/otp-request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      }
+      const response = await fetch('/api/v1/auth/login/phone/otp-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
 
       const json = await response.json().catch(() => null);
       if (response.ok) {
@@ -176,26 +152,17 @@ export function LoginView() {
     setErrorMessage('');
 
     try {
-      let response: Response;
       const payload = {
         tenantId: '00000000-0000-0000-0000-000000000001',
         phoneNumber: phoneNumber.trim(),
         otpCode: otpCode.trim(),
       };
 
-      try {
-        response = await fetch('/api/v1/auth/login/phone/otp-verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      } catch {
-        response = await fetch('http://localhost:5000/api/v1/auth/login/phone/otp-verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      }
+      const response = await fetch('/api/v1/auth/login/phone/otp-verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
 
       const json = await response.json().catch(() => null);
 

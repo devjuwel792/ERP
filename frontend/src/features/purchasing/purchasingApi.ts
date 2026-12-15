@@ -1137,7 +1137,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Purchase', 'Inventory'],
+      invalidatesTags: ['Purchase', 'Inventory', 'Supplier', 'PurchasePayment', 'PurchaseOrder'],
     }),
     updatePurchase: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: UpdatePurchasePayload }>({
       query: ({ id, data }) => ({
@@ -1145,7 +1145,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Supplier', 'PurchasePayment'],
     }),
     deletePurchase: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1153,7 +1153,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Supplier', 'PurchasePayment'],
     }),
     hardDeletePurchase: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1161,7 +1161,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Supplier', 'PurchasePayment'],
     }),
     recordPurchasePayment: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: RecordPaymentPayload }>({
       query: ({ id, data }) => ({
@@ -1169,7 +1169,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchasePayment', 'Supplier'],
     }),
     updatePurchaseStatus: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; status: string }>({
       query: ({ id, status }) => ({
@@ -1177,7 +1177,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body: { status },
       }),
-      invalidatesTags: ['Purchase', 'Inventory'],
+      invalidatesTags: ['Purchase', 'Inventory', 'Supplier'],
     }),
     completePurchase: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
@@ -1191,7 +1191,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         url: `/purchasing/purchases/${id}/cancel`,
         method: 'POST',
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Supplier', 'PurchasePayment'],
     }),
 
     // Suppliers
@@ -1209,7 +1209,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Supplier'],
+      invalidatesTags: ['Supplier', 'Purchase'],
     }),
     updateSupplier: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: UpdateSupplierPayload }>({
       query: ({ id, data }) => ({
@@ -1217,14 +1217,14 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: ['Supplier'],
+      invalidatesTags: ['Supplier', 'Purchase'],
     }),
     deleteSupplier: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/suppliers/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Supplier'],
+      invalidatesTags: ['Supplier', 'Purchase'],
     }),
 
     // Purchase Orders (100% Replicated from e-commerce & inventory system)
@@ -1286,7 +1286,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     createPurchaseOrderFull: builder.mutation<{ success: boolean; data: string; message: string }, CreatePurchaseOrderFullPayload>({
       query: (body) => ({
@@ -1294,7 +1294,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     updatePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, UpdatePurchaseOrderRequest>({
       query: ({ id, ...body }) => ({
@@ -1302,7 +1302,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: { id, ...body },
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     updatePurchaseOrderFull: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string } & CreatePurchaseOrderFullPayload>({
       query: ({ id, ...body }) => ({
@@ -1310,35 +1310,35 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     sendPurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/orders/${id}/send`,
         method: 'POST',
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     completePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/orders/${id}/complete`,
         method: 'POST',
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     cancelPurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/orders/${id}/cancel`,
         method: 'POST',
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     approvePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/orders/${id}/approve`,
         method: 'POST',
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     rejectPurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; reason: string }>({
       query: ({ id, reason }) => ({
@@ -1346,7 +1346,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body: { reason },
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     deletePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string; deletedBy?: string }>({
       query: ({ id, tenantId, deletedBy }) => ({
@@ -1354,7 +1354,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId, deletedBy },
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     hardDeletePurchaseOrder: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1362,14 +1362,14 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
     deletePurchaseOrderFull: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/orders/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['PurchaseOrder'],
+      invalidatesTags: ['PurchaseOrder', 'Purchase'],
     }),
 
     // --- PURCHASE PAYMENTS & VOUCHERS ---
@@ -1412,7 +1412,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['PurchasePayment', 'Purchase'],
+      invalidatesTags: ['PurchasePayment', 'Purchase', 'Supplier'],
     }),
     deletePurchasePayment: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1420,7 +1420,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['PurchasePayment', 'Purchase'],
+      invalidatesTags: ['PurchasePayment', 'Purchase', 'Supplier'],
     }),
     getPurchasePaymentById: builder.query<PurchasePaymentVoucher, string>({
       query: (id) => `/purchasing/payments/${id}`,
@@ -1463,7 +1463,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     updatePurchaseRequisitionFull: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: CreatePurchaseRequisitionPayload }>({
       query: ({ id, data }) => ({
@@ -1471,7 +1471,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     deletePurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1479,7 +1479,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     hardDeletePurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1487,7 +1487,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     importPurchaseRequisitions: builder.mutation<{ success: boolean; data: any; message: string }, { requisitions?: any[]; flatItems?: any[]; tenantId?: string }>({
       query: ({ tenantId, ...body }) => ({
@@ -1496,7 +1496,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         params: { tenantId },
         body,
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     importPurchaseRequisitionsExcel: builder.mutation<{ success: boolean; data: any; message: string }, { file: File; tenantId?: string }>({
       query: ({ file, tenantId }) => {
@@ -1509,7 +1509,7 @@ export const purchasingApi = baseApi.injectEndpoints({
           body: formData,
         };
       },
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     getPurchaseRequisitionPrintVoucher: builder.query<any, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1523,7 +1523,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         url: `/purchasing/requisitions/${id}/approve`,
         method: 'POST',
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     rejectPurchaseRequisition: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; reason?: string }>({
       query: ({ id, reason }) => ({
@@ -1531,7 +1531,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body: { reason },
       }),
-      invalidatesTags: ['PurchaseRequisition'],
+      invalidatesTags: ['PurchaseRequisition', 'Purchase'],
     }),
     getPurchaseRequisitionsDropdown: builder.query<PurchaseRequisitionDropdownItem[], { tenantId?: string; companyId?: string } | void>({
       query: (params) => ({
@@ -1577,7 +1577,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
     updateSupplierQuotationFull: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; data: CreateSupplierQuotationPayload }>({
       query: ({ id, data }) => ({
@@ -1585,7 +1585,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
     deleteSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1593,7 +1593,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
     hardDeleteSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1601,7 +1601,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
     importSupplierQuotationsExcel: builder.mutation<{ success: boolean; data: any; message: string }, { file: File; tenantId?: string }>({
       query: ({ file, tenantId }) => {
@@ -1614,21 +1614,21 @@ export const purchasingApi = baseApi.injectEndpoints({
           body: formData,
         };
       },
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
     selectSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/quotations/${id}/select`,
         method: 'POST',
       }),
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
     rejectSupplierQuotation: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/quotations/${id}/reject`,
         method: 'POST',
       }),
-      invalidatesTags: ['SupplierQuotation'],
+      invalidatesTags: ['SupplierQuotation', 'Purchase'],
     }),
 
     // Legacy GRN & 3-way match
@@ -1649,6 +1649,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      invalidatesTags: ['Purchase', 'PurchaseOrder', 'Inventory'],
     }),
     deleteGrn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1656,7 +1657,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchaseOrder'],
     }),
     hardDeleteGrn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1664,7 +1665,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'DELETE',
         params: { tenantId },
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchaseOrder'],
     }),
     approveGrn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
@@ -1672,7 +1673,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         params: { tenantId },
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchaseOrder', 'Inventory'],
     }),
     audit3WayMatch: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       tenantId?: string;
@@ -1780,7 +1781,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchaseOrder', 'SupplierQuotation'],
     }),
     approveComparativeStatement: builder.mutation<{ success: boolean; message: string }, string>({
       query: (id) => ({
@@ -1813,14 +1814,24 @@ export const purchasingApi = baseApi.injectEndpoints({
       providesTags: ['Purchase'],
     }),
 
-    // Dashboard Summary (Phase 14)
+    // Dashboard Summary & Workflow Metrics (Phase 14)
     getProcurementDashboardSummary: builder.query<ProcurementDashboardSummary, { tenantId?: string } | void>({
       query: (params) => ({
         url: '/purchasing/dashboard/summary',
         params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response,
-      providesTags: ['Purchase'],
+      providesTags: ['Purchase', 'PurchaseOrder', 'PurchaseRequisition', 'SupplierQuotation', 'PurchasePayment', 'Supplier'],
+    }),
+    getProcurementReportsDashboard: builder.query<{ kpi: Record<string, number>; charts: Record<string, any[]> }, void>({
+      query: () => '/purchasing/reports/dashboard',
+      transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase', 'PurchaseOrder', 'PurchasePayment', 'Supplier'],
+    }),
+    getPurchasingWorkflowMetrics: builder.query<Record<string, number>, void>({
+      query: () => '/purchasing/workflow/metrics',
+      transformResponse: (response: any) => response?.data || response || {},
+      providesTags: ['Purchase', 'PurchaseOrder', 'PurchaseRequisition', 'SupplierQuotation', 'PurchasePayment'],
     }),
 
     // Goods Received Notes (GRN) (Phase 8)
@@ -1846,7 +1857,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchaseOrder', 'Inventory'],
     }),
     updateGrn: builder.mutation<any, { id: string; body: any }>({
       query: ({ id, body }) => ({
@@ -1854,7 +1865,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'PurchaseOrder', 'Inventory'],
     }),
 
     // Three-Way Matching (Phase 9)
@@ -1926,7 +1937,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Workflow'],
     }),
     getApprovalDelegations: builder.query<ApprovalDelegationItem[], { tenantId?: string } | void>({
       query: (params) => ({
@@ -1934,7 +1945,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         params: params || {},
       }),
       transformResponse: (response: any) => response?.data || response || [],
-      providesTags: ['Purchase'],
+      providesTags: ['Purchase', 'Workflow'],
     }),
     createApprovalDelegation: builder.mutation<any, any>({
       query: (body) => ({
@@ -1942,7 +1953,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Workflow'],
     }),
 
     // --- PURCHASE RETURNS ---
@@ -1973,14 +1984,14 @@ export const purchasingApi = baseApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Inventory', 'Supplier'],
     }),
     approvePurchaseReturn: builder.mutation<{ success: boolean; data: boolean; message: string }, string>({
       query: (id) => ({
         url: `/purchasing/returns/${id}/approve`,
         method: 'POST',
       }),
-      invalidatesTags: ['Purchase'],
+      invalidatesTags: ['Purchase', 'Inventory', 'Supplier'],
     }),
     rejectPurchaseReturn: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; reason?: string }>({
       query: ({ id, reason }) => ({
@@ -2017,6 +2028,7 @@ export const purchasingApi = baseApi.injectEndpoints({
         params,
       }),
       transformResponse: (response: any) => response?.data || response,
+      providesTags: ['Purchase', 'PurchaseOrder', 'PurchaseRequisition', 'SupplierQuotation', 'PurchasePayment', 'Supplier'],
     }),
   }),
 });
@@ -2107,6 +2119,8 @@ export const {
   useGetComparativeStatementsQuery,
   // Extended Modules Hooks (Phases 8-14)
   useGetProcurementDashboardSummaryQuery,
+  useGetProcurementReportsDashboardQuery,
+  useGetPurchasingWorkflowMetricsQuery,
   useGetGrnListQuery,
   useGetGrnDetailsQuery,
   useCreateGrnFullMutation,

@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import {
   Plus, Pencil, Trash2, Search, X, Package, AlertCircle, CheckCircle,
   Eye, Barcode, Tag, Layers, Scale, DollarSign, Sliders, Check, HelpCircle,
-  Building2, MapPin, Factory
+  Building2, MapPin, Factory, Upload
 } from 'lucide-react';
+import { BulkProductImportModal } from './BulkProductImportModal';
 import { useAppSelector } from '../../app/hooks';
 import { useGetBranchesQuery } from '../organization/organizationApi';
 import {
@@ -33,6 +34,7 @@ export function ProductsView() {
   const [isDocOpen, setIsDocOpen] = useState(false);
   const [selectedProductDetails, setSelectedProductDetails] = useState<ProductEnhancedItem | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [showBulkImportModal, setShowBulkImportModal] = useState(false);
 
   const { data, refetch } = useGetProductsEnhancedQuery({ page, search, limit: 30, status: statusFilter || undefined });
   const { data: categoriesDropdown } = useGetCategoriesDropdownQuery();
@@ -151,6 +153,12 @@ export function ProductsView() {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setShowBulkImportModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+          >
+            <Upload size={15} className="text-indigo-500" /> Bulk CSV Import
+          </button>
           <button
             onClick={() => setIsDocOpen(!isDocOpen)}
             className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
@@ -449,6 +457,11 @@ export function ProductsView() {
           </div>
         </div>
       )}
+      <BulkProductImportModal
+        isOpen={showBulkImportModal}
+        onClose={() => setShowBulkImportModal(false)}
+        onSuccess={() => refetch()}
+      />
     </div>
   );
 }

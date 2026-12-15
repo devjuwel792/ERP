@@ -29,7 +29,7 @@ export interface PermissionMatrixItem {
 
 export const securityApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getUsers: builder.query<UserItem[], { tenantId?: string } | void>({
+    getSecurityUsers: builder.query<UserItem[], { tenantId?: string } | void>({
       query: (params) => ({
         url: '/users',
         params: params || {},
@@ -37,7 +37,7 @@ export const securityApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['User'],
     }),
-    getUserById: builder.query<UserItem, { id: string; tenantId?: string }>({
+    getSecurityUserById: builder.query<UserItem, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/users/${id}`,
         params: { tenantId },
@@ -45,7 +45,7 @@ export const securityApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response,
       providesTags: ['User'],
     }),
-    createUser: builder.mutation<{ success: boolean; data: string; message: string }, {
+    createSecurityUser: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
       username: string;
       email: string;
@@ -60,7 +60,7 @@ export const securityApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['User'],
     }),
-    updateUser: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+    updateSecurityUser: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       id: string;
       tenantId?: string;
       firstName?: string;
@@ -74,7 +74,7 @@ export const securityApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['User'],
     }),
-    deleteUser: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
+    deleteSecurityUser: builder.mutation<{ success: boolean; data: boolean; message: string }, { id: string; tenantId?: string }>({
       query: ({ id, tenantId }) => ({
         url: `/users/${id}`,
         method: 'DELETE',
@@ -82,7 +82,7 @@ export const securityApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['User'],
     }),
-    getRoles: builder.query<RoleItem[], { tenantId?: string } | void>({
+    getSecurityRoles: builder.query<RoleItem[], { tenantId?: string } | void>({
       query: (params) => ({
         url: '/security/roles',
         params: params || {},
@@ -90,7 +90,7 @@ export const securityApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data || response || [],
       providesTags: ['Role'],
     }),
-    createRole: builder.mutation<{ success: boolean; data: string; message: string }, {
+    createSecurityRole: builder.mutation<{ success: boolean; data: string; message: string }, {
       tenantId?: string;
       name: string;
       description?: string;
@@ -102,14 +102,14 @@ export const securityApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Role'],
     }),
-    getRolePermissions: builder.query<PermissionMatrixItem[], { roleId: string; tenantId?: string }>({
+    getSecurityRolePermissions: builder.query<PermissionMatrixItem[], { roleId: string; tenantId?: string }>({
       query: ({ roleId, tenantId }) => ({
         url: `/security/roles/${roleId}/permissions`,
         params: { tenantId },
       }),
       transformResponse: (response: any) => response?.data || response || [],
     }),
-    updateRolePermissions: builder.mutation<{ success: boolean; data: boolean; message: string }, {
+    updateSecurityRolePermissions: builder.mutation<{ success: boolean; data: boolean; message: string }, {
       roleId: string;
       tenantId?: string;
       permissions: PermissionMatrixItem[];
@@ -125,14 +125,14 @@ export const securityApi = baseApi.injectEndpoints({
 });
 
 export const {
-  useGetUsersQuery,
-  useGetUserByIdQuery,
-  useCreateUserMutation,
-  useUpdateUserMutation,
-  useDeleteUserMutation,
-  useGetRolesQuery,
-  useCreateRoleMutation,
-  useGetRolePermissionsQuery,
-  useUpdateRolePermissionsMutation,
+  useGetSecurityUsersQuery: useGetUsersQuery,
+  useGetSecurityUserByIdQuery: useGetUserByIdQuery,
+  useCreateSecurityUserMutation: useCreateUserMutation,
+  useUpdateSecurityUserMutation: useUpdateUserMutation,
+  useDeleteSecurityUserMutation: useDeleteUserMutation,
+  useGetSecurityRolesQuery: useGetRolesQuery,
+  useCreateSecurityRoleMutation: useCreateRoleMutation,
+  useGetSecurityRolePermissionsQuery: useGetRolePermissionsQuery,
+  useUpdateSecurityRolePermissionsMutation: useUpdateRolePermissionsMutation,
 } = securityApi;
 

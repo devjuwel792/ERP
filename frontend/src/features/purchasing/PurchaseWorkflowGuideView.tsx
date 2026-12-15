@@ -19,6 +19,7 @@ import {
   Info,
   Building2,
 } from 'lucide-react';
+import { useGetPurchasingWorkflowMetricsQuery } from './purchasingApi';
 
 interface WorkflowNode {
   id: string;
@@ -318,21 +319,7 @@ export function PurchaseWorkflowGuideView() {
   const [selectedNodeId, setSelectedNodeId] = useState<string>('pr');
   const [isAnimating, setIsAnimating] = useState(true);
   const animTimeRef = useRef(0);
-  const [liveMetrics, setLiveMetrics] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    const token = localStorage.getItem('erp_access_token') || '';
-    fetch('/api/v1/purchasing/workflow/metrics', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && res.data) {
-          setLiveMetrics(res.data);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const { data: liveMetrics = {} } = useGetPurchasingWorkflowMetricsQuery();
 
   const selectedNode = NODES.find((n) => n.id === selectedNodeId) || NODES[0];
 

@@ -68,6 +68,20 @@ export interface ProductVariantItem {
   isActive?: boolean;
 }
 
+export interface ProductSerialItem {
+  id: string;
+  productId?: string;
+  variantId?: string;
+  variantName?: string;
+  serialNumber: string;
+  imei?: string;
+  batchNumber?: string;
+  status: string;
+  warrantyMonths?: number;
+  notes?: string;
+  createdAt?: string;
+}
+
 export interface ProductEnhancedItem {
   id: string;
   code: string;
@@ -83,8 +97,12 @@ export interface ProductEnhancedItem {
   brandName?: string;
   unitId?: string;
   unitSymbol?: string;
+  purchaseUnitId?: string;
+  purchaseUnitSymbol?: string;
   productType?: 'unmanufactured' | 'manufactured';
   isSerialProduct?: boolean;
+  warrantyMonths?: number;
+  taxRate?: number;
   purchasePrice: number;
   salePrice: number;
   standardCost: number;
@@ -97,9 +115,11 @@ export interface ProductEnhancedItem {
   lowStockThreshold: number;
   quantity: number;
   imageUrl?: string;
+  galleryUrls?: string[];
   isActive: boolean;
   createdAt: string;
   variants?: ProductVariantItem[];
+  serialNumbers?: ProductSerialItem[];
 }
 
 export interface DropdownItem {
@@ -107,6 +127,7 @@ export interface DropdownItem {
   name: string;
   code?: string;
   sku?: string;
+  barcode?: string;
   price?: number;
   salePrice?: number;
   costPrice?: number;
@@ -114,6 +135,71 @@ export interface DropdownItem {
   unitId?: string;
   unitSymbol?: string;
   productType?: string;
+  isSerialProduct?: boolean;
+  quantity?: number;
+  warrantyMonths?: number;
+  variants?: ProductVariantItem[];
+}
+
+export interface KitSerialRecord {
+  id: string;
+  serialNumber: string;
+  batchNumber?: string;
+  status: string;
+  notes?: string;
+}
+
+export interface ProductBundleComponentItem {
+  id: string;
+  productId: string;
+  productName?: string;
+  sku?: string;
+  barcode?: string;
+  variantId?: string;
+  variantName?: string;
+  unitId?: string;
+  unitSymbol?: string;
+  conversionFactor?: number;
+  quantity: number;
+  unitPrice: number;
+  costPrice?: number;
+  isSerialProduct?: boolean;
+  serialNumbers?: string[];
+}
+
+export interface ProductBundleItem {
+  id: string;
+  bundleCode: string;
+  sku?: string;
+  barcode?: string;
+  name: string;
+  description?: string;
+  unitId?: string;
+  unitSymbol?: string;
+  categoryId?: string;
+  categoryName?: string;
+  brandId?: string;
+  brandName?: string;
+  bundlePrice: number;
+  discountPercent: number;
+  taxRate?: number;
+  warrantyMonths?: number;
+  stockQuantity?: number;
+  isSerialProduct?: boolean;
+  kitSerialNumbers?: KitSerialRecord[];
+  imageUrl?: string;
+  validFrom?: string;
+  validTo?: string;
+  notes?: string;
+  isActive: boolean;
+  itemCount?: number;
+  componentsTotal?: number;
+  totalCost?: number;
+  hasVariants?: boolean;
+  hasSerials?: boolean;
+  assignedSerialCount?: number;
+  createdAt?: string;
+  items?: ProductBundleComponentItem[];
 }
 
 export interface BrandDropdownItem extends DropdownItem {
@@ -279,6 +365,15 @@ export const productManagementApi = baseApi.injectEndpoints({
       query: (id) => ({
         url: `/product-management/categories/${id}`,
         method: 'DELETE',
+      }),
+      invalidatesTags: ['ProductCategory'],
+    }),
+
+    updateCategoryStatus: builder.mutation<boolean, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/product-management/categories/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
       }),
       invalidatesTags: ['ProductCategory'],
     }),
@@ -458,7 +553,10 @@ export const productManagementApi = baseApi.injectEndpoints({
     // ----------------------------
     // PRODUCTS (ENHANCED)
     // ----------------------------
-    getProductsEnhanced: builder.query<PagedResponse<ProductEnhancedItem>, (PaginationParams & { status?: string }) | void>({
+    getProductsEnhanced: builder.query<
+      PagedResponse<ProductEnhancedItem>,
+      (PaginationParams & { status?: string; categoryId?: string; brandId?: string; productType?: string }) | void
+    >({
       query: (params) => ({
         url: '/product-management/products',
         params: params || {},
@@ -539,6 +637,46 @@ export const productManagementApi = baseApi.injectEndpoints({
       invalidatesTags: (_res, _err, { productId }) => [
         { type: 'Product', id: `VARIANTS_${productId}` },
         'Product',
+        'BranchPricing',
+      ],
+    }),
+
+    updateProductVariant: builder.mutation<
+      ProductVariantItem,
+      {
+        productId: string;
+        variantId: string;
+        variantName?: string;
+        sku?: string;
+        barcode?: string;
+        price?: number;
+        costPrice?: number;
+        currentStock?: number;
+        isActive?: boolean;
+      }
+    >({
+      query: ({ productId, variantId, ...body }) => ({
+        url: `/product-management/products/${productId}/variants/${variantId}`,
+        method: 'PUT',
+        body,
+      }),
+      transformResponse: (response: any) => response?.data,
+      invalidatesTags: (_res, _err, { productId }) => [
+        { type: 'Product', id: `VARIANTS_${productId}` },
+        'Product',
+        'BranchPricing',
+      ],
+    }),
+
+    deleteProductVariant: builder.mutation<boolean, { productId: string; variantId: string }>({
+      query: ({ productId, variantId }) => ({
+        url: `/product-management/products/${productId}/variants/${variantId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_res, _err, { productId }) => [
+        { type: 'Product', id: `VARIANTS_${productId}` },
+        'Product',
+        'BranchPricing',
       ],
     }),
 
@@ -559,11 +697,14 @@ export const productManagementApi = baseApi.injectEndpoints({
 
     createBulkProducts: builder.mutation<{ id: string }[], {
       products: Array<{
-        code: string; sku: string; name: string; barcode?: string;
+        code?: string; sku: string; name: string; barcode?: string; slug?: string;
         description?: string; shortDescription?: string;
-        categoryId?: string; brandId?: string; unitId?: string;
-        purchasePrice: number; salePrice: number; standardCost: number;
-        minStock: number; maxStock: number; reorderPoint: number;
+        categoryId?: string; categoryName?: string; brandId?: string; brandName?: string;
+        unitId?: string; unitSymbol?: string;
+        productType?: 'unmanufactured' | 'manufactured';
+        purchasePrice: number; salePrice: number; standardCost?: number;
+        minStock?: number; maxStock?: number; reorderPoint?: number;
+        taxRate?: number; warrantyMonths?: number; imageUrl?: string;
         publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
         lowStockThreshold?: number; quantity?: number;
         isSerialProduct?: boolean;
@@ -575,27 +716,31 @@ export const productManagementApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => (response?.data || []).map((id: string) => ({ id })),
-      invalidatesTags: ['Product'],
+      invalidatesTags: ['Product', 'BranchPricing'],
     }),
 
     createProductEnhanced: builder.mutation<{ id: string }, {
-      code: string; sku: string; name: string; barcode?: string;
+      code: string; sku: string; name: string; barcode?: string; slug?: string;
       description?: string; shortDescription?: string;
-      categoryId?: string; brandId?: string; unitId?: string;
+      categoryId?: string; brandId?: string; unitId?: string; purchaseUnitId?: string;
       productType?: 'unmanufactured' | 'manufactured';
-      isSerialProduct?: boolean;
+      isSerialProduct?: boolean; warrantyMonths?: number; taxRate?: number;
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
       lowStockThreshold?: number; quantity?: number; isActive?: boolean;
+      imageUrl?: string; galleryUrls?: string[];
       variants?: Array<{
+        id?: string;
         variantName: string;
         sku: string;
         barcode?: string;
         price: number;
         costPrice: number;
         currentStock: number;
+        isActive?: boolean;
       }>;
+      serialNumbers?: Array<Partial<ProductSerialItem> & { serialNumber: string }>;
     }>({
       query: (body) => ({
         url: '/product-management/products',
@@ -603,34 +748,38 @@ export const productManagementApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: (response: any) => ({ id: response?.data }),
-      invalidatesTags: ['Product'],
+      invalidatesTags: ['Product', 'BranchPricing'],
     }),
 
     updateProductEnhanced: builder.mutation<boolean, {
-      id: string; name?: string; code?: string; sku?: string; barcode?: string;
+      id: string; name?: string; code?: string; sku?: string; barcode?: string; slug?: string;
       description?: string; shortDescription?: string;
-      categoryId?: string; brandId?: string; unitId?: string;
+      categoryId?: string; brandId?: string; unitId?: string; purchaseUnitId?: string;
       productType?: 'unmanufactured' | 'manufactured';
-      isSerialProduct?: boolean;
+      isSerialProduct?: boolean; warrantyMonths?: number; taxRate?: number;
       purchasePrice?: number; salePrice?: number; standardCost?: number;
       minStock?: number; maxStock?: number; reorderPoint?: number;
       publishStatus?: string; manageStock?: boolean; soldIndividually?: boolean;
       lowStockThreshold?: number; quantity?: number; isActive?: boolean;
+      imageUrl?: string; galleryUrls?: string[];
       variants?: Array<{
+        id?: string;
         variantName: string;
         sku: string;
         barcode?: string;
         price: number;
         costPrice: number;
         currentStock: number;
+        isActive?: boolean;
       }>;
+      serialNumbers?: Array<Partial<ProductSerialItem> & { serialNumber: string }>;
     }>({
       query: ({ id, ...body }) => ({
         url: `/product-management/products/${id}`,
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['Product'],
+      invalidatesTags: ['Product', 'BranchPricing'],
     }),
 
     deleteProductEnhanced: builder.mutation<boolean, string>({
@@ -638,13 +787,45 @@ export const productManagementApi = baseApi.injectEndpoints({
         url: `/product-management/products/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Product'],
+      invalidatesTags: ['Product', 'BranchPricing'],
+    }),
+
+    // Product Serial Numbers / IMEI Registry
+    getProductSerials: builder.query<ProductSerialItem[], string>({
+      query: (productId) => `/product-management/products/${productId}/serials`,
+      transformResponse: (res: any) => res?.data || [],
+      providesTags: (_res, _err, productId) => [{ type: 'Product', id: `SERIALS_${productId}` }],
+    }),
+    addProductSerials: builder.mutation<ProductSerialItem[], { productId: string; serialNumbers: Array<Partial<ProductSerialItem> & { serialNumber: string }> }>({
+      query: ({ productId, serialNumbers }) => ({
+        url: `/product-management/products/${productId}/serials`,
+        method: 'POST',
+        body: { serialNumbers },
+      }),
+      transformResponse: (res: any) => res?.data || [],
+      invalidatesTags: (_res, _err, { productId }) => [{ type: 'Product', id: `SERIALS_${productId}` }, 'Product'],
+    }),
+    updateProductSerial: builder.mutation<ProductSerialItem, { productId: string; serialId: string; body: Partial<ProductSerialItem> }>({
+      query: ({ productId, serialId, body }) => ({
+        url: `/product-management/products/${productId}/serials/${serialId}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (_res, _err, { productId }) => [{ type: 'Product', id: `SERIALS_${productId}` }],
+    }),
+    deleteProductSerial: builder.mutation<boolean, { productId: string; serialId: string }>({
+      query: ({ productId, serialId }) => ({
+        url: `/product-management/products/${productId}/serials/${serialId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_res, _err, { productId }) => [{ type: 'Product', id: `SERIALS_${productId}` }],
     }),
 
     // Product Extras (QR Code, Structured Specs, Documents)
     getProductExtras: builder.query<{ id: string; qrCode?: string; specificationsJson?: string; documentsJson?: string }, string>({
       query: (id) => `/product-management/products/${id}/extras`,
       transformResponse: (res: any) => res?.data || res,
+      providesTags: (_res, _err, id) => [{ type: 'Product', id: `EXTRAS_${id}` }],
     }),
     saveProductExtras: builder.mutation<boolean, { id: string; qrCode?: string; specificationsJson?: string; documentsJson?: string }>({
       query: ({ id, ...body }) => ({
@@ -652,25 +833,46 @@ export const productManagementApi = baseApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
+      invalidatesTags: (_res, _err, { id }) => [{ type: 'Product', id: `EXTRAS_${id}` }, 'Product'],
     }),
 
     // Product Bundles / Kits
-    getProductBundles: builder.query<any[], { search?: string } | void>({
+    getProductBundles: builder.query<ProductBundleItem[], { search?: string } | void>({
       query: (params) => ({ url: '/product-management/bundles', params: params || {} }),
       transformResponse: (res: any) => res?.data || [],
+      providesTags: ['ProductBundle'],
     }),
     getProductBundleById: builder.query<any, string>({
       query: (id) => `/product-management/bundles/${id}`,
       transformResponse: (res: any) => res?.data || res,
+      providesTags: (_res, _err, id) => [{ type: 'ProductBundle', id }, 'ProductBundle'],
     }),
     createProductBundle: builder.mutation<any, any>({
       query: (body) => ({ url: '/product-management/bundles', method: 'POST', body }),
+      invalidatesTags: ['ProductBundle'],
     }),
     updateProductBundle: builder.mutation<any, { id: string; body: any }>({
       query: ({ id, body }) => ({ url: `/product-management/bundles/${id}`, method: 'PUT', body }),
+      invalidatesTags: (_res, _err, { id }) => [{ type: 'ProductBundle', id }, 'ProductBundle'],
+    }),
+    toggleBundleStatus: builder.mutation<boolean, { id: string; isActive: boolean }>({
+      query: ({ id, isActive }) => ({
+        url: `/product-management/bundles/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: (_res, _err, { id }) => [{ type: 'ProductBundle', id }, 'ProductBundle'],
     }),
     deleteProductBundle: builder.mutation<any, string>({
       query: (id) => ({ url: `/product-management/bundles/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['ProductBundle'],
+    }),
+
+    // Workflow Guide Live Metrics
+    getProductWorkflowMetrics: builder.query<Record<string, number>, void>({
+      query: () => '/product-management/workflow/metrics',
+      transformResponse: (res: any) => res?.data || {},
+      providesTags: ['Product', 'ProductCategory', 'Brand', 'Unit', 'ProductAttribute', 'ProductBundle'],
     }),
   }),
   overrideExisting: false,
@@ -692,6 +894,7 @@ export const {
   useCreateCategoryMutation,
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
+  useUpdateCategoryStatusMutation,
   // Attributes
   useGetAttributesQuery,
   useGetAttributesDropdownQuery,
@@ -719,6 +922,8 @@ export const {
   useGetProductTypesQuery,
   useGetProductVariantsQuery,
   useCreateProductVariantMutation,
+  useUpdateProductVariantMutation,
+  useDeleteProductVariantMutation,
   useGetProductByBarcodeQuery,
   useLazyGetProductByBarcodeQuery,
   useUpdateProductStatusMutation,
@@ -726,11 +931,17 @@ export const {
   useCreateProductEnhancedMutation,
   useUpdateProductEnhancedMutation,
   useDeleteProductEnhancedMutation,
+  useGetProductSerialsQuery,
+  useAddProductSerialsMutation,
+  useUpdateProductSerialMutation,
+  useDeleteProductSerialMutation,
   useGetProductExtrasQuery,
   useSaveProductExtrasMutation,
   useGetProductBundlesQuery,
   useGetProductBundleByIdQuery,
   useCreateProductBundleMutation,
   useUpdateProductBundleMutation,
+  useToggleBundleStatusMutation,
   useDeleteProductBundleMutation,
+  useGetProductWorkflowMetricsQuery,
 } = productManagementApi;
