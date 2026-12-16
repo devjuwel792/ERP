@@ -4,12 +4,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
 import * as XLSX from 'xlsx';
-import { createInitialStore, TENANT_ID, COMPANY_ID, HQ_BRANCH_ID, WAREHOUSE_1_ID, UNIT_PCS_ID } from './seedData.js';
+import { createInitialStore, TENANT_ID, COMPANY_ID, HQ_BRANCH_ID, BRANCH_2_ID, WAREHOUSE_1_ID, WAREHOUSE_2_ID, UNIT_PCS_ID } from './seedData.js';
 import {
   buildPurchaseReport,
   buildPurchasingReportsDashboard,
   exportRowsToBuffer,
 } from './purchasingReportsEngine.js';
+import {
+  applyTransferReceive,
+  buildDirectTransferOut,
+  buildIssueFromRequest,
+  buildTransferReturn,
+  generateTransferOutCode,
+  generateTransferRequestCode,
+  generateTransferReturnCode,
+  normalizeRequestItems,
+  resolveTransferReturnDecision,
+  roundQty,
+  TransferValidationError,
+} from './inventoryTransferEngine.js';
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', '.data');
 const STORE_FILE = path.join(DATA_DIR, 'erp-store.json');
@@ -48,6 +61,27 @@ function loadStoreFromDisk(): ErpStore {
     if (!Array.isArray(merged.importLcs)) merged.importLcs = initial.importLcs;
     if (!Array.isArray(merged.approvalDelegations)) merged.approvalDelegations = initial.approvalDelegations;
     if (!Array.isArray(merged.purchaseAuditLogs)) merged.purchaseAuditLogs = initial.purchaseAuditLogs;
+    if (!Array.isArray(merged.courierAccounts)) merged.courierAccounts = initial.courierAccounts;
+    if (!Array.isArray(merged.courierShipments)) merged.courierShipments = initial.courierShipments;
+    if (!Array.isArray(merged.courierCodSettlements)) merged.courierCodSettlements = initial.courierCodSettlements;
+    if (!Array.isArray(merged.courierReturns)) merged.courierReturns = initial.courierReturns;
+    const hasUpgradedTransfers =
+      Array.isArray(merged.inventoryTransfers) &&
+      merged.inventoryTransfers.length > 0 &&
+      Boolean(merged.inventoryTransfers[0]?.transferCode) &&
+      Array.isArray(merged.inventoryTransfers[0]?.items);
+    if (!hasUpgradedTransfers) {
+      merged.inventoryTransferRequests = initial.inventoryTransferRequests;
+      merged.inventoryTransfers = initial.inventoryTransfers;
+      merged.inventoryTransferReturns = initial.inventoryTransferReturns;
+    }
+    if (!Array.isArray(merged.inventoryTransferRequests)) merged.inventoryTransferRequests = initial.inventoryTransferRequests;
+    if (!Array.isArray(merged.inventoryTransfers)) merged.inventoryTransfers = initial.inventoryTransfers;
+    if (!Array.isArray(merged.inventoryTransferReturns)) merged.inventoryTransferReturns = initial.inventoryTransferReturns;
+    if (Array.isArray(merged.stockBalances) && !merged.stockBalances.some((s: any) => s.warehouseId === WAREHOUSE_2_ID)) {
+      const wh2Balances = initial.stockBalances.filter((s: any) => s.warehouseId === WAREHOUSE_2_ID);
+      merged.stockBalances = [...merged.stockBalances, ...wh2Balances];
+    }
     return merged as ErpStore;
   } catch (err) {
     console.warn('[erpApi] Could not load persisted store, falling back to seed data:', err);
@@ -2140,16 +2174,35 @@ export function createErpApiRouter() {
   };
 
   const getWorkflowConfig = (transactionType: string, amount: number) => {
-    const wf = (db.workflows || []).find(
+    const matchingWorkflows = (db.workflows || []).filter(
       (w: any) =>
         w.isActive &&
-        (w.transactionType === transactionType || w.documentType === transactionType) &&
+        (w.transactionType === transactionType || w.documentType === transactionType)
+    );
+    const wf = matchingWorkflows.find(
+      (w: any) =>
         amount >= Number(w.minAmount ?? w.thresholdAmount ?? 0) &&
         amount <= Number(w.maxAmount ?? Number.MAX_SAFE_INTEGER)
-    );
+    ) || matchingWorkflows[0];
+
     const steps = wf?.steps || [];
+    if (steps.length === 0) {
+      return {
+        totalSteps: 1,
+        firstRole: 'PurchaseManager',
+        steps: [
+          {
+            id: crypto.randomUUID(),
+            stepNumber: 1,
+            approverRole: 'PurchaseManager',
+            timeoutHours: 24,
+            isMandatory: true,
+          },
+        ],
+      };
+    }
     return {
-      totalSteps: Math.max(1, steps.length || 1),
+      totalSteps: Math.max(1, steps.length),
       firstRole: steps[0]?.approverRole || 'PurchaseManager',
       steps,
     };
@@ -5253,12 +5306,6 @@ export function createErpApiRouter() {
   router.get('/finance/reports/general-ledger', (_req, res) => ok(res, { entries: db.journals }));
 
   router.get('/inventory/stock-balances', (_req, res) => ok(res, db.stockBalances));
-  router.get('/inventory/transfers', (_req, res) => ok(res, db.stockTransfers));
-  router.post('/inventory/transfers', (req, res) => {
-    const id = crypto.randomUUID();
-    db.stockTransfers.unshift({ id, transferNumber: `TRF-2026-${db.stockTransfers.length + 1}`, status: 'Completed', ...req.body });
-    return ok(res, id);
-  });
   router.post('/inventory/adjustments', (_req, res) => ok(res, crypto.randomUUID(), 'Stock adjusted.'));
   router.get('/inventory/wastes', (_req, res) => ok(res, db.wastes));
   router.post('/inventory/wastes', (req, res) => {
@@ -5362,6 +5409,11 @@ export function createErpApiRouter() {
     if (!workflowName) return fail(res, 400, 'Workflow name is required.');
     const rawSteps = Array.isArray(req.body?.steps) ? req.body.steps : [];
     if (rawSteps.length === 0) return fail(res, 400, 'At least one approval step is required.');
+    const minAmount = Number(req.body?.minAmount || 0);
+    const maxAmount = Number(req.body?.maxAmount || 10000000);
+    if (minAmount > maxAmount) {
+      return fail(res, 400, 'Minimum amount cannot be greater than maximum amount.');
+    }
     const id = crypto.randomUUID();
     const steps = rawSteps.map((s: any, idx: number) => ({
       id: crypto.randomUUID(),
@@ -5381,9 +5433,9 @@ export function createErpApiRouter() {
       documentType: req.body?.transactionType || 'PurchaseOrder',
       transactionType: req.body?.transactionType || 'PurchaseOrder',
       approvalMode: req.body?.approvalMode || 'Sequential',
-      minAmount: Number(req.body?.minAmount || 0),
-      maxAmount: Number(req.body?.maxAmount || 1000000),
-      thresholdAmount: Number(req.body?.minAmount || 0),
+      minAmount,
+      maxAmount,
+      thresholdAmount: minAmount,
       requiredApprovals: steps.length,
       stepsCount: steps.length,
       isActive: true,
@@ -5447,6 +5499,753 @@ export function createErpApiRouter() {
   // Strictly return 404 for unknown endpoints inside Product Management, Purchasing, Suppliers, Approvals & Masters
   router.use(['/product-management', '/branch-pricing', '/catalog', '/products', '/masters', '/purchasing', '/suppliers', '/approvals'], (req, res) => {
     return fail(res, 404, `Endpoint not found: ${req.method} ${req.originalUrl}`);
+  });
+
+  // =========================================================================
+  // COURIER MANAGEMENT MODULE (Pathao & Steadfast Integration)
+  // =========================================================================
+  router.get('/couriers/accounts', (_req, res) => ok(res, db.courierAccounts || []));
+  router.post('/couriers/accounts', (req, res) => {
+    const id = crypto.randomUUID();
+    const account = { id, isActive: true, createdAt: new Date().toISOString(), ...req.body };
+    db.courierAccounts.unshift(account);
+    return ok(res, id, 'Courier account configured successfully.');
+  });
+  router.put('/couriers/accounts/:id', (req, res) => {
+    const idx = db.courierAccounts.findIndex((a: any) => a.id === req.params.id);
+    if (idx < 0) return fail(res, 404, 'Courier account not found.');
+    db.courierAccounts[idx] = { ...db.courierAccounts[idx], ...req.body };
+    return ok(res, true, 'Courier account updated.');
+  });
+  router.post('/couriers/accounts/:id/test', (req, res) => {
+    const acc = db.courierAccounts.find((a: any) => a.id === req.params.id);
+    if (!acc) return fail(res, 404, 'Courier account not found.');
+    return ok(res, { connected: true, provider: acc.provider, message: `Successfully connected to ${acc.provider} API (${acc.accountName})!` });
+  });
+
+  router.get('/couriers/shipments', (req, res) => {
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const provider = String(req.query.provider || '').trim().toLowerCase();
+    const status = String(req.query.status || '').trim().toLowerCase();
+    const list = (db.courierShipments || []).filter((s: any) => {
+      if (provider && provider !== 'all' && String(s.provider || '').toLowerCase() !== provider) return false;
+      if (status && status !== 'all' && String(s.status || '').toLowerCase() !== status) return false;
+      if (search && !`${s.trackingCode} ${s.consignmentId || ''} ${s.orderNumber || ''} ${s.customerName || ''} ${s.phone || ''}`.toLowerCase().includes(search)) return false;
+      return true;
+    });
+    return ok(res, {
+      items: list,
+      kpi: {
+        total: (db.courierShipments || []).length,
+        inTransit: (db.courierShipments || []).filter((s: any) => s.status === 'InTransit').length,
+        delivered: (db.courierShipments || []).filter((s: any) => s.status === 'Delivered').length,
+        returned: (db.courierShipments || []).filter((s: any) => s.status === 'Returned' || s.status === 'CourierReturned').length,
+      },
+    });
+  });
+
+  router.get('/couriers/shipments/:id', (req, res) => {
+    const shipment = (db.courierShipments || []).find((s: any) => s.id === req.params.id);
+    if (!shipment) return fail(res, 404, 'Shipment not found.');
+    return ok(res, shipment);
+  });
+
+  router.post('/couriers/shipments', (req, res) => {
+    const id = crypto.randomUUID();
+    const provider = req.body?.provider || 'Pathao';
+    const trackingCode = `${provider === 'Pathao' ? 'PTH' : 'STF'}-2026-${String((db.courierShipments || []).length + 1).padStart(3, '0')}`;
+    const consignmentId = `CONS-${Math.floor(10000 + Math.random() * 90000)}`;
+    const shipment = {
+      id,
+      trackingCode,
+      consignmentId,
+      provider,
+      orderNumber: req.body?.orderNumber || `SO-2026-${Math.floor(100 + Math.random() * 900)}`,
+      customerName: req.body?.customerName || 'Valued Customer',
+      phone: req.body?.phone || '+8801700000000',
+      address: req.body?.address || 'Dhaka, Bangladesh',
+      city: req.body?.city || 'Dhaka',
+      zone: req.body?.zone || 'Central',
+      area: req.body?.area || 'Gulshan',
+      itemDescription: req.body?.itemDescription || 'ERP Merchandise Order',
+      packageWeight: Number(req.body?.packageWeight || 0.5),
+      codAmount: Number(req.body?.codAmount || 1000),
+      deliveryCharge: Number(req.body?.deliveryCharge || 70),
+      status: 'BookingConfirmed',
+      providerStatus: 'Booking Confirmed',
+      companyId: COMPANY_ID,
+      branchId: HQ_BRANCH_ID,
+      warehouseId: WAREHOUSE_1_ID,
+      createdAt: new Date().toISOString(),
+      history: [
+        { status: 'BookingConfirmed', timestamp: new Date().toISOString(), note: `Shipment booked with ${provider}` },
+      ],
+      ...req.body,
+    };
+    db.courierShipments.unshift(shipment);
+    return ok(res, id, `Shipment booked successfully with ${provider} (${trackingCode}).`);
+  });
+
+  router.post('/couriers/shipments/:id/book', (req, res) => {
+    const shipment = (db.courierShipments || []).find((s: any) => s.id === req.params.id);
+    if (!shipment) return fail(res, 404, 'Shipment not found.');
+    shipment.status = 'BookingConfirmed';
+    shipment.providerStatus = 'API Booking Confirmed';
+    shipment.history.unshift({ status: 'BookingConfirmed', timestamp: new Date().toISOString(), note: `Confirmed via ${shipment.provider} API` });
+    return ok(res, true, `Successfully booked with ${shipment.provider}. Consignment ID: ${shipment.consignmentId}`);
+  });
+
+  router.post('/couriers/shipments/:id/cancel', (req, res) => {
+    const shipment = (db.courierShipments || []).find((s: any) => s.id === req.params.id);
+    if (!shipment) return fail(res, 404, 'Shipment not found.');
+    shipment.status = 'Cancelled';
+    shipment.providerStatus = 'Cancelled';
+    shipment.history.unshift({ status: 'Cancelled', timestamp: new Date().toISOString(), note: 'Shipment cancelled by merchant' });
+    return ok(res, true, 'Shipment cancelled.');
+  });
+
+  router.get('/couriers/shipments/:id/tracking', (req, res) => {
+    const shipment = (db.courierShipments || []).find((s: any) => s.id === req.params.id);
+    if (!shipment) return fail(res, 404, 'Shipment not found.');
+    return ok(res, { trackingCode: shipment.trackingCode, consignmentId: shipment.consignmentId, status: shipment.status, history: shipment.history || [] });
+  });
+
+  // Pathao Location APIs
+  router.get('/couriers/pathao/cities', (_req, res) => {
+    return ok(res, [
+      { city_id: 1, city_name: 'Dhaka' },
+      { city_id: 2, city_name: 'Chittagong' },
+      { city_id: 3, city_name: 'Sylhet' },
+      { city_id: 4, city_name: 'Rajshahi' },
+      { city_id: 5, city_name: 'Khulna' },
+    ]);
+  });
+  router.get('/couriers/pathao/zones', (req, res) => {
+    const cityId = req.query.city_id || '1';
+    return ok(res, [
+      { zone_id: 101, zone_name: 'Dhanmondi', city_id: Number(cityId) },
+      { zone_id: 102, zone_name: 'Gulshan', city_id: Number(cityId) },
+      { zone_id: 103, zone_name: 'Uttara', city_id: Number(cityId) },
+      { zone_id: 104, zone_name: 'Mirpur', city_id: Number(cityId) },
+    ]);
+  });
+  router.get('/couriers/pathao/areas', (req, res) => {
+    const zoneId = req.query.zone_id || '101';
+    return ok(res, [
+      { area_id: 1001, area_name: 'Jigatola', zone_id: Number(zoneId) },
+      { area_id: 1002, area_name: 'Road 27', zone_id: Number(zoneId) },
+      { area_id: 1003, area_name: 'Star Kabab Area', zone_id: Number(zoneId) },
+    ]);
+  });
+
+  // COD Settlements
+  router.get('/couriers/cod', (_req, res) => ok(res, db.courierCodSettlements || []));
+  router.post('/couriers/cod/reconcile', (req, res) => {
+    const id = crypto.randomUUID();
+    const settlement = {
+      id,
+      settlementNumber: `SET-2026-${String((db.courierCodSettlements || []).length + 1).padStart(3, '0')}`,
+      provider: req.body?.provider || 'Steadfast',
+      totalShipments: Number(req.body?.totalShipments || 10),
+      totalCodCollected: Number(req.body?.totalCodCollected || 20000),
+      totalDeliveryCharge: Number(req.body?.totalDeliveryCharge || 1200),
+      netSettlementAmount: Number(req.body?.netSettlementAmount || 18800),
+      settlementDate: new Date().toISOString().split('T')[0],
+      status: 'Paid',
+      reference: req.body?.reference || 'Direct Bank Settlement',
+      createdAt: new Date().toISOString(),
+      ...req.body,
+    };
+    db.courierCodSettlements.unshift(settlement);
+    return ok(res, id, 'COD reconciliation and settlement recorded.');
+  });
+
+  // Returns Management
+  router.get('/couriers/returns', (_req, res) => ok(res, db.courierReturns || []));
+  router.post('/couriers/returns', (req, res) => {
+    const id = crypto.randomUUID();
+    const ret = {
+      id,
+      returnNumber: `CRET-2026-${String((db.courierReturns || []).length + 1).padStart(3, '0')}`,
+      trackingCode: req.body?.trackingCode || 'PTH-2026-X',
+      provider: req.body?.provider || 'Pathao',
+      customerName: req.body?.customerName || 'Customer',
+      phone: req.body?.phone || '+8801700000000',
+      reason: req.body?.reason || 'Customer refused',
+      status: 'CourierReturned',
+      returnCharge: Number(req.body?.returnCharge || 50),
+      warehouseReceived: false,
+      createdAt: new Date().toISOString(),
+      ...req.body,
+    };
+    db.courierReturns.unshift(ret);
+    return ok(res, id, 'Courier return logged.');
+  });
+  router.post('/couriers/returns/:id/receive', (req, res) => {
+    const ret = (db.courierReturns || []).find((r: any) => r.id === req.params.id);
+    if (!ret) return fail(res, 404, 'Return record not found.');
+    ret.warehouseReceived = true;
+    ret.status = 'WarehouseReceived';
+    return ok(res, true, 'Returned item verified and received into warehouse inventory.');
+  });
+
+  router.post('/couriers/webhooks', (_req, res) => {
+    return ok(res, { received: true }, 'Webhook event processed successfully.');
+  });
+
+  // =========================================================================
+  // INVENTORY TRANSFER REQUEST & TRANSFER SYSTEM
+  // =========================================================================
+  const runTransferTransaction = <T>(fn: () => T): T => {
+    const snap = {
+      products: structuredClone(db.products),
+      stockBalances: structuredClone(db.stockBalances),
+      inventoryTransferRequests: structuredClone(db.inventoryTransferRequests),
+      inventoryTransfers: structuredClone(db.inventoryTransfers),
+      inventoryTransferReturns: structuredClone(db.inventoryTransferReturns),
+    };
+    try {
+      return fn();
+    } catch (err) {
+      db.products = snap.products;
+      db.stockBalances = snap.stockBalances;
+      db.inventoryTransferRequests = snap.inventoryTransferRequests;
+      db.inventoryTransfers = snap.inventoryTransfers;
+      db.inventoryTransferReturns = snap.inventoryTransferReturns;
+      throw err;
+    }
+  };
+
+  const handleTransferError = (res: Response, err: unknown) => {
+    if (err instanceof TransferValidationError) {
+      return fail(res, err.statusCode, err.message);
+    }
+    if (err instanceof HttpValidationError) {
+      return fail(res, err.status, err.message);
+    }
+    const msg = err instanceof Error ? err.message : 'Inventory transfer operation failed.';
+    return fail(res, 400, msg);
+  };
+
+  const matchesTransferDateRange = (dateStr: string | undefined, fromDate: string, toDate: string) => {
+    const normalized = String(dateStr || '').slice(0, 10);
+    if (!normalized) return true;
+    if (fromDate && normalized < fromDate) return false;
+    if (toDate && normalized > toDate) return false;
+    return true;
+  };
+
+  const matchesTransferCommonFilters = (row: any, query: Request['query']) => {
+    const search = String(query.search || '').trim().toLowerCase();
+    const fromOffice = String(query.fromOffice || '').trim().toLowerCase();
+    const fromWarehouse = String(query.fromWarehouse || '').trim().toLowerCase();
+    const toOffice = String(query.toOffice || '').trim().toLowerCase();
+    const toWarehouse = String(query.toWarehouse || '').trim().toLowerCase();
+    const requestTo = String(query.requestTo || '').trim().toLowerCase();
+    const fromDate = String(query.fromDate || '').trim();
+    const toDate = String(query.toDate || '').trim();
+
+    if (fromOffice && fromOffice !== 'all' && !String(row.fromOffice || row.reqOffice || '').toLowerCase().includes(fromOffice)) {
+      return false;
+    }
+    if (
+      fromWarehouse &&
+      fromWarehouse !== 'all' &&
+      !String(row.fromWarehouse || row.reqWarehouse || '').toLowerCase().includes(fromWarehouse) &&
+      row.fromWarehouseId !== query.fromWarehouse &&
+      row.reqWarehouseId !== query.fromWarehouse
+    ) {
+      return false;
+    }
+    if (toOffice && toOffice !== 'all' && !String(row.toOffice || '').toLowerCase().includes(toOffice)) {
+      return false;
+    }
+    if (
+      toWarehouse &&
+      toWarehouse !== 'all' &&
+      !String(row.toWarehouse || '').toLowerCase().includes(toWarehouse) &&
+      row.toWarehouseId !== query.toWarehouse
+    ) {
+      return false;
+    }
+    if (requestTo && !String(row.requestTo || row.receiverName || '').toLowerCase().includes(requestTo)) {
+      return false;
+    }
+    if (!matchesTransferDateRange(row.transferDate || row.reqDate || row.returnDate, fromDate, toDate)) {
+      return false;
+    }
+    if (search) {
+      const hay = `${row.reqCode || ''} ${row.transferCode || ''} ${row.returnCode || ''} ${row.fromOffice || row.reqOffice || ''} ${row.fromWarehouse || row.reqWarehouse || ''} ${row.toOffice || ''} ${row.toWarehouse || ''} ${row.requestBy || ''} ${row.requestTo || ''} ${row.actionBy || ''} ${row.narration || ''}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  };
+
+  router.get('/inventory/transfer-requests', (req, res) => {
+    const status = String(req.query.status || '').trim().toLowerCase();
+    const list = (db.inventoryTransferRequests || []).filter((r: any) => {
+      if (status && status !== 'all' && String(r.status || '').toLowerCase() !== status) return false;
+      return matchesTransferCommonFilters(r, req.query);
+    });
+    return ok(res, list);
+  });
+
+  router.get('/inventory/transfer-requests/:id', (req, res) => {
+    const reqItem = (db.inventoryTransferRequests || []).find((r: any) => r.id === req.params.id);
+    if (!reqItem) return fail(res, 404, 'Transfer request not found.');
+    return ok(res, reqItem);
+  });
+
+  router.post('/inventory/transfer-requests', (req, res) => {
+    try {
+      const fromWh =
+        db.warehouses.find((w: any) => w.id === req.body?.reqWarehouseId || w.name === req.body?.reqWarehouse) ||
+        db.warehouses[0];
+      const toWh =
+        db.warehouses.find((w: any) => w.id === req.body?.toWarehouseId || w.name === req.body?.toWarehouse) ||
+        db.warehouses[1] ||
+        db.warehouses[0];
+      const fromBranch =
+        db.branches.find((b: any) => b.id === (req.body?.reqOfficeId || fromWh?.branchId) || b.name === req.body?.reqOffice) ||
+        db.branches[0];
+      const toBranch =
+        db.branches.find((b: any) => b.id === (req.body?.toOfficeId || toWh?.branchId) || b.name === req.body?.toOffice) ||
+        db.branches[1] ||
+        db.branches[0];
+
+      if (fromWh && toWh && fromWh.id === toWh.id) {
+        throw new TransferValidationError('From Warehouse and To Warehouse cannot be the same.');
+      }
+
+      const enrichedRawItems = (Array.isArray(req.body?.items) ? req.body.items : []).map((it: any) => {
+        const prod = db.products.find(
+          (p: any) => p.id === it.productId || p.code === it.itemCode || p.sku === it.itemCode || p.name === it.itemName
+        );
+        const sb = prod && fromWh
+          ? db.stockBalances.find((s: any) => s.productId === prod.id && s.warehouseId === fromWh.id)
+          : undefined;
+        return {
+          ...it,
+          productId: prod?.id || it.productId || '',
+          itemCode: prod?.code || it.itemCode || 'ITM-001',
+          itemCategory: prod?.categoryName || it.itemCategory || 'Inventory Item',
+          itemName: prod?.name || it.itemName || 'Product',
+          uom: prod?.unitSymbol || it.uom || 'PCS',
+          stock: sb ? Number(sb.quantityOnHand || 0) : Number(prod?.quantity ?? it.stock ?? 0),
+        };
+      });
+
+      const items = normalizeRequestItems(enrichedRawItems);
+      const reqQty = roundQty(items.reduce((s, i) => s + i.requestQty, 0));
+      const id = crypto.randomUUID();
+      const reqCode = generateTransferRequestCode((db.inventoryTransferRequests || []).length + 54);
+
+      const newReq = {
+        id,
+        reqDate: req.body?.reqDate || new Date().toISOString().split('T')[0],
+        exptDate: req.body?.exptDate || new Date().toISOString().split('T')[0],
+        reqCode,
+        salesOrderNo: String(req.body?.salesOrderNo || ''),
+        reqOfficeId: fromBranch?.id || HQ_BRANCH_ID,
+        reqOffice: fromBranch?.name || req.body?.reqOffice || 'Dhaka Corporate HQ & Showroom',
+        reqWarehouseId: fromWh?.id || WAREHOUSE_1_ID,
+        reqWarehouse: fromWh?.name || req.body?.reqWarehouse || 'Central Dhaka Main Warehouse',
+        toOfficeId: toBranch?.id || BRANCH_2_ID,
+        toOffice: toBranch?.name || req.body?.toOffice || 'Chattogram Port Distribution Hub',
+        toWarehouseId: toWh?.id || WAREHOUSE_2_ID,
+        toWarehouse: toWh?.name || req.body?.toWarehouse || 'Chattogram Port Bonded Warehouse',
+        requestBy: String(req.body?.requestBy || 'Tariqul Islam'),
+        requestTo: String(req.body?.requestTo || toBranch?.managerName || 'Mahmudul Hasan'),
+        reqQty,
+        outQty: 0,
+        inQty: 0,
+        remainingQty: reqQty,
+        status: 'In Progress' as const,
+        actionBy: String(req.body?.actionBy || 'Tariqul Islam'),
+        narration: String(req.body?.narration || req.body?.remarks || ''),
+        remarks: String(req.body?.remarks || ''),
+        items,
+        createdAt: new Date().toISOString(),
+      };
+
+      db.inventoryTransferRequests.unshift(newReq);
+      return ok(res, newReq, `Transfer request ${reqCode} created successfully.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  });
+
+  router.post('/inventory/transfer-requests/:id/approve', (req, res) => {
+    const item = (db.inventoryTransferRequests || []).find((r: any) => r.id === req.params.id);
+    if (!item) return fail(res, 404, 'Transfer request not found.');
+    if (item.status !== 'In Progress') {
+      return fail(res, 400, `Cannot approve request in '${item.status}' status.`);
+    }
+    item.status = 'Approved';
+    item.actionBy = String(req.body?.actionBy || 'Tariqul Islam');
+    return ok(res, item, `Transfer request ${item.reqCode} approved.`);
+  });
+
+  router.post('/inventory/transfer-requests/:id/reject', (req, res) => {
+    const item = (db.inventoryTransferRequests || []).find((r: any) => r.id === req.params.id);
+    if (!item) return fail(res, 404, 'Transfer request not found.');
+    if (item.status === 'Complete') {
+      return fail(res, 400, 'Completed transfer request cannot be rejected.');
+    }
+    item.status = 'Rejected';
+    item.actionBy = String(req.body?.actionBy || 'Tariqul Islam');
+    return ok(res, item, `Transfer request ${item.reqCode} rejected.`);
+  });
+
+  router.post('/inventory/transfer-requests/:id/issue', (req, res) => {
+    try {
+      const result = runTransferTransaction(() => {
+        const idx = (db.inventoryTransferRequests || []).findIndex((r: any) => r.id === req.params.id);
+        if (idx < 0) throw new HttpValidationError(404, 'Transfer request not found.');
+        const reqRecord = db.inventoryTransferRequests[idx] as any;
+        const transferCode = generateTransferOutCode((db.inventoryTransfers || []).length + 163);
+        const { updatedRequest, transferRecord, stockAdjustments } = buildIssueFromRequest({
+          request: reqRecord,
+          transferId: crypto.randomUUID(),
+          transferCode,
+          transferDate: req.body?.transferDate || new Date().toISOString().split('T')[0],
+          issuedBy: String(req.body?.issuedBy || 'Tariqul Islam'),
+          narration: req.body?.narration,
+          loadingTime: req.body?.loadingTime,
+          itemIssues: req.body?.itemIssues,
+        });
+
+        for (const adj of stockAdjustments) {
+          adjustWarehouseStock(adj.productId, adj.warehouseId, adj.deltaQty);
+        }
+
+        db.inventoryTransferRequests[idx] = updatedRequest as any;
+        db.inventoryTransfers.unshift(transferRecord as any);
+        return { updatedRequest, transferRecord };
+      });
+      return ok(res, result, `Transfer ${result.transferRecord.transferCode} issued (OUT/ISSUE).`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  });
+
+  router.get('/inventory/transfers', (req, res) => {
+    const tab = String(req.query.tab || '').trim().toUpperCase();
+    const list = (db.inventoryTransfers || []).filter((t: any) => {
+      if (tab === 'IN_TRANSIT' && !(Number(t.inTransitQty || 0) > 0)) return false;
+      if (tab === 'RECEIVED' && !(Number(t.receivedQty || 0) > 0)) return false;
+      return matchesTransferCommonFilters(t, req.query);
+    });
+    return ok(res, list);
+  });
+
+  router.get('/inventory/transfers/export', (req, res) => {
+    const format = String(req.query.format || 'xlsx').toLowerCase() === 'csv' ? 'csv' : 'xlsx';
+    const rows = (db.inventoryTransfers || [])
+      .filter((t: any) => matchesTransferCommonFilters(t, req.query))
+      .map((t: any, idx: number) => ({
+        SL: idx + 1,
+        'Transfer Date': t.transferDate || '',
+        'Receive Date': t.receiveDate || '',
+        'Request Code': t.reqCode || 'N/A',
+        'Transfer Code': t.transferCode || '',
+        'From Office': t.fromOffice || '',
+        'From Warehouse': t.fromWarehouse || '',
+        'To Office': t.toOffice || '',
+        'To Warehouse': t.toWarehouse || '',
+        'Request By': t.requestBy || '',
+        'Request To': t.requestTo || '',
+        'Transferred Qty': Number(t.transferredQty || 0),
+        'Received Qty': Number(t.receivedQty || 0),
+        'Return Qty': Number(t.returnQty || 0),
+        'In Transit Qty': Number(t.inTransitQty || 0),
+        Status: t.status || '',
+      }));
+
+    const out = exportRowsToBuffer('Inventory Transfers', rows, format);
+    res.setHeader('Content-Type', out.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="inventory-transfers-${Date.now()}.${out.ext}"`);
+    return res.send(out.buffer);
+  });
+
+  router.post('/inventory/transfers/upload', uploadSpreadsheet.single('file'), (req, res) => {
+    try {
+      if (!req.file) return fail(res, 400, 'Please attach an .xlsx, .xls, or .csv transfer sheet.');
+      const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(sheet);
+      if (!rows || rows.length === 0) {
+        return fail(res, 400, 'Uploaded spreadsheet has no rows.');
+      }
+
+      const created: any[] = [];
+      runTransferTransaction(() => {
+        for (const r of rows) {
+          const fromWhName = String(r['From Warehouse'] || r.fromWarehouse || 'Central Dhaka Main Warehouse');
+          const toWhName = String(r['To Warehouse'] || r.toWarehouse || 'Chattogram Port Bonded Warehouse');
+          const fromWh = db.warehouses.find((w: any) => w.name === fromWhName || w.id === r.fromWarehouseId) || db.warehouses[0];
+          const toWh = db.warehouses.find((w: any) => w.name === toWhName || w.id === r.toWarehouseId) || db.warehouses[1] || db.warehouses[0];
+          if (!fromWh || !toWh || fromWh.id === toWh.id) continue;
+
+          const itemCode = String(r['Item Code'] || r.itemCode || r.sku || '');
+          const prod =
+            db.products.find((p: any) => p.code === itemCode || p.sku === itemCode || p.name === (r['Item Name'] || r.itemName)) ||
+            db.products[0];
+          const qty = Math.max(1, Number(r.Quantity || r.quantity || r['Transferred Qty'] || 1));
+          const transferCode = generateTransferOutCode((db.inventoryTransfers || []).length + 163);
+          const { transferRecord, stockAdjustments } = buildDirectTransferOut({
+            transferId: crypto.randomUUID(),
+            transferCode,
+            transferDate: String(r['Transfer Date'] || new Date().toISOString().split('T')[0]),
+            fromOffice: db.branches.find((b: any) => b.id === fromWh.branchId)?.name || 'Dhaka Corporate HQ & Showroom',
+            fromWarehouseId: fromWh.id,
+            fromWarehouse: fromWh.name,
+            toOffice: db.branches.find((b: any) => b.id === toWh.branchId)?.name || 'Chattogram Port Distribution Hub',
+            toWarehouseId: toWh.id,
+            toWarehouse: toWh.name,
+            requestBy: 'Spreadsheet Import',
+            requestTo: String(r['Request To'] || r.requestTo || 'Warehouse Receiver'),
+            narration: String(r.Narration || r.narration || 'Imported via spreadsheet upload'),
+            items: [
+              {
+                productId: prod.id,
+                itemCode: prod.code,
+                itemCategory: prod.categoryName,
+                itemName: prod.name,
+                uom: prod.unitSymbol,
+                stock: prod.quantity,
+                quantity: qty,
+              },
+            ],
+          });
+          for (const adj of stockAdjustments) {
+            adjustWarehouseStock(adj.productId, adj.warehouseId, adj.deltaQty);
+          }
+          db.inventoryTransfers.unshift(transferRecord as any);
+          created.push(transferRecord);
+        }
+      });
+
+      if (created.length === 0) {
+        return fail(res, 400, 'No valid inter-warehouse transfer rows found in uploaded file.');
+      }
+      return ok(res, created, `${created.length} direct transfer(s) imported successfully.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  });
+
+  router.get('/inventory/transfers/:id', (req, res) => {
+    const tr = (db.inventoryTransfers || []).find((t: any) => t.id === req.params.id);
+    if (!tr) return fail(res, 404, 'Transfer record not found.');
+    return ok(res, tr);
+  });
+
+  const handleDirectOut = (req: Request, res: Response) => {
+    try {
+      const result = runTransferTransaction(() => {
+        const fromWh =
+          db.warehouses.find((w: any) => w.id === req.body?.fromWarehouseId || w.name === req.body?.fromWarehouse) ||
+          db.warehouses[0];
+        const toWh =
+          db.warehouses.find((w: any) => w.id === req.body?.toWarehouseId || w.name === req.body?.toWarehouse) ||
+          db.warehouses[1] ||
+          db.warehouses[0];
+        const fromBranch =
+          db.branches.find((b: any) => b.id === (req.body?.fromOfficeId || fromWh?.branchId) || b.name === req.body?.fromOffice) ||
+          db.branches[0];
+        const toBranch =
+          db.branches.find((b: any) => b.id === (req.body?.toOfficeId || toWh?.branchId) || b.name === req.body?.toOffice) ||
+          db.branches[1] ||
+          db.branches[0];
+
+        const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+        const items = rawItems.map((it: any) => {
+          const prod = db.products.find(
+            (p: any) => p.id === it.productId || p.code === it.itemCode || p.sku === it.itemCode || p.name === it.itemName
+          );
+          const sb = prod && fromWh
+            ? db.stockBalances.find((s: any) => s.productId === prod.id && s.warehouseId === fromWh.id)
+            : undefined;
+          return {
+            productId: prod?.id || it.productId || '',
+            itemCode: prod?.code || it.itemCode || 'ITM-001',
+            itemCategory: prod?.categoryName || it.itemCategory || 'Inventory Item',
+            itemName: prod?.name || it.itemName || 'Product',
+            uom: prod?.unitSymbol || it.uom || 'PCS',
+            stock: sb ? Number(sb.quantityOnHand || 0) : Number(prod?.quantity ?? it.stock ?? 0),
+            quantity: Number(it.quantity ?? it.transferredQty ?? 0),
+            remarks: String(it.remarks || ''),
+          };
+        });
+
+        const transferCode = req.body?.transferNumber || generateTransferOutCode((db.inventoryTransfers || []).length + 163);
+        const { transferRecord, stockAdjustments } = buildDirectTransferOut({
+          transferId: crypto.randomUUID(),
+          transferCode,
+          transferDate: req.body?.transferDate || new Date().toISOString().split('T')[0],
+          reqCode: req.body?.reqCode || 'N/A',
+          fromOfficeId: fromBranch?.id,
+          fromOffice: fromBranch?.name || req.body?.fromOffice || 'Dhaka Corporate HQ & Showroom',
+          fromWarehouseId: fromWh?.id || WAREHOUSE_1_ID,
+          fromWarehouse: fromWh?.name || req.body?.fromWarehouse || 'Central Dhaka Main Warehouse',
+          toOfficeId: toBranch?.id,
+          toOffice: toBranch?.name || req.body?.toOffice || 'Chattogram Port Distribution Hub',
+          toWarehouseId: toWh?.id || WAREHOUSE_2_ID,
+          toWarehouse: toWh?.name || req.body?.toWarehouse || 'Chattogram Port Bonded Warehouse',
+          requestBy: String(req.body?.requestBy || 'Tariqul Islam'),
+          requestTo: String(req.body?.requestTo || toBranch?.managerName || 'Mahmudul Hasan'),
+          narration: req.body?.narration || req.body?.notes || 'Direct Transfer Out',
+          loadingTime: req.body?.loadingTime || '',
+          items,
+        });
+
+        for (const adj of stockAdjustments) {
+          adjustWarehouseStock(adj.productId, adj.warehouseId, adj.deltaQty);
+        }
+
+        db.inventoryTransfers.unshift(transferRecord as any);
+        return transferRecord;
+      });
+      return ok(res, result, `Direct Transfer Out ${result.transferCode} created.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  };
+
+  router.post('/inventory/transfers', handleDirectOut);
+  router.post('/inventory/transfers/direct-out', handleDirectOut);
+
+  router.post('/inventory/transfers/:id/receive', (req, res) => {
+    try {
+      const result = runTransferTransaction(() => {
+        const idx = (db.inventoryTransfers || []).findIndex((t: any) => t.id === req.params.id);
+        if (idx < 0) throw new HttpValidationError(404, 'Transfer record not found.');
+        const transfer = db.inventoryTransfers[idx] as any;
+        const { updatedTransfer, stockAdjustments, newlyReceivedQty } = applyTransferReceive({
+          transfer,
+          receiveAll: Boolean(req.body?.receiveAll),
+          receiveDate: req.body?.receiveDate || new Date().toISOString().split('T')[0],
+          receiverName: String(req.body?.receiverName || 'Tariqul Islam'),
+          itemReceives: req.body?.itemReceives,
+        });
+
+        for (const adj of stockAdjustments) {
+          adjustWarehouseStock(adj.productId, adj.warehouseId, adj.deltaQty);
+        }
+
+        db.inventoryTransfers[idx] = updatedTransfer as any;
+
+        // Also update linked request inQty if applicable
+        if (updatedTransfer.transferRequestId) {
+          const reqItem = (db.inventoryTransferRequests || []).find((r: any) => r.id === updatedTransfer.transferRequestId);
+          if (reqItem) {
+            reqItem.inQty = roundQty(Number(reqItem.inQty || 0) + newlyReceivedQty);
+          }
+        }
+
+        return updatedTransfer;
+      });
+      return ok(res, result, `Transfer ${result.transferCode} received successfully.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  });
+
+  router.post('/inventory/transfers/:id/return', (req, res) => {
+    try {
+      const result = runTransferTransaction(() => {
+        const idx = (db.inventoryTransfers || []).findIndex((t: any) => t.id === req.params.id);
+        if (idx < 0) throw new HttpValidationError(404, 'Transfer record not found.');
+        const transfer = db.inventoryTransfers[idx] as any;
+        const returnCode = generateTransferReturnCode((db.inventoryTransferReturns || []).length + 19);
+        const { updatedTransfer, returnRecord } = buildTransferReturn({
+          transfer,
+          returnId: crypto.randomUUID(),
+          returnCode,
+          returnDate: req.body?.returnDate || new Date().toISOString().split('T')[0],
+          reason: String(req.body?.reason || 'Returned from in-transit'),
+          createdBy: String(req.body?.createdBy || 'Tariqul Islam'),
+          itemReturns: req.body?.itemReturns || [],
+        });
+
+        db.inventoryTransfers[idx] = updatedTransfer as any;
+        db.inventoryTransferReturns.unshift(returnRecord as any);
+        return { updatedTransfer, returnRecord };
+      });
+      return ok(res, result, `Transfer return ${result.returnRecord.returnCode} logged.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  });
+
+  router.get('/inventory/transfer-returns', (req, res) => {
+    const status = String(req.query.status || '').trim().toLowerCase();
+    const list = (db.inventoryTransferReturns || []).filter((r: any) => {
+      if (status && status !== 'all' && String(r.status || '').toLowerCase() !== status) return false;
+      return matchesTransferCommonFilters(r, req.query);
+    });
+    return ok(res, list);
+  });
+
+  router.post('/inventory/transfer-returns/:id/approve', (req, res) => {
+    try {
+      const result = runTransferTransaction(() => {
+        const idx = (db.inventoryTransferReturns || []).findIndex((r: any) => r.id === req.params.id);
+        if (idx < 0) throw new HttpValidationError(404, 'Transfer return not found.');
+        const retRec = db.inventoryTransferReturns[idx] as any;
+        const trIdx = (db.inventoryTransfers || []).findIndex((t: any) => t.id === retRec.transferId);
+        const transfer = trIdx >= 0 ? (db.inventoryTransfers[trIdx] as any) : undefined;
+
+        const { updatedReturn, updatedTransfer, stockAdjustments } = resolveTransferReturnDecision({
+          returnRecord: retRec,
+          transfer,
+          decision: 'Approve',
+          actionBy: String(req.body?.actionBy || 'Tariqul Islam'),
+        });
+
+        for (const adj of stockAdjustments) {
+          adjustWarehouseStock(adj.productId, adj.warehouseId, adj.deltaQty);
+        }
+
+        db.inventoryTransferReturns[idx] = updatedReturn as any;
+        if (trIdx >= 0 && updatedTransfer) {
+          db.inventoryTransfers[trIdx] = updatedTransfer as any;
+        }
+        return updatedReturn;
+      });
+      return ok(res, result, `Return ${result.returnCode} approved and stock restored to source warehouse.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
+  });
+
+  router.post('/inventory/transfer-returns/:id/reject', (req, res) => {
+    try {
+      const result = runTransferTransaction(() => {
+        const idx = (db.inventoryTransferReturns || []).findIndex((r: any) => r.id === req.params.id);
+        if (idx < 0) throw new HttpValidationError(404, 'Transfer return not found.');
+        const retRec = db.inventoryTransferReturns[idx] as any;
+        const trIdx = (db.inventoryTransfers || []).findIndex((t: any) => t.id === retRec.transferId);
+        const transfer = trIdx >= 0 ? (db.inventoryTransfers[trIdx] as any) : undefined;
+
+        const { updatedReturn, updatedTransfer } = resolveTransferReturnDecision({
+          returnRecord: retRec,
+          transfer,
+          decision: 'Reject',
+          actionBy: String(req.body?.actionBy || 'Tariqul Islam'),
+        });
+
+        db.inventoryTransferReturns[idx] = updatedReturn as any;
+        if (trIdx >= 0 && updatedTransfer) {
+          db.inventoryTransfers[trIdx] = updatedTransfer as any;
+        }
+        return updatedReturn;
+      });
+      return ok(res, result, `Return ${result.returnCode} rejected and items returned to In-Transit.`);
+    } catch (err) {
+      return handleTransferError(res, err);
+    }
   });
 
   // =========================================================================

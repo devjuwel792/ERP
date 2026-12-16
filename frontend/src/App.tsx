@@ -24,6 +24,15 @@ import { BudgetCostManagementView } from './features/finance/BudgetCostManagemen
 import { UserListView } from './features/security/UserListView';
 import { RolePermissionMatrixView } from './features/security/RolePermissionMatrixView';
 import {
+  CourierDashboard,
+  ShipmentsListView,
+  CreateShipmentView,
+  CourierAccountsView,
+  CodSettlementsView,
+  CourierReturnsView,
+} from './features/courier';
+import { TransferRequestListView, TransferManagementView } from './features/inventory-transfer';
+import {
   EcommerceStorefrontView,
   EcomSalesListView,
   EcomAddEditSaleView,
@@ -264,12 +273,16 @@ export function App() {
             <Route path="inventory/stock" element={<StockBalancesView />} />
             <Route path="stock" element={<StockBalancesView />} />
             <Route path="inventory/balances" element={<StockBalancesView />} />
-            <Route path="inventory/transfers" element={<StockBalancesView />} />
-            <Route path="stock/transfers" element={<StockBalancesView />} />
+            <Route path="stock/transfers" element={<TransferManagementView />} />
             <Route path="inventory/adjustments" element={<StockBalancesView />} />
             <Route path="inventory/wastes" element={<WasteManagementView />} />
             <Route path="inventory/scrap" element={<WasteManagementView />} />
             <Route path="wastes" element={<WasteManagementView />} />
+            <Route path="inventory/transfer-request" element={<TransferRequestListView />} />
+            <Route path="inventory/transfer-requests" element={<TransferRequestListView />} />
+            <Route path="transfer-request" element={<TransferRequestListView />} />
+            <Route path="inventory/transfers" element={<TransferManagementView />} />
+            <Route path="transfers" element={<TransferManagementView />} />
           </Route>
 
           {/* Sales & Distribution */}
@@ -487,6 +500,16 @@ export function App() {
             <Route path="contracts" element={<ContractManagementView />} />
             <Route path="legal" element={<ContractManagementView />} />
           </Route>
+
+          {/* Courier Management Module (Pathao & Steadfast Integration) */}
+          <Route path="courier" element={<CourierDashboard />} />
+          <Route path="courier/dashboard" element={<CourierDashboard />} />
+          <Route path="courier/shipments" element={<ShipmentsListView />} />
+          <Route path="courier/shipments/create" element={<CreateShipmentView />} />
+          <Route path="courier/accounts" element={<CourierAccountsView />} />
+          <Route path="courier/cod" element={<CodSettlementsView />} />
+          <Route path="courier/returns" element={<CourierReturnsView />} />
+          <Route path="courier/reports" element={<CourierDashboard />} />
 
           {/* Workflows, Approvals, Analytics, Collaboration & Legal */}
           <Route path="approvals" element={<CentralApprovalHubView />} />

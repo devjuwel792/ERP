@@ -126,6 +126,20 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
+        id: 'inventory-transfer-module',
+        label: 'Inventory Transfer',
+        icon: Boxes,
+        badge: 'WMS',
+        badgeClass: 'badge-soft-warning',
+        moduleKey: 'Feature.Inventory',
+        subItems: [
+          { path: '/transfer-request', label: 'Transfer Request' },
+          { path: '/transfers', label: 'Transfer Management (OUT/IN)' },
+          { path: '/inventory/stock', label: 'Stock Balances' },
+          { path: '/wastes', label: 'Waste Management' },
+        ],
+      },
+      {
         id: 'finance-module',
         label: 'Finance & Accounts',
         icon: DollarSign,
@@ -184,6 +198,21 @@ const VELZON_NAV_GROUPS: NavGroup[] = [
           { path: '/suppliers', label: 'Suppliers & Vendors' },
           { path: '/purchasing/reports', label: 'Purchase Reports' },
           { path: '/purchasing/workflow-guide', label: 'Workflow Guide (Canvas)' },
+        ],
+      },
+      {
+        id: 'courier-module',
+        label: 'Courier & Logistics',
+        icon: Truck,
+        badge: 'API',
+        badgeClass: 'badge-soft-success',
+        subItems: [
+          { path: '/courier', label: 'Courier Dashboard' },
+          { path: '/courier/shipments', label: 'All Shipments' },
+          { path: '/courier/shipments/create', label: 'Book New Shipment' },
+          { path: '/courier/accounts', label: 'Pathao & Steadfast Accounts' },
+          { path: '/courier/cod', label: 'COD & Settlements' },
+          { path: '/courier/returns', label: 'Courier Returns (RMA)' },
         ],
       },
       {
